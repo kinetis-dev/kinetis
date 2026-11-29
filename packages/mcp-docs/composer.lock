@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "34dc4140b21ba53ba2f231c6a2b39e13",
+    "content-hash": "89b5efa5f304ae6553c67db3921ecc73",
     "packages": [
         {
             "name": "kinetis/mcp-protocol",

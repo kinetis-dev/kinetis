@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ead91a5236a0ffc3416762e3e7457e04",
+    "content-hash": "24491944171d42d2b800c2ea51fffcea",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1221,14 +1221,14 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "4328cf627a773fa0eab61378c909b66d4f7dcefe"
+                "reference": "d0c33cd1fffc6bc5ed390f5d14f2709e8feedef0"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
                 "ext-zlib": "*",
                 "php": ">=8.4 <8.6",
                 "revolt/event-loop": "^1.0.9",
-                "symfony/http-client": "^8.1.11",
+                "symfony/http-client": "^8.1.13",
                 "symfony/http-client-contracts": "^3.7.1"
             },
             "require-dev": {
