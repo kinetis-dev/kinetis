@@ -1228,7 +1228,7 @@
             "dist": {
                 "type": "path",
                 "url": "../aws-sigv4",
-                "reference": "2b73cc77e2ec31e5881b6f81c9899f5e9d7c9cd6"
+                "reference": "eaef93c47bea145817abe7e202a96e3eb824f910"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
@@ -1238,7 +1238,7 @@
                 "php": ">=8.4 <8.6",
                 "psr/http-client": "^1.0.3",
                 "psr/http-message": "^2.0",
-                "symfony/http-client": "^8.1.11",
+                "symfony/http-client": "^8.1.13",
                 "symfony/http-client-contracts": "^3.7.1"
             },
             "require-dev": {
@@ -1443,14 +1443,14 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "4328cf627a773fa0eab61378c909b66d4f7dcefe"
+                "reference": "d0c33cd1fffc6bc5ed390f5d14f2709e8feedef0"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
                 "ext-zlib": "*",
                 "php": ">=8.4 <8.6",
                 "revolt/event-loop": "^1.0.9",
-                "symfony/http-client": "^8.1.11",
+                "symfony/http-client": "^8.1.13",
                 "symfony/http-client-contracts": "^3.7.1"
             },
             "require-dev": {
@@ -2748,16 +2748,16 @@
         },
         {
             "name": "symfony/http-client",
-            "version": "v8.1.11",
+            "version": "v8.1.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/http-client.git",
-                "reference": "1758b323ba9c5e88b42602b9c2cb27b640de4d36"
+                "reference": "8ca86a4c1ccc90e077706ce99fd447dcbe7a13b9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/http-client/zipball/1758b323ba9c5e88b42602b9c2cb27b640de4d36",
-                "reference": "1758b323ba9c5e88b42602b9c2cb27b640de4d36",
+                "url": "https://api.github.com/repos/symfony/http-client/zipball/8ca86a4c1ccc90e077706ce99fd447dcbe7a13b9",
+                "reference": "8ca86a4c1ccc90e077706ce99fd447dcbe7a13b9",
                 "shasum": ""
             },
             "require": {
@@ -2768,7 +2768,7 @@
                 "symfony/service-contracts": "^2.5|^3"
             },
             "conflict": {
-                "amphp/amp": "<3",
+                "amphp/amp": "<3.0.1",
                 "php-http/discovery": "<1.15"
             },
             "provide": {
@@ -2786,6 +2786,7 @@
                 "psr/http-client": "^1.0",
                 "symfony/cache": "^7.4|^8.0",
                 "symfony/dependency-injection": "^7.4|^8.0",
+                "symfony/http-foundation": "^7.4.23|^8.1.11",
                 "symfony/http-kernel": "^7.4|^8.0",
                 "symfony/messenger": "^7.4|^8.0",
                 "symfony/process": "^7.4|^8.0",
@@ -2821,7 +2822,7 @@
                 "http"
             ],
             "support": {
-                "source": "https://github.com/symfony/http-client/tree/v8.1.11"
+                "source": "https://github.com/symfony/http-client/tree/v8.1.13"
             },
             "funding": [
                 {
@@ -2841,7 +2842,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-04T08:39:20+00:00"
+            "time": "2026-11-27T13:27:33+00:00",
+            "published-time": "2026-11-27T14:51:22+00:00"
         },
         {
             "name": "symfony/http-client-contracts",
@@ -2923,7 +2925,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-04T15:04:25+00:00"
+            "time": "2026-10-04T15:04:25+00:00",
+            "published-time": "2026-11-04T11:25:37+00:00"
         },
         {
             "name": "symfony/polyfill-ctype",
