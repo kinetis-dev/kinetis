@@ -2033,7 +2033,7 @@
             "dist": {
                 "type": "path",
                 "url": "../scheduler",
-                "reference": "fad96611536c77ea205900c640fa8f5044a12b77"
+                "reference": "24e6e601eabc4650bc8aaf88ffbafff0b9141b33"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
@@ -2080,7 +2080,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued for the existing queue worker, so any number of scheduler replicas run every slot once.",
+            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
             "transport-options": {
                 "relative": true
             }

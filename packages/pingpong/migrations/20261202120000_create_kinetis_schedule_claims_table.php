@@ -7,8 +7,8 @@ use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Migrations\Migration;
 
 /**
- * The table kinetis/scheduler claims each slot in, so the scheduler
- * container enqueues every slot once — copied from the package's
+ * The table kinetis/scheduler claims each slot in, so each slot is
+ * claimed once and enqueued at least once — copied from the package's
  * create_kinetis_schedule_claims_table.mysql.php.stub.
  */
 return new class implements Migration

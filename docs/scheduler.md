@@ -208,10 +208,10 @@ unaffected by daylight saving. A cron entry with a `timezone` follows
 that zone's wall clock, as `dragonmantank/cron-expression` evaluates it.
 For `0 2 * * *` in `Europe/Berlin`:
 
-- on 29 March 2026, when clocks skip from 02:00 to 03:00, the slot runs
-  once, at 03:00 CEST;
-- on 25 October 2026, when 02:00 to 03:00 happens twice, the slot runs
-  twice, at 02:00 CEST and at 02:00 CET.
+- on 29 March 2026, when clocks skip from 02:00 to 03:00, there is one
+  slot, at 03:00 CEST;
+- on 25 October 2026, when 02:00 to 03:00 happens twice, there are two
+  slots, at 02:00 CEST and at 02:00 CET.
 
 Schedule a job that must run once a day outside the hour its zone skips
 or repeats, 02:00 to 03:00 in `Europe/Berlin`, or schedule it in UTC.

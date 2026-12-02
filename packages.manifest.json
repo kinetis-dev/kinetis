@@ -505,7 +505,7 @@
         },
         "scheduler": {
             "name": "kinetis/scheduler",
-            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued for the existing queue worker, so any number of scheduler replicas run every slot once.",
+            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
             "namespace": "Kinetis\\Scheduler\\",
             "testNamespace": "Kinetis\\Scheduler\\Tests\\",
             "version": "1.0.0",

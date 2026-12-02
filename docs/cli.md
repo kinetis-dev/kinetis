@@ -346,10 +346,11 @@ final readonly class MaintenanceController
 }
 ```
 
-Its scheduler claims each due slot once in the database and enqueues it,
-so any number of scheduler replicas run every slot on the queue worker
-once, and a slot is never skipped by a rolling deploy. That page covers
-the delivery guarantee and the deployment shapes.
+Its scheduler claims each due slot once in the database, so any number of
+scheduler replicas can run side by side, and enqueues the slot for the
+queue worker at least once, exactly once with {doc}`queue-sql`. That
+page's [Delivery](scheduler.md#delivery) section states the guarantee in
+full, and the page covers the deployment shapes.
 
 Without a queue, or for a command that must run as its own process, add
 one entry per command to an external scheduler, each running
