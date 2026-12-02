@@ -205,20 +205,25 @@ directly — {doc}`routing-validation`, {doc}`session`,
 
 ## Scheduled console command
 
-- **Guides**: {doc}`cli`, "Running commands on a schedule", and
-  {doc}`persistence` for the unique key that claims a run. When each row
-  stores its own due time, see {ref}`recipes-due-work`.
-- **Lifecycle/I-O**: the scheduler lives outside Kinetis and starts
-  `vendor/bin/kinetis <command>` in its own process, which ends with the
-  command. The exit code is what the scheduler sees.
-- **Security/integrity**: every scheduler can run a command twice or let two
-  runs overlap, so the command is idempotent or claims its run under a
-  unique key. A host-local lock does not cover several replicas; run the
-  schedule in one place.
+- **Guides**: {doc}`scheduler`; {doc}`cli`, "Running commands on a
+  schedule", for an external scheduler; and {doc}`persistence` for the
+  unique key that claims a run. When each row stores its own due time,
+  see {ref}`recipes-due-work`.
+- **Lifecycle/I-O**: with {doc}`scheduler`, `#[Schedule]` names the
+  command, `schedule:work` claims and enqueues each due slot, and a queue
+  worker runs the command in the job's request scope. An external
+  scheduler instead starts `vendor/bin/kinetis <command>` in its own
+  process, which ends with the command, and sees its exit code.
+- **Security/integrity**: the queue runs each enqueued slot at least once
+  ({doc}`scheduler`'s "Delivery"), and an external scheduler can run a
+  command twice or let two runs overlap, so the command is idempotent or
+  claims its work under a unique key. With an external scheduler, a
+  host-local lock does not cover several replicas; run the schedule in one
+  place.
 - **Verification**: run the command twice for the same slot and assert one
   effect, and assert a non-zero exit code on failure.
-- **Non-goal**: a built-in scheduler or an in-process cron loop inside an
-  HTTP worker.
+- **Non-goal**: running the command inside an HTTP worker, or catching up
+  slots the scheduler missed.
 
 ## Outbound HTTP integration with deadline/cancellation/uncertain-write semantics
 
@@ -629,10 +634,11 @@ the claim committed leaves a claim with no job behind it.
 
 When the due time comes from data, such as a reminder 30 minutes before
 each stored event, a fixed schedule entry cannot name it. Run one short
-command every minute from an external timer: a cron entry, a systemd
-timer, or a scheduled ECS task ({doc}`cli`'s "Running commands on a
-schedule"). The command claims each due row and pushes one job for it;
-a queue worker does the work.
+command every minute instead. `#[Schedule]` from {doc}`scheduler` is the
+timer below; a cron entry, a systemd timer or a scheduled ECS task
+({doc}`cli`'s "Running commands on a schedule") works the same way. The
+command claims each due row and pushes one job for it; a queue worker
+does the work.
 
 ```{code-block} sql
 CREATE TABLE events (
@@ -652,8 +658,10 @@ use Kinetis\Persistence\Contract\SqlLink;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\TransactionGuard;
 use Kinetis\QueueSql\SqlQueue;
+use Kinetis\Scheduler\Attributes\Schedule;
 use Psr\Clock\ClockInterface;
 
+#[Schedule(cron: '* * * * *', command: 'app:dispatch-reminders')]
 final readonly class DispatchEventReminders
 {
     public function __construct(
@@ -697,9 +705,9 @@ and `SendEventReminder` is an ordinary {doc}`queue` job. `SqlQueue` must be regi
 class as {doc}`queue-sql`'s "Enqueueing inside a transaction" shows.
 
 - **One claim per row.** The conditional `UPDATE` affects one row for
-  exactly one transaction. A run that overlaps the previous one, or a
-  timer that fires twice, finds `reminder_claimed_at` already set and
-  pushes nothing, so the timer needs no lock of its own. `pushOn()` puts
+  exactly one transaction. A run that overlaps the previous one, a
+  retried run, or a timer that fires twice, finds `reminder_claimed_at`
+  already set and pushes nothing, so the timer needs no lock of its own. `pushOn()` puts
   the job on the claim's transaction, so a claimed row always has its
   job. On another backend the claim commits before `push()`, with the
   gap "Unique jobs" above describes.

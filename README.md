@@ -62,6 +62,7 @@ installable Composer package with its own `README.md` and test suite:
 | [`kinetis/queue-sqs`](https://github.com/kinetis-dev/queue-sqs) | Amazon SQS backend for kinetis/queue | [![Version](https://img.shields.io/packagist/v/kinetis/queue-sqs?label=)](https://packagist.org/packages/kinetis/queue-sqs) |
 | [`kinetis/queue-rabbitmq`](https://github.com/kinetis-dev/queue-rabbitmq) | RabbitMQ backend for kinetis/queue | [![Version](https://img.shields.io/packagist/v/kinetis/queue-rabbitmq?label=)](https://packagist.org/packages/kinetis/queue-rabbitmq) |
 | [`kinetis/queue-failed-jobs`](https://github.com/kinetis-dev/queue-failed-jobs) | Failed jobs kept in MySQL/Postgres for kinetis/queue, with list, retry, forget and prune commands | [![Version](https://img.shields.io/packagist/v/kinetis/queue-failed-jobs?label=)](https://packagist.org/packages/kinetis/queue-failed-jobs) |
+| [`kinetis/scheduler`](https://github.com/kinetis-dev/scheduler) | Recurring jobs and commands declared with #[Schedule], each slot claimed once and run by the queue worker | [![Version](https://img.shields.io/packagist/v/kinetis/scheduler?label=)](https://packagist.org/packages/kinetis/scheduler) |
 | [`kinetis/auth`](https://github.com/kinetis-dev/auth) | Bearer/opaque-token authentication middleware | [![Version](https://img.shields.io/packagist/v/kinetis/auth?label=)](https://packagist.org/packages/kinetis/auth) |
 | [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt) | Stateless JWT authentication (HS256/RS256, revocation, JWKS) | [![Version](https://img.shields.io/packagist/v/kinetis/auth-jwt?label=)](https://packagist.org/packages/kinetis/auth-jwt) |
 | [`kinetis/session`](https://github.com/kinetis-dev/session) | Cookie-backed sessions and CSRF protection | [![Version](https://img.shields.io/packagist/v/kinetis/session?label=)](https://packagist.org/packages/kinetis/session) |
@@ -84,7 +85,7 @@ installable Composer package with its own `README.md` and test suite:
 | [`kinetis/bref-adapter`](https://github.com/kinetis-dev/bref-adapter) | AWS Lambda (Bref) runtime adapter | [![Version](https://img.shields.io/packagist/v/kinetis/bref-adapter?label=)](https://packagist.org/packages/kinetis/bref-adapter) |
 | [`kinetis/roadrunner-adapter`](https://github.com/kinetis-dev/roadrunner-adapter) | RoadRunner runtime adapter | [![Version](https://img.shields.io/packagist/v/kinetis/roadrunner-adapter?label=)](https://packagist.org/packages/kinetis/roadrunner-adapter) |
 | [`kinetis/skeleton`](https://github.com/kinetis-dev/skeleton) | The smallest runnable Kinetis application — a starting point | [![Version](https://img.shields.io/packagist/v/kinetis/skeleton?label=)](https://packagist.org/packages/kinetis/skeleton) |
-| [`kinetis/pingpong`](https://github.com/kinetis-dev/pingpong) | A full demo app: MySQL, queue, events, cron, an MCP tool, live WebSocket updates | [![Version](https://img.shields.io/packagist/v/kinetis/pingpong?label=)](https://packagist.org/packages/kinetis/pingpong) |
+| [`kinetis/pingpong`](https://github.com/kinetis-dev/pingpong) | A full demo app: MySQL, queue, events, a scheduled command, an MCP tool, live WebSocket updates | [![Version](https://img.shields.io/packagist/v/kinetis/pingpong?label=)](https://packagist.org/packages/kinetis/pingpong) |
 
 ## Documentation
 

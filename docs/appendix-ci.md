@@ -161,6 +161,13 @@ rather than which form it took.
   store on a named database connection distinct from `default`; then
   `tests-integration/run.php` retries a record onto a named queue
   connection backed by `kinetis/queue-sql` and pops it back.
+- **`scheduler`** (MySQL 9.7 or MariaDB 11.4, plus Postgres 18) — the
+  `kinetis_schedule_claims` stubs on both engines: two schedulers on
+  the native asynchronous drivers racing for the same slots end with one
+  claim and one push per slot, a failed push leaves no claim, and claims
+  more than a day older than a slot are deleted; then
+  `tests-integration/run.php` races the two with `kinetis/queue-sql` and
+  counts one queued row per slot.
 - **`queue-rabbitmq`** (RabbitMQ) — `RabbitMqQueue`: push/pop/ack/
   release/fail, `maxAttempts` round-tripping through message headers,
   priority cycling across two real queues, real delays through the delay
@@ -282,7 +289,7 @@ rather than which form it took.
   server starts, and the test runs inside it.
 - **`pingpong`** — not a package's own real-backend script like every
   job above; the real `docker compose up --build` stack (`app`, `mysql`,
-  `redis`, `soketi`, `migrate`, `queue-worker`, `cron`) brought up from
+  `redis`, `soketi`, `migrate`, `queue-worker`, `scheduler`) brought up from
   cold and exercised over real HTTP/SQL. `COMPOSE_FILE` puts this
   repo's `docker-compose.monorepo.yml` on top of the package's own
   standalone compose file, so the stack runs against the sibling
@@ -291,10 +298,11 @@ rather than which form it took.
   `POST /pong/direct` request checked against the resulting database row
   going straight to `ponged`, a real `POST /pong/queued` request checked
   as `pending` immediately and polled until the separate `queue-worker`
-  container ponged it, and the `cron` container's own row (created and
-  ponged with no HTTP request involved at all) polled the same way.
+  container ponged it, and a `cron`-scenario row, which the `scheduler`
+  container enqueues and the `queue-worker` creates and pongs with no
+  HTTP request involved at all, polled the same way.
 
-`query-builder`, `orm`, `queue-sql`, `queue-failed-jobs`,
+`query-builder`, `orm`, `queue-sql`, `queue-failed-jobs`, `scheduler`,
 `persistence-and-cache-redis`, and `migrations` each run twice — once against MySQL, once against
 MariaDB — via a matrix over the database image, not separate jobs or
 duplicated scripts. Only the service container's image and health-check
@@ -390,6 +398,7 @@ above the number here by design:
 | `redis` | 60% |
 | `revolt-http-client` | 75% |
 | `roadrunner-adapter` | 85% |
+| `scheduler` | 50% (provisional, not measured: set from the score its first Infection run reports) |
 | `search` | 60% |
 | `search-elasticsearch` | 60% |
 | `search-opensearch` | 70% |

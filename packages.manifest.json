@@ -298,7 +298,7 @@
             "description": "A standalone Model Context Protocol server exposing the Kinetis documentation over stdio: a tool that returns a bounded line window of a page, which is how a page is read, a tool that reports the lines of one page containing a literal string, and the same pages whole as MCP resources. Framework-agnostic: it depends on kinetis/mcp-protocol alone and contributes no application bootstrap.",
             "namespace": "Kinetis\\McpDocs\\",
             "testNamespace": "Kinetis\\McpDocs\\Tests\\",
-            "version": "1.9.9",
+            "version": "1.9.10",
             "bin": [
                 "bin/kinetis-mcp-docs"
             ],
@@ -501,6 +501,38 @@
             "kinetis": {
                 "scan": "Kinetis\\QueueFailedJobs\\Console\\",
                 "bootstrap": "Kinetis\\QueueFailedJobs\\PackageBootstrap"
+            }
+        },
+        "scheduler": {
+            "name": "kinetis/scheduler",
+            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
+            "namespace": "Kinetis\\Scheduler\\",
+            "testNamespace": "Kinetis\\Scheduler\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "queue",
+                "persistence",
+                "database-bridge"
+            ],
+            "requiresDev": [
+                "queue-sql",
+                "migrations"
+            ],
+            "require": {
+                "dragonmantank/cron-expression": "^3.6.1",
+                "psr/log": "^3.0.2"
+            },
+            "suggest": {
+                "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once.",
+                "ext-pcntl": "Lets `kinetis schedule:work` stop gracefully on SIGTERM between ticks instead of being killed mid-claim. Not loaded by default in the official PHP Docker images."
+            },
+            "conflict": {
+                "kinetis/queue-sql": "<1.4.0"
+            },
+            "kinetis": {
+                "scan": "Kinetis\\Scheduler\\Console\\",
+                "discovery": "Kinetis\\Scheduler\\ScheduleRegistry"
             }
         },
         "mailer": {
@@ -716,10 +748,10 @@
         },
         "pingpong": {
             "name": "kinetis/pingpong",
-            "description": "A runnable ping-pong demo application showcasing Kinetis: MySQL, migrations, mapped entities and a request-scoped unit of work over kinetis/orm, Redis-backed cache and queue, events, a cron-driven command, and real-time updates over kinetis/broadcasting, including a private channel.",
+            "description": "A runnable ping-pong demo application showcasing Kinetis: MySQL, migrations, mapped entities and a request-scoped unit of work over kinetis/orm, Redis-backed cache and queue, events, a scheduled command, and real-time updates over kinetis/broadcasting, including a private channel.",
             "namespace": "App\\",
             "testNamespace": "App\\Tests\\",
-            "version": "1.4.13",
+            "version": "1.4.14",
             "type": "project",
             "requireDevOverride": {
                 "phpstan/phpstan": "^2.2.8",
@@ -741,7 +773,8 @@
                 "broadcasting",
                 "revolt-http-client",
                 "views",
-                "views-php"
+                "views-php",
+                "scheduler"
             ],
             "requiresDev": [
                 "query-builder"

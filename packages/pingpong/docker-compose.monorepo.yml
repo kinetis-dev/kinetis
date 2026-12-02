@@ -35,6 +35,7 @@ x-monorepo-siblings: &monorepo-siblings
   - ../revolt-http-client:/revolt-http-client
   - ../views:/views
   - ../views-php:/views-php
+  - ../scheduler:/scheduler
 
 services:
   app:
@@ -46,5 +47,5 @@ services:
   queue-worker:
     volumes: *monorepo-siblings
 
-  cron:
+  scheduler:
     volumes: *monorepo-siblings

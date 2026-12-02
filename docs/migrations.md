@@ -236,13 +236,14 @@ is not supported.
 (migrations-package-tables)=
 ## Tables packages need
 
-Three packages keep state in a table you create with a migration. Each
+Four packages keep state in a table you create with a migration. Each
 ships one stub per dialect in its `resources/migrations/` directory:
 
 | Package | Table | Stub name | Connection |
 | --- | --- | --- | --- |
 | `kinetis/queue-sql` | `kinetis_queue_jobs` | `create_kinetis_queue_jobs_table` | The connection the queue runs on: the default connection unless `QUEUE_CONNECTION_NAME` names another ({doc}`queue-sql`). |
 | `kinetis/queue-failed-jobs` | `kinetis_failed_jobs` | `create_kinetis_failed_jobs_table` | `FAILED_JOBS_DB_CONNECTION_NAME`, the default connection when unset ({doc}`queue-failed-jobs`). |
+| `kinetis/scheduler` | `kinetis_schedule_claims` | `create_kinetis_schedule_claims_table` | The default connection ({doc}`scheduler`). |
 | `kinetis/session` | `kinetis_sessions` | `create_kinetis_sessions_table` | The connection `DB_CONNECTION` binds, the default connection ({doc}`session`). |
 
 A table on the default connection belongs in `migrations/`; a table on a

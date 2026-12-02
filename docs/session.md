@@ -241,9 +241,10 @@ php vendor/bin/kinetis session:gc
 
 It deletes every expired session from the bound store and prints how
 many were removed. Nothing runs it implicitly — schedule it with
-whatever the deployment already uses (cron, a Kubernetes CronJob, an
-EventBridge rule), the same way as any other {doc}`cli` command. Once a
-day suits most applications: expired sessions are already invisible to
+`#[Schedule(cron: '0 3 * * *', command: 'session:gc')]` from
+{doc}`scheduler`, or with whatever the deployment already uses (cron, a
+Kubernetes CronJob, an EventBridge rule), the same way as any other
+{doc}`cli` command. Once a day suits most applications: expired sessions are already invisible to
 reads, so the schedule only controls how long dead data lingers.
 
 With the `redis` driver there is nothing to schedule: a key disappears
