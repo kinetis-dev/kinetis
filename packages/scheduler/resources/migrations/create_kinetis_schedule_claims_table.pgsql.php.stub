@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Migrations\Migration;
+
+// Postgres version. Copy this file into your own migrations/ directory
+// (see kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20260810143000_create_kinetis_schedule_claims_table.php.
+// Required by Kinetis\Scheduler\Scheduler, on the default connection.
+//
+// The primary key is what lets exactly one scheduler claim a slot: a
+// second INSERT of the same (entry_id, slot_at) fails with a unique
+// violation. Postgres compares `entry_id` byte-exactly already, which
+// the .mysql. sibling stub has to ask for.
+//
+// The time columns hold UTC wall-clock times written by the scheduler,
+// and TIMESTAMP (without time zone) stores them as written.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_schedule_claims (
+                entry_id VARCHAR(64) NOT NULL,
+                slot_at TIMESTAMP NOT NULL,
+                claimed_at TIMESTAMP NOT NULL,
+                PRIMARY KEY (entry_id, slot_at)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_schedule_claims');
+    }
+};

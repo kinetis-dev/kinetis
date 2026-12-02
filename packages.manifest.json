@@ -516,7 +516,8 @@
                 "database-bridge"
             ],
             "requiresDev": [
-                "queue-sql"
+                "queue-sql",
+                "migrations"
             ],
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
