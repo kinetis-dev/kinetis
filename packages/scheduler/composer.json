@@ -28,6 +28,9 @@
     "suggest": {
         "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once."
     },
+    "conflict": {
+        "kinetis/queue-sql": "<1.4.0"
+    },
     "autoload": {
         "psr-4": {
             "Kinetis\\Scheduler\\": "src/"
