@@ -1,0 +1,76 @@
+{
+    "name": "kinetis/scheduler",
+    "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued for the existing queue worker, so any number of scheduler replicas run every slot once.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Alon Noy"
+        }
+    ],
+    "require": {
+        "php": ">=8.4 <8.6",
+        "kinetis/framework": "dev-main",
+        "kinetis/queue": "dev-main",
+        "kinetis/persistence": "dev-main",
+        "kinetis/database-bridge": "dev-main",
+        "dragonmantank/cron-expression": "^3.6.1",
+        "psr/log": "^3.0.2"
+    },
+    "require-dev": {
+        "infection/infection": "^0.35.0",
+        "kinetis/queue-sql": "dev-main",
+        "phpstan/phpstan": "^2.2.8",
+        "phpunit/phpunit": "^13.3.3",
+        "vimeo/psalm": "^7.0"
+    },
+    "suggest": {
+        "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once."
+    },
+    "autoload": {
+        "psr-4": {
+            "Kinetis\\Scheduler\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kinetis\\Scheduler\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "kinetis": {
+            "scan": "Kinetis\\Scheduler\\Console\\",
+            "discovery": "Kinetis\\Scheduler\\ScheduleRegistry"
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../queue-sql"
+        },
+        {
+            "type": "path",
+            "url": "../framework"
+        },
+        {
+            "type": "path",
+            "url": "../queue"
+        },
+        {
+            "type": "path",
+            "url": "../persistence"
+        },
+        {
+            "type": "path",
+            "url": "../database-bridge"
+        }
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

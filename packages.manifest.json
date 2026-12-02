@@ -503,6 +503,33 @@
                 "bootstrap": "Kinetis\\QueueFailedJobs\\PackageBootstrap"
             }
         },
+        "scheduler": {
+            "name": "kinetis/scheduler",
+            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued for the existing queue worker, so any number of scheduler replicas run every slot once.",
+            "namespace": "Kinetis\\Scheduler\\",
+            "testNamespace": "Kinetis\\Scheduler\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "queue",
+                "persistence",
+                "database-bridge"
+            ],
+            "requiresDev": [
+                "queue-sql"
+            ],
+            "require": {
+                "dragonmantank/cron-expression": "^3.6.1",
+                "psr/log": "^3.0.2"
+            },
+            "suggest": {
+                "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once."
+            },
+            "kinetis": {
+                "scan": "Kinetis\\Scheduler\\Console\\",
+                "discovery": "Kinetis\\Scheduler\\ScheduleRegistry"
+            }
+        },
         "mailer": {
             "name": "kinetis/mailer",
             "description": "Non-blocking mail sending for Kinetis — Symfony\\Component\\Mailer over any DSN-selected transport, with API-based transports going through kinetis/revolt-http-client instead of blocking.",
