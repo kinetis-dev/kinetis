@@ -919,9 +919,23 @@ whatever endpoint reads it back, or query the database directly.
 
 ## Replying on a schedule: a console command
 
-No new package — `Kinetis\Console` ships in core. Any class anywhere
-under your own PSR-4 root is discovered automatically — `App\Console` is
-just the convention this tutorial keeps using, not a requirement:
+```{code-block} bash
+composer require kinetis/scheduler
+```
+
+The scheduler records each run it hands out in a table of its own, so
+copy its MySQL migration next to yours:
+
+```{code-block} bash
+cp vendor/kinetis/scheduler/resources/migrations/create_kinetis_schedule_claims_table.mysql.php.stub \
+   migrations/20260810130000_create_kinetis_schedule_claims_table.php
+```
+
+The work itself is a console command. `Kinetis\Console` ships in core, and
+any class anywhere under your own PSR-4 root is discovered automatically
+— `App\Console` is just the convention this tutorial keeps using, not a
+requirement. `#[Schedule]` on the class runs the command every five
+seconds:
 
 ```{code-block} php
 :caption: src/Console/PongCronCommand.php
@@ -934,7 +948,9 @@ namespace App\Console;
 
 use App\Repositories\PingRepository;
 use Kinetis\Console\Attributes\Command;
+use Kinetis\Scheduler\Attributes\Schedule;
 
+#[Schedule(everySeconds: 5, command: 'pings:pong-cron')]
 final readonly class PongCronCommand
 {
     public function __construct(
@@ -952,13 +968,13 @@ final readonly class PongCronCommand
 }
 ```
 
-Kinetis doesn't schedule anything itself — a plain interval loop in its
-own container runs the command every five seconds:
+A `scheduler` container claims each five-second slot and pushes it onto
+the queue, and the `queue-worker` you already run executes the command:
 
 ```{code-block} yaml
 :caption: docker-compose.yml (additions)
 
-  cron:
+  scheduler:
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -967,10 +983,13 @@ own container runs the command every five seconds:
       - vendor:/app/vendor
     env_file: .env
     depends_on:
+      redis:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
     entrypoint: []
-    command: ["sh", "-c", "while true; do php vendor/bin/kinetis pings:pong-cron; sleep 5; done"]
+    command: ["php", "vendor/bin/kinetis", "schedule:work"]
+    stop_signal: SIGTERM
     healthcheck:
       disable: true
 ```
@@ -980,7 +999,11 @@ docker compose up --build
 ```
 
 Watch `ping_messages` grow a new `cron`-scenario row, already `ponged`,
-every five seconds — with no request involved at all.
+every five seconds — with no request involved at all. A starting
+scheduler also hands out the slots of the minute before it, so the first
+few rows arrive together. {doc}`scheduler` covers cron expressions,
+running more than one scheduler, and what happens to a slot when
+something fails.
 
 ## Making it real-time: events and kinetis/broadcasting
 
@@ -1245,7 +1268,9 @@ use App\Events\ActionEvent;
 use App\Repositories\PingRepository;
 use Kinetis\Console\Attributes\Command;
 use Kinetis\Events\EventDispatcher;
+use Kinetis\Scheduler\Attributes\Schedule;
 
+#[Schedule(everySeconds: 5, command: 'pings:pong-cron')]
 final readonly class PongCronCommand
 {
     public function __construct(

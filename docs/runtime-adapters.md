@@ -104,7 +104,7 @@ inherited check on every service that does not run the server:
 ```
 
 `kinetis/pingpong`'s `docker-compose.yml` does this for its `migrate`,
-`queue-worker` and `cron` services.
+`queue-worker` and `scheduler` services.
 
 A Compose `depends_on` on a database service needs a healthcheck that
 passes only once the database accepts TCP connections; the

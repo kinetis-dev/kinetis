@@ -45,10 +45,9 @@ never receives `--help` or `-h` as an argument.
 
 ## Writing your own commands
 
-Kinetis does not schedule commands. Your infrastructure does that; see
-[Running commands on a schedule](#running-commands-on-a-schedule). What
-Kinetis gives you is a stable, named way to define a command so that
-infrastructure, or you by hand, can run it:
+A command is a stable, named unit of work that you, a scheduler or a
+deploy step runs. To run one on a schedule, see
+[Running commands on a schedule](#running-commands-on-a-schedule):
 
 ```{code-block} php
 namespace App\Console;
@@ -333,7 +332,27 @@ a command that treats a signalled stop as an ordinary completion returns
 
 ## Running commands on a schedule
 
-Add one scheduler entry per command, each running
+With a queue backend, {doc}`scheduler` runs a command on a schedule
+declared in code:
+
+```{code-block} php
+use Kinetis\Scheduler\Attributes\Schedule;
+
+#[Schedule(cron: '*/15 * * * *', command: 'app:cleanup-sessions')]
+#[Schedule(cron: '0 7 * * 1', command: 'app:send-report', arguments: ['ops@example.com'])]
+final readonly class MaintenanceController
+{
+    // the #[Command] methods above
+}
+```
+
+Its scheduler claims each due slot once in the database and enqueues it,
+so any number of scheduler replicas run every slot on the queue worker
+once, and a slot is never skipped by a rolling deploy. That page covers
+the delivery guarantee and the deployment shapes.
+
+Without a queue, or for a command that must run as its own process, add
+one entry per command to an external scheduler, each running
 `php vendor/bin/kinetis <command>`. The scheduler sees the command's
 [exit code](#writing-your-own-commands), so a failing command is a failed
 run. In production the command reads the `.kinetis-cache/compiled.php` the
@@ -365,10 +384,8 @@ A crontab baked into every app replica runs the job once per replica, and
 place: a dedicated scheduler host or container, or the platform scheduler
 below.
 
-Cron cannot express an interval under a minute. A single supervised
-container running a loop can; the tutorial's `cron` service does exactly
-that, see
-[Replying on a schedule](tutorial.md#replying-on-a-schedule-a-console-command).
+Cron cannot express an interval under a minute; {doc}`scheduler`'s
+`everySeconds` can.
 
 ### Kubernetes CronJob
 
@@ -697,8 +714,8 @@ Installing a package is what opts it in — there is no separate
 allow-list. If you install a package, you trust what it registers, the
 same trust already extended to any code Composer autoloads.
 
-`kinetis/migrations`, `kinetis/queue`, `kinetis/queue-failed-jobs` and
-`kinetis/session` ship their commands this way:
+`kinetis/migrations`, `kinetis/queue`, `kinetis/queue-failed-jobs`,
+`kinetis/scheduler` and `kinetis/session` ship their commands this way:
 
 ```{code-block} sh
 vendor/bin/kinetis migrate                        # apply pending migrations
@@ -714,6 +731,9 @@ vendor/bin/kinetis queue:retry <id> <id>           # push failed jobs back, then
 vendor/bin/kinetis queue:retry --all --bound       # every failed job from the bound queue
 vendor/bin/kinetis queue:forget <id>               # delete a failed job without retrying it
 vendor/bin/kinetis queue:prune --hours=168         # delete failed jobs older than a week
+vendor/bin/kinetis schedule:work                   # enqueue due #[Schedule] slots every second
+vendor/bin/kinetis schedule:run                    # enqueue the slots due in the last minute, once
+vendor/bin/kinetis schedule:list                   # every #[Schedule] entry and its next due time
 vendor/bin/kinetis session:gc                     # delete expired sessions
 vendor/bin/kinetis views:warm                      # compile every configured view
 vendor/bin/kinetis views:clear                     # empty the selected view cache
@@ -736,8 +756,9 @@ instead, built from its own `QUEUE_{NAME}_CONNECTION` selector, or
 `QUEUE_CONNECTION` for `default`. `queue:clear` needs a backend that can
 clear, which `sqs` is not — it names the backend and exits 1 there
 instead. The four failed-job commands read the table
-`kinetis/queue-failed-jobs` keeps. Full docs in {doc}`migrations`,
-{doc}`queue`, {doc}`queue-failed-jobs` and {doc}`session`. The view commands come from `kinetis/views`, run the normal
+`kinetis/queue-failed-jobs` keeps. The `schedule:*` commands read the
+compiled `#[Schedule]` entries. Full docs in {doc}`migrations`,
+{doc}`queue`, {doc}`queue-failed-jobs`, {doc}`scheduler` and {doc}`session`. The view commands come from `kinetis/views`, run the normal
 application bootstrap to resolve its configured adapter, and delegate the
 vendor-specific work to that adapter; see {doc}`views`.
 
@@ -838,6 +859,8 @@ these variables' reach.
   a command is a common place to dispatch one from.
 - {doc}`queue` — `queue:work`, the longest-running command most
   applications run, and how a package contributes commands of its own.
+- {doc}`scheduler` — running a command or a job on a schedule through the
+  queue.
 - {doc}`caching` — `kinetis build`, which compiles the discovery this
   page describes into a cache production reads instead.
 - {doc}`mcp` — `mcp:serve`, and tools discovered by the same scan.

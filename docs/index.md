@@ -221,6 +221,7 @@ queue-sql
 queue-sqs
 queue-rabbitmq
 queue-failed-jobs
+scheduler
 ```
 
 ```{toctree}

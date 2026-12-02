@@ -620,6 +620,7 @@ anything to pop from it.
   {doc}`queue-rabbitmq` — backend setup.
 - {doc}`queue-failed-jobs` — keeping, listing and retrying jobs given up
   on.
+- {doc}`scheduler` — pushing jobs and commands on a recurring schedule.
 - {doc}`persistence` — connecting to MySQL and Postgres.
 - {doc}`redis` — the Redis transport under `kinetis/queue-redis`.
 - {doc}`migrations` — running the SQL backend's migration.
