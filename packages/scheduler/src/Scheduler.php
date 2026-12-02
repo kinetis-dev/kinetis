@@ -75,7 +75,8 @@ final class Scheduler
      * Builds the scheduler over the services a command's scope resolves:
      * the compiled ScheduleRegistry, the default database link
      * kinetis/database-bridge binds when DB_CONNECTION is set, the bound
-     * queue and the logger.
+     * queue and the logger. A missing link or queue binding throws
+     * LogicException naming the setting.
      */
     public static function fromScope(RequestScope $scope): self
     {
@@ -83,6 +84,13 @@ final class Scheduler
             throw new LogicException(
                 'kinetis/scheduler claims slots in the kinetis_schedule_claims table on the default database '
                 . 'connection. Set DB_CONNECTION and the other DB_* keys.',
+            );
+        }
+
+        if (!$scope->isRegistered(QueueInterface::class)) {
+            throw new LogicException(
+                'kinetis/scheduler enqueues every slot, and no queue is bound. Set QUEUE_CONNECTION, '
+                . 'or bind a QueueInterface in bootstrap.php.',
             );
         }
 
@@ -115,17 +123,12 @@ final class Scheduler
      * first tick covers the last WINDOW_SECONDS, so a restart picks up
      * what came due while no scheduler ran; each later tick covers the
      * seconds since the previous one. A claim or push failure ends the
-     * loop by throwing.
+     * loop by throwing. The queue must store jobs for queue:work; with a
+     * SyncQueue every job would run inside this loop, which is why
+     * schedule:work refuses one.
      */
     public function work(): void
     {
-        if ($this->queue instanceof SyncQueue) {
-            throw new LogicException(
-                'schedule:work needs a queue backend that stores jobs for queue:work; the bound queue is a SyncQueue, '
-                . 'which runs each job inline. Run schedule:run every minute instead.',
-            );
-        }
-
         $this->listenForShutdownSignals();
 
         // Timer::delay() suspends the current Fiber, and the async
