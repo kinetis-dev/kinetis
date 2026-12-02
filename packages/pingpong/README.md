@@ -25,7 +25,8 @@ API-first applications, developed in the
 A small, working application showing most of Kinetis at once:
 MySQL + [`kinetis/migrations`](https://github.com/kinetis-dev/migrations) + [`kinetis/orm`](https://github.com/kinetis-dev/orm),
 Redis-backed [`kinetis/queue`](https://github.com/kinetis-dev/queue), `Kinetis\Events`, a
-`Kinetis\Console` command run on a schedule, a
+`Kinetis\Console` command run on a schedule by
+[`kinetis/scheduler`](https://github.com/kinetis-dev/scheduler), a
 [`kinetis/mcp`](https://github.com/kinetis-dev/mcp) tool an AI agent can
 call for the per-scenario ping breakdown, and real-time browser
 updates over [Soketi](https://soketi.app) — behind a monochrome-amber,

@@ -1,6 +1,6 @@
 {
     "name": "kinetis/pingpong",
-    "description": "A runnable ping-pong demo application showcasing Kinetis: MySQL, migrations, mapped entities and a request-scoped unit of work over kinetis/orm, Redis-backed cache and queue, events, a cron-driven command, and real-time updates over kinetis/broadcasting, including a private channel.",
+    "description": "A runnable ping-pong demo application showcasing Kinetis: MySQL, migrations, mapped entities and a request-scoped unit of work over kinetis/orm, Redis-backed cache and queue, events, a scheduled command, and real-time updates over kinetis/broadcasting, including a private channel.",
     "type": "project",
     "license": "MIT",
     "authors": [
@@ -25,6 +25,7 @@
         "kinetis/revolt-http-client": "dev-main",
         "kinetis/views": "dev-main",
         "kinetis/views-php": "dev-main",
+        "kinetis/scheduler": "dev-main",
         "monolog/monolog": "^3.10.0",
         "psr/http-message": "^2.0"
     },
@@ -108,6 +109,10 @@
         {
             "type": "path",
             "url": "../views-php"
+        },
+        {
+            "type": "path",
+            "url": "../scheduler"
         }
     ],
     "config": {

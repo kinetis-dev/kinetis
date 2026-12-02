@@ -8,11 +8,14 @@ use App\Events\ActionEvent;
 use App\Repositories\PingRepository;
 use Kinetis\Console\Attributes\Command;
 use Kinetis\Events\EventDispatcher;
+use Kinetis\Scheduler\Attributes\Schedule;
 
 /**
  * The "cron" ping scenario: creates and pongs its own ping, every 5
- * seconds, independent of any browser action.
+ * seconds, independent of any browser action. The scheduler container
+ * enqueues each slot, and the queue worker runs the command.
  */
+#[Schedule(everySeconds: 5, command: 'pings:pong-cron')]
 final readonly class PongCronCommand
 {
     public function __construct(

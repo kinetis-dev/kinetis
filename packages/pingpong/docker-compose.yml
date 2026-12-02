@@ -81,7 +81,7 @@ services:
     healthcheck:
       disable: true
 
-  cron:
+  scheduler:
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -90,11 +90,12 @@ services:
       - vendor:/app/vendor
     env_file: .env
     depends_on:
+      redis:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
     entrypoint: []
-    # Plain interval loop instead of a real cron daemon.
-    command: ["sh", "-c", "while true; do php vendor/bin/kinetis pings:pong-cron; sleep 5; done"]
+    command: ["php", "vendor/bin/kinetis", "schedule:work"]
     healthcheck:
       disable: true
 
