@@ -524,7 +524,8 @@
                 "psr/log": "^3.0.2"
             },
             "suggest": {
-                "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once."
+                "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once.",
+                "ext-pcntl": "Lets `kinetis schedule:work` stop gracefully on SIGTERM between ticks instead of being killed mid-claim. Not loaded by default in the official PHP Docker images."
             },
             "conflict": {
                 "kinetis/queue-sql": "<1.4.0"
