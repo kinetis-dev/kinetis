@@ -31,7 +31,8 @@ use function Kinetis\Async\concurrently;
  * written on the claim's own transaction through pushOn(), so the slot
  * is enqueued exactly once; with any other durable queue the push runs
  * before the COMMIT, so a failed push rolls the claim back and a failed
- * COMMIT after a push can enqueue the slot again on the next pass.
+ * COMMIT after a push leaves the slot unclaimed for a later pass, such as
+ * a restarted scheduler's first, to enqueue again.
  *
  * With a SyncQueue the claim commits first and the job then runs inline
  * through push(), outside the claim's transaction. A job that throws
