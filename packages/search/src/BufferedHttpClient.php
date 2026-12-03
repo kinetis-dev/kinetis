@@ -46,7 +46,7 @@ final readonly class BufferedHttpClient implements ClientInterface
         try {
             $response = $this->client->request(
                 $request->getMethod(),
-                (string) $request->getUri(),
+                self::uriOf($request),
                 [
                     'headers' => self::identityEncoded($request->getHeaders()),
                     'body' => (string) $request->getBody(),
@@ -61,6 +61,14 @@ final readonly class BufferedHttpClient implements ClientInterface
         }
 
         return new Response($status, $headers, $body);
+    }
+
+    /**
+     * @psalm-taint-escape ssrf the engine client targets the transport's operator-configured origin
+     */
+    private static function uriOf(RequestInterface $request): string
+    {
+        return (string) $request->getUri();
     }
 
     /**

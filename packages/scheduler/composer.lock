@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1e29f144c04b22efa01c332de00588f0",
+    "content-hash": "809561a63af4d64578d486ae1f1793db",
     "packages": [
         {
             "name": "dragonmantank/cron-expression",
@@ -140,7 +140,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "67f469f1be8ea84eca408e1b2b5c0904092a597c"
+                "reference": "15231d484d7c6334a3a00453747695e89dc3fb75"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -152,7 +152,7 @@
                 "kinetis/orm": "<1.10.0"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/mcp": "dev-main",
                 "kinetis/mcp-protocol": "dev-main",
                 "kinetis/orm": "dev-main",
@@ -161,7 +161,7 @@
                 "nyholm/psr7": "^1.8.2",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",
@@ -204,7 +204,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "c968c409fc63c831879287cf347d5b730f25f216"
+                "reference": "42d46e7acd4afc8c5d6e47aa42311e189b68a51b"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -221,11 +221,11 @@
                 "vlucas/phpdotenv": "^5.6.4"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "nikic/php-parser": "^5.8.0",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only deployment does not need it. ext-uv/ext-ev work equally."
@@ -269,7 +269,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "90ba9de229ee1ee107259145660fddeaf133ba85"
+                "reference": "c40bf956de544b11df784335293fec96f260b764"
             },
             "require": {
                 "php": ">=8.4 <8.6",
@@ -277,11 +277,11 @@
                 "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient) — the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
@@ -320,7 +320,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue",
-                "reference": "1506acb2a994e8d3409d47a496c70fdb3dde4e26"
+                "reference": "cd47e464caca66f129d7657def227ff55232aafe"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -330,10 +330,10 @@
                 "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-pcntl": "Lets `kinetis queue:work` stop gracefully on SIGTERM, finishing the job in flight instead of being killed mid-job. Not loaded by default in the official PHP Docker images.",
@@ -3429,7 +3429,7 @@
             "dist": {
                 "type": "path",
                 "url": "../migrations",
-                "reference": "44d5f1a19cf311036bbff7229f99e8999a167a5b"
+                "reference": "35d09a29093edc491b220d87280e725693793be0"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
@@ -3438,10 +3438,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-pdo_mysql": "Required by the migrate* commands when DB_CONNECTION=mysql; migrations always hold one PDO session, whatever DB_DRIVER says.",
@@ -3482,7 +3482,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue-sql",
-                "reference": "12a2bd7ae728861bc5d6fe1cb3b5d84daf994b85"
+                "reference": "2b79bc922122c2f01a71cc497b54447f34d6c17e"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
@@ -3492,10 +3492,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {

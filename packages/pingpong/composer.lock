@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c0777ffb60ed4ee23f41cd553797545b",
+    "content-hash": "a5f2940dffb5c44ad1851b57afc36f2d",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1303,7 +1303,7 @@
             "dist": {
                 "type": "path",
                 "url": "../broadcasting",
-                "reference": "549854bf28f28e0e29535df3d11ac1b0ab6978cc"
+                "reference": "717b0a28cf2eccd4b27b2df272e24b81d96e8087"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1312,10 +1312,10 @@
                 "psr/http-message": "^2.0"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1354,7 +1354,7 @@
             "dist": {
                 "type": "path",
                 "url": "../cache-redis",
-                "reference": "14bc5a4155f40f00a732e4986ddaa824dfc969d3"
+                "reference": "7314b0bf01969f2a358422b3c977b0e9a31cb479"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -1366,10 +1366,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1404,7 +1404,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "67f469f1be8ea84eca408e1b2b5c0904092a597c"
+                "reference": "15231d484d7c6334a3a00453747695e89dc3fb75"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1416,7 +1416,7 @@
                 "kinetis/orm": "<1.10.0"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/mcp": "dev-main",
                 "kinetis/mcp-protocol": "dev-main",
                 "kinetis/orm": "dev-main",
@@ -1425,7 +1425,7 @@
                 "nyholm/psr7": "^1.8.2",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",
@@ -1468,7 +1468,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "c968c409fc63c831879287cf347d5b730f25f216"
+                "reference": "42d46e7acd4afc8c5d6e47aa42311e189b68a51b"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1485,11 +1485,11 @@
                 "vlucas/phpdotenv": "^5.6.4"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "nikic/php-parser": "^5.8.0",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only deployment does not need it. ext-uv/ext-ev work equally."
@@ -1533,7 +1533,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "cf40301cae40332e2f6fe40da7f1407ab9f7fbae"
+                "reference": "8cde4ca88dc6df93ba7901691839e034534caa51"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1546,11 +1546,11 @@
                 "psr/log": "^3.0.2"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/auth": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1589,16 +1589,16 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "d27488891644c1600f98e69fefb6487626e71c89"
+                "reference": "adb336ec1487fa6c783f251c9e2a888a689da0f8"
             },
             "require": {
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "autoload": {
@@ -1630,7 +1630,7 @@
             "dist": {
                 "type": "path",
                 "url": "../migrations",
-                "reference": "44d5f1a19cf311036bbff7229f99e8999a167a5b"
+                "reference": "35d09a29093edc491b220d87280e725693793be0"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
@@ -1639,10 +1639,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-pdo_mysql": "Required by the migrate* commands when DB_CONNECTION=mysql; migrations always hold one PDO session, whatever DB_DRIVER says.",
@@ -1683,7 +1683,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "60c4e780f355277ab40f842323018c46b58af39c"
+                "reference": "be8a21fea8816dad7e3332351a5cffd4b7dbaee3"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -1691,14 +1691,14 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/database-bridge": "dev-main",
                 "kinetis/framework": "dev-main",
                 "kinetis/queue": "dev-main",
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1733,7 +1733,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "90ba9de229ee1ee107259145660fddeaf133ba85"
+                "reference": "c40bf956de544b11df784335293fec96f260b764"
             },
             "require": {
                 "php": ">=8.4 <8.6",
@@ -1741,11 +1741,11 @@
                 "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient) — the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
@@ -1784,18 +1784,18 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "aa5c450d652f8caf914ff3d0305525660772bfdd"
+                "reference": "651293f0a232c6e647a07ad6d96dedd1089041b3"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1830,7 +1830,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue",
-                "reference": "1506acb2a994e8d3409d47a496c70fdb3dde4e26"
+                "reference": "cd47e464caca66f129d7657def227ff55232aafe"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1840,10 +1840,10 @@
                 "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-pcntl": "Lets `kinetis queue:work` stop gracefully on SIGTERM, finishing the job in flight instead of being killed mid-job. Not loaded by default in the official PHP Docker images.",
@@ -1885,7 +1885,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue-redis",
-                "reference": "d54f2fa7641707709298e7e7327a05db4508cb78"
+                "reference": "9edbfe527326f716e427520892da56ef905f18d3"
             },
             "require": {
                 "amphp/redis": "^2.0.4",
@@ -1896,10 +1896,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1934,7 +1934,7 @@
             "dist": {
                 "type": "path",
                 "url": "../redis",
-                "reference": "dbff17bbeaf887c92925f516ab1c51173e0c0450"
+                "reference": "7029c123462c950d30943cf6ff8113c35c6c291f"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -1944,11 +1944,11 @@
                 "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -1983,7 +1983,7 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "d0c33cd1fffc6bc5ed390f5d14f2709e8feedef0"
+                "reference": "c09bfc0b9cd96a7d0c968e2892568f89e577bee6"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
@@ -1994,11 +1994,11 @@
                 "symfony/http-client-contracts": "^3.7.1"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -2033,7 +2033,7 @@
             "dist": {
                 "type": "path",
                 "url": "../scheduler",
-                "reference": "24e6e601eabc4650bc8aaf88ffbafff0b9141b33"
+                "reference": "7cb1b4508857f34b3864323e3b208e1210cf8d31"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
@@ -2044,15 +2044,19 @@
                 "php": ">=8.4 <8.6",
                 "psr/log": "^3.0.2"
             },
+            "conflict": {
+                "kinetis/queue-sql": "<1.4.0"
+            },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/migrations": "dev-main",
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
+                "ext-pcntl": "Lets `kinetis schedule:work` stop gracefully on SIGTERM between ticks instead of being killed mid-claim. Not loaded by default in the official PHP Docker images.",
                 "kinetis/queue-sql": "Enqueues each slot in the same transaction that claims it, so a due slot is enqueued exactly once."
             },
             "type": "library",
@@ -2091,17 +2095,17 @@
             "dist": {
                 "type": "path",
                 "url": "../views",
-                "reference": "3d4325f39e4c1c9985922e77132e2342bdcaf0da"
+                "reference": "de5bf58c4520503b6c6f6c2fe573138f1818a706"
             },
             "require": {
                 "kinetis/framework": "dev-main",
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -2138,7 +2142,7 @@
             "dist": {
                 "type": "path",
                 "url": "../views-php",
-                "reference": "55b9a944ee85a93ddeb7535fe70807dcee42948d"
+                "reference": "0e4648add56a4733c5df03955d31bfc310c00340"
             },
             "require": {
                 "kinetis/views": "dev-main",
@@ -2149,11 +2153,11 @@
                 "kinetis/views-twig": "*"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "extra": {
@@ -4434,16 +4438,16 @@
         },
         {
             "name": "fidry/cpu-core-counter",
-            "version": "1.4.1",
+            "version": "1.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/theofidry/cpu-core-counter.git",
-                "reference": "d384a7d0d6e67aa497327260ca95023e92dc2032"
+                "reference": "89ae8704b52a5a762789503878ed632fc172b3cc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/theofidry/cpu-core-counter/zipball/d384a7d0d6e67aa497327260ca95023e92dc2032",
-                "reference": "d384a7d0d6e67aa497327260ca95023e92dc2032",
+                "url": "https://api.github.com/repos/theofidry/cpu-core-counter/zipball/89ae8704b52a5a762789503878ed632fc172b3cc",
+                "reference": "89ae8704b52a5a762789503878ed632fc172b3cc",
                 "shasum": ""
             },
             "require": {
@@ -4484,7 +4488,7 @@
             ],
             "support": {
                 "issues": "https://github.com/theofidry/cpu-core-counter/issues",
-                "source": "https://github.com/theofidry/cpu-core-counter/tree/1.4.1"
+                "source": "https://github.com/theofidry/cpu-core-counter/tree/1.5.0"
             },
             "funding": [
                 {
@@ -4492,8 +4496,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-09-29T22:11:39+00:00",
-            "published-time": "2026-09-29T22:12:43+00:00"
+            "time": "2026-12-02T09:50:32+00:00",
+            "published-time": "2026-12-02T09:53:45+00:00"
         },
         {
             "name": "myclabs/deep-copy",
@@ -4972,16 +4976,16 @@
         },
         {
             "name": "phpstan/phpdoc-parser",
-            "version": "2.5.1",
+            "version": "2.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpstan/phpdoc-parser.git",
-                "reference": "839c252522bb9d2be16ce89d99487d2a75eadc8e"
+                "reference": "516c0ce982f41343e4bb18dd6aa503a2d1fa72d0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpdoc-parser/zipball/839c252522bb9d2be16ce89d99487d2a75eadc8e",
-                "reference": "839c252522bb9d2be16ce89d99487d2a75eadc8e",
+                "url": "https://api.github.com/repos/phpstan/phpdoc-parser/zipball/516c0ce982f41343e4bb18dd6aa503a2d1fa72d0",
+                "reference": "516c0ce982f41343e4bb18dd6aa503a2d1fa72d0",
                 "shasum": ""
             },
             "require": {
@@ -5013,10 +5017,10 @@
             "description": "PHPDoc parser with support for nullable, intersection and generic types",
             "support": {
                 "issues": "https://github.com/phpstan/phpdoc-parser/issues",
-                "source": "https://github.com/phpstan/phpdoc-parser/tree/2.5.1"
+                "source": "https://github.com/phpstan/phpdoc-parser/tree/2.6.0"
             },
-            "time": "2026-11-28T13:46:42+00:00",
-            "published-time": "2026-11-28T13:47:37+00:00"
+            "time": "2026-12-01T16:31:50+00:00",
+            "published-time": "2026-12-01T16:33:19+00:00"
         },
         {
             "name": "phpstan/phpstan",
@@ -5565,16 +5569,16 @@
         },
         {
             "name": "psalm/plugin-laravel",
-            "version": "v4.23.3",
+            "version": "v4.24.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/psalm/psalm-plugin-laravel.git",
-                "reference": "ef6b27aef9d46a68ce18f33140c1ae344accadbb"
+                "reference": "70c69e02e71b4dc21e61d8cdbd897f0bde01ecc2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/psalm/psalm-plugin-laravel/zipball/ef6b27aef9d46a68ce18f33140c1ae344accadbb",
-                "reference": "ef6b27aef9d46a68ce18f33140c1ae344accadbb",
+                "url": "https://api.github.com/repos/psalm/psalm-plugin-laravel/zipball/70c69e02e71b4dc21e61d8cdbd897f0bde01ecc2",
+                "reference": "70c69e02e71b4dc21e61d8cdbd897f0bde01ecc2",
                 "shasum": ""
             },
             "require": {
@@ -5586,7 +5590,7 @@
                 "psalm/psalm-plugin-api": "^0.4.5 || ^0.5",
                 "sebastian/diff": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0 || ^9.0",
                 "symfony/console": "^6.4 || ^7.0 || ^8.0",
-                "vimeo/psalm": "^7.18.0@stable"
+                "vimeo/psalm": "^7.22.0@stable"
             },
             "conflict": {
                 "laravel/framework": "<12.27 || 13.0.0 || >=13.1 <13.20",
@@ -5653,8 +5657,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-26T18:27:24+00:00",
-            "published-time": "2026-11-26T18:27:40+00:00"
+            "time": "2026-11-26T22:23:18+00:00",
+            "published-time": "2026-11-26T23:58:33+00:00"
         },
         {
             "name": "psalm/plugin-mockery",
@@ -5858,16 +5862,16 @@
         },
         {
             "name": "psalm/psalm-plugin-api",
-            "version": "0.5.3",
+            "version": "0.5.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/psalm/psalm-plugin-api.git",
-                "reference": "84687a2966a7fe1ab3d40a74a6e9e6fd2def81f9"
+                "reference": "00adae83bc9d189614b98f0f35ab0d207389236e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/psalm/psalm-plugin-api/zipball/84687a2966a7fe1ab3d40a74a6e9e6fd2def81f9",
-                "reference": "84687a2966a7fe1ab3d40a74a6e9e6fd2def81f9",
+                "url": "https://api.github.com/repos/psalm/psalm-plugin-api/zipball/00adae83bc9d189614b98f0f35ab0d207389236e",
+                "reference": "00adae83bc9d189614b98f0f35ab0d207389236e",
                 "shasum": ""
             },
             "conflict": {
@@ -5887,10 +5891,10 @@
             "description": "Stable, semantically versioned API for Psalm plugins",
             "support": {
                 "issues": "https://github.com/psalm/psalm-plugin-api/issues",
-                "source": "https://github.com/psalm/psalm-plugin-api/tree/0.5.3"
+                "source": "https://github.com/psalm/psalm-plugin-api/tree/0.5.4"
             },
-            "time": "2026-11-25T23:16:51+00:00",
-            "published-time": "2026-11-25T23:17:05+00:00"
+            "time": "2026-11-29T20:35:40+00:00",
+            "published-time": "2026-11-29T20:36:00+00:00"
         },
         {
             "name": "sebastian/cli-parser",
@@ -7813,16 +7817,16 @@
         },
         {
             "name": "vimeo/psalm",
-            "version": "7.21.1",
+            "version": "7.24.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/vimeo/psalm.git",
-                "reference": "9c65a301d0f131bc3c3b481551aad870b86dd967"
+                "reference": "a269933bc8bcd14d304a23c7ecb4a32efe8989c5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/vimeo/psalm/zipball/9c65a301d0f131bc3c3b481551aad870b86dd967",
-                "reference": "9c65a301d0f131bc3c3b481551aad870b86dd967",
+                "url": "https://api.github.com/repos/vimeo/psalm/zipball/a269933bc8bcd14d304a23c7ecb4a32efe8989c5",
+                "reference": "a269933bc8bcd14d304a23c7ecb4a32efe8989c5",
                 "shasum": ""
             },
             "require": {
@@ -7850,7 +7854,7 @@
                 "psalm/plugin-mockery": "^1.3.2",
                 "psalm/plugin-phpunit": "^1.3.6",
                 "psalm/plugin-symfony": "^5.14",
-                "psalm/psalm-plugin-api": "0.5.3",
+                "psalm/psalm-plugin-api": "0.5.4",
                 "sebastian/diff": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0 || ^9.0",
                 "spatie/array-to-xml": "^2.17.0 || ^3.0",
                 "symfony/console": "^6.0 || ^7.0 || ^8.0",
@@ -7940,8 +7944,8 @@
                 "issues": "https://github.com/vimeo/psalm/issues",
                 "source": "https://github.com/vimeo/psalm"
             },
-            "time": "2026-11-26T00:04:24+00:00",
-            "published-time": "2026-11-26T00:44:40+00:00"
+            "time": "2026-11-29T23:45:39+00:00",
+            "published-time": "2026-11-30T00:48:46+00:00"
         },
         {
             "name": "webmozart/assert",
