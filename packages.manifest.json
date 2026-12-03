@@ -895,7 +895,7 @@
             "description": "Real-time broadcasting for Kinetis through Pusher-protocol servers (Soketi, Laravel Reverb, Pusher), a Mercure hub, or Centrifugo - attribute-based private/presence channel authorization and non-blocking drivers over kinetis/revolt-http-client.",
             "namespace": "Kinetis\\Broadcasting\\",
             "testNamespace": "Kinetis\\Broadcasting\\Tests\\",
-            "version": "1.6.7",
+            "version": "1.7.0",
             "requires": [
                 "framework",
                 "revolt-http-client"
