@@ -104,23 +104,58 @@ final class EventStreamTest extends TestCase
         self::assertSame($before, EventLoop::getIdentifiers());
     }
 
+    /**
+     * The deadline is checked as each event arrives: every event the
+     * source yields before it is written, and the first one yielded at or
+     * after it is not and ends the stream. Yield times are measured from
+     * the source's own start for the written events, which is no earlier
+     * than the deadline's, and from before the stream was built for the
+     * last one, which is no later, so neither bound depends on timer
+     * precision.
+     */
     public function test_the_stream_ends_once_max_duration_has_elapsed(): void
     {
         $started = microtime(true);
+        /** @var list<float> $yieldedAt seconds since the source started */
+        $yieldedAt = [];
+        $lastYieldedAt = 0.0;
 
-        $flushes = $this->emit(EventStream::response(
-            $this->source(20, wait: 0.05),
-            $this->connection(),
-            heartbeat: 10.0,
-            maxDuration: 0.18,
-        ));
+        $source = function () use (&$yieldedAt, &$lastYieldedAt, $started): Generator {
+            $sourceStarted = microtime(true);
+
+            try {
+                for ($i = 0; $i < 20; $i++) {
+                    if ($i > 0) {
+                        self::wait(0.05);
+                    }
+
+                    $yieldedAt[] = microtime(true) - $sourceStarted;
+                    $lastYieldedAt = microtime(true) - $started;
+
+                    yield new ServerEvent((string) $i);
+                }
+            } finally {
+                $this->log[] = 'source finally';
+            }
+        };
+
+        $flushes = $this->emit(EventStream::response($source(), $this->connection(), heartbeat: 10.0, maxDuration: 0.18));
 
         $elapsed = microtime(true) - $started;
-        self::assertGreaterThanOrEqual(0.18, $elapsed);
         self::assertLessThan(0.5, $elapsed);
-        self::assertContains('source finally', $this->log);
-        self::assertSame('emitter returned', end($this->log));
-        self::assertCount(4, $flushes, 'events at 0, 0.05, 0.10 and 0.15 s; the one at 0.20 s is not written');
+        self::assertSame(['source finally', 'emitter returned'], $this->log);
+        self::assertNotSame([], $flushes);
+        self::assertCount(\count($flushes) + 1, $yieldedAt, 'the stream stops at the first event it does not write');
+        self::assertSame(
+            array_map(static fn (int $i): string => "data: {$i}\n\n", array_keys($flushes)),
+            $flushes,
+        );
+
+        foreach (array_keys($flushes) as $i) {
+            self::assertLessThan(0.18, $yieldedAt[$i], "event {$i} was written, so it arrived before the deadline");
+        }
+
+        self::assertGreaterThanOrEqual(0.18, $lastYieldedAt, 'the unwritten event arrived at or after the deadline');
     }
 
     public function test_a_source_failure_propagates_after_its_events_and_cancels_the_heartbeat(): void
