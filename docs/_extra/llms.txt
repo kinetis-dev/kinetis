@@ -71,7 +71,7 @@ tutorial, then read whichever section you have reached.
 - [Storage](https://kinetis.dev/docs/storage.html): Configure file storage, write and read files, validate uploads and choose local disk or S3.
 - [Storage (S3)](https://kinetis.dev/docs/storage-s3.html): Configure an S3 bucket, credentials, visibility and permissions.
 - [Mailer](https://kinetis.dev/docs/mailer.html): kinetis/mailer: mail sending via Symfony\Component\Mailer, non-blocking via kinetis/revolt-http-client for API-based transports.
-- [Broadcasting](https://kinetis.dev/docs/broadcasting.html): kinetis/broadcasting: real-time broadcasting over the Pusher Channels protocol, with private/presence channel authorization.
+- [Broadcasting](https://kinetis.dev/docs/broadcasting.html): kinetis/broadcasting: real-time broadcasting through Pusher-protocol servers (Soketi, Reverb, Pusher), Mercure, or Centrifugo, with private/presence channel authorization.
 - [HTTP Client](https://kinetis.dev/docs/revolt-http-client.html): kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()) — usable standalone, no Kinetis required.
 - [Redis](https://kinetis.dev/docs/redis.html): Configure a PSR-16 cache over Redis, TLS and Redis Cluster in a Kinetis application.
 - [Search engines](https://kinetis.dev/docs/search-engines.html): Install OpenSearch or Elasticsearch, configure a connection, index documents and search them.

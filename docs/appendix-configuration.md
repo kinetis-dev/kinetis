@@ -414,28 +414,39 @@ package.
 ### Broadcasting (`kinetis/broadcasting`)
 
 `BROADCAST_DRIVER` and `BROADCAST_ALLOWED_ORIGINS` are read unscoped. The
-Pusher connection keys are scoped, and the package bootstrap builds only
-the default connection.
+driver keys are scoped, and the package bootstrap builds only the default
+connection.
 
 | Key | Default | Purpose |
 |---|---|---|
-| `BROADCAST_DRIVER` | `null` | `null` (`NullBroadcaster`, a silent no-op) or `pusher` — the wire protocol Soketi, Laravel Reverb, and Pusher's hosted service all share. Any other value throws at boot. |
+| `BROADCAST_DRIVER` | `null` | `null` (`NullBroadcaster`, a silent no-op), `pusher` (the wire protocol Soketi, Laravel Reverb, and Pusher's hosted service share), `mercure`, or `centrifugo`. Any other value throws at boot. |
 | `BROADCAST_APP_ID` | *(required for pusher)* | App ID. |
 | `BROADCAST_KEY` | *(required for pusher)* | App key — also the value a browser client subscribes with. |
 | `BROADCAST_SECRET` | *(required for pusher)* | App secret, used to sign trigger requests and private/presence channel authorizations. |
 | `BROADCAST_HOST` | `api.pusherapp.com` | Server host the backend publishes to. |
 | `BROADCAST_PORT` | `443` | Server port; must be a valid TCP port (1–65535). |
 | `BROADCAST_TLS` | `true` | Connect over TLS. |
-| `BROADCAST_TIMEOUT` | `30.0` | The whole budget for one trigger request, in seconds; must be above zero. A non-positive value fails at worker boot and names the scoped key. `PusherBroadcaster::fromConfig()` applies it even to an injected `Http`. |
-| `BROADCAST_ALLOWED_ORIGINS` | *(empty)* | Comma-separated exact `Origin` values this route's own guard admits on `POST /broadcasting/auth`, on top of the request's own origin, which always passes. Requests without an `Origin` header (server-side clients) pass too; any other origin is `403`. Not a CORS policy: a cross-origin browser request must also be allowed by the global `CorsMiddleware`. Not connection-scoped — the endpoint is one route. See {doc}`broadcasting`'s "Securing the endpoint". |
+| `BROADCAST_MERCURE_URL` | *(required for mercure)* | Hub URL the backend publishes to; the publisher token's audience. |
+| `BROADCAST_MERCURE_PUBLIC_URL` | `BROADCAST_MERCURE_URL` | Hub URL browsers open; the subscriber token's audience. |
+| `BROADCAST_MERCURE_JWT_SECRET` | *(required for mercure)* | HS256 key shared with the hub for both roles; at least 32 bytes. |
+| `BROADCAST_MERCURE_JWT_ISSUER` | *(required for mercure)* | The tokens' `iss`, the hub's trusted issuer. |
+| `BROADCAST_MERCURE_COOKIE_NAME` | `__Secure-mercure_access_token` | Subscriber cookie name, matching the hub's; an RFC 6265 token. An unprefixed name serves plain-HTTP development. |
+| `BROADCAST_MERCURE_TOKEN_TTL` | `300` | Seconds a subscriber token and its cookie live; above zero. |
+| `BROADCAST_CENTRIFUGO_URL` | *(required for centrifugo)* | Server API base URL the backend publishes to. |
+| `BROADCAST_CENTRIFUGO_API_KEY` | *(required for centrifugo)* | Server API key, sent as `X-API-Key`. |
+| `BROADCAST_CENTRIFUGO_TOKEN_SECRET` | *(required for centrifugo)* | HS256 key for connection and subscription tokens; at least 32 bytes. |
+| `BROADCAST_CENTRIFUGO_TOKEN_TTL` | `300` | Seconds a connection or subscription token lives; above zero. |
+| `BROADCAST_TIMEOUT` | `30.0` | The whole budget for one publish request, for every driver, in seconds; must be above zero. A non-positive value fails at worker boot and names the scoped key. Each driver's `fromConfig()` applies it even to an injected `Http`. |
+| `BROADCAST_ALLOWED_ORIGINS` | *(empty)* | Comma-separated exact `Origin` values the broadcasting routes' own guard admits on `POST /broadcasting/auth` and `POST /broadcasting/connection-token`, on top of the request's own origin, which always passes. Requests without an `Origin` header (server-side clients) pass too; any other origin is `403`. Not a CORS policy: a cross-origin browser request must also be allowed by the global `CorsMiddleware`. Not connection-scoped — the routes are one pair. See {doc}`broadcasting`'s "Securing the endpoint". |
 
 The keys above address the server your *backend* publishes to. Where the
-WebSocket server is reachable from a *browser* is a separate address, and
-no `kinetis/broadcasting` key holds it — the application owns that value
+hub is reachable from a *browser* is a separate address: for Mercure it
+is `BROADCAST_MERCURE_PUBLIC_URL`, which only sets the subscriber token's
+audience; for Pusher-protocol servers and Centrifugo no
+`kinetis/broadcasting` key holds it — the application owns that value
 and hands it to its own client code. The `pingpong` example reads it from
 its own `BROADCAST_BROWSER_HOST`/`BROADCAST_BROWSER_PORT` keys through
-`Config`, the same way any application-defined key works. A browser
-client needs that address and the app key, nothing else. See
+`Config`, the same way any application-defined key works. See
 {doc}`broadcasting`.
 
 ## See also
