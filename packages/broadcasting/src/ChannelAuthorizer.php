@@ -43,6 +43,17 @@ final readonly class ChannelAuthorizer
     }
 
     /**
+     * The request's `CurrentUserInterface` id as a string, or `""` when
+     * the request carries no identity.
+     */
+    public function userId(): string
+    {
+        return $this->scope->isRegistered(CurrentUserInterface::class)
+            ? (string) $this->scope->get(CurrentUserInterface::class)->id()
+            : '';
+    }
+
+    /**
      * Strips the prefix, matches the bare name against the registry,
      * resolves the request's `CurrentUserInterface` when the authorizer
      * declares it, and calls the authorizer.

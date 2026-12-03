@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Broadcasting;
 
+use Kinetis\Broadcasting\Driver\CentrifugoBroadcaster;
 use Kinetis\Broadcasting\Driver\MercureBroadcaster;
 use Kinetis\Broadcasting\Driver\PusherBroadcaster;
 use Kinetis\Broadcasting\Exception\BroadcastingException;
@@ -46,6 +47,7 @@ final class PackageBootstrap implements PackageBootstrapInterface
             'null' => new NullBroadcaster(),
             'pusher' => PusherBroadcaster::fromConfig($config, new Http()),
             'mercure' => MercureBroadcaster::fromConfig($config, new Http()),
+            'centrifugo' => CentrifugoBroadcaster::fromConfig($config, new Http()),
             default => throw BroadcastingException::unknownDriver($driver),
         };
 

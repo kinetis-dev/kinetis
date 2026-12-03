@@ -14,8 +14,9 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Origin validation for `POST /broadcasting/auth`, which a browser posts
- * to on the subscriber's behalf with whatever session cookie or
+ * Origin validation for `POST /broadcasting/auth` and
+ * `POST /broadcasting/connection-token`, which a browser posts to on the
+ * subscriber's behalf with whatever session cookie or
  * `Authorization` header the page already carries — so an origin that
  * was never allowed to ask is refused before any authentication
  * middleware or authorizer in the `broadcasting` group runs.
