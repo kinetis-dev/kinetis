@@ -68,15 +68,8 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
             throw new InvalidArgumentException("{$portKey} must be a valid TCP port (1-65535), got {$port}.");
         }
 
-        $timeoutKey = Config::scopedKey('BROADCAST_TIMEOUT', $connection);
-        $timeout = $config->float($timeoutKey, Http::DEFAULT_TIMEOUT_SECONDS);
-
-        if ($timeout <= 0.0) {
-            throw new InvalidArgumentException("{$timeoutKey} must be a number of seconds above zero, got {$timeout}.");
-        }
-
         return new self(
-            $http->withTimeout($timeout),
+            DriverConfig::timedHttp($config, $http, $connection),
             $config->required(Config::scopedKey('BROADCAST_APP_ID', $connection)),
             $config->required(Config::scopedKey('BROADCAST_KEY', $connection)),
             $config->required(Config::scopedKey('BROADCAST_SECRET', $connection)),

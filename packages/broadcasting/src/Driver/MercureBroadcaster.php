@@ -111,22 +111,10 @@ final readonly class MercureBroadcaster implements BroadcasterInterface, Channel
             throw new InvalidArgumentException("{$cookieKey} must be an RFC 6265 cookie name.");
         }
 
-        $ttlKey = Config::scopedKey('BROADCAST_MERCURE_TOKEN_TTL', $connection);
-        $ttl = $config->int($ttlKey, self::DEFAULT_TOKEN_TTL);
-
-        if ($ttl <= 0) {
-            throw new InvalidArgumentException("{$ttlKey} must be a number of seconds above zero, got {$ttl}.");
-        }
-
-        $timeoutKey = Config::scopedKey('BROADCAST_TIMEOUT', $connection);
-        $timeout = $config->float($timeoutKey, Http::DEFAULT_TIMEOUT_SECONDS);
-
-        if ($timeout <= 0.0) {
-            throw new InvalidArgumentException("{$timeoutKey} must be a number of seconds above zero, got {$timeout}.");
-        }
+        $ttl = DriverConfig::tokenTtl($config, 'BROADCAST_MERCURE_TOKEN_TTL', $connection, self::DEFAULT_TOKEN_TTL);
 
         return new self(
-            $http->withTimeout($timeout),
+            DriverConfig::timedHttp($config, $http, $connection),
             $url,
             $config->string(Config::scopedKey('BROADCAST_MERCURE_PUBLIC_URL', $connection), $url),
             $secret,
@@ -263,7 +251,7 @@ final readonly class MercureBroadcaster implements BroadcasterInterface, Channel
             }
         }
 
-        /** @var list<string> $names */
+        /** @var list<non-empty-string> $names */
         return array_values(array_unique($names));
     }
 

@@ -81,22 +81,10 @@ final readonly class CentrifugoBroadcaster implements BroadcasterInterface, Chan
             throw new InvalidArgumentException("{$secretKey} must be at least 32 bytes, the minimum HS256 key length.");
         }
 
-        $ttlKey = Config::scopedKey('BROADCAST_CENTRIFUGO_TOKEN_TTL', $connection);
-        $ttl = $config->int($ttlKey, self::DEFAULT_TOKEN_TTL);
-
-        if ($ttl <= 0) {
-            throw new InvalidArgumentException("{$ttlKey} must be a number of seconds above zero, got {$ttl}.");
-        }
-
-        $timeoutKey = Config::scopedKey('BROADCAST_TIMEOUT', $connection);
-        $timeout = $config->float($timeoutKey, Http::DEFAULT_TIMEOUT_SECONDS);
-
-        if ($timeout <= 0.0) {
-            throw new InvalidArgumentException("{$timeoutKey} must be a number of seconds above zero, got {$timeout}.");
-        }
+        $ttl = DriverConfig::tokenTtl($config, 'BROADCAST_CENTRIFUGO_TOKEN_TTL', $connection, self::DEFAULT_TOKEN_TTL);
 
         return new self(
-            $http->withTimeout($timeout),
+            DriverConfig::timedHttp($config, $http, $connection),
             $config->required(Config::scopedKey('BROADCAST_CENTRIFUGO_URL', $connection)),
             $config->required(Config::scopedKey('BROADCAST_CENTRIFUGO_API_KEY', $connection)),
             $secret,
