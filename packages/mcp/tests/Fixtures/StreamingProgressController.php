@@ -12,7 +12,7 @@ use Revolt\EventLoop;
 /**
  * Reports progress three times, optionally waiting through the event loop
  * before each report, and records each step against the frames flushed
- * so far and the disposal of its own request scope.
+ * so far, the Fiber it ran in, and the disposal of its own request scope.
  */
 final readonly class StreamingProgressController
 {
@@ -21,6 +21,8 @@ final readonly class StreamingProgressController
     #[McpTool(name: 'report_and_record', description: 'Reports progress three times and records each step')]
     public function run(float $wait, ProgressReporter $progress): array
     {
+        StreamingProgressRecorder::$toolFiber = \Fiber::getCurrent();
+
         $this->scope->onDispose(static function (): void {
             StreamingProgressRecorder::$steps[] = 'disposed';
         });

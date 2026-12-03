@@ -10,6 +10,7 @@ use Kinetis\Http\Attributes\Post;
 use Generator;
 use Kinetis\Http\EventStream;
 use Kinetis\Http\ServerEvent;
+use Kinetis\Http\StreamedResponse;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\JsonRpcCodec;
 use Kinetis\McpProtocol\McpServer;
@@ -198,43 +199,34 @@ final readonly class McpController
      * scope's lifetime is this package's to decide; see
      * {@see \Kinetis\Http\StreamScopeLease}.
      *
+     * The server pushes each message into its emit callback, and an
+     * EventStream pulls events, so the two meet one message at a time.
+     * The call runs inline in the emitter, in the Fiber that dispatched
+     * the request, which request-scoped services that refuse other Fibers
+     * require. The EventStream writes from a Fiber queued on the event
+     * loop. The emit callback returns once the writer has written its
+     * event, so progress reaches the client as the tool reports it, in
+     * order, including from a tool that never waits, and the final
+     * response is written last.
+     *
+     * When the stream ends early, because the client is gone, the call
+     * runs on with its later messages discarded. The emitter returns only
+     * after both the call and the writer have finished, so neither outlives
+     * the request scope; a write failure is then rethrown.
+     *
      * @param array<string, mixed> $message
      */
     private function stream(array $message): ResponseInterface
     {
-        return EventStream::response(self::events($this->mcp, $message, $this->scope), $this->connection);
-    }
-
-    /**
-     * The server pushes each message into its emit callback, and the
-     * stream pulls events, so the call runs in a fiber of its own on the
-     * event loop and hands each message over one at a time: the emit
-     * callback returns once the stream has taken its event. Progress
-     * reaches the client as the tool reports it, in order, including from
-     * a tool that never waits.
-     *
-     * When the stream ends early, because the client is gone, the call
-     * runs on with its later messages discarded, and this generator waits
-     * for it to return before it ends. The call never outlives the request
-     * scope it resolves from.
-     *
-     * `handle()` contains every failure of the call itself. What can still
-     * escape it — a message that cannot be JSON-encoded — fails the stream
-     * once the call has finished.
-     *
-     * @param array<string, mixed> $message
-     * @return Generator<int, ServerEvent>
-     */
-    private static function events(McpServer $mcp, array $message, RequestScope $scope): Generator
-    {
+        $mcp = $this->mcp;
+        $scope = $this->scope;
         /** @var list<ServerEvent> $pending */
         $pending = [];
         $finished = false;
         $closed = false;
-        $failure = null;
-        /** @var Suspension<null>|null $consumer this generator, waiting for a message */
+        /** @var Suspension<null>|null $consumer the writer, waiting for a message */
         $consumer = null;
-        /** @var Suspension<null>|null $producer the call, waiting for its message to be taken */
+        /** @var Suspension<null>|null $producer the call, waiting for its message to be written */
         $producer = null;
 
         $wake = static function (?Suspension &$suspension): void {
@@ -245,61 +237,80 @@ final readonly class McpController
             }
         };
 
-        $emit = static function (array $payload) use (&$pending, &$closed, &$consumer, &$producer, $wake): void {
-            if ($closed) {
-                return;
+        $events = (static function () use (&$pending, &$finished, &$closed, &$consumer, &$producer, $wake): Generator {
+            try {
+                while (true) {
+                    if ($pending !== []) {
+                        yield \array_shift($pending);
+                        $wake($producer);
+
+                        continue;
+                    }
+
+                    if ($finished) {
+                        return;
+                    }
+
+                    $consumer = EventLoop::getSuspension();
+                    $consumer->suspend();
+                }
+            } finally {
+                $closed = true;
+                $wake($producer);
             }
+        })();
 
-            $pending[] = self::event($payload);
-            $producer = EventLoop::getSuspension();
-            $wake($consumer);
-            $producer->suspend();
-        };
+        $sse = EventStream::response($events, $this->connection);
+        $write = $sse->getEmitter();
 
-        EventLoop::queue(static function () use ($mcp, $message, $scope, $emit, &$pending, &$closed, &$finished, &$failure, &$consumer, $wake): void {
+        return new StreamedResponse($sse, static function () use ($mcp, $message, $scope, $write, &$pending, &$finished, &$closed, &$consumer, &$producer, $wake): void {
+            $written = false;
+            $writeFailure = null;
+            /** @var Suspension<null>|null $caller this emitter, waiting for the writer to finish */
+            $caller = null;
+
+            EventLoop::queue(static function () use ($write, &$written, &$writeFailure, &$caller, $wake): void {
+                try {
+                    $write();
+                } catch (Throwable $failure) {
+                    $writeFailure = $failure;
+                }
+
+                $written = true;
+                $wake($caller);
+            });
+
+            $emit = static function (array $payload) use (&$pending, &$closed, &$consumer, &$producer, $wake): void {
+                if ($closed) {
+                    return;
+                }
+
+                $pending[] = self::event($payload);
+                $producer = EventLoop::getSuspension();
+                $wake($consumer);
+                $producer->suspend();
+            };
+
             try {
                 $response = $mcp->handle($message, $emit, $scope);
 
                 if ($response !== null && !$closed) {
                     $pending[] = self::event($response);
                 }
-            } catch (Throwable $callFailure) {
-                $failure = $callFailure;
+            } finally {
+                $finished = true;
+                $wake($consumer);
+
+                while (!$written) {
+                    $caller = EventLoop::getSuspension();
+                    $caller->suspend();
+                }
             }
 
-            $finished = true;
-            $wake($consumer);
+            if ($writeFailure !== null) {
+                throw $writeFailure;
+            }
         });
-
-        try {
-            while (true) {
-                if ($pending !== []) {
-                    yield \array_shift($pending);
-                    $wake($producer);
-
-                    continue;
-                }
-
-                if ($finished) {
-                    break;
-                }
-
-                $consumer = EventLoop::getSuspension();
-                $consumer->suspend();
-            }
-        } finally {
-            $closed = true;
-            $wake($producer);
-
-            while (!$finished) {
-                $consumer = EventLoop::getSuspension();
-                $consumer->suspend();
-            }
-        }
-
-        if ($failure !== null) {
-            throw $failure;
-        }
     }
 
     /**

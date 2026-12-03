@@ -784,6 +784,28 @@ final class McpControllerTest extends TestCase
         self::assertSame(['done' => true], json_decode(self::frame($frames[3])['result']['content'][0]['text'], true));
     }
 
+    /**
+     * Request-scoped services such as an entity manager or a transaction
+     * refuse calls from a Fiber other than the one that created them, so
+     * a streamed call runs in the Fiber that dispatched the request and
+     * emits its body, as a buffered call does.
+     */
+    public function test_a_streamed_tool_runs_in_the_fiber_that_dispatched_the_request(): void
+    {
+        StreamingProgressRecorder::reset();
+        $frames = [];
+
+        $request = new \Fiber(function () use (&$frames): void {
+            $frames = $this->emitCounting($this->streamingProgressCall(wait: 0.01));
+        });
+        $request->start();
+        EventLoop::run();
+
+        self::assertTrue($request->isTerminated());
+        self::assertCount(4, $frames);
+        self::assertSame($request, StreamingProgressRecorder::$toolFiber);
+    }
+
     public function test_a_tool_waiting_on_the_event_loop_streams_its_progress_in_order(): void
     {
         StreamingProgressRecorder::reset();
