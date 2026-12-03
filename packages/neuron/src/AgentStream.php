@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Neuron;
 
 use Generator;
-use Kinetis\Http\Responses\PlainTextResponse;
+use Kinetis\Http\EventStream;
+use Kinetis\Http\ServerEvent;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\ClientConnectionInterface;
 use NeuronAI\Agent\Adapters\AGUIAdapter;
@@ -16,7 +17,8 @@ use Throwable;
 
 /**
  * An agent run streamed to the browser in a Neuron UI protocol, one
- * Server-Sent Event per protocol event, each flushed as it is written.
+ * Server-Sent Event per protocol event, through
+ * {@see \Kinetis\Http\EventStream}.
  *
  * Built for one request, with the adapter the run streams through and
  * that request's client connection.
@@ -39,44 +41,65 @@ final readonly class AgentStream
      */
     public function response(Generator $events): StreamedResponse
     {
-        $adapter = $this->adapter;
-        $connection = $this->connection;
-        $inner = PlainTextResponse::create('');
+        $response = EventStream::response(self::frames($events, $this->adapter, $this->connection), $this->connection);
 
-        foreach ($adapter->getHeaders() as $name => $value) {
-            $inner = $inner->withHeader($name, $value);
+        foreach ($this->adapter->getHeaders() as $name => $value) {
+            $response = $response->withHeader($name, $value);
         }
 
-        return new StreamedResponse($inner, static function () use ($events, $adapter, $connection): void {
-            try {
-                foreach (SSEEncoder::encode($events) as $frame) {
-                    self::write($frame);
-                }
-            } catch (Throwable $failure) {
-                // The client has gone: no one reads an error frame, and
-                // the stop its departure caused is not a server failure.
-                if ($connection->isGone()) {
-                    return;
-                }
-
-                // Empty when the run already sent its error frames.
-                foreach ($adapter->error($failure) as $event) {
-                    self::write(SSEEncoder::frame($event));
-                }
-
-                throw $failure;
-            }
-        });
+        return $response;
     }
 
-    private static function write(string $frame): void
-    {
-        echo $frame;
+    /**
+     * Neuron's own SSE framing, one `data:` line of JSON per protocol
+     * event, carried as the ServerEvent it encodes to.
+     *
+     * The stream ends this generator once the client is gone, at a yield.
+     * The run is then drained without writing, so it settles with the
+     * stop its client asked for and records its answer.
+     *
+     * @param Generator<int, ProtocolEvent, mixed, mixed> $run
+     * @return Generator<int, ServerEvent>
+     */
+    private static function frames(
+        Generator $run,
+        VercelAIAdapter|AGUIAdapter $adapter,
+        ClientConnectionInterface $connection,
+    ): Generator {
+        try {
+            foreach (SSEEncoder::encode($run) as $frame) {
+                yield self::event($frame);
+            }
+        } catch (Throwable $failure) {
+            // The client has gone: no one reads an error frame, and
+            // the stop its departure caused is not a server failure.
+            if ($connection->isGone()) {
+                return;
+            }
 
-        if (ob_get_level() > 0) {
-            ob_flush();
+            // Empty when the run already sent its error frames.
+            foreach ($adapter->error($failure) as $event) {
+                yield self::event(SSEEncoder::frame($event));
+            }
+
+            throw $failure;
+        } finally {
+            try {
+                while ($run->valid()) {
+                    $run->next();
+                }
+            } catch (Throwable) {
+                // Its observers record the failure; no one is left to read it.
+            }
         }
+    }
 
-        flush();
+    /**
+     * SSEEncoder frames an event as `data: <json>\n\n`, and JSON holds no
+     * raw line break, so the JSON is the event's single data line.
+     */
+    private static function event(string $frame): ServerEvent
+    {
+        return new ServerEvent(\substr($frame, \strlen('data: '), -2));
     }
 }

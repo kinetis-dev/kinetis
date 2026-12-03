@@ -164,8 +164,9 @@ final class AgentStreamTest extends TestCase
     }
 
     /**
-     * The same failure once the runtime has seen the client leave: nothing
-     * is written after it, and the emitter returns.
+     * The same failure once the runtime has seen the client leave: the
+     * stream stops after the write that saw it, the run is drained to its
+     * failure without writing, and the emitter returns.
      */
     public function test_a_failure_after_the_client_left_writes_nothing_more_and_returns(): void
     {
@@ -178,11 +179,49 @@ final class AgentStreamTest extends TestCase
 
         $flushes = self::emit(new AgentStream($adapter, self::connection(gone: true))->response($run)->getEmitter());
 
-        self::assertCount(3, $flushes);
-        self::assertSame(['start', 'text-start', 'text-delta'], array_map(
+        self::assertSame(['start'], array_map(
             static fn (string $frame): string => self::decode($frame)['type'],
             $flushes,
         ));
+        self::assertFalse($run->valid(), 'the run was drained');
+    }
+
+    /**
+     * A browser that leaves mid-answer: nothing is written after the
+     * flush that saw it, and the run still settles with the stop its
+     * provider client asked for.
+     */
+    public function test_a_client_that_leaves_stops_the_stream_and_the_run_still_settles(): void
+    {
+        $mark = $this->markFile();
+        $adapter = new VercelAIAdapter();
+        $flushes = [];
+        $connection = new class ($flushes) implements ClientConnectionInterface {
+            /** @param list<string> $flushes */
+            public function __construct(private array &$flushes) {}
+
+            #[\Override]
+            public function isGone(): bool
+            {
+                return count($this->flushes) >= 4;
+            }
+        };
+        $client = new StoppableHttpClient($this->client(), $connection->isGone(...));
+        $run = $this->agent('until-abort', $adapter, $client, ['mark' => $mark])->stream(new UserMessage('ping'));
+
+        self::emit(new AgentStream($adapter, $connection)->response($run)->getEmitter(), $flushes);
+
+        self::assertSame(['start', 'text-start', 'text-delta', 'text-delta'], array_map(
+            static fn (string $frame): string => self::decode($frame)['type'],
+            $flushes,
+        ));
+
+        $state = $run->getReturn();
+        self::assertInstanceOf(AgentState::class, $state);
+        $answer = $state->getMessage();
+        self::assertInstanceOf(AssistantMessage::class, $answer);
+        self::assertSame(StoppableHttpClient::STOP_REASON, $answer->stopReason());
+        self::assertSame('w0 w1 ', $answer->getContent());
     }
 
     public function test_a_stop_ends_the_answer_and_cancels_the_provider_connection(): void
