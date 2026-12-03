@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3ce0641d89bea7f24164fee0a1bab15e",
+    "content-hash": "edacab4b7b2d10f754de44771c395ddc",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -74,7 +74,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "c968c409fc63c831879287cf347d5b730f25f216"
+                "reference": "42d46e7acd4afc8c5d6e47aa42311e189b68a51b"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -91,11 +91,11 @@
                 "vlucas/phpdotenv": "^5.6.4"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "nikic/php-parser": "^5.8.0",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "suggest": {
                 "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only deployment does not need it. ext-uv/ext-ev work equally."
@@ -3185,7 +3185,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-docs",
-                "reference": "70be26729c507ad7aebde321798c441cc0c5708c"
+                "reference": "6512af7bfc30c02f7d6bdafb6f0209f9421a5d47"
             },
             "require": {
                 "kinetis/mcp-protocol": "dev-main",
@@ -3194,10 +3194,10 @@
                 "symfony/http-client-contracts": "^3.7.1"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "bin": [
                 "bin/kinetis-mcp-docs"
@@ -3232,16 +3232,16 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "d27488891644c1600f98e69fefb6487626e71c89"
+                "reference": "adb336ec1487fa6c783f251c9e2a888a689da0f8"
             },
             "require": {
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "type": "library",
             "autoload": {
@@ -3273,7 +3273,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orbitron",
-                "reference": "ee35bd512122fa88039c7ee36086431489e711c1"
+                "reference": "7a948a9deef88bdf99cb3644bae7f1ed3f513d24"
             },
             "require": {
                 "composer-runtime-api": "^2.0",
@@ -3283,10 +3283,10 @@
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
-                "infection/infection": "^0.35.0",
+                "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.0"
+                "vimeo/psalm": "^7.24.1"
             },
             "bin": [
                 "bin/kinetis-orbitron-mcp"
