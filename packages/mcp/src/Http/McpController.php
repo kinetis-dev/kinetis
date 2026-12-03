@@ -222,7 +222,10 @@ final readonly class McpController
         $scope = $this->scope;
         /** @var list<array{ServerEvent, Suspension<null>|null}> $pending each event with the reporter waiting for it to be written */
         $pending = [];
+        // Shared by reference with the closures below, which flip them.
+        /** @var bool $finished */
         $finished = false;
+        /** @var bool $closed */
         $closed = false;
         /** @var Suspension<null>|null $consumer the writer, waiting for a message */
         $consumer = null;
@@ -275,6 +278,8 @@ final readonly class McpController
             /** @var Suspension<null>|null $caller this emitter, waiting for the writer to finish */
             $caller = null;
 
+            // The generator's finally block flips $closed; keep it a bool here.
+            /** @var bool $closed */
             EventLoop::queue(static function () use ($write, &$written, &$writeFailure, &$caller, $wake): void {
                 try {
                     $write();
