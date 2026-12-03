@@ -7,7 +7,6 @@ namespace Kinetis\Broadcasting\Tests\Http;
 use Kinetis\Broadcasting\BroadcasterInterface;
 use Kinetis\Broadcasting\BroadcastChannelRegistry;
 use Kinetis\Broadcasting\Driver\PusherBroadcaster;
-use Kinetis\Broadcasting\Exception\BroadcastingException;
 use Kinetis\Broadcasting\Http\BroadcastAuthController;
 use Kinetis\Broadcasting\NullBroadcaster;
 use Kinetis\Broadcasting\Tests\Fixtures\FakeCurrentUser;
@@ -282,7 +281,7 @@ final class BroadcastAuthControllerTest extends TestCase
         self::assertSame(403, $statuses[1]->getStatusCode());
     }
 
-    public function test_a_non_pusher_driver_cannot_sign_channel_authorization(): void
+    public function test_a_driver_without_an_auth_protocol_answers_404(): void
     {
         $app = new AppScope();
         $registry = new BroadcastChannelRegistry();
@@ -295,12 +294,13 @@ final class BroadcastAuthControllerTest extends TestCase
 
         $controller = $scope->get(BroadcastAuthController::class);
 
-        $this->expectException(BroadcastingException::class);
-
-        $controller->auth($this->formRequest([
+        $result = $controller->auth($this->formRequest([
             'socket_id' => '1234.1234',
             'channel_name' => 'private-orders.42',
         ]));
+
+        self::assertInstanceOf(ResponseInterface::class, $result);
+        self::assertSame(404, $result->getStatusCode());
     }
 
     private function scope(CurrentUserInterface $user, string $authorizerClass): RequestScope

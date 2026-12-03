@@ -6,9 +6,15 @@ namespace Kinetis\Broadcasting\Driver;
 
 use InvalidArgumentException;
 use Kinetis\Broadcasting\BroadcasterInterface;
+use Kinetis\Broadcasting\ChannelAuthorization;
+use Kinetis\Broadcasting\ChannelAuthorizer;
+use Kinetis\Broadcasting\ChannelAuthProtocolInterface;
 use Kinetis\Broadcasting\PusherProtocol;
 use Kinetis\Config\Config;
+use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\RevoltHttpClient\Http;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Speaks the Pusher Channels REST/auth protocol — the wire format Soketi,
@@ -28,8 +34,10 @@ use Kinetis\RevoltHttpClient\Http;
  * authorization signs `"{socketId}:{channelName}"` (private) or
  * `"{socketId}:{channelName}:{channelDataJson}"` (presence) the same way.
  */
-final readonly class PusherBroadcaster implements BroadcasterInterface
+final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelAuthProtocolInterface
 {
+    private const string NOT_AUTHORIZED = 'Not authorized.';
+
     public function __construct(
         private Http $http,
         private string $appId,
@@ -137,12 +145,68 @@ final readonly class PusherBroadcaster implements BroadcasterInterface
     }
 
     /**
+     * The request pusher-js and Laravel Echo send for one channel: form
+     * fields `socket_id` and `channel_name`, answered with the signed
+     * `auth` (and, for a presence channel, `channel_data`), `401` when
+     * the authorizer needs an identity the request lacks, `403` when no
+     * authorizer matches or it refuses, and `422` for a missing or
+     * malformed field or a public channel.
+     *
+     * @return ResponseInterface|array<string, mixed>
+     */
+    #[\Override]
+    public function authorizeChannels(ServerRequestInterface $request, ChannelAuthorizer $authorizer): ResponseInterface|array
+    {
+        // RequestBodyMiddleware is the one place a body becomes fields:
+        // it bounds the bytes and, for the form media types alone,
+        // publishes them as getParsedBody(). Anything it did not parse —
+        // no body at all, form-looking bytes under an unrelated content
+        // type — reaches here with nothing to read and meets the
+        // required-fields 422 below.
+        $parsed = $request->getParsedBody();
+        $data = is_array($parsed) ? $parsed : [];
+
+        $socketId = $data['socket_id'] ?? null;
+        $channelName = $data['channel_name'] ?? null;
+
+        if (!is_string($socketId) || !is_string($channelName) || $socketId === '' || $channelName === '') {
+            return ErrorResponse::create(422, 'socket_id and channel_name are required.');
+        }
+
+        // Checked before anything else touches $socketId/$channelName —
+        // including which authorizer (if any) is registered for the
+        // channel — so a malformed request never causes an application
+        // authorizer to run at all, not merely never causes its result
+        // to be trusted.
+        if (!PusherProtocol::isValidSocketId($socketId) || !PusherProtocol::isValidChannelName($channelName)) {
+            return ErrorResponse::create(422, 'socket_id or channel_name does not match the Pusher protocol grammar.');
+        }
+
+        if (!ChannelAuthorizer::isGuarded($channelName)) {
+            return ErrorResponse::create(422, 'Only private-* and presence-* channels are authorized here.');
+        }
+
+        $result = $authorizer->authorize($channelName);
+
+        if (is_array($result)) {
+            return $this->authorizePresenceChannel($socketId, $channelName, $result);
+        }
+
+        return match ($result) {
+            ChannelAuthorization::Allowed => ['auth' => $this->authorizeChannel($socketId, $channelName)],
+            ChannelAuthorization::AuthenticationRequired => ErrorResponse::create(401, 'Authentication is required to subscribe to this channel.'),
+            ChannelAuthorization::NoAuthorizer => ErrorResponse::create(403, "No authorizer is registered for channel \"{$channelName}\"."),
+            ChannelAuthorization::Denied => ErrorResponse::create(403, self::NOT_AUTHORIZED),
+        };
+    }
+
+    /**
      * The `auth` field a private-channel subscription response carries.
      *
      * @throws \Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException
      *     when $socketId or $channelName doesn't match the Pusher
      *     protocol's own grammar — checked here too, not only by
-     *     `BroadcastAuthController`, so a direct call to this method
+     *     `authorizeChannels()`, so a direct call to this method
      *     can never sign a value no conforming Pusher/Soketi/Reverb
      *     endpoint could ever accept.
      */
@@ -169,7 +233,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface
      *     when $socketId or $channelName doesn't match the Pusher
      *     protocol's own grammar, or $channelData isn't a valid presence
      *     identity — see `authorizeChannel()`'s own docblock for why
-     *     this is checked here too, not only by `BroadcastAuthController`.
+     *     this is checked here too, not only by `authorizeChannels()`.
      */
     public function authorizePresenceChannel(string $socketId, string $channelName, array $channelData): array
     {
