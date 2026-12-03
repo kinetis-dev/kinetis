@@ -241,7 +241,7 @@ nginx buffers a FastCGI response and delivers it once the script ends,
 which turns a streamed response — an MCP progress stream, any
 `StreamedResponse` — into one delayed lump. Add `fastcgi_buffering off;`
 to the PHP location, or send `X-Accel-Buffering: no` on the streamed
-response.
+response, as an event stream does ({ref}`server-sent-events`).
 
 Every request reruns `public/index.php`, so production PHP-FPM depends on
 the prebuilt artifact {doc}`caching` describes.
@@ -762,22 +762,26 @@ request-scoped service or a streamed response's emitter injects it like
 any other dependency. It is not bound in the application scope: an
 application-scoped service that asks for it fails to resolve.
 
+An event stream checks it after every event and heartbeat it writes
+({ref}`server-sent-events`). An emitter of your own checks it after its
+writes:
+
 ```{code-block} php
 use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Nyholm\Psr7\Response;
 
-#[Get('/orders/feed')]
-public function feed(ClientConnectionInterface $connection): StreamedResponse
+#[Get('/orders/export')]
+public function export(ClientConnectionInterface $connection): StreamedResponse
 {
-    $updates = $this->orderFeed->updates();
+    $rows = $this->orderExport->csvRows();
 
     return new StreamedResponse(
-        new Response(200, ['Content-Type' => 'text/event-stream', 'X-Accel-Buffering' => 'no']),
-        static function () use ($updates, $connection): void {
-            foreach ($updates as $update) {
-                echo "data: {$update}\n\n";
+        new Response(200, ['Content-Type' => 'text/csv', 'X-Accel-Buffering' => 'no']),
+        static function () use ($rows, $connection): void {
+            foreach ($rows as $row) {
+                echo $row;
                 flush();
 
                 if ($connection->isGone()) {
@@ -789,7 +793,7 @@ public function feed(ClientConnectionInterface $connection): StreamedResponse
 }
 ```
 
-`$this->orderFeed` stands for the application's own source of updates.
+`$this->orderExport` stands for the application's own source of rows.
 
 `isGone()` is true once the runtime has observed that this request's
 client left, and stays true for the rest of the request. False means not

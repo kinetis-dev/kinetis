@@ -687,6 +687,91 @@ kept; call `basename()` when the name comes from a stored path. Builder
 signatures and the filename encoding are in
 [Responses](appendix-routing-validation.md#responses).
 
+(server-sent-events)=
+### Server-Sent Events
+
+`Kinetis\Http\EventStream::response()` answers with a
+`text/event-stream` that writes one `Kinetis\Http\ServerEvent` at a
+time from a generator:
+
+```{code-block} php
+use Generator;
+use Kinetis\Http\Attributes\Get;
+use Kinetis\Http\EventStream;
+use Kinetis\Http\ServerEvent;
+use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ClientConnectionInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+#[Get('/orders/feed')]
+public function feed(ServerRequestInterface $request, ClientConnectionInterface $connection): StreamedResponse
+{
+    $after = $request->getHeaderLine('Last-Event-ID');
+
+    return EventStream::response($this->updates($after), $connection, maxDuration: 600.0);
+}
+
+/** @return Generator<int, ServerEvent> */
+private function updates(string $after): Generator
+{
+    foreach ($this->orderFeed->since($after) as $update) {
+        yield new ServerEvent($update->json, event: 'order', id: $update->id);
+    }
+}
+```
+
+`$this->orderFeed` stands for the application's own source of updates.
+A browser that reconnects sends the last `id` it received as
+`Last-Event-ID`; the controller reads it from the request, so a stream
+resumes where the client stopped.
+
+A `ServerEvent` carries `data` and optionally `event`, `id`, `retry`
+(milliseconds) and `comment`. Each line of `data` becomes its own
+`data:` field. A CR or LF in `event`, `id` or `comment`, a NUL in `id`
+or a negative `retry` throws `InvalidArgumentException` when the event
+is built.
+
+The response is `200` with `Content-Type: text/event-stream`,
+`Cache-Control: no-cache` and `X-Accel-Buffering: no`. When it is
+emitted, each event is written and flushed as one frame. The stream
+ends when:
+
+- the generator returns;
+- the client connection reports the client gone after a write
+  ({ref}`runtime-client-connection`);
+- `maxDuration` seconds have passed, checked before each event; the
+  default is no limit;
+- the generator throws, and the exception propagates to the runtime
+  adapter, which logs it.
+
+**Heartbeat.** While the generator waits through the event loop — the
+HTTP client, a native database driver, a Revolt timer — a `: ping`
+comment is written every `heartbeat` seconds (default `15.0`). It keeps
+proxies from closing an idle connection, and under FrankenPHP the write
+is what reveals a client that left. A generator that blocks the process
+(`sleep()`, a PDO query) gives the loop no turn, so no heartbeat is
+written during that wait.
+
+**Ending the generator.** The stream owns the generator once emitted.
+When the stream stops early, it drops the generator before the request
+scope is released, so its `finally` blocks run while request-scoped
+services are still available. That holds when nothing else keeps a
+reference to the generator. The stream cannot interrupt a wait in
+progress: a departure or an elapsed `maxDuration` seen during a wait
+takes effect when the generator yields its next event, which is not
+written. A generator that may wait without bound should bound each wait
+itself.
+
+A worker that stops does not drain open streams. `maxDuration`, the
+heartbeat and the client-connection check are what bound a stream's
+lifetime.
+
+FrankenPHP and PHP-FPM stream the response; RoadRunner answers `501`
+and AWS Lambda fails the invocation, as for any streamed response
+({doc}`runtime-adapters`). Exclude `text/event-stream` from response
+compression in front of the application: a compressor that waits for a
+full block holds back events and heartbeats.
+
 ## OpenAPI documentation
 
 Kinetis generates an OpenAPI 3.1 document from the same attributes:
