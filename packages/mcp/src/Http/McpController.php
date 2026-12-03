@@ -220,14 +220,12 @@ final readonly class McpController
     {
         $mcp = $this->mcp;
         $scope = $this->scope;
-        /** @var list<ServerEvent> $pending */
+        /** @var list<array{ServerEvent, Suspension<null>|null}> $pending each event with the reporter waiting for it to be written */
         $pending = [];
         $finished = false;
         $closed = false;
         /** @var Suspension<null>|null $consumer the writer, waiting for a message */
         $consumer = null;
-        /** @var Suspension<null>|null $producer the call, waiting for its message to be written */
-        $producer = null;
 
         $wake = static function (?Suspension &$suspension): void {
             if ($suspension !== null) {
@@ -237,12 +235,15 @@ final readonly class McpController
             }
         };
 
-        $events = (static function () use (&$pending, &$finished, &$closed, &$consumer, &$producer, $wake): Generator {
+        $events = (static function () use (&$pending, &$finished, &$closed, &$consumer, $wake): Generator {
             try {
                 while (true) {
                     if ($pending !== []) {
-                        yield \array_shift($pending);
-                        $wake($producer);
+                        [$event, $reporter] = $pending[0];
+
+                        yield $event;
+                        \array_shift($pending);
+                        $wake($reporter);
 
                         continue;
                     }
@@ -256,14 +257,19 @@ final readonly class McpController
                 }
             } finally {
                 $closed = true;
-                $wake($producer);
+
+                foreach ($pending as [, $reporter]) {
+                    $wake($reporter);
+                }
+
+                $pending = [];
             }
         })();
 
         $sse = EventStream::response($events, $this->connection);
         $write = $sse->getEmitter();
 
-        return new StreamedResponse($sse, static function () use ($mcp, $message, $scope, $write, &$pending, &$finished, &$closed, &$consumer, &$producer, $wake): void {
+        return new StreamedResponse($sse, static function () use ($mcp, $message, $scope, $write, &$pending, &$finished, &$closed, &$consumer, $wake): void {
             $written = false;
             $writeFailure = null;
             /** @var Suspension<null>|null $caller this emitter, waiting for the writer to finish */
@@ -280,22 +286,22 @@ final readonly class McpController
                 $wake($caller);
             });
 
-            $emit = static function (array $payload) use (&$pending, &$closed, &$consumer, &$producer, $wake): void {
+            $emit = static function (array $payload) use (&$pending, &$closed, &$consumer, $wake): void {
                 if ($closed) {
                     return;
                 }
 
-                $pending[] = self::event($payload);
-                $producer = EventLoop::getSuspension();
+                $reporter = EventLoop::getSuspension();
+                $pending[] = [self::event($payload), $reporter];
                 $wake($consumer);
-                $producer->suspend();
+                $reporter->suspend();
             };
 
             try {
                 $response = $mcp->handle($message, $emit, $scope);
 
                 if ($response !== null && !$closed) {
-                    $pending[] = self::event($response);
+                    $pending[] = [self::event($response), null];
                 }
             } finally {
                 $finished = true;

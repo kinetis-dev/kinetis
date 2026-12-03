@@ -15,6 +15,7 @@ use Kinetis\Mcp\KinetisMcpApplication;
 use Kinetis\Mcp\McpDispatcher;
 use Kinetis\Mcp\McpRegistry;
 use Kinetis\Mcp\Tests\Fixtures\AccountController;
+use Kinetis\Mcp\Tests\Fixtures\ConcurrentProgressController;
 use Kinetis\Mcp\Tests\Fixtures\DisposalFailingToolController;
 use Kinetis\Mcp\Tests\Fixtures\DisposalRecorder;
 use Kinetis\Mcp\Tests\Fixtures\GlobalMiddleware;
@@ -851,6 +852,44 @@ final class McpControllerTest extends TestCase
         self::assertSame([], EventLoop::getIdentifiers(), 'no fiber or watcher outlives the request');
     }
 
+    /**
+     * A tool that fans out reports from several Fibers at once. Every
+     * report is written in the order it was made, each report() returns
+     * once its own frame has been flushed, and the tool completes with its
+     * normal result.
+     */
+    public function test_progress_reported_from_concurrent_fibers_is_written_in_order_and_resumes_every_reporter(): void
+    {
+        StreamingProgressRecorder::reset();
+
+        $frames = $this->emitCounting($this->streamedCall(ConcurrentProgressController::class, 'report_concurrently', []));
+
+        self::assertCount(5, $frames);
+        $reports = array_values(array_filter(
+            StreamingProgressRecorder::$steps,
+            static fn (string $step): bool => str_contains($step, ' reports '),
+        ));
+        self::assertCount(4, $reports);
+        // Each report takes the next number, so report order is 1, 2, 3, 4.
+        self::assertSame([1, 2, 3, 4], array_map(
+            static fn (string $frame): int => self::frame($frame)['params']['progress'],
+            array_slice($frames, 0, 4),
+        ));
+
+        foreach ($reports as $report) {
+            [$name, , $step] = explode(' ', $report);
+            $resumed = array_values(preg_grep("/^{$name} resumed after {$step} at \\d+ flushes$/", StreamingProgressRecorder::$steps));
+            self::assertCount(1, $resumed, "{$name} returned from reporting {$step}");
+            self::assertGreaterThanOrEqual((int) $step, (int) explode(' ', $resumed[0])[5], "{$name} returned before frame {$step} was flushed");
+        }
+
+        $last = self::frame($frames[4]);
+        self::assertSame(1, $last['id']);
+        self::assertFalse($last['result']['isError']);
+        self::assertSame(['done' => ['a', 'b']], json_decode($last['result']['content'][0]['text'], true));
+        self::assertSame([], EventLoop::getIdentifiers(), 'no fiber or watcher outlives the request');
+    }
+
     public function test_a_tools_call_without_a_progress_token_stays_a_buffered_json_response(): void
     {
         $kernel = $this->progressMcpKernel();
@@ -1179,7 +1218,16 @@ final class McpControllerTest extends TestCase
 
     private function streamingProgressCall(float $wait, ?ClientConnectionInterface $connection = null): StreamedResponse
     {
-        $app = $this->appWith(StreamingProgressController::class);
+        return $this->streamedCall(StreamingProgressController::class, 'report_and_record', ['wait' => $wait], $connection);
+    }
+
+    /**
+     * @param class-string $controller
+     * @param array<string, mixed> $arguments
+     */
+    private function streamedCall(string $controller, string $tool, array $arguments, ?ClientConnectionInterface $connection = null): StreamedResponse
+    {
+        $app = $this->appWith($controller);
         $app->boot();
         $router = new Router();
         $router->register(McpController::class);
@@ -1194,7 +1242,7 @@ final class McpControllerTest extends TestCase
             'jsonrpc' => '2.0',
             'id' => 1,
             'method' => 'tools/call',
-            'params' => ['name' => 'report_and_record', 'arguments' => ['wait' => $wait], '_meta' => ['progressToken' => 'tok']],
+            'params' => ['name' => $tool, ...($arguments === [] ? [] : ['arguments' => $arguments]), '_meta' => ['progressToken' => 'tok']],
         ]));
         self::assertInstanceOf(StreamedResponse::class, $response);
 
