@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.33.0
+
+### Added
+
+- `Kinetis\Http\EventStream::response()` answers with a Server-Sent Events stream of `Kinetis\Http\ServerEvent` values: one flushed frame per event, a `: ping` heartbeat while the source waits on the event loop, and an end when the client is gone or an optional `maxDuration` has elapsed.
+
 ## 1.32.0
 
 ### Added
