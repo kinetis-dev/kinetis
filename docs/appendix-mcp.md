@@ -222,8 +222,11 @@ type. It is excluded from the tool's `inputSchema`, never required of a
 call, and an argument of that name sent by a client is
 `unexpected_field`.
 `report(int|float $progress, int|float|null $total = null, ?string $message = null)`
-delegates to the protocol package's own emitter synchronously, on the
-tool's own call stack; no Fiber or generator is involved. Without
+calls the protocol package's emitter inline, on the tool's own call
+stack, and returns when the transport has taken the notification. Over
+stdio that is once the line is written. Over HTTP the tool keeps
+running in the Fiber that dispatched the request, and waits on the
+event loop until the stream has written the event. Without
 `_meta.progressToken` on the request, `report()` does nothing, so a tool
 calls it unconditionally.
 
