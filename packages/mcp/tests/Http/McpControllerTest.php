@@ -1001,10 +1001,9 @@ final class McpControllerTest extends TestCase
     /**
      * A genuine output failure, not a manufactured one: PHP invokes an
      * ob_start() handler callback whenever its buffer is flushed, and a
-     * callback that throws makes ob_flush() itself throw — the emitter's
-     * own `@ob_flush()` suppresses PHP warnings, not a real thrown
-     * exception, so this reaches the exact code path a broken or closed
-     * output stream would. Proves the real output failure propagates as
+     * callback that throws makes the `ob_flush()` EventStream calls while
+     * a buffer is open throw too, so this reaches the exact code path a
+     * broken or closed output stream would. Proves the real output failure propagates as
      * the primary failure, the request scope behind the stream is still
      * fully disposed (every dispose callback attempted, including a
      * simultaneous disposal failure — contained and logged separately, not
