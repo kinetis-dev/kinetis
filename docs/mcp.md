@@ -243,8 +243,9 @@ The server injects `ProgressReporter`; it is not an argument and does
 not appear in `inputSchema`. A client asks for progress by sending
 `_meta.progressToken` with its `tools/call`. Over stdio, each `report()`
 writes a `notifications/progress` line before the result. Over HTTP, that
-request is answered as `text/event-stream`: progress events as they are
-reported, then the result as the final event. A stream has already sent
+request is answered as an event stream ({ref}`server-sent-events`):
+progress events as they are reported, then the result as the final
+event. A stream has already sent
 status `200`, so an error arrives inside that final event. Without a
 token, `report()` does nothing, so a tool calls it unconditionally.
 {doc}`appendix-mcp`'s "Progress streaming" has the wire shapes.
