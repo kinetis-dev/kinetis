@@ -7,7 +7,10 @@ namespace Kinetis\Tests\Http\Fixtures;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\Attributes\Middleware;
+use Kinetis\Http\EventStream;
+use Kinetis\Http\ServerEvent;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
@@ -16,7 +19,8 @@ use RuntimeException;
  * Streamed responses whose emitters resolve from the request's own
  * scope, in the three shapes the deferred-disposal contract has to
  * separate: emission succeeding, disposal failing under a successful
- * emission, and both failing at once.
+ * emission, and both failing at once — plus an event stream whose
+ * source records when its `finally` runs.
  */
 #[Middleware(StreamTagMiddleware::class)]
 final readonly class StreamingFixtureController
@@ -41,6 +45,31 @@ final readonly class StreamingFixtureController
     public function failingEmitter(): ResponseInterface
     {
         return $this->streamed(emitterFails: true, disposalFails: true);
+    }
+
+    #[Get('/stream/events')]
+    public function events(ClientConnectionInterface $connection): ResponseInterface
+    {
+        $scope = $this->scope;
+        $tag = $scope->get(StreamTagInterface::class)->value;
+
+        StreamProbe::$scopes[] = $scope;
+        StreamProbe::$events[] = 'dispatch:' . $tag;
+
+        $scope->onDispose(static function (): void {
+            StreamProbe::$events[] = 'disposed';
+        });
+
+        $source = (static function () use ($scope): \Generator {
+            try {
+                yield new ServerEvent($scope->get(StreamTagInterface::class)->value);
+                yield new ServerEvent('second');
+            } finally {
+                StreamProbe::$events[] = 'source finally';
+            }
+        })();
+
+        return EventStream::response($source, $connection);
     }
 
     private function streamed(bool $emitterFails, bool $disposalFails): ResponseInterface

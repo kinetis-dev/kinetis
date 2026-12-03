@@ -10,9 +10,9 @@ use Closure;
  * Emits `notifications/progress` for one `tools/call`, tied to the
  * progress token that call carried.
  *
- * report() invokes the transport's emit closure synchronously, inline, on
- * the tool's own call stack — nothing here pauses the tool, so no
- * coroutine or suspension is involved. A call that carried no token, or a
+ * report() calls the transport's emit closure inline, on the tool's own
+ * call stack, and returns when it returns; how long that takes is the
+ * transport's to decide. A call that carried no token, or a
  * transport that cannot carry a notification, leaves $emit null and every
  * report() is a no-op, so tool code can always call it without asking
  * which context it is in.

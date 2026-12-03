@@ -222,8 +222,11 @@ type. It is excluded from the tool's `inputSchema`, never required of a
 call, and an argument of that name sent by a client is
 `unexpected_field`.
 `report(int|float $progress, int|float|null $total = null, ?string $message = null)`
-delegates to the protocol package's own emitter synchronously, on the
-tool's own call stack; no Fiber or generator is involved. Without
+calls the protocol package's emitter inline, on the tool's own call
+stack, and returns when the transport has taken the notification. Over
+stdio that is once the line is written. Over HTTP the tool keeps
+running in the Fiber that dispatched the request, and waits on the
+event loop until the stream has written the event. Without
 `_meta.progressToken` on the request, `report()` does nothing, so a tool
 calls it unconditionally.
 
@@ -240,10 +243,12 @@ Over stdio, each notification is one line written before the response
 line.
 
 Over HTTP, a `tools/call` request carrying a well-formed
-`_meta.progressToken` is answered with `Content-Type: text/event-stream`
-and `X-Accel-Buffering: no`. Each notification is one `data: <json>`
-event, flushed as `report()` is called, and the final event is the
-JSON-RPC response. The status is `200` because headers are sent before
+`_meta.progressToken` is answered with an event stream
+({ref}`server-sent-events`). Each notification is one `data: <json>`
+event, flushed before `report()` returns, and the final event is the
+JSON-RPC response. A client that leaves ends the stream; the tool runs
+to its end, its later notifications and its result are discarded, and
+the request scope is disposed after it returns. The status is `200` because headers are sent before
 the tool runs, so a JSON-RPC error arrives in that final event. Every
 other request gets one buffered JSON response — including one whose
 `progressToken` has the wrong type, which is rejected as `-32602` rather

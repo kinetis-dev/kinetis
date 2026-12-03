@@ -122,6 +122,33 @@ final class KernelStreamScopeTest extends TestCase
         self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
     }
 
+    /**
+     * The source is consumed inside the scope and ended — its `finally`
+     * run — before the one release disposes that scope.
+     */
+    public function test_an_event_stream_ends_its_source_before_its_scope_is_released_once(): void
+    {
+        $response = $this->stream($this->kernel(), '/stream/events', 'alpha');
+
+        $body = '';
+        ob_start(static function (string $buffer) use (&$body): string {
+            $body .= $buffer;
+
+            return '';
+        });
+
+        try {
+            self::emit($response);
+        } finally {
+            ob_end_clean();
+        }
+
+        $response->abandon();
+
+        self::assertSame("data: alpha\n\ndata: second\n\n", $body);
+        self::assertSame(['dispatch:alpha', 'source finally', 'disposed'], StreamProbe::$events);
+    }
+
     public function test_the_wrapper_preserves_the_original_status_headers_and_reason(): void
     {
         $response = $this->stream($this->kernel());
