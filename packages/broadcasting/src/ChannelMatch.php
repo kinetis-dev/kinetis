@@ -6,7 +6,7 @@ namespace Kinetis\Broadcasting;
 
 /**
  * A channel name that matched a registered pattern, with its placeholder
- * values extracted — what {@see Http\BroadcastAuthController} resolves
+ * values extracted — what {@see ChannelAuthorizer} resolves
  * the authorizing class/method and its arguments from.
  */
 final readonly class ChannelMatch

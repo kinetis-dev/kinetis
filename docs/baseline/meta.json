@@ -226,7 +226,7 @@
   },
   "broadcasting.html": {
    "canonical": "https://kinetis.dev/docs/broadcasting.html",
-   "description": "Real-time updates over the Pusher Channels wire protocol — Soketi, Laravel Reverb, and Pusher’s own hosted service all implement it identically, so one driver covers all three; only the host, port,...",
+   "description": "Real-time updates through a hub this application publishes to and authorizes subscribers for. Three drivers, selected by BROADCAST_DRIVER: pusher — the Pusher Channels wire protocol, which Soketi, ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/broadcasting.html",
    "title": "Broadcasting - Kinetis"

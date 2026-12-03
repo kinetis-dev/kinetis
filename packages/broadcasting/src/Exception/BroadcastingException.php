@@ -10,21 +10,26 @@ final class BroadcastingException extends RuntimeException
 {
     public static function unknownDriver(string $driver): self
     {
-        return new self("Unknown BROADCAST_DRIVER \"{$driver}\". Supported: \"null\", \"pusher\".");
+        return new self("Unknown BROADCAST_DRIVER \"{$driver}\". Supported: \"null\", \"pusher\", \"mercure\", \"centrifugo\".");
     }
 
     /**
-     * {@see \Kinetis\Broadcasting\Http\BroadcastAuthController} signs
-     * with the Pusher-protocol algorithm specifically — thrown when the
-     * bound driver isn't {@see \Kinetis\Broadcasting\Driver\PusherBroadcaster},
-     * most commonly a `BROADCAST_DRIVER=null` deployment that still
-     * routes real client subscription requests at `/broadcasting/auth`.
+     * The channel name is never echoed: it is caller data.
      */
-    public static function authNotSupported(string $driverClass): self
+    public static function invalidCentrifugoChannel(): self
     {
         return new self(
-            "The bound broadcaster ({$driverClass}) does not support channel authorization. "
-                . 'Set BROADCAST_DRIVER=pusher to use /broadcasting/auth.',
+            'A Centrifugo broadcast channel must match the channel-name grammar and carry none of ":", "#", "$", '
+                . '"/", "*", "&", which Centrifugo reserves.',
         );
+    }
+
+    /**
+     * Centrifugo answered 200 with an `error` member: the publication
+     * was refused, not accepted.
+     */
+    public static function centrifugoRefused(int $code, string $message): self
+    {
+        return new self("Centrifugo refused the publication: error {$code} \"{$message}\".", $code);
     }
 }

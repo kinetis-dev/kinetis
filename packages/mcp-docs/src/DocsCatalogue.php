@@ -66,7 +66,7 @@ final class DocsCatalogue
             new DocsPage('storage', 'Storage', 'Configure file storage, validate uploads and choose local disk or S3'),
             new DocsPage('storage-s3', 'Storage (S3)', 'kinetis/storage-s3: Amazon S3 (and S3-compatible) storage for kinetis/storage, over the Revolt-native transport in kinetis/revolt-http-client'),
             new DocsPage('mailer', 'Mailer', 'kinetis/mailer: mail sending via Symfony\\Component\\Mailer, non-blocking via kinetis/revolt-http-client for API-based transports'),
-            new DocsPage('broadcasting', 'Broadcasting', 'kinetis/broadcasting: real-time broadcasting over the Pusher Channels protocol (Soketi/Reverb/Pusher), attribute-based private/presence channel authorization'),
+            new DocsPage('broadcasting', 'Broadcasting', 'kinetis/broadcasting: real-time broadcasting through Pusher-protocol servers (Soketi/Reverb/Pusher), a Mercure hub, or Centrifugo, attribute-based private/presence channel authorization'),
             new DocsPage('revolt-http-client', 'HTTP Client', 'kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()) — usable standalone, no Kinetis required'),
             new DocsPage('redis', 'Redis', 'Configure a Redis-backed cache, TLS or Cluster and use it in a Kinetis application'),
             new DocsPage('search-engines', 'Search engines', 'Connect to OpenSearch or Elasticsearch, index documents and run searches'),

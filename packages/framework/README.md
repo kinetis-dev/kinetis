@@ -145,7 +145,7 @@ repository, and README:
 | [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization — `Gate` wraps any callable Policy check |
 | [`kinetis/aws-sigv4`](https://github.com/kinetis-dev/aws-sigv4) | A PSR-18 decorator signing requests with AWS Signature V4 — usable standalone |
 | [`kinetis/bref-adapter`](https://github.com/kinetis-dev/bref-adapter) | AWS Lambda runtime adapter for Bref and API Gateway v2 payloads |
-| [`kinetis/broadcasting`](https://github.com/kinetis-dev/broadcasting) | Real-time broadcasting over the Pusher Channels protocol, with private and presence channel authorization |
+| [`kinetis/broadcasting`](https://github.com/kinetis-dev/broadcasting) | Real-time broadcasting through Pusher-protocol servers, a Mercure hub, or Centrifugo, with private and presence channel authorization |
 | [`kinetis/cache-redis`](https://github.com/kinetis-dev/cache-redis) | Redis-backed PSR-16 cache for single-node, Cluster, and TLS deployments |
 | [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge) | Kinetis wiring for [`kinetis/persistence`](https://github.com/kinetis-dev/persistence) and [`kinetis/orm`](https://github.com/kinetis-dev/orm) — `DB_*` connections, SQL telemetry, and a lazy request-scoped `TransactionGuard` and `EntityManager` |
 | [`kinetis/mailer`](https://github.com/kinetis-dev/mailer) | Mail sending through Symfony Mailer, with non-blocking API transports |

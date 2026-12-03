@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.33.0",
+            "version": "1.33.1",
             "bin": [
                 "bin/kinetis"
             ],
@@ -299,7 +299,7 @@
             "description": "A standalone Model Context Protocol server exposing the Kinetis documentation over stdio: a tool that returns a bounded line window of a page, which is how a page is read, a tool that reports the lines of one page containing a literal string, and the same pages whole as MCP resources. Framework-agnostic: it depends on kinetis/mcp-protocol alone and contributes no application bootstrap.",
             "namespace": "Kinetis\\McpDocs\\",
             "testNamespace": "Kinetis\\McpDocs\\Tests\\",
-            "version": "1.9.11",
+            "version": "1.9.12",
             "bin": [
                 "bin/kinetis-mcp-docs"
             ],
@@ -892,15 +892,16 @@
         },
         "broadcasting": {
             "name": "kinetis/broadcasting",
-            "description": "Real-time broadcasting for Kinetis over the Pusher Channels protocol (Soketi, Laravel Reverb, or Pusher itself) - attribute-based private/presence channel authorization and a non-blocking driver over kinetis/revolt-http-client.",
+            "description": "Real-time broadcasting for Kinetis through Pusher-protocol servers (Soketi, Laravel Reverb, Pusher), a Mercure hub, or Centrifugo - attribute-based private/presence channel authorization and non-blocking drivers over kinetis/revolt-http-client.",
             "namespace": "Kinetis\\Broadcasting\\",
             "testNamespace": "Kinetis\\Broadcasting\\Tests\\",
-            "version": "1.6.7",
+            "version": "1.7.0",
             "requires": [
                 "framework",
                 "revolt-http-client"
             ],
             "require": {
+                "firebase/php-jwt": "^7.1.0",
                 "psr/http-message": "^2.0"
             },
             "kinetis": {

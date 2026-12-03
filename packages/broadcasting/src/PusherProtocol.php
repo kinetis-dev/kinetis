@@ -9,14 +9,15 @@ use Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException;
 
 /**
  * The one place this package validates a value against the Pusher
- * Channels wire protocol's own grammar — used by
- * `Kinetis\Broadcasting\Http\BroadcastAuthController` (rejecting a
- * malformed client request with a `422` before any application
- * authorizer runs) and `Kinetis\Broadcasting\Driver\PusherBroadcaster`'s
- * own public methods — the two that sign a subscription and the one
- * that triggers an event alike, each rejecting a malformed direct call
- * with a thrown `InvalidPusherProtocolValueException` — so a caller is
- * held to the identical rule regardless of which boundary it reaches.
+ * Channels wire protocol's own grammar, which is also the package's
+ * channel-name grammar for every driver. `PusherBroadcaster` holds its
+ * auth requests (a `422` before any application authorizer runs), its
+ * signing methods and its triggers to it; the Mercure and Centrifugo
+ * drivers hold their publishes and auth requests to the channel-name
+ * rule; and `ChannelAuthorizer` grants a presence channel only for data
+ * that passes `assertValidPresenceData()`, so every driver receives a
+ * member identity. A malformed direct call raises
+ * `InvalidPusherProtocolValueException`.
  *
  * `CHANNEL_NAME_PATTERN`/`SOCKET_ID_PATTERN` are copied verbatim from
  * `pusher/pusher-php-server`'s own validation, not reconstructed from
