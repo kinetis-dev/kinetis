@@ -44,8 +44,8 @@ final class ChannelAuthorizerTest extends TestCase
     }
 
     /**
-     * The same authorizer answers `true`-style for a private name: the
-     * prefix, not the authorizer, selects which result is a grant.
+     * Presence data is no grant on a private channel: the prefix, not
+     * the authorizer, decides which result allows.
      */
     public function test_a_private_name_whose_authorizer_returns_presence_data_is_denied(): void
     {

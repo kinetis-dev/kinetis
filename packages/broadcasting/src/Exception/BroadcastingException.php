@@ -10,6 +10,6 @@ final class BroadcastingException extends RuntimeException
 {
     public static function unknownDriver(string $driver): self
     {
-        return new self("Unknown BROADCAST_DRIVER \"{$driver}\". Supported: \"null\", \"pusher\".");
+        return new self("Unknown BROADCAST_DRIVER \"{$driver}\". Supported: \"null\", \"pusher\", \"mercure\".");
     }
 }

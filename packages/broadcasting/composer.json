@@ -12,6 +12,7 @@
         "php": ">=8.4 <8.6",
         "kinetis/framework": "dev-main",
         "kinetis/revolt-http-client": "dev-main",
+        "firebase/php-jwt": "^7.1.0",
         "psr/http-message": "^2.0"
     },
     "require-dev": {
