@@ -135,6 +135,16 @@ server does that.
    it done: lifecycle, I/O, security, dependency, documentation, and
    cache closure.
 
+## Reading errors and logs
+
+Read the project's `AGENTS.md` "Logs" section first. When it is absent
+or disagrees with the code, find where the application binds
+`Psr\Log\LoggerInterface`: that binding decides where logs go. With no
+binding, the default logger applies ({doc}`logging`). For an HTTP failure
+in development, reproduce the request and read the JSON error body.
+Logs and error messages can carry secrets; do not copy them into
+issues, commits or pull-request text.
+
 ## See also
 
 - {doc}`application-recipes` — routing recipes for common application

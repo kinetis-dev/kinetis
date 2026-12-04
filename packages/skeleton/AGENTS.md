@@ -213,6 +213,18 @@ reusable Kinetis and Orbitron setup reference unless the implementation
 invalidated it. This is a correctness pass, not permission to rewrite it
 for style.
 
+## Logs
+
+This project uses the default logger, so logs go to the `app`
+container's output. Read them with
+`docker compose logs --timestamps --tail=200 app`, and the same way for
+any queue or scheduler service the project adds. For a failing HTTP
+request in development, reproduce it and read the JSON error body. If
+the project binds a different `LoggerInterface`, replace this section
+with where that logger writes and how to read it. Log lines and error
+messages can carry secrets: do not paste them into issues, commits or
+pull-request text.
+
 ## Scaffolding
 
 `orbitron_scaffold_apply` is the only Orbitron tool that writes. It
