@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Kinetis is an AI-native PHP framework built for persistent workers and non-blocking I/O, with a native MCP server, Orbitron for your coding agent, and in-worker Neuron agents for agentic applications."
+---
+
 # Kinetis
 
 <style>
@@ -13,8 +19,10 @@ html[data-theme="dark"] .bd-article section > p > strong:only-child { color: #F5
 - OpenAPI generated from your code rather than maintained beside it.
 - Request-level concurrency over non-blocking I/O.
 - Native Model Context Protocol (MCP) server, one install away.
-- Orbitron, a development harness that equips the AI coding agent you
-  already use.
+- AI native from the first command: Orbitron equips the AI coding agent
+  you already use.
+- Agentic applications: Neuron agents run inside the same non-blocking
+  worker and call your application's own MCP tools.
 
 ## How Kinetis works
 

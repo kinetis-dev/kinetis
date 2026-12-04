@@ -4,7 +4,10 @@
 > RoadRunner, which also run unchanged under PHP-FPM and AWS Lambda.
 > Attribute-driven routing, validation and OpenAPI; a two-tier
 > request-scoped container; Fiber-based concurrency over Revolt; a native
-> Model Context Protocol server.
+> Model Context Protocol server. AI native: Orbitron gives a coding agent
+> the installed release's documentation, package source and application
+> layout, and agentic applications run Neuron agents inside the same
+> non-blocking worker.
 
 Kinetis core ships as `kinetis/framework`, requiring PHP 8.4 or 8.5.
 Optional capabilities ship as separate packages. Reference pages hold

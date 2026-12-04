@@ -5,7 +5,8 @@ into a prebuilt scaffold. It gives you something more adaptable:
 Orbitron, the development harness that equips your chosen AI coding
 agent with this project's own Kinetis context, package inspection,
 layout verification, controlled scaffolding, and the current Kinetis
-documentation — all on one connection.
+documentation — all on one connection. That is what makes Kinetis AI
+native from the first command.
 
 `kinetis/orbitron` is a development-only harness, not an agent: it
 contains no model, talks to none, and generates no application of its

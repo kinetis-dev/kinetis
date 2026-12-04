@@ -289,7 +289,7 @@
   },
   "index.html": {
    "canonical": "https://kinetis.dev/docs/index.html",
-   "description": "Persistent Workers, Non-Blocking I/O. Optimized for long-running processes, but equally snappy on PHP-FPM and serverless environments. One codebase — any runtime. Typed requests and responses., Ope...",
+   "description": "Kinetis is an AI-native PHP framework built for persistent workers and non-blocking I/O, with a native MCP server, Orbitron for your coding agent, and in-worker Neuron agents for agentic applications.",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/index.html",
    "title": "Kinetis"
