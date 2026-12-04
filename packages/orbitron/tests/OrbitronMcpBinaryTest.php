@@ -456,20 +456,6 @@ final class OrbitronMcpBinaryTest extends TestCase
     }
 
     /**
-     * The generated Composer inventory the launched server reads, built
-     * from the set this suite itself runs against.
-     *
-     * The server reads the consumer project's own
-     * `vendor/composer/installed.php`, so the fixture needs one. Every
-     * name, version and install root below is copied from the vendor tree
-     * this suite runs against — with each root resolved to an absolute
-     * path, because the generated file's own roots are written relative
-     * to the directory it sits in.
-     *
-     * A name that is only replaced or provided carries neither field,
-     * which is how Composer generates it and what the reader requires.
-     */
-    /**
      * The catalogues this suite's own install resolves to — main, since
      * the monorepo installs every Kinetis package as dev-main — written
      * into the project's documentation cache, where the binary must look.
@@ -500,6 +486,20 @@ final class OrbitronMcpBinaryTest extends TestCase
         );
     }
 
+    /**
+     * The generated Composer inventory the launched server reads, built
+     * from the set this suite itself runs against.
+     *
+     * The server reads the consumer project's own
+     * `vendor/composer/installed.php`, so the fixture needs one. Every
+     * name, version and install root below is copied from the vendor tree
+     * this suite runs against — with each root resolved to an absolute
+     * path, because the generated file's own roots are written relative
+     * to the directory it sits in.
+     *
+     * A name that is only replaced or provided carries neither field,
+     * which is how Composer generates it and what the reader requires.
+     */
     private function writeInventory(): void
     {
         $versions = [];
