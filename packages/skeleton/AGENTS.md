@@ -6,8 +6,8 @@ not the ones you would guess from other PHP frameworks. `kinetis/orbitron`
 is installed as a development dependency so that you can read this
 project's own facts instead of assuming them: the Kinetis context
 document, the `kinetis/*` versions actually installed here, a
-deterministic check of the project layout, and the current Kinetis
-documentation pages on that same connection — as `kinetis://docs/*`
+deterministic check of the project layout, and the Kinetis
+documentation for the releases installed here on that same connection — as `kinetis://docs/*`
 resources, and as bounded line windows through `kinetis_read_doc`.
 Orbitron is the whole registration — there is no second documentation
 server to set up.
@@ -140,10 +140,11 @@ Once Orbitron is ready, every task runs the same way:
    client can take it.
 2. Call the installed-source tools for anything version-sensitive — a
    signature, a default, a config key, a failure code — rather than
-   searching for the same fact under `vendor/`. Those pages are
-   published from Kinetis `main` and can describe behavior newer than
-   this project has installed; `orbitron_inspect` and the installed
-   source are what is true here. `vendor/` is a Docker volume rather
+   searching for the same fact under `vendor/`. Those pages are served
+   at the release this project has installed; a page served from
+   Kinetis `main` instead says so in its `ref` and `warnings` and can
+   describe behavior newer than this project has installed.
+   `orbitron_inspect` and the installed source are what is true here. `vendor/` is a Docker volume rather
    than a directory on the host, so the tools are also the way to reach
    it at all. They accept any package this project installed, not only
    `kinetis/*`, so an exact third-party dependency's behavior is settled
