@@ -401,8 +401,8 @@ messages, so there's nothing merge-strategy-specific to worry about.
 
 ## Cutting a release
 
-Kinetis doesn't tag the monorepo itself, and doesn't release on a fixed
-schedule or in lockstep across packages. Each package has its own
+Kinetis doesn't release on a fixed schedule or in lockstep across
+packages. Each package has its own
 independent SemVer line, bumped per the version policy above; the
 trigger is the `version` field in `packages.manifest.json` changing on
 `main`.
@@ -516,6 +516,16 @@ is entitled to replace the `main` it looked at and to nothing else. A
 `main` that changed in between fails the push, and `--atomic` means the
 tag does not land without it. The tag itself is never forced.
 
+**A monorepo tag per package release.** Once a package's split
+repository carries the release, the publication tags this repository as
+`<key>/v<version>` — `framework/v1.5.3`, for example — at the monorepo
+commit the release was split from, never at the runner's own
+release-metadata commit, which exists nowhere else. The tag is
+lightweight, like the split repositories' own, and is pushed after the
+split repository so it never names a release that repository lacks. A
+tag already at that commit is left alone, an absent one is pushed, and
+one at any other commit is a hard failure that names both commits.
+
 **Nothing publishes from a commit that is no longer `main`.** A workflow
 run started by hand replays whatever commit it was queued for. Before
 each package's push, the publication reads the monorepo's own `main` and
@@ -530,7 +540,9 @@ monorepo commit being released — so one source commit and one plan
 always produce the same split commits, and a rerun recognizes what it
 already published instead of offering a second commit for a published
 version. A repository whose `main` and tag both already resolve to this
-round's split commit is skipped. Anything else is pushed again: an
+round's split commit is skipped, and its monorepo tag is still pushed
+when absent, so a rerun also finishes a round that stopped between the
+split repository and the monorepo tag. Anything else is pushed again: an
 absent tag is published, a tag whose branch never landed has its branch
 repaired, and a branch without its tag is completed. A tag already
 naming a different commit is a hard failure that names the repository,
@@ -544,7 +556,7 @@ the checkout is told not to persist a credential of its own. Inside the
 publish step it narrows again: the publisher takes the token out of its
 own environment before it starts a child process, so the generator, the
 commits, the splitter and the remote reads all run without it, and hands
-it to git through an askpass helper reading the push's environment
+it to git through an askpass helper reading the pushes' environment
 alone. It appears in no URL, argument, git config value, generated file,
 exception, or captured output; the helper itself contains variable names
 and no value, is created at a path of its own with owner-only

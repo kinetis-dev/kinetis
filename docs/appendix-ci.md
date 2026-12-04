@@ -17,7 +17,8 @@ them. Two more workflows exist but are out of this page's scope, since
 neither runs on an ordinary push/PR: `deploy-docs.yml` (publishes
 `docs/` to `kinetis.dev` on a push to `main`) and `release.yml` (gates
 on the pushed commit's own results, then publishes each package's own
-release repo — see {doc}`appendix-contributing`).
+release repo and tags the release here as `<key>/v<version>` — see
+{doc}`appendix-contributing`).
 
 ## `ci.yml` — static checks and unit tests, per package
 
