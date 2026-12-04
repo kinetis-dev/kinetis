@@ -1,5 +1,10 @@
 # Neuron AI
 
+`kinetis/neuron` runs [Neuron AI](https://github.com/neuron-core/neuron-ai)
+agents inside the Kinetis worker, so an agentic application calls its
+LLM provider without blocking the process, and its agents can use the
+application's own MCP tools and stream their answers to the browser.
+
 Install the package:
 
 ```{code-block} sh

@@ -19,8 +19,8 @@
 ---
 
 This repository is the development monorepo for
-[Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
-API-first applications. It hosts the shared CI/CD pipeline and the
+[Kinetis](https://kinetis.dev/), a non-blocking, AI-native PHP framework
+for API-first and agentic applications. It hosts the shared CI/CD pipeline and the
 documentation site for every package in the ecosystem.
 
 Every change to a package runs the full quality pipeline: PHPUnit,
