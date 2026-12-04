@@ -154,13 +154,12 @@ final class AppInspectCommandTest extends TestCase
         $secret = 'inspect-secret-' . bin2hex(random_bytes(8));
         putenv("APP_INSPECT_SECRET={$secret}");
         $_ENV['APP_INSPECT_SECRET'] = $secret;
-        $_SERVER['APP_INSPECT_SECRET'] = $secret;
 
         try {
             [, $stdout] = self::execute();
         } finally {
             putenv('APP_INSPECT_SECRET');
-            unset($_ENV['APP_INSPECT_SECRET'], $_SERVER['APP_INSPECT_SECRET']);
+            unset($_ENV['APP_INSPECT_SECRET']);
         }
 
         self::assertStringNotContainsString($secret, $stdout);

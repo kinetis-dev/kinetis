@@ -57,6 +57,9 @@ final readonly class AppInspection
      */
     public function run(): ToolResult
     {
+        // This server is a standalone stdio development process that
+        // answers one message at a time, not a worker with an event loop.
+        // @phpstan-ignore kinetis.blockingCall
         $process = proc_open(
             $this->command ?? [PHP_BINARY, $this->projectRoot . '/vendor/bin/kinetis', 'app:inspect'],
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],

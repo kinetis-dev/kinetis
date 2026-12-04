@@ -33,8 +33,8 @@ use stdClass;
  * surface an agent needs: there is no second server to register.
  *
  * Every document tool call reaches {@see Documents}, the same service
- * the CLI commands adapt: no command is invoked, no output is parsed,
- * and no envelope is built twice. Every `kinetis://docs/*` read, and
+ * the CLI commands adapt: no Orbitron command is invoked, no output is
+ * parsed, and no envelope is built twice. Every `kinetis://docs/*` read, and
  * every call to the documentation window or search, reaches the
  * {@see DocsApplication} this object was handed, which owns the fixed
  * catalogue, the bounded fetch, and those tools' descriptions, schemas
