@@ -29,8 +29,11 @@ containing a literal string, and the same pages whole as resources — so
 an agent working in any codebase can read the framework's own docs
 instead of answering from training data. It is framework-agnostic: the
 only Kinetis package it depends on is `kinetis/mcp-protocol`, which is
-PHP-only and registers nothing, and the pages are fetched as published
-markdown from the monorepo's `main` branch.
+PHP-only and registers nothing. Pages are fetched as published markdown
+at the release tag of the installed package that owns them, or from the
+monorepo's `main` branch with a warning when that release is unknown,
+and cached in `$XDG_CACHE_HOME/kinetis/mcp-docs` (else
+`~/.cache/kinetis/mcp-docs`).
 
 For a server that exposes *your own* application's tools and resources,
 install [`kinetis/mcp`](https://github.com/kinetis-dev/mcp) instead.

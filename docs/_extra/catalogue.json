@@ -292,7 +292,7 @@
         {
             "path": "agent-workflow.md",
             "title": "Agent Workflow",
-            "description": "Entry point for an agent: the current-main/installed-version boundary, and where to route a task",
+            "description": "Entry point for an agent: the installed-version boundary, and where to route a task",
             "package": "kinetis/framework"
         },
         {

@@ -102,9 +102,9 @@ same retained set, so it still names the version when Orbitron is the
 root project it leaves out of `packages` — `dev-main` in the Kinetis
 monorepo.
 
-This is what {doc}`agent-workflow`'s current-main/installed-version
-boundary needs: read each guide for the versions installed here, not
-for whatever `main` currently holds.
+This is what {doc}`agent-workflow`'s installed-version boundary needs:
+read each guide for the versions installed here, not for whatever
+`main` currently holds.
 
 (orbitron-verify)=
 ### `orbitron:verify`
@@ -296,9 +296,9 @@ suite after the scaffold says so. See {doc}`routing-validation`.
 Four tools reach an installed package's own source, MCP-only: reading
 `vendor/<vendor>/<package>` directly is the shell equivalent, so no
 command duplicates them. Each re-reads the exact source this project
-has installed, live on every call — the published guides come from
-`main`, but these read the exact source this project has installed, at
-the version it is installed at.
+has installed, live on every call — a guide served from `main` can be
+newer than the release, but these read the exact source this project
+has installed, at the version it is installed at.
 
 Any real installed, non-root package is admitted, whatever its vendor.
 `orbitron_inspect` names the `kinetis/*` packages; the project's own
@@ -585,7 +585,7 @@ nothing about one call survives into the next.
 search tools. Orbitron requires it, holds a `DocsApplication` and hands
 every `kinetis://docs/*` read and every `kinetis_read_doc` and
 `kinetis_search_doc` call straight to it, composing that server rather
-than copying it — so a page added to `kinetis/mcp-docs` appears here without a change in Orbitron, and
+than copying it — so a page added to the published catalogue appears here without a change in Orbitron, and
 registering Orbitron is the whole registration. The package stays
 framework-agnostic and separately installable: a project that wants the
 documentation without the harness registers `vendor/bin/kinetis-mcp-docs`
@@ -596,8 +596,7 @@ takes the page URI plus an optional `startLine` and `lineCount`, returns
 at most 200 lines and 32 KiB of content per call, and reports the
 `endLine` it reached and whether the page continues — so a page is read
 in order, without a cursor, and its windows concatenate back into the
-page exactly, as long as the page has not changed on `main` between
-calls: every call fetches it again, with no snapshot held across them.
+page exactly while each reports the same `ref`.
 Take the next window only while the section you were routed to, or a
 named unknown, is still unresolved; read the whole page as its
 `kinetis://docs/<page>` resource when the complete page is what you
@@ -607,28 +606,41 @@ need. To locate a named unknown in a page you already know, call
 around one of them reads the context. {doc}`appendix-mcp-docs` holds
 both tools' full argument, bound and refusal contracts.
 
+Each page is served at the release this project has installed: the
+monorepo tag of the page's package, such as `framework/v1.11.2`, with
+the version read from the project's `vendor/composer/installed.php` on
+every call, so a completed `composer require` or `update` moves the
+next read to the new release. A page whose package is not installed,
+is installed at a branch or pre-release, or is not in that tag is read
+from `main`; each tool result reports the `ref` it was served from and
+the reason in `warnings`.
+
 Reading or searching a page is the one Orbitron operation that leaves
-the machine. The page is fetched when it is read, from the fixed
-main-branch origin built out of that package's own two constants —
-nothing in a message chooses an origin, a ref or a path:
+the machine. The page comes from a fixed GitHub origin, at a ref
+resolved from the installed set and a path from the published
+catalogue — nothing in a message chooses an origin, a ref or a path:
 
 - TLS verifies the peer and the host name;
-- no redirect is followed, and any status other than `200` fails;
+- no redirect is followed;
 - a 10-second idle timeout and a 30-second total deadline bound the
   request;
 - the body is abandoned once it passes 4 MiB, rather than accumulated;
 - a body that is not valid UTF-8 is refused rather than encoded.
 
-A fetch that fails is a generic MCP error naming only the URI that was
-asked for. The URL, the status and the transport's own message go to
-the server's stderr, where the client's log shows them; stdout carries
-JSON-RPC frames and nothing else. {doc}`appendix-mcp-docs` holds the
-complete fetch and protocol contract.
+Fetched pages are cached in the project's `.kinetis-cache/docs/`, beside
+the compiled artifact; no build or cache path removes that directory. A
+release's copy is final, a `main` copy is fetched again after ten
+minutes, and when GitHub answers `429` or `5xx` a cached copy is served
+with a note. A fetch that fails is an MCP error naming the URL and the
+reason, GitHub's `Retry-After` included when it sent one; the same goes
+to the server's stderr, where the client's log shows it, and stdout
+carries JSON-RPC frames and nothing else. {doc}`appendix-mcp-docs` holds
+the complete pinning, fetch, cache and protocol contract.
 
-Those pages are published from `main`, so they can describe behavior
-newer than this project has installed. `orbitron_inspect` and the
-matching source under `vendor/` stay the authority for anything
-version-sensitive — see {doc}`agent-workflow`.
+A page served from `main` can describe behavior newer than this project
+has installed. `orbitron_inspect` and the matching source under
+`vendor/` stay the authority for anything version-sensitive — see
+{doc}`agent-workflow`.
 
 (equip-an-existing-project)=
 ## Equip an existing project
@@ -763,7 +775,7 @@ preconditions under {ref}`Start it, in this order
 3. read `kinetis://docs/agent-workflow`, and route the task through the
    pages it names rather than answering from memory;
 4. call `orbitron_inspect`, and treat those versions as the installed
-   ones, in preference to any page describing Kinetis `main`;
+   ones, in preference to any page served from Kinetis `main`;
 5. call `orbitron_verify`.
 
 Then require one of two outcomes, and nothing in between. On success,
@@ -1034,7 +1046,8 @@ One operation leaves this machine, and only over MCP: reading a
 documentation page — as a `kinetis://docs/*` resource, a
 `kinetis_read_doc` window or a `kinetis_search_doc` search — which
 `kinetis/mcp-docs` fetches over HTTPS
-from its own fixed main-branch origin under the bounds described in
+from its own fixed origin, at the installed release, under the bounds
+described in
 {ref}`The documentation resources <the-documentation-resources>`. It
 carries no
 credential, sends nothing about the project, and no message can redirect
