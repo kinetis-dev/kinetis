@@ -45,7 +45,7 @@ final class DocsCatalogueTest extends TestCase
         self::assertSame([], $loaded['warnings']);
     }
 
-    public function test_an_unreleased_owner_reads_the_catalogue_from_main_with_a_warning(): void
+    public function test_an_unreleased_owner_reads_the_catalogue_from_main(): void
     {
         $loaded = $this->load([
             self::KINETIS_MAIN => self::catalogue([['index.md', 'kinetis/framework']]),
@@ -53,11 +53,8 @@ final class DocsCatalogueTest extends TestCase
         ], ['kinetis/framework' => 'dev-main']);
 
         self::assertSame(['kinetis://docs/index', 'kinetis://vector/index'], self::uris($loaded['pages']));
-        self::assertContains(
-            'kinetis-dev/kinetis catalogue: kinetis/framework is installed at dev-main, which is not a release; '
-            . 'serving main.',
-            $loaded['warnings'],
-        );
+        self::assertSame([self::KINETIS_MAIN, self::VECTOR_MAIN], $this->requested);
+        self::assertSame([], $loaded['warnings']);
     }
 
     public function test_a_source_without_a_catalogue_contributes_no_pages_and_says_why(): void

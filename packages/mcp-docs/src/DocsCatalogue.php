@@ -15,9 +15,9 @@ use Kinetis\McpDocs\Exception\DocsFetchException;
  * change, so the list matches the pages of the release it is read at.
  *
  * A source whose catalogue cannot be read contributes no pages, and the
- * reason is reported; an entry that does not carry the published shape
- * is skipped the same way, so a malformed line can neither break the
- * listing nor put an unsafe path into a URL.
+ * reason is returned as a warning; an entry that does not carry the
+ * published shape is skipped the same way, so a malformed line can
+ * neither break the listing nor put an unsafe path into a URL.
  */
 final readonly class DocsCatalogue
 {
@@ -32,7 +32,9 @@ final readonly class DocsCatalogue
 
     /**
      * Every page of every readable source, and a warning for each
-     * fallback, failure or skipped entry.
+     * source that contributes nothing and each skipped entry. Serving a
+     * catalogue from main is the normal state of an unreleased or absent
+     * owner package, not a warning.
      *
      * @return array{pages: list<DocsPage>, warnings: list<string>}
      */
@@ -49,10 +51,6 @@ final readonly class DocsCatalogue
                 $warnings[] = "{$source->repository} contributes no pages: {$e->getMessage()}";
 
                 continue;
-            }
-
-            foreach ($document->warnings as $warning) {
-                $warnings[] = "{$source->repository} catalogue: {$warning}";
             }
 
             $entries = \is_array($catalogue) && ($catalogue['version'] ?? null) === 1 ? $catalogue['pages'] ?? null : null;

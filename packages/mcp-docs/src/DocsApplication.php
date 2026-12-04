@@ -90,6 +90,16 @@ final class DocsApplication implements McpApplication
 
     private readonly DocsFetcher $fetcher;
 
+    /**
+     * The catalogue as last loaded and when, reused for
+     * {@see DocsFetcher::MAIN_TTL_SECONDS}: a listing or a tool call
+     * would otherwise read every catalogue again — and fetch a missing
+     * one again — on every message.
+     *
+     * @var array{at: int, pages: list<DocsPage>}|null
+     */
+    private ?array $loaded = null;
+
     /** @var resource|null */
     private $diagnostics;
 
@@ -304,18 +314,27 @@ final class DocsApplication implements McpApplication
     }
 
     /**
-     * Every catalogue page, with the catalogue's own fallbacks and
-     * failures reported to the diagnostic stream.
+     * Every catalogue page, loaded at most once per
+     * {@see DocsFetcher::MAIN_TTL_SECONDS}, with a source that
+     * contributes nothing reported to the diagnostic stream when it is
+     * loaded. A page's own release is resolved on every read, so only
+     * the listing can trail a dependency change, by that interval.
      *
      * @return list<DocsPage>
      */
     private function pages(): array
     {
+        if ($this->loaded !== null && time() - $this->loaded['at'] < DocsFetcher::MAIN_TTL_SECONDS) {
+            return $this->loaded['pages'];
+        }
+
         ['pages' => $pages, 'warnings' => $warnings] = $this->catalogue->load();
 
         foreach ($warnings as $warning) {
             $this->reportDiagnostic($warning);
         }
+
+        $this->loaded = ['at' => time(), 'pages' => $pages];
 
         return $pages;
     }
