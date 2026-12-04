@@ -122,7 +122,7 @@ final readonly class OrbitronMcpApplication implements McpApplication
         . 'named unknown is unresolved. To locate a named unknown in a known page, call '
         . DocsApplication::SEARCH_TOOL . ' with that URI and the literal term, then read a window around a line '
         . 'it reports. Read a page whole as a resource when the complete page is what you need. '
-. 'Each page is served at the release this project has installed, and each tool result reports that '
+        . 'Each page is served at the release this project has installed, and each tool result reports that '
         . '"ref"; a page served from main, with the reason in "warnings", can describe behavior newer than this '
         . 'project has installed, so the versions orbitron_inspect reports and the installed source stay '
         . 'the authority for anything version-sensitive. A completed composer require or remove is visible to the '
