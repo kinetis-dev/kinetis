@@ -20,7 +20,10 @@ on `vendor/bin/kinetis`, and an agent that speaks MCP registers
 `vendor/bin/kinetis-orbitron-mcp` and calls the same documents as tools,
 plus this documentation as resources on that same connection. Both
 adapt the same services, so neither can report something the other does
-not. {doc}`appendix-orbitron` has the complete contract — every
+not. Over MCP, `orbitron_app_inspect` also reports the application's
+discovered routes, commands, listeners and middleware by running the
+framework's `vendor/bin/kinetis app:inspect`, which a shell agent runs
+directly. {doc}`appendix-orbitron` has the complete contract — every
 command's schema, every MCP tool, and the exact files a project wires
 in.
 

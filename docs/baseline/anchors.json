@@ -1389,16 +1389,7 @@
   "tutorial",
   "what-you-ll-build"
  ],
- "vector.html": [
-  "confirm-the-package-is-installed",
-  "correctness-boundaries",
-  "see-also",
-  "task-routing",
-  "vector",
-  "verification-checklist",
-  "where-the-guidance-comes-from",
-  "workflow"
- ],
+ "vector.html": [],
  "views.html": [
   "choose-one-engine",
   "escaping-and-engine-customization",

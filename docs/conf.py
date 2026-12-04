@@ -100,7 +100,6 @@ sitemap_excludes = [
     "agent-workflow.html",
     "application-recipes.html",
     "agent-correctness.html",
-    "vector.html",
 ]
 
 # -- Intersphinx --------------------------------------------------------------

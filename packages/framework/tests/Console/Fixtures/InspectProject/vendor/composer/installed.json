@@ -1,0 +1,14 @@
+{
+    "packages": [
+        {
+            "name": "acme/inspect-section",
+            "install-path": "../acme/inspect-section",
+            "extra": {
+                "kinetis": {
+                    "discovery": "Kinetis\\Tests\\Console\\Fixtures\\InspectProject\\InspectSection"
+                }
+            }
+        }
+    ],
+    "dev": true
+}

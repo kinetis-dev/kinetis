@@ -512,10 +512,10 @@
    "title": "Tutorial - Kinetis"
   },
   "vector.html": {
-   "canonical": "https://kinetis.dev/docs/vector.html",
-   "description": "Operating and routing guidance for an AI coding agent working on a Kinetis application that installs kinetis/vector, the optional schema-driven admin package. This is not a human tutorial: a develo...",
-   "og:image": "https://kinetis.dev/docs/_static/og-image.png",
-   "og:url": "https://kinetis.dev/docs/vector.html",
+   "canonical": "https://kinetis.dev/vector/docs/",
+   "description": null,
+   "og:image": null,
+   "og:url": null,
    "title": "Vector - Kinetis"
   },
   "views.html": {
@@ -530,8 +530,7 @@
   "excluded": [
    "agent-correctness.html",
    "agent-workflow.html",
-   "application-recipes.html",
-   "vector.html"
+   "application-recipes.html"
   ],
   "locs": [
    "https://kinetis.dev/docs/appendix-authentication.html",

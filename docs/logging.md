@@ -45,6 +45,8 @@ a failed migration's SQL error included. Bind your own logger if your
 messages can carry data that must be redacted before it reaches that
 log.
 
+A coding agent reading these logs follows {doc}`agent-workflow`.
+
 ## Where Kinetis logs, and why
 
 Nowhere by default on a successful request — logging every request

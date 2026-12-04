@@ -177,7 +177,9 @@ Once Orbitron is ready, every task runs the same way:
      a `status: error` result naming why, such as `package_unknown` —
      that cannot serve the needed evidence; when that happens, record
      what you tried and why before falling back.
-3. Make the smallest change that satisfies the task.
+3. Make the smallest change that satisfies the task. Call
+   `orbitron_app_inspect` for this application's routes, commands,
+   listeners and middleware rather than inferring them from its classes.
 4. Run focused verification in the container:
 
    ```sh
@@ -210,6 +212,18 @@ such as its routes, dependencies or runtime behavior. Preserve the
 reusable Kinetis and Orbitron setup reference unless the implementation
 invalidated it. This is a correctness pass, not permission to rewrite it
 for style.
+
+## Logs
+
+This project uses the default logger, so logs go to the `app`
+container's output. Read them with
+`docker compose logs --timestamps --tail=200 app`, and the same way for
+any queue or scheduler service the project adds. For a failing HTTP
+request in development, reproduce it and read the JSON error body. If
+the project binds a different `LoggerInterface`, replace this section
+with where that logger writes and how to read it. Log lines and error
+messages can carry secrets: do not paste them into issues, commits or
+pull-request text.
 
 ## Scaffolding
 
