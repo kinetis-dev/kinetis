@@ -20,6 +20,9 @@ declare(strict_types=1);
  *      exact commit that repository would publish.
  *   3. Read that repository's main branch and version tag.
  *   4. Update both refs in one atomic push, or skip, or fail.
+ *   5. Tag the monorepo itself as <key>/v<version>, at the source commit
+ *      the release was split from, unless it already carries that tag
+ *      there.
  *
  * Step 4 is the whole idempotency contract. A repository whose tag and
  * main both already resolve to this round's split commit is finished and
@@ -33,7 +36,12 @@ declare(strict_types=1);
  *
  * Git cannot update two repositories atomically, and this does not claim
  * to. Each repository is written atomically; a round that stops between
- * two repositories is completed by the next one.
+ * two repositories is completed by the next one. Step 5 follows step 4,
+ * so a monorepo tag never names a release its split repository lacks,
+ * and it runs for a skipped repository too: a rerun of the same source
+ * finishes a round that stopped between the two pushes. Its tag is held
+ * to the same rule — present at the source commit is done, absent is
+ * pushed, anywhere else is a hard failure.
  *
  * Three things make a rerun safe, and each one is load-bearing:
  *
@@ -58,7 +66,7 @@ declare(strict_types=1);
  * git only through an askpass helper this script writes with owner-only
  * permissions and removes before returning. It leaves this process's own
  * environment before any child starts, and is passed explicitly to the
- * push alone, so the generator, the commits, the splitter and the
+ * pushes alone, so the generator, the commits, the splitter and the
  * unauthenticated remote reads never hold it. It is never put in a URL,
  * an argument, a config value, or a generated file — git copies all four
  * into its own output.
@@ -81,6 +89,9 @@ const RELEASE_COMMIT_EMAIL = 'noreply@kinetis.dev';
  * from. Read without a credential, exactly like the split repositories.
  */
 const MONOREPO_REMOTE = 'origin';
+
+/** Where the monorepo's own per-package release tags are pushed. */
+const MONOREPO_URL = 'https://github.com/' . GITHUB_ORG . '/kinetis.git';
 
 final class PublicationFailure extends RuntimeException
 {
@@ -293,7 +304,7 @@ function splitCommit(string $root, string $key): string
  * the splitter, the remote reads — inherits this process's environment.
  * The credential leaves it here, before the first of them starts, and
  * exists from then on only in the returned environment, which is passed
- * to the push and to nothing else. The helper file names the two
+ * to the pushes and to nothing else. The helper file names the two
  * variables and holds neither value.
  *
  * @return array{path: string, environment: array<string, string>}
@@ -398,6 +409,111 @@ function pushPublication(
     }
 }
 
+/** The monorepo's own tag for one package release. */
+function monorepoTag(string $key, string $version): string
+{
+    return "{$key}/v{$version}";
+}
+
+/**
+ * The commit a remote's tag names, through its peeled value when the tag
+ * is annotated, or null when the remote carries no such tag.
+ *
+ * @throws PublicationFailure when the remote could not be read at all
+ */
+function remoteTagCommit(string $root, string $url, string $tag): ?string
+{
+    $output = git($root, 'ls-remote', $url, "refs/tags/{$tag}", "refs/tags/{$tag}^{}");
+
+    if ($output === null) {
+        throw new PublicationFailure("Could not read refs/tags/{$tag} from {$url}.");
+    }
+
+    $refs = remoteRefs($output);
+
+    return $refs["refs/tags/{$tag}^{}"] ?? $refs["refs/tags/{$tag}"] ?? null;
+}
+
+/**
+ * Makes the monorepo carry <key>/v<version> at the source commit this
+ * release was split from — never at the synthetic release commit HEAD
+ * has moved to, which exists only in this runner.
+ *
+ * Runs after the split repository is published, and again when that
+ * repository was already published: a round that stopped between the two
+ * pushes is finished by a rerun of the same source, which skips the split
+ * repository and lands here. A tag already at the source commit is left
+ * alone. A tag at any other commit is a hard failure, for the same reason
+ * a split repository's is. The tag is lightweight like the split
+ * repositories' own, and never forced.
+ *
+ * @param array<string, string> $environment the push's credential
+ * @throws PublicationFailure
+ */
+function ensureMonorepoTag(
+    string $root,
+    string $key,
+    string $version,
+    SourceCommit $source,
+    array $environment,
+    string $url = MONOREPO_URL,
+): void {
+    $tag = monorepoTag($key, $version);
+    $existing = remoteTagCommit($root, $url, $tag);
+
+    if ($existing === $source->sha) {
+        echo "  monorepo tag {$tag} already at {$source->sha}\n";
+
+        return;
+    }
+
+    if ($existing !== null) {
+        throw new PublicationFailure(
+            "kinetis-dev/kinetis already tags {$tag} at {$existing}, and this round released it from "
+            . "{$source->sha}. A release tag is never moved — remove it by hand if it was written in error.",
+        );
+    }
+
+    $result = run($root, ['git', 'push', $url, "{$source->sha}:refs/tags/{$tag}"], $environment);
+
+    if ($result['code'] !== 0) {
+        throw new PublicationFailure("Tagging the monorepo as {$tag} failed: " . trim($result['err']));
+    }
+
+    echo "  tagged the monorepo {$tag} at {$source->sha}\n";
+}
+
+/**
+ * Publishes one split candidate, or recognizes it as already published,
+ * and then makes sure the monorepo carries its release tag.
+ *
+ * The split repository comes first and the monorepo tag second, so a tag
+ * never names a release its split repository does not carry.
+ *
+ * @param array<string, string> $environment
+ * @throws PublicationFailure
+ */
+function publishCandidate(
+    string $root,
+    string $key,
+    string $version,
+    SourceCommit $source,
+    string $commit,
+    PublicationRefs $refs,
+    array $environment,
+    string $monorepoUrl = MONOREPO_URL,
+): void {
+    if (publicationAction($key, $version, $commit, $refs) === 'skip') {
+        echo "  already published as {$commit}\n";
+    } else {
+        requireCurrentSource($source, static fn (): string => monorepoMainSha($root));
+        pushPublication($root, $key, $version, $commit, $refs, $environment);
+        echo "  published {$commit}\n";
+    }
+
+    ensureMonorepoTag($root, $key, $version, $source, $environment, $monorepoUrl);
+}
+
 /**
  * @param array<string, mixed> $plan
  * @return list<array{key: string, version: string}>
@@ -484,15 +600,7 @@ function publishMain(array $argv = []): int
             $commit = splitCommit($root, $key);
             $refs = publicationRefs($key, "v{$version}");
 
-            if (publicationAction($key, $version, $commit, $refs) === 'skip') {
-                echo "  already published as {$commit}\n";
-
-                continue;
-            }
-
-            requireCurrentSource($source, static fn (): string => monorepoMainSha($root));
-            pushPublication($root, $key, $version, $commit, $refs, $helper['environment']);
-            echo "  published {$commit}\n";
+            publishCandidate($root, $key, $version, $source, $commit, $refs, $helper['environment']);
         }
     } catch (PublicationFailure | ReleasePlanFailure | GitUnavailable | JsonException $e) {
         fwrite(STDERR, $e->getMessage() . "\n");

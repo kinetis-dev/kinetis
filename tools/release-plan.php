@@ -98,9 +98,25 @@ function publicationRefs(string $key, string $tag): PublicationRefs
         );
     }
 
+    $refs = remoteRefs($output);
+
+    return new PublicationRefs(
+        main: $refs['refs/heads/main'] ?? null,
+        tag: $refs["refs/tags/{$tag}^{}"] ?? $refs["refs/tags/{$tag}"] ?? null,
+    );
+}
+
+/**
+ * The refs one `git ls-remote` listing names, each mapped to the object
+ * it points at.
+ *
+ * @return array<string, string>
+ */
+function remoteRefs(string $listing): array
+{
     $refs = [];
 
-    foreach (explode("\n", $output) as $line) {
+    foreach (explode("\n", $listing) as $line) {
         $parts = preg_split('/\s+/', trim($line));
 
         if ($parts !== false && count($parts) === 2) {
@@ -108,10 +124,7 @@ function publicationRefs(string $key, string $tag): PublicationRefs
         }
     }
 
-    return new PublicationRefs(
-        main: $refs['refs/heads/main'] ?? null,
-        tag: $refs["refs/tags/{$tag}^{}"] ?? $refs["refs/tags/{$tag}"] ?? null,
-    );
+    return $refs;
 }
 
 /**
