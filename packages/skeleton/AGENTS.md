@@ -177,7 +177,9 @@ Once Orbitron is ready, every task runs the same way:
      a `status: error` result naming why, such as `package_unknown` —
      that cannot serve the needed evidence; when that happens, record
      what you tried and why before falling back.
-3. Make the smallest change that satisfies the task.
+3. Make the smallest change that satisfies the task. Call
+   `orbitron_app_inspect` for this application's routes, commands,
+   listeners and middleware rather than inferring them from its classes.
 4. Run focused verification in the container:
 
    ```sh

@@ -285,11 +285,13 @@ removed, and a removal that fails is itself reported, with exactly the
 project-relative paths that may remain.
 
 **What it cannot tell you:** whether this project already routes `GET
-/health` somewhere else. Orbitron reads no application source and runs
-no discovery, so a conflicting route is invisible to it and the apply
-succeeds. The generated test is what surfaces it — route discovery
-refuses two controllers claiming one path, and the first run of the
-suite after the scaffold says so. See {doc}`routing-validation`.
+/health` somewhere else. The scaffold reads no application source and
+runs no discovery, so a conflicting route does not stop the plan or the
+apply. Over MCP, {ref}`orbitron_app_inspect <orbitron-app-inspect>`
+lists the discovered routes before you apply. The generated test also
+surfaces the conflict — route discovery refuses two controllers claiming
+one path, and the first run of the suite after the scaffold says so. See
+{doc}`routing-validation`.
 
 ## Installed-source tools
 
@@ -532,6 +534,7 @@ configuration paths and discovery differences are.
 | `orbitron_search_package_source` | See {ref}`orbitron_search_package_source <search-installed-package-source>`. Read-only. |
 | `orbitron_search_package_source_tree` | See {ref}`orbitron_search_package_source_tree <search-installed-package-tree>`. Read-only. |
 | `orbitron_list_package_source` | See {ref}`orbitron_list_package_source <list-installed-package-source>`. Read-only. |
+| `orbitron_app_inspect` | The framework's `app:inspect` document — see {ref}`orbitron_app_inspect <orbitron-app-inspect>`. Read-only. |
 | `kinetis_read_doc` | One line window of one page of this documentation — see {ref}`The documentation resources <the-documentation-resources>`. Read-only, and one of the two tools that reach the network. |
 | `kinetis_search_doc` | The lines of one page of this documentation that contain a literal string — see {ref}`The documentation resources <the-documentation-resources>`. Read-only, and the other tool that reaches the network. |
 | `kinetis://orbitron/context` | The `orbitron:context` document, as Markdown. |
@@ -545,7 +548,7 @@ approval policy is what decides whether it runs. It is annotated
 refuses, because the targets exist by then.
 ```
 
-Four tools publish a closed, empty input schema and refuse a call that
+Five tools publish a closed, empty input schema and refuse a call that
 carries any argument at all. `orbitron_read_package_source`,
 `orbitron_search_package_source`, `orbitron_search_package_source_tree`
 and `orbitron_list_package_source` take `package`, `path` — optional
@@ -563,6 +566,41 @@ from Composer's own bin proxy, exactly as it does for
 `vendor/bin/kinetis`, and every other name is a constant. The server
 never boots the Kinetis application, so running it registers no route,
 listener or bootstrap.
+
+(orbitron-app-inspect)=
+### `orbitron_app_inspect`
+
+Reports the application's discovered structure — its routes, commands,
+event listeners, attribute-declared middleware and installed packages'
+discovery sections — as the document {ref}`kinetis app:inspect
+<cli-app-inspect>` prints, which also documents its schema. Each call
+runs `PHP_BINARY vendor/bin/kinetis app:inspect` as a new process in the
+project root, so source edited since the last call is seen and no
+application class loads into the server. The child's environment is
+`APP_ENV=development` and nothing else: none of the server's environment
+reaches it, and `bin/kinetis` discovers the command live rather than
+reading or writing `.kinetis-cache/compiled.php`. The framework command
+runs no bootstrap, reads no configuration and writes nothing.
+
+The call is bounded: the child is killed after 30 seconds or once its
+output passes 8 MiB, and at most 16 KiB of its stderr is kept. The
+server handles one message at a time, so a call holds it for at most
+that deadline.
+
+A zero exit with a JSON object on stdout is the result, its text exactly
+as the framework wrote it. Anything else is an MCP error result whose
+document is:
+
+| Field | Meaning |
+|---|---|
+| `status` | `error` |
+| `code` | `app_inspect_failed` (a non-zero exit, or a process that could not start), `app_inspect_timeout`, `app_inspect_oversize`, or `app_inspect_invalid_output` (a zero exit whose stdout is not a JSON object) |
+| `exitCode` | The child's exit code, or `null` when it was killed or never started |
+| `stderr` | The kept stderr, each invalid UTF-8 sequence replaced by U+FFFD |
+| `stderrTruncated` | Whether stderr was longer than what was kept |
+
+A shell-only agent runs `vendor/bin/kinetis app:inspect` itself for the
+same document.
 
 The server evaluates this project's generated
 `vendor/composer/installed.php` again for every operation that reports
@@ -1026,7 +1064,11 @@ under that root for a literal string, and lists any directory under
 that same root — never the Composer root project,
 meaning the application itself, a hidden name, or that package's own
 top-level `vendor/`. No application source, no configuration, no
-credentials. It starts no process.
+credentials. The one process it starts is
+{ref}`orbitron_app_inspect <orbitron-app-inspect>`'s
+`vendor/bin/kinetis app:inspect`, over MCP only: that child, the
+framework's own discovery, reads the application source and reports its
+structure, never its configuration or environment.
 
 It writes two files: the scaffold's fixed targets, only on
 `orbitron:scaffold --apply` or `orbitron_scaffold_apply`, each through a
@@ -1052,7 +1094,7 @@ described in
 carries no
 credential, sends nothing about the project, and no message can redirect
 it: the URL is built from that package's own constants. The four
-commands and Orbitron's own eight tools reach no network at all.
+commands and Orbitron's own nine tools reach no network at all.
 
 The MCP server is a local process the client launches, so that process
 and your filesystem permissions are the authority boundary. It has no
@@ -1063,8 +1105,9 @@ The installed metadata is the one generated file
 inside `vendor/`: a command reads it through `Composer\InstalledVersions`,
 which loads it itself, and the MCP server evaluates that same fixed path
 under the detected project root — no message can name it. Beyond that one
-file, the commands and every MCP tool but four reach nothing else under
-`vendor/`; only `orbitron_read_package_source`,
+file, the commands and every MCP tool but five reach nothing else under
+`vendor/`; `orbitron_app_inspect`'s child runs the project's own
+`vendor/bin/kinetis` and loads its autoloader, and only `orbitron_read_package_source`,
 `orbitron_search_package_source`, `orbitron_search_package_source_tree`
 and `orbitron_list_package_source` read further, and only under the
 install root of the one real installed,

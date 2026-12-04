@@ -76,7 +76,7 @@ Before a version-sensitive claim governs a decision:
    every case. Documentation and interfaces
    alone do not prove installed behavior; the installed source does.
 
-Neither documentation server reads application code. `mcp-docs` has no
+Neither documentation server reads application code itself. `mcp-docs` has no
 file access at all: its two tools read a window of, or search, the same
 published page its resources serve. Orbitron's `orbitron_inspect` and
 `orbitron_verify` report only Composer's installed metadata and the
@@ -89,8 +89,12 @@ string, `orbitron_search_package_source_tree` searches one bounded
 directory tree of such a package for a literal string, and
 `orbitron_list_package_source` lists the direct children of one
 directory of such a package; all four stay under the install root of
-one installed package, and none reaches anything else. No tool on
-either server reads
+one installed package, and none reaches anything else.
+`orbitron_app_inspect` runs the project's own `kinetis app:inspect` in a
+child process and returns its discovered routes, commands, listeners,
+middleware and package discovery sections ({ref}`cli-app-inspect`); it
+reports that structure, never the source, the configuration or the
+environment. No tool on either server reads
 the *application's* own source — its controllers, its tests, its
 configuration — so that inspection is still the calling agent's own,
 done with its own file-reading tools when Orbitron's installed-source
@@ -108,7 +112,8 @@ server does that.
    bridge, or the HTTP client. {doc}`application-recipes` routes common
    tasks to their packages and pages directly. Read the application's
    own routes, commands, listeners and middleware from
-   `kinetis app:inspect` ({ref}`cli-app-inspect`) rather than guessing
+   `orbitron_app_inspect` where Orbitron is registered, or from
+   `kinetis app:inspect` ({ref}`cli-app-inspect`), rather than guessing
    them.
 3. **Read the current guidance** on those pages rather than answering
    from memory: call `resources/list`, then `kinetis_read_doc` with a
