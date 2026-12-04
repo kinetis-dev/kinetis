@@ -117,7 +117,6 @@ final class DocsCatalogueTest extends TestCase
         yield 'agent-correctness' => ['agent-correctness', 'Agent Correctness Review', 'checklist'];
         yield 'orbitron' => ['orbitron', 'Orbitron', 'kinetis/orbitron'];
         yield 'appendix-orbitron' => ['appendix-orbitron', 'Appendix: Orbitron', 'trust boundary'];
-        yield 'vector' => ['vector', 'Vector', 'optional'];
     }
 
     /**

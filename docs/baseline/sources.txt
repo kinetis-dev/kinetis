@@ -69,5 +69,4 @@ storage.md
 telemetry.md
 testing.md
 tutorial.md
-vector.md
 views.md

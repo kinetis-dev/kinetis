@@ -284,12 +284,6 @@
             "package": "kinetis/orbitron"
         },
         {
-            "path": "vector.md",
-            "title": "Vector",
-            "description": "kinetis/vector: routing for the optional schema-driven admin package — the installed-package gate, task routing across resources, jobs, files and UI modes, and the correctness boundaries an agent must prove",
-            "package": "kinetis/framework"
-        },
-        {
             "path": "agent-workflow.md",
             "title": "Agent Workflow",
             "description": "Entry point for an agent: the installed-version boundary, and where to route a task",
