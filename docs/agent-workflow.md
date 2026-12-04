@@ -106,7 +106,10 @@ server does that.
 2. **Identify the relevant packages** — framework core plus whichever
    satellites the task needs, such as a queue backend, the database
    bridge, or the HTTP client. {doc}`application-recipes` routes common
-   tasks to their packages and pages directly.
+   tasks to their packages and pages directly. Read the application's
+   own routes, commands, listeners and middleware from
+   `kinetis app:inspect` ({ref}`cli-app-inspect`) rather than guessing
+   them.
 3. **Read the current guidance** on those pages rather than answering
    from memory: call `resources/list`, then `kinetis_read_doc` with a
    page URI from line 1, and continue from the line it reports only

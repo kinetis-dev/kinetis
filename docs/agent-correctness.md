@@ -198,6 +198,11 @@ specific choice in the project.
   my controller" without reading a single class. Those rows are a sorted
   listing, not a matching order — which route wins a request is
   {doc}`routing-validation`'s own rule. {doc}`cli`.
+- **Read the application's structure rather than guessing it.**
+  `APP_ENV=development vendor/bin/kinetis app:inspect` prints the
+  discovered routes, commands, event listeners, attribute-declared
+  middleware and package discovery sections as one JSON document, from
+  the current source; {ref}`cli-app-inspect` documents its schema.
 - **At a material milestone, re-read the top-level framing.** When a
   feature lands, a dependency is added, or a route or contract changes,
   scan the project's own `README.md` and the package READMEs the change

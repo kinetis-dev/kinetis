@@ -9,7 +9,8 @@ use Kinetis\Cache\Exception\DiscoverySectionException;
 /**
  * Everything one discovery operation shares: a development boot, a CLI
  * invocation, a `TestApplication` boot, a production fallback compile,
- * `kinetis build`, or `routes:list`'s own introspection pass. The entry
+ * `kinetis build`, or the introspection pass of `routes:list` or
+ * `app:inspect`. The entry
  * point creates one, hands it to every discoverer and discovery section
  * that operation runs, and drops it when the operation ends. Nothing
  * holds it past that: a worker keeps what discovery produced, never the

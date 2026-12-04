@@ -13,6 +13,7 @@ Usage: kinetis <command>
 
 Available commands:
   routes:list            Displays every discovered route and the full global middleware pipeline
+  app:inspect            Prints the discovered routes, commands, listeners, middleware and plugin sections as JSON
   build                  Compiles routes, MCP tools/resources, commands, and event listeners ahead of time
   views:warm             Rebuilds the selected view engine cache from the configured view directory
   views:clear            Empties the selected view engine cache directory
@@ -595,6 +596,101 @@ GET     /orders/{id}/refund  —      200     App\Http\OrderController::refund  
                                                                               App\Http\Middleware\RequireAdminMiddleware (@admin)
 ```
 
+(cli-app-inspect)=
+## `kinetis app:inspect`
+
+```{code-block} bash
+APP_ENV=development php vendor/bin/kinetis app:inspect
+```
+
+Prints the application's discovered structure as one JSON document on
+STDOUT: its routes, commands, event listeners, attribute-declared
+middleware and the data of every installed package's discovery section.
+A tool or a coding agent reads it instead of inferring that structure
+from the classes. The command takes no arguments.
+
+Every invocation compiles discovery from the current source, the same
+compile `kinetis build` runs, and the command writes nothing. It runs
+neither the package bootstraps nor `bootstrap.php`, constructs no
+service, and reads no configuration or environment value, so it needs no
+credentials and opens no connection. `bin/kinetis` itself still finds
+the command the way it finds every command (see [Development vs.
+production](#development-vs-production)): with `APP_ENV` unset or set to
+anything but `development`, it reads `.kinetis-cache/compiled.php`, or
+compiles and writes one when none exists, before the command runs.
+`APP_ENV=development` keeps the whole invocation from reading or writing
+the cache.
+
+```{code-block} json
+{
+    "formatVersion": 1,
+    "routes": [
+        {
+            "method": "GET",
+            "path": "/orders/{id}",
+            "where": {
+                "id": "\\d+"
+            },
+            "status": 200,
+            "controller": "App\\Http\\OrderController::show",
+            "middleware": [
+                "@audited",
+                "App\\Http\\Middleware\\AuthMiddleware"
+            ]
+        }
+    ],
+    "commands": [
+        {
+            "name": "orders:prune",
+            "description": "Deletes abandoned orders",
+            "handler": "App\\Console\\PruneOrdersCommand::run"
+        }
+    ],
+    "listeners": {
+        "App\\Events\\OrderPlaced": [
+            {
+                "listener": "App\\Listeners\\SendReceipt::onOrderPlaced",
+                "priority": 50,
+                "queued": false
+            }
+        ]
+    },
+    "middleware": {
+        "global": [
+            "App\\Http\\Middleware\\RequestIdMiddleware"
+        ],
+        "openApi": [],
+        "groups": {
+            "audited": [
+                "App\\Http\\Middleware\\AuditMiddleware"
+            ],
+            "openapi": []
+        }
+    },
+    "plugins": {
+        "Kinetis\\Scheduler\\ScheduleRegistry": { "...": "..." }
+    }
+}
+```
+
+The real document also lists the framework's own routes, commands and
+middleware groups, `build`, `app:inspect` and the `openapi` group among
+them. Its keys:
+
+| Key | Content |
+|---|---|
+| `formatVersion` | `1`, the version of this schema. |
+| `routes` | Every route, sorted by path and then method: `method`, `path`, `where` (placeholder to constraint fragment), `status`, `controller` as `Class::method`, and `middleware` in run order, class level first, with `@name` group references as declared. |
+| `commands` | Every command, sorted by name: `name`, `description`, and `handler` as `Class::method`. |
+| `listeners` | An object keyed by event class. Each value lists that event's listeners in dispatch order: `listener` as `Class::method`, `priority`, and `queued` for a `ShouldQueue` listener. |
+| `middleware` | `global`, the `#[AsGlobalMiddleware]` classes, and `openApi`, the `#[AsOpenApiMiddleware]` classes, each outermost first; `groups`, an object mapping each `#[AsMiddlewareGroup]` name to its classes in run order. |
+| `plugins` | An object keyed by the discovery section class an installed package declares (see [Package-provided commands and services](#package-provided-commands-and-services)). Each value is that section's compiled data, in the shape its package defines. |
+
+An object stays an object when it is empty. The document leaves out
+middleware registered in `bootstrap.php`, which only a bootstrap run can
+see — `routes:list` prints that full pipeline — and container bindings,
+configuration and environment values.
+
 ## Package-provided commands and services
 
 Installed packages plug into the same discovery your own application
@@ -650,7 +746,8 @@ included. A package's own bootstrap never touches this data at all.
 
 `Kinetis\Cache\DiscoveryContext` belongs to one discovery operation —
 a development HTTP or CLI boot, a `TestApplication` boot,
-`kinetis build`, a production fallback compile, or `routes:list` — and
+`kinetis build`, a production fallback compile, `routes:list` or
+`app:inspect` — and
 is dropped when that operation ends. `$context->projectRoot` is the project root.
 `projectClasses()`, `frameworkClasses()` and `packageClasses()` return
 the classes under the project's PSR-4 roots, one framework namespace
