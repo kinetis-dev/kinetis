@@ -22,6 +22,7 @@
         <file name="release-plan.php" />
         <file name="release-publish.php" />
         <file name="release-gate.php" />
+        <file name="validate-docs-catalogue.php" />
         <ignoreFiles>
             <directory name="vendor" />
         </ignoreFiles>

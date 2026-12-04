@@ -45,6 +45,11 @@ root) — the canonical source of truth for every `packages/*/composer.json`
   with the framework's rules. It also owns the two history reads the
   version and content checks need: the comparison base, and the
   file-level diff against it.
+- `validate-docs-catalogue.php` — checks `docs/_extra/catalogue.json`,
+  the page list `kinetis/mcp-docs` serves: its schema, that every path
+  is an existing page under `docs/` listed once, that every top-level
+  `docs/*.md` page is listed, and that every `package` is a manifest
+  package. Monorepo Validate runs it on every PR and push to `main`.
 - `release-plan.php` — computes which packages this round has to look
   at, read-only and unauthenticated. A package is a candidate when its
   version changed since the comparison base, or when its split
@@ -76,7 +81,11 @@ root) — the canonical source of truth for every `packages/*/composer.json`
   its tracked `composer.lock` as one commit in the runner's own
   disposable checkout, splits `packages/<key>` out of that commit with
   `git subtree split`, and updates the split repository's `main` and its
-  `v<version>` tag in a single atomic push. Every synthetic commit is
+  `v<version>` tag in a single atomic push. It then tags this repository
+  as `<key>/v<version>` at the monorepo commit the release was split
+  from — also when the split repository was already published, so a
+  rerun finishes a round that stopped between the two — and fails when
+  that tag already names another commit. Every synthetic commit is
   authored and dated by the monorepo commit being released, so one
   source commit and one plan always describe the same split commits: a
   repository already carrying both refs at this round's split commit is

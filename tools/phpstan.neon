@@ -7,4 +7,5 @@ parameters:
         - release-plan.php
         - release-publish.php
         - release-gate.php
+        - validate-docs-catalogue.php
         - tests

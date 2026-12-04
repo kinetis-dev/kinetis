@@ -26,9 +26,11 @@ asks for an admin.
 
 This page is `kinetis://docs/vector`, read with `kinetis_read_doc` like
 every page {doc}`agent-workflow` routes through. The Vector manual it
-links to is published on the web, not served as `kinetis://docs/*`
-resources. Both describe `main`, so either can describe a newer Vector
-than the one installed.
+links to is published on the web; where `kinetis-dev/vector-dev`
+publishes a `docs/_extra/catalogue.json`, its pages are also served as
+`kinetis://vector/*` resources, at the installed `kinetis/vector`
+release or from `main` with a warning. A page from `main`, and the web
+manual, can describe a newer Vector than the one installed.
 
 The installed package is the authority for the exact contract:
 

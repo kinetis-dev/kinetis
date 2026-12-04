@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\McpDocs\Tests;
 
+use Closure;
 use Kinetis\McpDocs\DocsApplication;
 use Kinetis\McpDocs\DocsCatalogue;
 use Kinetis\McpDocs\DocsFetcher;
@@ -22,6 +23,9 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class DocsApplicationTest extends TestCase
 {
+    private const string CATALOGUE = '{"version":1,"pages":[{"path":"index.md","title":"Kinetis",'
+        . '"description":"Framework overview","package":"kinetis/framework"}]}';
+
     /** What both tools are annotated with, as a client reads it. */
     private const array ANNOTATIONS = [
         'readOnlyHint' => true,
@@ -61,7 +65,7 @@ final class DocsApplicationTest extends TestCase
     {
         $resources = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"resources/list"}'])[0]['result']['resources'];
 
-        self::assertCount(count(DocsCatalogue::pages()), $resources);
+        self::assertCount(1, $resources);
         self::assertSame('kinetis://docs/index', $resources[0]['uri']);
         self::assertSame(DocsCatalogue::MIME_TYPE, $resources[0]['mimeType']);
     }
@@ -70,7 +74,7 @@ final class DocsApplicationTest extends TestCase
     {
         $contents = $this->frames(
             ['{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"kinetis://docs/index"}}'],
-            new MockHttpClient(new MockResponse("# Index\n\nline two\n")),
+            new MockResponse("# Index\n\nline two\n"),
         )[0]['result']['contents'];
 
         self::assertSame([[
@@ -91,28 +95,28 @@ final class DocsApplicationTest extends TestCase
     }
 
     /**
-     * A fetch failure's real reason — the URL and the transport's own
-     * message — is a diagnostic for the process that runs this server,
-     * never part of the protocol response a client reads.
+     * A fetch failure names the URL and the reason in the protocol
+     * error, so the client can act on it, and reports the same to the
+     * process's own diagnostic stream.
      */
-    public function test_a_failed_fetch_answers_generically_and_reports_the_reason_to_stderr(): void
+    public function test_a_failed_fetch_names_its_reason_and_reports_it_to_stderr(): void
     {
         $diagnostics = fopen('php://memory', 'r+');
         self::assertIsResource($diagnostics);
 
         $frames = $this->frames(
             ['{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"kinetis://docs/index"}}'],
-            new MockHttpClient(new MockResponse('nope', ['http_code' => 404])),
+            new MockResponse('nope', ['http_code' => 404]),
             $diagnostics,
         );
 
         self::assertSame(-32603, $frames[0]['error']['code']);
-        self::assertSame('Could not read "kinetis://docs/index".', $frames[0]['error']['message']);
+        self::assertStringStartsWith('Could not read "kinetis://docs/index": Could not fetch ', $frames[0]['error']['message']);
 
         rewind($diagnostics);
         $reported = (string) stream_get_contents($diagnostics);
         self::assertStringContainsString(DocsApplication::SERVER_NAME, $reported);
-        self::assertStringContainsString('got 404', $reported);
+        self::assertStringContainsString('(404)', $reported);
     }
 
     /**
@@ -127,7 +131,7 @@ final class DocsApplicationTest extends TestCase
 
         $frames = $this->frames(
             ['{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"kinetis://docs/index"}}'],
-            new MockHttpClient(new MockResponse("\xC3\x28")),
+            new MockResponse("\xC3\x28"),
             $diagnostics,
         );
 
@@ -248,6 +252,31 @@ final class DocsApplicationTest extends TestCase
         self::assertSame(DocsApplication::MAX_LINE_COUNT, $document['endLine']);
         self::assertTrue($document['hasMore']);
         self::assertSame(self::numberedLines(DocsApplication::MAX_LINE_COUNT), $document['content']);
+    }
+
+    /**
+     * Every success states the ref it was served from. An installed
+     * release is the page's tag, with nothing to warn about.
+     */
+    public function test_a_window_reports_the_release_tag_it_was_served_from(): void
+    {
+        $frames = $this->frames([self::call(['uri' => 'kinetis://docs/index'])], self::pageClient("one\n"), installed: '1.5.3');
+        $document = self::document($frames[0]);
+
+        self::assertSame('framework/v1.5.3', $document['ref']);
+        self::assertSame([], $document['warnings']);
+    }
+
+    /**
+     * A package with no installed release is served from main, and the
+     * document says so.
+     */
+    public function test_a_search_reports_main_and_why_when_no_release_is_installed(): void
+    {
+        $document = $this->search(['uri' => 'kinetis://docs/index', 'query' => 'one'], "one\n");
+
+        self::assertSame('main', $document['ref']);
+        self::assertSame(['kinetis/framework is not installed in this project; serving main.'], $document['warnings']);
     }
 
     /**
@@ -404,27 +433,27 @@ final class DocsApplicationTest extends TestCase
 
     /**
      * A window read fetches the page the same way a resource read does,
-     * so it answers a failure the same way: a generic error to the
-     * client, the URL and the real reason to this server's own stream.
+     * so it answers a failure the same way: the URL and the reason, to
+     * the client and to this server's own stream alike.
      */
-    public function test_a_failed_fetch_under_the_window_tool_answers_generically(): void
+    public function test_a_failed_fetch_under_the_window_tool_names_its_reason(): void
     {
         $diagnostics = fopen('php://memory', 'r+');
         self::assertIsResource($diagnostics);
 
         $frames = $this->frames(
             [self::call(['uri' => 'kinetis://docs/index'])],
-            new MockHttpClient(new MockResponse('nope', ['http_code' => 404])),
+            new MockResponse('nope', ['http_code' => 404]),
             $diagnostics,
         );
 
         self::assertSame(-32603, $frames[0]['error']['code']);
-        self::assertSame('Could not read "kinetis://docs/index".', $frames[0]['error']['message']);
+        self::assertStringStartsWith('Could not read "kinetis://docs/index": Could not fetch ', $frames[0]['error']['message']);
 
         rewind($diagnostics);
         $reported = (string) stream_get_contents($diagnostics);
-        self::assertStringContainsString('got 404', $reported);
-        self::assertStringNotContainsString('404', $frames[0]['error']['message']);
+        self::assertStringContainsString('(404)', $reported);
+        self::assertStringContainsString('/refs/heads/main/docs/index.md', $frames[0]['error']['message']);
     }
 
     public function test_a_page_that_is_not_valid_utf8_is_refused_under_the_window_tool_too(): void
@@ -434,7 +463,7 @@ final class DocsApplicationTest extends TestCase
 
         $frames = $this->frames(
             [self::call(['uri' => 'kinetis://docs/index'])],
-            new MockHttpClient(new MockResponse("\xC3\x28")),
+            new MockResponse("\xC3\x28"),
             $diagnostics,
         );
 
@@ -458,6 +487,8 @@ final class DocsApplicationTest extends TestCase
         self::assertSame([
             'status' => 'ok',
             'uri' => 'kinetis://docs/index',
+            'ref' => 'main',
+            'warnings' => ['kinetis/framework is not installed in this project; serving main.'],
             'query' => 'a.b',
             'startLine' => 1,
             'matches' => [
@@ -616,12 +647,12 @@ final class DocsApplicationTest extends TestCase
     /**
      * A search fetches through the same path as a window and a resource
      * read, so a failed fetch and a page that is not UTF-8 answer the
-     * same generic error, with the reason on the diagnostic stream.
+     * same way, with the reason in the error and on the diagnostic stream.
      */
-    public function test_a_failed_or_non_utf8_fetch_under_the_search_tool_answers_generically(): void
+    public function test_a_failed_or_non_utf8_fetch_under_the_search_tool_names_its_reason(): void
     {
         $responses = [
-            'got 404' => new MockResponse('nope', ['http_code' => 404]),
+            '(404)' => new MockResponse('nope', ['http_code' => 404]),
             'is not valid UTF-8' => new MockResponse("\xC3\x28"),
         ];
 
@@ -631,12 +662,12 @@ final class DocsApplicationTest extends TestCase
 
             $frames = $this->frames(
                 [self::call(['uri' => 'kinetis://docs/index', 'query' => 'x'], DocsApplication::SEARCH_TOOL)],
-                new MockHttpClient($response),
+                $response,
                 $diagnostics,
             );
 
             self::assertSame(-32603, $frames[0]['error']['code'], $reason);
-            self::assertSame('Could not read "kinetis://docs/index".', $frames[0]['error']['message'], $reason);
+            self::assertStringContainsString($reason, $frames[0]['error']['message']);
 
             rewind($diagnostics);
             self::assertStringContainsString($reason, (string) stream_get_contents($diagnostics));
@@ -736,9 +767,9 @@ final class DocsApplicationTest extends TestCase
      * page again and a MockResponse is consumed once, so a continuation
      * needs a fresh one per call rather than a single shared response.
      */
-    private static function pageClient(string $page): MockHttpClient
+    private static function pageClient(string $page): Closure
     {
-        return new MockHttpClient(static fn (): MockResponse => new MockResponse($page));
+        return static fn (): MockResponse => new MockResponse($page);
     }
 
     /** $count lines, each naming its own number. */
@@ -760,12 +791,22 @@ final class DocsApplicationTest extends TestCase
     }
 
     /**
+     * A test catalogue of one page, `index.md`, behind every message; a
+     * Vector catalogue answers 404, so that source contributes nothing.
+     * $page answers each fetch of that page, and $installed is the
+     * version every package reports as installed.
+     *
      * @param list<string> $messages
+     * @param MockResponse|(Closure(): MockResponse)|null $page
      * @param resource|null $diagnostics
      * @return list<array<string, mixed>>
      */
-    private function frames(array $messages, ?MockHttpClient $client = null, $diagnostics = null): array
-    {
+    private function frames(
+        array $messages,
+        MockResponse|Closure|null $page = null,
+        $diagnostics = null,
+        ?string $installed = null,
+    ): array {
         $input = fopen('php://memory', 'r+');
         self::assertIsResource($input);
         fwrite($input, implode("\n", $messages) . "\n");
@@ -774,8 +815,21 @@ final class DocsApplicationTest extends TestCase
         $output = fopen('php://memory', 'r+');
         self::assertIsResource($output);
 
+        $client = new MockHttpClient(static function (string $method, string $url) use ($page): MockResponse {
+            if (str_ends_with($url, '/kinetis-dev/kinetis/refs/heads/main/docs/_extra/catalogue.json')
+                || str_ends_with($url, '/kinetis-dev/kinetis/refs/tags/framework/v1.5.3/docs/_extra/catalogue.json')) {
+                return new MockResponse(self::CATALOGUE);
+            }
+
+            if (str_contains($url, '/kinetis-dev/kinetis/') && str_ends_with($url, '/docs/index.md')) {
+                return $page instanceof Closure ? $page() : ($page ?? new MockResponse(''));
+            }
+
+            return new MockResponse('', ['http_code' => 404]);
+        });
+        $cache = sys_get_temp_dir() . '/kinetis-mcp-docs-test-' . bin2hex(random_bytes(6));
         $application = new DocsApplication(
-            $client === null ? null : new DocsFetcher($client),
+            new DocsFetcher($cache, $client, static fn (): ?string => $installed),
             $diagnostics,
         );
 

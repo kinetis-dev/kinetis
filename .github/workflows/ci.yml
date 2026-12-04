@@ -239,4 +239,4 @@ jobs:
         run: python3 -m unittest docs/tools/test_check_url_baseline.py
 
       - name: Check URL baseline
-        run: python3 docs/tools/check_url_baseline.py check docs/_build/html --catalogue packages/mcp-docs/src/DocsCatalogue.php
+        run: python3 docs/tools/check_url_baseline.py check docs/_build/html --catalogue docs/_extra/catalogue.json

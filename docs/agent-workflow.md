@@ -28,10 +28,15 @@ what you need.
 
 ## The version boundary
 
-Every page is fetched from `main` at read time, with no local copy and
-no cache — so a page can describe behavior newer than the release the
-project has installed. A page served here is current documentation, not
-proof of the installed version's behavior.
+Every page is served at the release the project has installed — the
+monorepo tag of the page's package — and each tool result reports that
+`ref`. When the package is not installed, is installed at a branch or
+pre-release, or the tag does not carry the page, the page is served
+from `main` with the reason in `warnings`, and can then describe
+behavior newer than the installed release. Run standalone,
+`kinetis/mcp-docs` sees its own install rather than the project's and
+always serves `main`. A page is documentation of a release, not proof of
+the installed code's behavior.
 
 Before a version-sensitive claim governs a decision:
 

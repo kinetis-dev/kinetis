@@ -3,7 +3,8 @@
 The mechanics behind {doc}`mcp-docs`: how the setup script decides it
 may write to a directory, how installs and updates share that directory,
 the methods and errors the server answers, the bounds on a page window
-and a page search, and how a page fetch is bounded. The wire itself belongs to
+and a page search, which release a page is served at, and how a page
+fetch is bounded and cached. The wire itself belongs to
 `kinetis/mcp-protocol` and is described in {doc}`appendix-mcp`. For
 setup and use, see {doc}`mcp-docs`.
 
@@ -118,7 +119,7 @@ There are two tools and no prompts or subscriptions.
 | `-32601` | The method is not in the table, including `notifications/initialized` sent with an `id`. |
 | `-32602` | `params` is present and not an object — an array, a scalar or `null` — or `initialize` lacks a valid `protocolVersion`, `capabilities` or `clientInfo`, `resources/read` lacks `uri`, `tools/call` names an unknown tool or arguments outside that tool's schema, or a list request carries `cursor`. |
 | `-32002` | `resources/read` names a URI outside the catalogue; `error.data.uri` carries it. No fetch is made. |
-| `-32603` | The page could not be fetched or is not valid UTF-8. The message is `Could not read "<uri>".`; the URL and the real reason go to stderr. |
+| `-32603` | The page could not be served or is not valid UTF-8. The message is `Could not read "<uri>": ` followed by the URL and the reason — GitHub's `Retry-After` included when it sent one — and the same goes to stderr. |
 
 A window or a search the tool ran and refused is not an error code: it
 is an ordinary result carrying `isError: true` and the document
@@ -171,6 +172,8 @@ A success is one JSON text document:
 {
     "status": "ok",
     "uri": "kinetis://docs/appendix-routing-validation",
+    "ref": "framework/v1.5.3",
+    "warnings": [],
     "startLine": 1,
     "endLine": 118,
     "hasMore": true,
@@ -178,6 +181,8 @@ A success is one JSON text document:
 }
 ```
 
+`ref` is the Git ref the page was served from and `warnings` lists
+every fallback taken; see [Release pinning](#release-pinning).
 `endLine` is the last line the response actually carries, and `hasMore`
 says whether the page continues past it. Both describe that one
 response. A caller reads on by repeating the call with `startLine` set
@@ -188,8 +193,8 @@ The page is split after every newline, so each line carries its own
 terminator: CRLF survives, a blank line is a line, and a page whose
 last line has no newline keeps it that way. Concatenating successive
 windows of one page therefore reproduces it byte for byte, as long as
-the page has not changed on `main` between the calls — each call
-fetches it again, with no snapshot held across them; see below.
+every window reports the same `ref` and that ref's content did not
+change between the calls; a release tag never changes.
 
 Two bounds end a window, whichever comes first: `lineCount` lines, and
 32,768 bytes of `content`. A line that would carry the response past
@@ -208,12 +213,11 @@ A refusal is the same shape, carrying a stable code and nothing else:
 | `resource_unknown` | `uri` is well-formed but names no catalogue page. No fetch is made. |
 | `line_out_of_range` | `startLine` is past the last line of the page. |
 
-Every call fetches the page again, under the same bounds as a resource
-read. Nothing is cached, retained or snapshotted between calls, so two
-windows of one page can come from two different states of `main`, and
-`hasMore` is only ever a statement about the response carrying it. A
-fetch or UTF-8 failure answers `-32603` exactly as a resource read
-does.
+Every call reads the page again, through the cache described under
+[Page fetch](#page-fetch). Two windows of a page served from `main` can
+come from two different states of it, and `hasMore` is only ever a
+statement about the response carrying it. A fetch or UTF-8 failure
+answers `-32603` exactly as a resource read does.
 
 ## The page search
 
@@ -239,6 +243,8 @@ A success is one JSON text document:
 {
     "status": "ok",
     "uri": "kinetis://docs/appendix-database",
+    "ref": "database-bridge/v1.8.0",
+    "warnings": [],
     "query": "DB_REPORTING_DRIVER",
     "startLine": 1,
     "matches": [
@@ -263,35 +269,93 @@ carries its whole line, so a response is bounded by the 50 matches and
 the fetch's own size cap.
 
 The refusals are the window's own, `resource_unknown` and
-`line_out_of_range`, under the same conditions. Every call fetches the
-page again, nothing is cached between calls, and a fetch or UTF-8
-failure answers `-32603` exactly as a resource read does.
+`line_out_of_range`, under the same conditions. `ref` and `warnings`
+are the window's own, and a fetch or UTF-8 failure answers `-32603`
+exactly as a resource read does.
+
+## Release pinning
+
+Two sources are read, each a GitHub repository's `docs/` directory:
+
+| URI prefix | Repository | Catalogue owner |
+|---|---|---|
+| `kinetis://docs/` | `kinetis-dev/kinetis` | `kinetis/framework` |
+| `kinetis://vector/` | `kinetis-dev/vector-dev` | `kinetis/vector` |
+
+Each catalogue entry names a `package`, and the page is read at that
+package's release tag: `<name without vendor>/v<X.Y.Z>`, from the
+version `Composer\InstalledVersions` reports — `kinetis/queue` 1.4.2 is
+read at `queue/v1.4.2`. The release pipeline creates that tag on the
+monorepo commit each package release was split from. The page is read
+from `main` instead, with the reason in `warnings`, when the package is
+not installed, when its version is not a stable `X.Y.Z` (a branch, a
+pre-release), or when the tag does not carry the page (404).
+
+The standalone server runs from its own install directory, so it sees
+the packages installed there, not a project's, and serves `main` with a
+warning. {doc}`orbitron` reads the project's own inventory on every
+call, so a page follows a completed `composer require` or `update`
+without a restart.
 
 ## Page fetch
 
-`resources/read` requests
-`https://raw.githubusercontent.com/kinetis-dev/kinetis/main/docs/<slug>.md`,
-built from constants: there is no origin, ref or path to configure, no
-local copy, and no cache between reads.
+A page at a ref is requested from
+`https://raw.githubusercontent.com/<repository>/refs/tags/<tag>/docs/<path>`,
+or `refs/heads/main` for `main`. The repositories are constants and the
+path comes from the catalogue; no message chooses the origin, the ref or
+the path.
 
 - TLS verifies the peer and the host name, at TLS 1.2 or later.
-- Redirects are not followed, and any status other than `200` fails.
+- Redirects are not followed.
 - A 10-second idle timeout and a 30-second total deadline bound the
   request.
 - The body is streamed and abandoned once it passes 4 MiB, rather than
-  accumulated.
+  accumulated, and a body that is not UTF-8 is refused.
 
-Every failure is `-32603`, with the reason on stderr.
+Fetched files are kept on disk, one file per URL, written to a temporary
+file and renamed into place so a reader never sees a partial copy. The
+standalone server uses `$XDG_CACHE_HOME/kinetis/mcp-docs`, or
+`~/.cache/kinetis/mcp-docs` when that is unset; Orbitron uses the
+project's `.kinetis-cache/docs/`.
+
+- A release-tag copy is final: its content never changes, so it is
+  never requested again.
+- A `main` copy is served for ten minutes, then requested again.
+- When GitHub answers `429` or a `5xx`, or cannot be reached, a cached
+  copy is served however old it is, with a note in `warnings`.
+- Without a copy, a `429` or `5xx` fails with GitHub's `Retry-After`;
+  `404` on `main`, any other status, and a transport failure fail with
+  their own reason.
+
+No GitHub token is read or sent.
 
 ## The catalogue
 
-The resource list is written out in `Kinetis\McpDocs\DocsCatalogue`,
-because the package ships no copy of the documentation. A monorepo test
-pairs that list against `docs/*.md` in both directions, so a page
-without an entry, or an entry naming no page, fails the suite. A release
-serves the list it was cut with, while each read fetches that page's
-current content from `main`: a page renamed or removed on `main` after a
-release stays listed there and answers `-32603` when read.
+Each source publishes its page list as `docs/_extra/catalogue.json`:
+
+```{code-block} json
+{
+    "version": 1,
+    "pages": [
+        {
+            "path": "queue.md",
+            "title": "Queue",
+            "description": "kinetis/queue: a backend-agnostic background job queue",
+            "package": "kinetis/queue"
+        }
+    ]
+}
+```
+
+`path` is relative to `docs/`, and the resource URI is the source's
+prefix followed by the path without `.md`. The catalogue is read at the
+release of the source's owner package, with the same fallback to `main`
+as a page, and the listing is reused for ten minutes. A source whose
+catalogue cannot be read contributes no pages, and an entry without that
+shape is skipped; both are reported on stderr. In the monorepo,
+`tools/validate-docs-catalogue.php` holds the catalogue to every
+`docs/*.md` page and to the manifest's packages on every change, and the
+documentation build publishes it at `https://kinetis.dev/docs/catalogue.json`.
 
 ## See also
 

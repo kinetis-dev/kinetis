@@ -102,19 +102,19 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"k
 
 It takes the page `uri`, an optional `startLine` (from 1, default 1)
 and an optional `lineCount` (1 to 200, default 200). The result is one
-JSON document reporting `status`, `uri`, `startLine`, `endLine`,
-`hasMore` and `content`. Read on by calling again with `startLine` set
-to the reported `endLine` plus one, and only while what you came to the
-page for is still unresolved; concatenating the windows of one page
-reproduces it byte for byte, as long as the page has not changed on
-`main` between your calls.
+JSON document reporting `status`, `uri`, `ref`, `warnings`,
+`startLine`, `endLine`, `hasMore` and `content`. `ref` is the release
+the page was served from; see below. Read on by calling again with
+`startLine` set to the reported `endLine` plus one, and only while what
+you came to the page for is still unresolved; concatenating the windows
+of one page reproduces it byte for byte, as long as each reports the
+same `ref` and that ref did not change between your calls.
 
 A window ends at `lineCount` lines or 32 KiB of content, whichever
 comes first, so `endLine` can fall short of what you asked for — read
 it rather than assuming. `hasMore` and `endLine` describe the window
-you got. Every call fetches the page again, so they describe that call
-alone: nothing is cached, and no cursor or snapshot is held between
-calls.
+you got, and describe that call alone: no cursor or snapshot is held
+between calls.
 
 Reading the same URI as a resource returns the page whole, for when the
 complete page is what you need.
@@ -144,22 +144,32 @@ The full argument, refusal and bound contract is in
 
 ## How a page is read
 
-Every read — a whole resource, one window or one search — fetches the
-page from the `main` branch of the `kinetis-dev/kinetis` repository over
-HTTPS and works on its MyST markdown source as published — not rendered
-HTML, not a summary. There is no source, branch or path to configure, no local
-copy, and no cache, so a read returns what `main` holds at that moment.
-That can describe behavior newer than the Kinetis release your project
-pins.
+Every read — a whole resource, one window or one search — works on the
+page's MyST markdown source as published in the `kinetis-dev/kinetis`
+repository, not rendered HTML and not a summary. The page list is the
+catalogue the documentation publishes, `docs/_extra/catalogue.json`.
 
-A page that cannot be fetched answers a JSON-RPC error, and the URL and
-reason go to stderr. The fetch's TLS, redirect, timeout and size limits
-are in {doc}`appendix-mcp-docs`.
+A page is served at the release you have installed: each page belongs
+to a package, and it is read at that package's release tag, such as
+`queue/v1.4.2` for `kinetis/queue` 1.4.2. When the package is not
+installed, is installed at a branch or pre-release, or its tag does not
+carry the page, the page is read from `main`, which can describe
+behavior newer than your release; `ref` says which, and `warnings` says
+why. Run standalone, the server sees the packages of its own install
+directory rather than your project's, so it serves `main`;
+{doc}`orbitron` serves your project's releases.
+
+Fetched pages are cached on disk — in `$XDG_CACHE_HOME/kinetis/mcp-docs`,
+or `~/.cache/kinetis/mcp-docs` — a release's page for good and a `main`
+page for ten minutes. When GitHub rate-limits or fails, a cached copy is
+served with a note. A page that cannot be served answers a JSON-RPC
+error naming the URL and the reason, and the same goes to stderr. The
+fetch's limits and the cache rules are in {doc}`appendix-mcp-docs`.
 
 ## See also
 
 - {doc}`agent-workflow` — where an agent should start: task routing and
-  the current-main/installed-version boundary.
+  the installed-version boundary.
 - {doc}`orbitron` — the project-local harness that composes this package
   and serves these pages alongside its own tools.
 - {doc}`mcp` — the MCP server for your own application's tools and

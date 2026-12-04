@@ -28,15 +28,15 @@ use stdClass;
  * {@see READ_TOOL} returns one bounded window of a page, which is how
  * a page is read; {@see SEARCH_TOOL} locates a term in one known page
  * so a window can be read around it; a resource read returns the whole
- * page, for a caller that needs all of it. All three fetch the page on
- * every call, so a window or a search is bounded output, not a stored,
- * cursored or snapshotted read: nothing about one call survives into
- * the next.
+ * page, for a caller that needs all of it. Every page is served at the
+ * release installed in the project, through {@see DocsFetcher} and its
+ * disk cache; a window or a search reports the ref it was served from
+ * and every fallback taken. Neither is a cursored or snapshotted read:
+ * nothing about one call survives into the next except the cache.
  *
- * A fetch that fails is reported to the process's own diagnostic stream
- * and answered with a generic protocol error. The URL, the transport's
- * message and the status a failure carries are this server's diagnostics,
- * never a client's.
+ * A fetch that fails is answered with a protocol error naming the URL
+ * and the reason — GitHub's Retry-After included when it sent one — and
+ * reported to the process's own diagnostic stream.
  */
 // Not `readonly`: $diagnostics holds a stream, and `resource` is not a
 // type a property can declare, which a readonly property requires.
@@ -45,7 +45,7 @@ final class DocsApplication implements McpApplication
     public const string SERVER_NAME = 'kinetis-mcp-docs';
 
     /** Paired against this package's manifest version by the suite. */
-    public const string SERVER_VERSION = '1.9.12';
+    public const string SERVER_VERSION = '1.10.0';
 
     /**
      * The documentation-window tool's name. Exported because
@@ -74,17 +74,31 @@ final class DocsApplication implements McpApplication
     /** The most matches one search returns. */
     public const int MAX_MATCH_COUNT = 50;
 
-    private const string INSTRUCTIONS = 'Resources are Kinetis documentation pages, served as published '
-        . 'markdown from main — read them instead of answering about Kinetis from memory. Call resources/list, '
-        . 'then ' . self::READ_TOOL . ' with a page URI from line 1; start at kinetis://docs/agent-workflow. '
-        . 'Continue from the line it reports only while what you came to the page for is unresolved. To locate a '
-        . 'named term in a known page, call ' . self::SEARCH_TOOL . ' with that URI and the literal term, then '
-        . 'read a window around a line it reports. Read the same URI with resources/read when the whole page is '
-        . 'what you need. A page can describe behavior newer than the release installed in this project: '
-        . 'establish the installed package versions and inspect matching installed source before treating a '
-        . 'version-sensitive claim as settled.';
+    private const string INSTRUCTIONS = 'Resources are Kinetis documentation pages, served at the release '
+        . 'installed in this project — read them instead of answering about Kinetis from memory. Call '
+        . 'resources/list, then ' . self::READ_TOOL . ' with a page URI from line 1; start at '
+        . 'kinetis://docs/agent-workflow. Continue from the line it reports only while what you came to the page '
+        . 'for is unresolved. To locate a named term in a known page, call ' . self::SEARCH_TOOL . ' with that '
+        . 'URI and the literal term, then read a window around a line it reports. Read the same URI with '
+        . 'resources/read when the whole page is what you need. Each tool result reports "ref", the release tag '
+        . 'the page was served from, or "main" with a reason in "warnings" when the installed release could not '
+        . 'be determined or does not carry the page; a page served from main can describe behavior newer than '
+        . 'the installed release, so inspect matching installed source before treating a version-sensitive '
+        . 'claim from it as settled.';
+
+    private readonly DocsCatalogue $catalogue;
 
     private readonly DocsFetcher $fetcher;
+
+    /**
+     * The catalogue as last loaded and when, reused for
+     * {@see DocsFetcher::MAIN_TTL_SECONDS}: a listing or a tool call
+     * would otherwise read every catalogue again — and fetch a missing
+     * one again — on every message.
+     *
+     * @var array{at: int, pages: list<DocsPage>}|null
+     */
+    private ?array $loaded = null;
 
     /** @var resource|null */
     private $diagnostics;
@@ -97,6 +111,7 @@ final class DocsApplication implements McpApplication
     public function __construct(?DocsFetcher $fetcher = null, $diagnostics = null)
     {
         $this->fetcher = $fetcher ?? new DocsFetcher();
+        $this->catalogue = new DocsCatalogue($this->fetcher);
         $this->diagnostics = $diagnostics;
     }
 
@@ -131,10 +146,11 @@ final class DocsApplication implements McpApplication
             self::READ_TOOL,
             'Reports one line window of one Kinetis documentation page as a JSON document — the way to read a '
             . 'page, starting at line 1. Takes the page URI, as resources/list reports it, and an optional window. '
-            . 'A success reports "status", "uri", "startLine", "endLine", "hasMore" and "content"; continue by '
-            . 'calling again with "startLine" set to the reported "endLine" plus one, and successive windows '
-            . 'reconstruct the page exactly as long as it has not changed on the remote between calls — every '
-            . 'call fetches it again, and nothing is cached or snapshotted. A window ends at "lineCount" lines or '
+            . 'A success reports "status", "uri", "ref", "warnings", "startLine", "endLine", "hasMore" and '
+            . '"content"; "ref" is the release tag the page was served from, or "main" with the reason in '
+            . '"warnings". Continue by calling again with "startLine" set to the reported "endLine" plus one; '
+            . 'successive windows of one "ref" reconstruct the page exactly, since a release tag never changes '
+            . 'and main is cached for ten minutes. A window ends at "lineCount" lines or '
             . self::MAX_CONTENT_BYTES . ' bytes of content, whichever comes first, so "endLine" can fall short of '
             . 'what was asked for; it always carries at least one line, which is the only case a window exceeds '
             . 'that size. A refusal reports "status": "error" and one of "resource_unknown", "line_out_of_range". '
@@ -184,10 +200,11 @@ final class DocsApplication implements McpApplication
             . 'string to look for, and an optional first line. The search is case-sensitive and literal, with no '
             . 'pattern, and compares each line without its line terminator, so a string spanning two lines '
             . 'matches nothing; it searches the one page it is given, never the catalogue. A success reports '
-            . '"status", "uri", "query", "startLine", "matches" and "hasMore"; each match is a "line" number and '
+            . '"status", "uri", "ref", "warnings", "query", "startLine", "matches" and "hasMore", "ref" and '
+            . '"warnings" as ' . self::READ_TOOL . ' reports them; each match is a "line" number and '
             . 'that line\'s "content", at most ' . self::MAX_MATCH_COUNT . ' of them, and no match is a success '
             . 'with an empty "matches". "hasMore" means a later line matches too: continue with "startLine" set '
-            . 'to the last reported line plus one. Every call fetches the page again, and nothing is cached. A '
+            . 'to the last reported line plus one. A '
             . 'refusal reports "status": "error" and one of "resource_unknown", "line_out_of_range". Writes '
             . 'nothing.',
             [
@@ -220,8 +237,8 @@ final class DocsApplication implements McpApplication
 
     /**
      * Open-world because the page is fetched from the documentation
-     * origin on every call; read-only and idempotent because a call
-     * changes nothing and the same call on an unchanged page answers the
+     * origin; read-only and idempotent because a call changes nothing
+     * but the cache and the same call on an unchanged page answers the
      * same way.
      */
     private static function annotations(): ToolAnnotations
@@ -237,7 +254,7 @@ final class DocsApplication implements McpApplication
     {
         $resources = [];
 
-        foreach (DocsCatalogue::pages() as $page) {
+        foreach ($this->pages() as $page) {
             $resources[] = new ResourceDescription(
                 $page->uri(),
                 $page->name,
@@ -279,51 +296,85 @@ final class DocsApplication implements McpApplication
     #[\Override]
     public function readResource(string $uri, ?object $context): ResourceResult
     {
-        $page = DocsCatalogue::find($uri);
+        $page = $this->find($uri);
 
         if ($page === null) {
             throw JsonRpcException::resourceNotFound($uri);
         }
 
-        return new ResourceResult($page->uri(), DocsCatalogue::MIME_TYPE, $this->text($page));
+        // A resource carries no field for the ref, so its fallbacks go
+        // to the diagnostic stream.
+        $document = $this->document($page);
+
+        foreach ($document->warnings as $warning) {
+            $this->reportDiagnostic("{$page->uri()} served from {$document->ref}: {$warning}");
+        }
+
+        return new ResourceResult($page->uri(), DocsCatalogue::MIME_TYPE, $document->text);
     }
 
     /**
-     * The page's current markdown. A resource read, a window and a
-     * search share this, so all three fetch live, bound the fetch
-     * identically, and answer a failure with the same generic error
-     * while the real reason goes to this server's own diagnostic stream.
+     * Every catalogue page, loaded at most once per
+     * {@see DocsFetcher::MAIN_TTL_SECONDS}, with a source that
+     * contributes nothing reported to the diagnostic stream when it is
+     * loaded. A page's own release is resolved on every read, so only
+     * the listing can trail a dependency change, by that interval.
+     *
+     * @return list<DocsPage>
      */
-    private function text(DocsPage $page): string
+    private function pages(): array
+    {
+        if ($this->loaded !== null && time() - $this->loaded['at'] < DocsFetcher::MAIN_TTL_SECONDS) {
+            return $this->loaded['pages'];
+        }
+
+        ['pages' => $pages, 'warnings' => $warnings] = $this->catalogue->load();
+
+        foreach ($warnings as $warning) {
+            $this->reportDiagnostic($warning);
+        }
+
+        $this->loaded = ['at' => time(), 'pages' => $pages];
+
+        return $pages;
+    }
+
+    private function find(string $uri): ?DocsPage
+    {
+        foreach ($this->pages() as $page) {
+            if ($page->uri() === $uri) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The page at the installed release. A resource read, a window and a
+     * search share this, so all three resolve the ref, use the cache and
+     * answer a failure identically. The fetcher refuses a body that is
+     * not UTF-8, which could not be put into a JSON frame at all.
+     */
+    private function document(DocsPage $page): DocsDocument
     {
         try {
-            $text = $this->fetcher->fetch($page);
+            return $this->fetcher->fetch($page->source, $page->path, $page->package);
         } catch (DocsFetchException $e) {
             $this->reportDiagnostic($e->getMessage());
 
-            throw JsonRpcException::internalError("Could not read \"{$page->uri()}\".");
+            throw JsonRpcException::internalError("Could not read \"{$page->uri()}\": {$e->getMessage()}");
         }
-
-        // A page that is not valid UTF-8 cannot be put into a JSON frame
-        // at all, so it is rejected here rather than left to break the
-        // encode of a response already declared successful. It would also
-        // let a window split a character in two.
-        if (preg_match('//u', $text) !== 1) {
-            $this->reportDiagnostic("{$page->sourceUrl()} is not valid UTF-8.");
-
-            throw JsonRpcException::internalError("Could not read \"{$page->uri()}\".");
-        }
-
-        return $text;
     }
 
     /**
      * The page split after every newline, so each line keeps its own
      * ending — CRLF included — and a page with no final newline keeps
      * that. Concatenating the pieces reproduces the page byte for byte,
-     * which is what lets successive windows of one unchanged fetch do
-     * the same — each call re-fetches and re-splits, so that guarantee
-     * holds only while the remote page has not changed between calls.
+     * which is what lets successive windows of one unchanged page do
+     * the same — each call reads and splits the page again, so that
+     * guarantee holds while every window is served from the same ref
+     * and content.
      *
      * A split point only ever follows a newline, so the sole empty piece
      * PREG_SPLIT_NO_EMPTY can drop is the one past a trailing newline.
@@ -356,12 +407,13 @@ final class DocsApplication implements McpApplication
      */
     private function window(string $uri, int $startLine, int $lineCount): ToolResult
     {
-        $lines = $this->pageLines($uri, $startLine);
+        $read = $this->pageLines($uri, $startLine);
 
-        if ($lines instanceof ToolResult) {
-            return $lines;
+        if ($read instanceof ToolResult) {
+            return $read;
         }
 
+        [$lines, $document] = $read;
         $content = $lines[$startLine - 1];
         $endLine = $startLine;
         $total = count($lines);
@@ -377,9 +429,11 @@ final class DocsApplication implements McpApplication
             $endLine = $line;
         }
 
-        return self::document([
+        return self::result([
             'status' => 'ok',
             'uri' => $uri,
+            'ref' => $document->ref,
+            'warnings' => $document->warnings,
             'startLine' => $startLine,
             'endLine' => $endLine,
             'hasMore' => $endLine < $total,
@@ -404,11 +458,13 @@ final class DocsApplication implements McpApplication
      */
     private function search(string $uri, string $query, int $startLine): ToolResult
     {
-        $lines = $this->pageLines($uri, $startLine);
+        $read = $this->pageLines($uri, $startLine);
 
-        if ($lines instanceof ToolResult) {
-            return $lines;
+        if ($read instanceof ToolResult) {
+            return $read;
         }
+
+        [$lines, $document] = $read;
 
         /** @var list<array{line: int, content: string}> $matches */
         $matches = [];
@@ -439,9 +495,11 @@ final class DocsApplication implements McpApplication
             $matches[] = ['line' => $line, 'content' => $content];
         }
 
-        return self::document([
+        return self::result([
             'status' => 'ok',
             'uri' => $uri,
+            'ref' => $document->ref,
+            'warnings' => $document->warnings,
             'query' => $query,
             'startLine' => $startLine,
             'matches' => $matches,
@@ -450,28 +508,30 @@ final class DocsApplication implements McpApplication
     }
 
     /**
-     * The lines of the catalogue page $uri names, fetched live, or the
-     * refusal both tools share: a URI outside the catalogue, for which
-     * nothing is fetched, or a start past the last line of the page.
+     * The lines of the catalogue page $uri names and the document they
+     * came from, or the refusal both tools share: a URI outside the
+     * catalogue, for which no page is fetched, or a start past the last
+     * line of the page.
      *
-     * @return list<string>|ToolResult
+     * @return array{list<string>, DocsDocument}|ToolResult
      * @throws JsonException
      */
     private function pageLines(string $uri, int $startLine): array|ToolResult
     {
-        $page = DocsCatalogue::find($uri);
+        $page = $this->find($uri);
 
         if ($page === null) {
             return self::refuse('resource_unknown');
         }
 
-        $lines = self::lines($this->text($page));
+        $document = $this->document($page);
+        $lines = self::lines($document->text);
 
         if ($startLine > count($lines)) {
             return self::refuse('line_out_of_range');
         }
 
-        return $lines;
+        return [$lines, $document];
     }
 
     /**
@@ -585,7 +645,7 @@ final class DocsApplication implements McpApplication
      */
     private static function refuse(string $code): ToolResult
     {
-        return self::document(['status' => 'error', 'code' => $code], isError: true);
+        return self::result(['status' => 'error', 'code' => $code], isError: true);
     }
 
     /**
@@ -596,7 +656,7 @@ final class DocsApplication implements McpApplication
      * @param array<string, mixed> $body
      * @throws JsonException
      */
-    private static function document(array $body, bool $isError): ToolResult
+    private static function result(array $body, bool $isError): ToolResult
     {
         $text = json_encode(
             $body,

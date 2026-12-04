@@ -106,8 +106,11 @@ jobs:
         # The only step the deploy credential exists for, and the only
         # one that writes: it stages each package's release-mode
         # composer.json in this runner's own disposable checkout, splits
-        # the package out with the runner's own git, and updates that
-        # repository's main branch and version tag in one atomic push.
+        # the package out with the runner's own git, updates that
+        # repository's main branch and version tag in one atomic push,
+        # then tags this repository <key>/v<version> at the source commit.
+        # The deploy credential makes that push as well; this job's own
+        # token stays read-only.
         # tools/release-publish.php states what that push guarantees and
         # where the credential is allowed to be.
         env:

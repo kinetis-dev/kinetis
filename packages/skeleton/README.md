@@ -35,8 +35,8 @@ dashboard and no prebuilt scaffold to grow out of: instead
 [`kinetis/orbitron`](https://github.com/kinetis-dev/orbitron) is
 installed as a development dependency, wired to your own MCP-capable
 coding agent, so the agent builds against the Kinetis packages and
-versions this project actually has — and reads the current Kinetis
-documentation over the same connection.
+versions this project actually has — and reads the Kinetis
+documentation for those installed releases over the same connection.
 
 ## Running it
 
@@ -174,7 +174,9 @@ from inside it — there is no second server to configure, and
 page with the same package's `kinetis_read_doc` tool from line 1,
 continuing only while the section it was routed to is unresolved; the
 whole-page resources stay available for when a complete page is what it
-needs. Those pages are published from Kinetis `main`, so
+needs. Those pages are served at the release this project has
+installed; a page served from Kinetis `main` instead says so in its
+`ref` and `warnings` and can be newer than that release, so
 `orbitron_inspect` and the four installed-source tools —
 `orbitron_read_package_source` for a bounded
 line window of one installed package's own file,

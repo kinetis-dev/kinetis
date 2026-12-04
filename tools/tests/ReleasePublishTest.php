@@ -239,6 +239,85 @@ final class ReleasePublishTest extends TestCase
         requireCurrentSource($source, static fn (): string => str_repeat('b', 40));
     }
 
+    public function test_a_missing_monorepo_tag_is_created_at_the_source_commit(): void
+    {
+        [$root, $monorepo, $source] = self::releasedMonorepo();
+        $head = trim((string) git($root, 'rev-parse', 'HEAD'));
+        $this->expectOutputString("  tagged the monorepo demo/v1.0.0 at {$source->sha}\n");
+
+        ensureMonorepoTag($root, 'demo', '1.0.0', $source, [], $monorepo);
+
+        self::assertSame($source->sha, self::remoteRef($root, $monorepo, 'refs/tags/demo/v1.0.0'));
+        self::assertNotSame($head, $source->sha);
+        self::assertNotSame(self::splitOf($root), $source->sha);
+    }
+
+    public function test_a_monorepo_tag_already_at_the_source_commit_is_left_alone(): void
+    {
+        [$root, $monorepo, $source] = self::releasedMonorepo();
+        self::pushRef($root, $monorepo, "{$source->sha}:refs/tags/demo/v1.0.0");
+        self::refusePushes($monorepo);
+        $this->expectOutputString("  monorepo tag demo/v1.0.0 already at {$source->sha}\n");
+
+        ensureMonorepoTag($root, 'demo', '1.0.0', $source, [], $monorepo);
+    }
+
+    public function test_an_annotated_monorepo_tag_is_compared_by_the_commit_it_names(): void
+    {
+        [$root, $monorepo, $source] = self::releasedMonorepo();
+        run($root, ['git', 'tag', '-a', '-m', 'by hand', 'demo/v1.0.0', $source->sha], releaseCommitIdentity($source));
+        self::pushRef($root, $monorepo, 'refs/tags/demo/v1.0.0');
+        self::refusePushes($monorepo);
+        $this->expectOutputString("  monorepo tag demo/v1.0.0 already at {$source->sha}\n");
+
+        ensureMonorepoTag($root, 'demo', '1.0.0', $source, [], $monorepo);
+    }
+
+    public function test_a_monorepo_tag_at_another_commit_is_a_hard_failure(): void
+    {
+        [$root, $monorepo, $source] = self::releasedMonorepo();
+        $head = trim((string) git($root, 'rev-parse', 'HEAD'));
+        self::pushRef($root, $monorepo, "{$head}:refs/tags/demo/v1.0.0");
+
+        try {
+            ensureMonorepoTag($root, 'demo', '1.0.0', $source, [], $monorepo);
+            self::fail('A tag at another commit was accepted.');
+        } catch (\PublicationFailure $e) {
+            self::assertStringContainsString(
+                "kinetis-dev/kinetis already tags demo/v1.0.0 at {$head}, and this round released it from {$source->sha}",
+                $e->getMessage(),
+            );
+        }
+
+        self::assertSame($head, self::remoteRef($root, $monorepo, 'refs/tags/demo/v1.0.0'));
+    }
+
+    /**
+     * A round that published the split repository and stopped before the
+     * monorepo tag is finished by a rerun, which skips the split
+     * repository.
+     */
+    public function test_an_already_published_candidate_still_gets_its_monorepo_tag(): void
+    {
+        [$root, $monorepo, $source] = self::releasedMonorepo();
+        $split = self::splitOf($root);
+        $this->expectOutputString(
+            "  already published as {$split}\n  tagged the monorepo demo/v1.0.0 at {$source->sha}\n",
+        );
+
+        publishCandidate(
+            $root, 'demo', '1.0.0', $source, $split, new PublicationRefs(main: $split, tag: $split), [], $monorepo,
+        );
+
+        self::assertSame($source->sha, self::remoteRef($root, $monorepo, 'refs/tags/demo/v1.0.0'));
+    }
+
+    public function test_the_monorepo_tag_names_the_package_and_version(): void
+    {
+        self::assertSame('https://github.com/kinetis-dev/kinetis.git', MONOREPO_URL);
+        self::assertSame('framework/v1.5.3', monorepoTag('framework', '1.5.3'));
+    }
+
     public function test_the_credential_helper_never_writes_the_token_to_disk(): void
     {
         $helper = self::helper('ghp_secretvalue');
@@ -362,6 +441,38 @@ final class ReleasePublishTest extends TestCase
         ], releaseCommitIdentity($source));
 
         return [trim((string) git($root, 'rev-parse', 'HEAD')), splitCommit($root, 'demo')];
+    }
+
+    /**
+     * A monorepo remote whose main is a release's source commit, and a
+     * checkout whose HEAD has since moved onto the release commit made on
+     * top of it — the state the publication is in when it tags.
+     *
+     * @return array{string, string, SourceCommit} the checkout, the remote's path, and the source
+     */
+    private static function releasedMonorepo(): array
+    {
+        [$root, $monorepo] = self::repositoryAndRemote();
+        self::pushRef($root, $monorepo, 'HEAD:refs/heads/main');
+        $source = sourceCommit($root);
+        file_put_contents("{$root}/packages/demo/composer.json", "{\"name\": \"kinetis/demo\"}\n");
+        run($root, ['git', 'add', '--', 'packages/demo/composer.json']);
+        run($root, ['git', 'commit', '--quiet', '-m', 'release: demo v1.0.0'], releaseCommitIdentity($source));
+
+        return [$root, $monorepo, $source];
+    }
+
+    private static function pushRef(string $root, string $remote, string $refspec): void
+    {
+        $result = run($root, ['git', 'push', '--quiet', $remote, $refspec]);
+        self::assertSame(0, $result['code'], $result['err']);
+    }
+
+    /** Makes every later push to a remote fail, so a test can prove none happens. */
+    private static function refusePushes(string $remote): void
+    {
+        file_put_contents("{$remote}/hooks/pre-receive", "#!/bin/sh\nexit 1\n");
+        chmod("{$remote}/hooks/pre-receive", 0o755);
     }
 
     private static function commit(string $root, string $message): void
