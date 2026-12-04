@@ -45,6 +45,11 @@ root) — the canonical source of truth for every `packages/*/composer.json`
   with the framework's rules. It also owns the two history reads the
   version and content checks need: the comparison base, and the
   file-level diff against it.
+- `validate-docs-catalogue.php` — checks `docs/_extra/catalogue.json`,
+  the page list `kinetis/mcp-docs` serves: its schema, that every path
+  is an existing page under `docs/` listed once, that every top-level
+  `docs/*.md` page is listed, and that every `package` is a manifest
+  package. Monorepo Validate runs it on every PR and push to `main`.
 - `release-plan.php` — computes which packages this round has to look
   at, read-only and unauthenticated. A package is a candidate when its
   version changed since the comparison base, or when its split

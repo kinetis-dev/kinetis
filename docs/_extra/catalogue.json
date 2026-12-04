@@ -1,0 +1,461 @@
+{
+    "version": 1,
+    "pages": [
+        {
+            "path": "index.md",
+            "title": "Kinetis",
+            "description": "Framework overview: what Kinetis is, what ships in core, and what each satellite package adds",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "tutorial.md",
+            "title": "Tutorial",
+            "description": "Build a real-time application from scratch: a database, a queue, a scheduled command, and live updates over a WebSocket",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "core-concepts.md",
+            "title": "Core Concepts",
+            "description": "The runtime-agnostic Kernel, the request lifecycle, and why persistent workers change the rules",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "config.md",
+            "title": "Configuration",
+            "description": ".env loading and typed Config access",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "bootstrapping.md",
+            "title": "Bootstrapping",
+            "description": "When to use bootstrap.php to bind application services and configure global middleware",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "routing-validation.md",
+            "title": "Routing & Validation",
+            "description": "Attribute-based routes, typed DTOs, constraint validation, and zero-config OpenAPI",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "middleware.md",
+            "title": "Middleware",
+            "description": "The PSR-15 middleware pipeline: global vs. route, plus the built-in ExceptionHandlerMiddleware/CorsMiddleware/RateLimitMiddleware",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "events.md",
+            "title": "Events",
+            "description": "A PSR-14 event dispatcher with attribute-driven listener registration, plus ShouldQueue for deferring a listener to a queue",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "cli.md",
+            "title": "CLI",
+            "description": "The kinetis CLI: built-in commands, application commands via #[Command], commands from installed packages, and restricting discovery",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "testing.md",
+            "title": "Testing",
+            "description": "TestClient, for exercising a Kernel end-to-end in a consumer's own test suite",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "persistence.md",
+            "title": "Database",
+            "description": "Install the database bridge, configure a connection, inject a SQL link and run transactions",
+            "package": "kinetis/persistence"
+        },
+        {
+            "path": "query-builder.md",
+            "title": "Query Builder",
+            "description": "Build parameterized reads and writes, filter rows and hydrate result objects",
+            "package": "kinetis/query-builder"
+        },
+        {
+            "path": "orm.md",
+            "title": "ORM",
+            "description": "Define entities, use the request-scoped manager, query relationships and flush changes",
+            "package": "kinetis/orm"
+        },
+        {
+            "path": "migrations.md",
+            "title": "Migrations",
+            "description": "kinetis/migrations: a thin database migration runner — raw SQL up()/down(), no schema-diffing",
+            "package": "kinetis/migrations"
+        },
+        {
+            "path": "queue.md",
+            "title": "Queue",
+            "description": "kinetis/queue: a backend-agnostic background job queue — every backend lives in its own separate package",
+            "package": "kinetis/queue"
+        },
+        {
+            "path": "queue-redis.md",
+            "title": "Queue (Redis)",
+            "description": "kinetis/queue-redis: a Redis backend for kinetis/queue's QueueInterface",
+            "package": "kinetis/queue-redis"
+        },
+        {
+            "path": "queue-sql.md",
+            "title": "Queue (SQL)",
+            "description": "kinetis/queue-sql: a MySQL/Postgres backend for kinetis/queue's QueueInterface",
+            "package": "kinetis/queue-sql"
+        },
+        {
+            "path": "queue-sqs.md",
+            "title": "Queue (SQS)",
+            "description": "kinetis/queue-sqs: an Amazon SQS backend for kinetis/queue's QueueInterface",
+            "package": "kinetis/queue-sqs"
+        },
+        {
+            "path": "queue-rabbitmq.md",
+            "title": "Queue (RabbitMQ)",
+            "description": "kinetis/queue-rabbitmq: a RabbitMQ backend for kinetis/queue's QueueInterface",
+            "package": "kinetis/queue-rabbitmq"
+        },
+        {
+            "path": "queue-failed-jobs.md",
+            "title": "Failed Jobs",
+            "description": "kinetis/queue-failed-jobs: keep every job the worker gives up on in a SQL table, then list, retry, forget and prune the records",
+            "package": "kinetis/queue-failed-jobs"
+        },
+        {
+            "path": "scheduler.md",
+            "title": "Scheduler",
+            "description": "kinetis/scheduler: run jobs and commands on a recurring #[Schedule], each due slot claimed once in SQL and enqueued for the queue worker",
+            "package": "kinetis/scheduler"
+        },
+        {
+            "path": "auth.md",
+            "title": "Authentication",
+            "description": "kinetis/auth: opaque Bearer-token authentication middleware",
+            "package": "kinetis/auth"
+        },
+        {
+            "path": "auth-jwt.md",
+            "title": "JWT Authentication",
+            "description": "kinetis/auth-jwt: stateless JWT authentication (HS256/RS256), with optional per-token revocation",
+            "package": "kinetis/auth-jwt"
+        },
+        {
+            "path": "authorization.md",
+            "title": "Authorization",
+            "description": "Authorize a user against an application policy with Gate",
+            "package": "kinetis/authorization"
+        },
+        {
+            "path": "session.md",
+            "title": "Sessions & CSRF",
+            "description": "Configure sessions, pass a CSRF token to a view and protect forms or JSON actions",
+            "package": "kinetis/session"
+        },
+        {
+            "path": "runtime-adapters.md",
+            "title": "Runtime Adapters",
+            "description": "Run one application under FrankenPHP, PHP-FPM, RoadRunner or AWS Lambda",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "concurrency.md",
+            "title": "Concurrency",
+            "description": "Run independent I/O side by side and know when blocking calls prevent overlap",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "caching.md",
+            "title": "Caching & AOT Compilation",
+            "description": "Production-only AOT caching of routes, commands, event listeners, and validation plans, plus APP_ENV",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "views.md",
+            "title": "Views",
+            "description": "Engine-neutral rendering with pure PHP, Latte, or Twig, including asset URLs and compiled-template cache lifecycle",
+            "package": "kinetis/views"
+        },
+        {
+            "path": "performance-tuning.md",
+            "title": "Performance tuning",
+            "description": "Capacity tuning: the worker-threads x maxConnections budget, what to observe under load, and tuning by workload shape",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "benchmarks.md",
+            "title": "Benchmarks",
+            "description": "Benchmark results against other PHP frameworks: what was tested and what came out",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "logging.md",
+            "title": "Logging",
+            "description": "PSR-3 logging: the default error_log() logger, and where Kinetis logs on its own",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "telemetry.md",
+            "title": "Telemetry",
+            "description": "Configure OTLP tracing, wire outgoing clients and keep sensitive inputs out of spans",
+            "package": "kinetis/telemetry"
+        },
+        {
+            "path": "storage.md",
+            "title": "Storage",
+            "description": "Configure file storage, validate uploads and choose local disk or S3",
+            "package": "kinetis/storage"
+        },
+        {
+            "path": "storage-s3.md",
+            "title": "Storage (S3)",
+            "description": "kinetis/storage-s3: Amazon S3 (and S3-compatible) storage for kinetis/storage, over the Revolt-native transport in kinetis/revolt-http-client",
+            "package": "kinetis/storage-s3"
+        },
+        {
+            "path": "mailer.md",
+            "title": "Mailer",
+            "description": "kinetis/mailer: mail sending via Symfony\\Component\\Mailer, non-blocking via kinetis/revolt-http-client for API-based transports",
+            "package": "kinetis/mailer"
+        },
+        {
+            "path": "broadcasting.md",
+            "title": "Broadcasting",
+            "description": "kinetis/broadcasting: real-time broadcasting through Pusher-protocol servers (Soketi/Reverb/Pusher), a Mercure hub, or Centrifugo, attribute-based private/presence channel authorization",
+            "package": "kinetis/broadcasting"
+        },
+        {
+            "path": "revolt-http-client.md",
+            "title": "HTTP Client",
+            "description": "kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()) — usable standalone, no Kinetis required",
+            "package": "kinetis/revolt-http-client"
+        },
+        {
+            "path": "redis.md",
+            "title": "Redis",
+            "description": "Configure a Redis-backed cache, TLS or Cluster and use it in a Kinetis application",
+            "package": "kinetis/redis"
+        },
+        {
+            "path": "search-engines.md",
+            "title": "Search engines",
+            "description": "Connect to OpenSearch or Elasticsearch, index documents and run searches",
+            "package": "kinetis/search"
+        },
+        {
+            "path": "search-opensearch.md",
+            "title": "Search (OpenSearch)",
+            "description": "kinetis/search-opensearch: OpenSearch client construction, non-blocking via kinetis/revolt-http-client",
+            "package": "kinetis/search-opensearch"
+        },
+        {
+            "path": "search-elasticsearch.md",
+            "title": "Search (Elasticsearch)",
+            "description": "kinetis/search-elasticsearch: Elasticsearch client construction, non-blocking via kinetis/revolt-http-client",
+            "package": "kinetis/search-elasticsearch"
+        },
+        {
+            "path": "aws-sigv4.md",
+            "title": "AWS request signing (SigV4)",
+            "description": "Sign requests for one trusted AWS origin, including Amazon OpenSearch Service",
+            "package": "kinetis/aws-sigv4"
+        },
+        {
+            "path": "neuron.md",
+            "title": "Neuron AI",
+            "description": "kinetis/neuron: run Neuron AI providers over kinetis/revolt-http-client — non-blocking, origin-pinned and bounded — with the request scoping and worker exclusions they need",
+            "package": "kinetis/neuron"
+        },
+        {
+            "path": "mcp.md",
+            "title": "Model Context Protocol (MCP)",
+            "description": "Expose application tools and resources over stdio or guarded HTTP",
+            "package": "kinetis/mcp"
+        },
+        {
+            "path": "mcp-docs.md",
+            "title": "MCP Documentation Server",
+            "description": "Install the standalone server and read Kinetis pages as MCP resources, whole, as bounded line windows or through a literal search of one page",
+            "package": "kinetis/mcp-docs"
+        },
+        {
+            "path": "orbitron.md",
+            "title": "Orbitron",
+            "description": "kinetis/orbitron: a development-only construction harness — what it is, the skeleton quick start, and where the full command and MCP contract lives",
+            "package": "kinetis/orbitron"
+        },
+        {
+            "path": "vector.md",
+            "title": "Vector",
+            "description": "kinetis/vector: routing for the optional schema-driven admin package — the installed-package gate, task routing across resources, jobs, files and UI modes, and the correctness boundaries an agent must prove",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "agent-workflow.md",
+            "title": "Agent Workflow",
+            "description": "Entry point for an agent: the current-main/installed-version boundary, and where to route a task",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "application-recipes.md",
+            "title": "Application Recipes",
+            "description": "Routing recipes for common application tasks: the right pages, lifecycle/I-O boundary, security checks and verification for each, and coordinating work across processes — pacing a host, unique jobs and per-type concurrency",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "agent-correctness.md",
+            "title": "Agent Correctness Review",
+            "description": "A review checklist for persistent-worker, I/O, security and integrity correctness before calling a change done",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "reference.md",
+            "title": "Reference",
+            "description": "Topic index for exact contracts, failure behavior and advanced framework wiring",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "container.md",
+            "title": "Appendix: Container Lifecycle",
+            "description": "AppScope and RequestScope resolution, ownership and disposal",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-configuration.md",
+            "title": "Appendix: Configuration Reference",
+            "description": "Configuration resolution, named connections and every framework key",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-runtime.md",
+            "title": "Appendix: Runtime Reference",
+            "description": "Request bodies, forwarded headers, adapters, Fibers and compiled artifacts",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-testing.md",
+            "title": "Appendix: Testing Reference",
+            "description": "Test-client request construction, loop liveness and runtime conformance",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-observability.md",
+            "title": "Appendix: Observability Reference",
+            "description": "Trace export, Fiber scope ownership and fingerprint construction",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-routing-validation.md",
+            "title": "Appendix: Routing & Validation",
+            "description": "Exact route matching, request binding, validation and OpenAPI rules",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-middleware.md",
+            "title": "Appendix: Middleware",
+            "description": "Pipeline order and the built-in middleware contracts",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-database.md",
+            "title": "Appendix: Databases",
+            "description": "Database drivers, pools, transactions and standalone connection use",
+            "package": "kinetis/database-bridge"
+        },
+        {
+            "path": "appendix-query-builder.md",
+            "title": "Appendix: Query Builder",
+            "description": "Advanced SQL composition, row mapping and dialect behavior",
+            "package": "kinetis/query-builder"
+        },
+        {
+            "path": "appendix-redis.md",
+            "title": "Appendix: Redis",
+            "description": "Transport deadlines, Cluster routing and Redis cache mechanisms",
+            "package": "kinetis/redis"
+        },
+        {
+            "path": "appendix-queue.md",
+            "title": "Appendix: Queue Contracts",
+            "description": "Delivery and settlement contracts, worker lifecycle and backend mechanisms",
+            "package": "kinetis/queue"
+        },
+        {
+            "path": "appendix-sessions.md",
+            "title": "Appendix: Sessions Reference",
+            "description": "Session cookie, CSRF, expiry and store lifecycle",
+            "package": "kinetis/session"
+        },
+        {
+            "path": "appendix-authentication.md",
+            "title": "Appendix: Authentication",
+            "description": "Bearer header grammar and JWT key, validation and failure contracts",
+            "package": "kinetis/auth"
+        },
+        {
+            "path": "appendix-storage.md",
+            "title": "Appendix: Storage Reference",
+            "description": "Local publication, path confinement and S3 failure behavior",
+            "package": "kinetis/storage"
+        },
+        {
+            "path": "appendix-search.md",
+            "title": "Appendix: Search contracts",
+            "description": "Search configuration, client results and transport failures",
+            "package": "kinetis/search"
+        },
+        {
+            "path": "appendix-http-client.md",
+            "title": "Appendix: HTTP client contracts",
+            "description": "URL, header, deadline, response and transport contracts",
+            "package": "kinetis/revolt-http-client"
+        },
+        {
+            "path": "appendix-aws-sigv4.md",
+            "title": "Appendix: AWS SigV4 contracts",
+            "description": "Signed-origin, credential, canonical request and failure contracts",
+            "package": "kinetis/aws-sigv4"
+        },
+        {
+            "path": "appendix-mcp.md",
+            "title": "Appendix: MCP Reference",
+            "description": "Application MCP protocol, HTTP headers, errors and request lifecycle",
+            "package": "kinetis/mcp"
+        },
+        {
+            "path": "appendix-mcp-docs.md",
+            "title": "Appendix: MCP Documentation Server Reference",
+            "description": "Documentation server installer, update, protocol and page fetch contracts",
+            "package": "kinetis/mcp-docs"
+        },
+        {
+            "path": "appendix-orbitron.md",
+            "title": "Appendix: Orbitron",
+            "description": "Command schemas and exit codes, installed-source tools, the full MCP catalogue, project wiring, diagnostics and the trust boundary",
+            "package": "kinetis/orbitron"
+        },
+        {
+            "path": "appendix.md",
+            "title": "Appendix: System Layout",
+            "description": "A dense, file-by-file reference across every namespace in core",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-packages.md",
+            "title": "Appendix: Satellite Packages",
+            "description": "A dense, file-by-file reference across every satellite package",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-ci.md",
+            "title": "Appendix: Continuous Integration",
+            "description": "What CI tests, how, and what is deliberately not covered",
+            "package": "kinetis/framework"
+        },
+        {
+            "path": "appendix-contributing.md",
+            "title": "Appendix: Contributing to Kinetis",
+            "description": "The monorepo layout, dev environment setup, testing, the manifest-driven release tooling, and the branching/PR/CI workflow",
+            "package": "kinetis/framework"
+        }
+    ]
+}

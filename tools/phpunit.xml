@@ -17,6 +17,7 @@
             <file>release-plan.php</file>
             <file>release-publish.php</file>
             <file>release-gate.php</file>
+            <file>validate-docs-catalogue.php</file>
         </include>
     </source>
 </phpunit>

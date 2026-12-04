@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 import tempfile
@@ -36,7 +37,7 @@ class CheckUrlBaselineTest(unittest.TestCase):
         self.build = self.root / "build"
         self.docs = self.root / "docs"
         self.baseline = self.root / "baseline"
-        self.catalogue = self.root / "DocsCatalogue.php"
+        self.catalogue = self.root / "catalogue.json"
         self.build.mkdir()
         self.docs.mkdir()
         (self.build / "_static").mkdir()
@@ -48,7 +49,7 @@ class CheckUrlBaselineTest(unittest.TestCase):
         for name in ("objects.inv", "searchindex.js", "llms.txt", "robots.txt", "404.html"):
             (self.build / name).write_text("x")
         (self.docs / "conf.py").write_text('html_baseurl = "https://kinetis.dev/docs/"\nsitemap_excludes = [\n    "hidden.html",\n]\n')
-        self.catalogue.write_text("new DocsPage('index', 'Kinetis', 'x'),\nnew DocsPage('guide', 'Guide', 'y'),\n")
+        self.catalogue.write_text(json.dumps({"version": 1, "pages": [{"path": "index.md"}, {"path": "guide.md"}]}))
         self.baseline.mkdir()
         (self.baseline / "external-anchors.txt").write_text("# comment\nguide.html#setup\nindex.html\n")
         cub.capture(self.build, self.baseline, self.docs)
@@ -127,7 +128,9 @@ class CheckUrlBaselineTest(unittest.TestCase):
         self.assertViolation("external missing.html: page missing.html missing")
 
     def test_missing_catalogue_slug_fails(self):
-        self.catalogue.write_text(self.catalogue.read_text() + "new DocsPage('absent', 'Absent', 'z'),\n")
+        catalogue = json.loads(self.catalogue.read_text())
+        catalogue["pages"].append({"path": "absent.md"})
+        self.catalogue.write_text(json.dumps(catalogue))
         self.assertViolation("catalogue slug absent: expected absent.html in build, actual missing")
 
     def test_redirect_stub_satisfies_moved_page(self):

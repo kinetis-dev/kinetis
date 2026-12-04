@@ -298,7 +298,8 @@ def check(build, baseline=BASELINE, docs=DOCS, catalogue=None):
 
 
 def catalogue_slugs(catalogue):
-    return re.findall(r"new DocsPage\(\s*'([^']+)'", Path(catalogue).read_text(encoding="utf-8"))
+    pages = json.loads(Path(catalogue).read_text(encoding="utf-8"))["pages"]
+    return [page["path"].removesuffix(".md") for page in pages]
 
 
 def reconcile_live(url, baseline=BASELINE):
@@ -337,7 +338,7 @@ def main(argv=None):
         return 0
     errors = check(args.build, catalogue=args.catalogue)
     if args.catalogue:
-        print(f"catalogue: {len(catalogue_slugs(args.catalogue))} DocsPage slugs in {args.catalogue}")
+        print(f"catalogue: {len(catalogue_slugs(args.catalogue))} pages in {args.catalogue}")
     if args.live:
         errors += reconcile_live(args.live)
     for error in errors:

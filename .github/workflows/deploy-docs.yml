@@ -40,7 +40,7 @@ jobs:
             bash -c "pip install -q -r requirements.txt && sphinx-build -M html . _build -W --keep-going && python -m pagefind --site _build/html"
 
       - name: Check URL baseline
-        run: python3 docs/tools/check_url_baseline.py check docs/_build/html --catalogue packages/mcp-docs/src/DocsCatalogue.php
+        run: python3 docs/tools/check_url_baseline.py check docs/_build/html --catalogue docs/_extra/catalogue.json
 
       # github-actions-kinetis-docs-deploy is this repository's own role:
       # its OIDC trust is per repository, so it can't be swapped for
