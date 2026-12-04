@@ -24,6 +24,8 @@ final readonly class DocsCache
      * The standalone server's cache: `$XDG_CACHE_HOME/kinetis/mcp-docs`,
      * else `~/.cache/kinetis/mcp-docs`. A host that embeds the server
      * passes a directory of its own instead.
+     *
+     * @psalm-taint-escape input_except_sleep the user's own environment names their cache directory, not request input
      */
     public static function defaultDirectory(): string
     {
