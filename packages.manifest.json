@@ -388,7 +388,9 @@
                 "persistence",
                 "database-bridge"
             ],
-            "kinetis": []
+            "kinetis": {
+                "bootstrap": "Kinetis\\QueueSql\\PackageBootstrap"
+            }
         },
         "storage": {
             "name": "kinetis/storage",
