@@ -105,8 +105,9 @@ final class Article
   name is one identifier: ASCII letters, digits and underscores, not
   starting with a digit. Two columns differing only by case are refused.
 - **Identifier.** The property carrying `#[Id]`, or else the property
-  named exactly `id`. There is exactly one, typed `int` or `string`,
-  assigned by the application unless the database generates it (see
+  named exactly `id`. There is exactly one, typed `int` or `string`, or
+  a value-object class with a converter (see "Value objects"), assigned
+  by the application unless the database generates it (see
   "Identifiers").
 - **Version.** Optional: the one property carrying `#[Version]`, typed
   `int` and not the identifier, opts the entity into optimistic locking
@@ -115,7 +116,8 @@ final class Article
 - **Types.** `string`, `int`, `float`, `bool`, a backed enum,
   `DateTimeImmutable` (see "Timestamps"), `Kinetis\Orm\Date` (see
   "Dates"), `array`, `stdClass` or `array|stdClass` over a JSON column
-  (see "JSON"), and the nullable form of each;
+  (see "JSON"), any other class through `#[Column(converter: ...)]` (see
+  "Value objects"), and the nullable form of each;
   on a `#[BelongsTo]` or `#[HasOne]` property, an
   entity class, and on a `#[HasMany]` or `#[ManyToMany]` property, `array`
   as a relationship collection instead of JSON (see "Relationships" and
@@ -128,9 +130,10 @@ final class Article
 SQL: a class without `#[Entity]`, a readonly class or property, a hooked
 or virtual property, an untyped property, a union other than a nullable
 type or `array|\stdClass` (see "JSON"), an intersection, any other type
-(`mixed`, an object other than `\stdClass` without `#[BelongsTo]` or
-`#[HasOne]`, such as `DateTime`, `DateTimeInterface`
-or a subclass of `DateTimeImmutable`, a unit enum), a missing or
+(`mixed`, an object other than `\stdClass` without `#[BelongsTo]`,
+`#[HasOne]` or a converter, such as `DateTime`, `DateTimeInterface`
+or a subclass of `DateTimeImmutable`, a unit enum), each converter
+refusal under "Value objects", a missing or
 second identifier, a generated identifier not typed `?int`, a second
 `#[Version]`, a version property that is the identifier or is not typed
 `int`, an invalid name or connection name, the reserved connection name
@@ -159,8 +162,8 @@ final class Ticket
 }
 ```
 
-- **Assigned**, the default. The application sets a non-null `int` or
-  `string` before `persist()`. A string identifier covers
+- **Assigned**, the default. The application sets a non-null `int`,
+  `string` or typed identifier (see "Value objects") before `persist()`. A string identifier covers
   application-generated UUID text stored in a PostgreSQL `uuid` or a
   MySQL/MariaDB `CHAR(36)` column; this package does not generate,
   normalize or validate UUIDs. The property may be nullable, but
@@ -442,6 +445,7 @@ Every entity query selects all mapped columns. Loading a row:
 | `array` | JSON text of an array or object, decoded into an array (see "JSON") |
 | `stdClass` | JSON text of an object, decoded with every object a `stdClass` and every array a list (see "JSON") |
 | `array\|stdClass` | JSON text of an array or object, decoded with every object a `stdClass` and every array a list (see "JSON") |
+| a class with a converter | an instance of the class, or a value its converter's `fromDatabase()` turns into one (see "Value objects") |
 | `?T` | also `null` |
 
 A mapped-value message names the class, property, table and column, and
@@ -467,7 +471,9 @@ $page = $articles->query()  // EntityQuery<Article>
 `find()` converts its argument like the identifier property and returns
 a held identity under exactly that key without SQL. Otherwise it queries
 the identifier column, and the row that comes back resolves through the
-identity map by the identifier the database returned. A UUID looked up in
+identity map by the identifier the database returned. A typed identifier
+is looked up by an instance of its class or by its stored value (see
+"Value objects"). A UUID looked up in
 different letter case misses the held key and queries; it returns the
 object already held only when the column's type or collation matches that
 spelling and the database returns the stored identifier.
@@ -489,15 +495,18 @@ spelling and the database returns the stored identifier.
 - `paginate(int $perPage, int $page = 1)` — a
   `Kinetis\QueryBuilder\Paginator` whose `data` holds managed entities;
   it requires an `orderBy()`;
-- `cursorPaginate(int $perPage, ?string $cursor, string $property = 'id')`
+- `cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id')`
   — a `Kinetis\QueryBuilder\CursorPaginator` over the column the property
   maps to, which must be unique and increasing; a timestamp or date
-  cursor is admitted as "Timestamps" or "Dates" describes.
+  cursor is admitted as "Timestamps" or "Dates" describes, and a cursor
+  on a converted property as "Value objects" does. An object cursor on
+  any other property throws `MappingException` before SQL.
 
 A property name resolves to its column and a value converts through the
 property's type before either reaches the query builder, so an unknown
 property or an inadmissible value throws `MappingException` before SQL.
-A backed enum binds as its backing value. An inverse relationship maps
+A backed enum binds as its backing value, and a converted property as
+"Value objects" describes. An inverse relationship maps
 no column, so naming one there throws `MappingException` before SQL too
 (see "Relationship predicates"), and so does a JSON property (see
 "JSON").
@@ -1684,6 +1693,87 @@ $entities->flush(); // UPDATE webhooks SET headers = ?, payload = ? WHERE id = ?
   `Kinetis\Persistence\Exception\QueryException`. JSON `null` stored in
   the column loads as neither `null` nor an array and is refused.
 
+## Value objects
+
+```php
+use InvalidArgumentException;
+use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Id;
+use Kinetis\Orm\Converter;
+
+final readonly class Email
+{
+    public function __construct(public string $value)
+    {
+        if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Not an email address.');
+        }
+    }
+}
+
+/** @implements Converter<Email> */
+final class EmailConverter implements Converter
+{
+    public function toDatabase(object $value): string
+    {
+        return $value->value;
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email((string) $value);
+    }
+}
+
+#[Entity(table: 'customers')]
+final class Customer
+{
+    #[Id, Column(converter: CustomerIdConverter::class)]
+    private CustomerId $id;
+
+    #[Column(converter: EmailConverter::class)]
+    private Email $email;
+}
+```
+
+`CustomerId` and `CustomerIdConverter` are an application value object
+and its converter, written like `Email` and `EmailConverter` over an int
+or a string. `#[Column(converter: ...)]` maps a property typed with one
+class, nullable or not, that no other row of "Entities" maps, through a
+`Kinetis\Orm\Converter`, which holds one column value:
+
+- **Converter.** A final class implementing `Converter`, with no
+  required constructor parameter and no state: the ORM builds one per
+  property when the factory is created and keeps it. The metadata
+  records its class name.
+- **Loading.** `fromDatabase()` receives the driver's value, so an
+  integer column may arrive as its decimal string, and returns the
+  property's class. A throw from it, or another class, is a
+  `MappingException` naming the class, property, table and column, with
+  the throw as `getPrevious()`. `null` never reaches the converter; a
+  nullable property type admits it.
+- **Writing.** `toDatabase()` returns the column value, which the
+  snapshot holds, so two instances with the same column value are no
+  change. A throw from it propagates unchanged.
+- **Queries.** `where()`, `whereIn()`, `find()` and a `cursorPaginate()`
+  cursor take an instance of the class, bound as `toDatabase()` writes
+  it, or a column value, bound unchanged; anything else throws
+  `MappingException` before SQL. `orderBy()`, range operators and cursors
+  compare the stored column value, not the value object.
+- **Typed identifiers.** An assigned identifier may use a converter whose
+  `toDatabase()` returns an int or a string; that value keys the identity
+  map, every foreign key and every join row. A generated identifier stays
+  `?int`. A `#[BelongsTo]` to the entity holds the entity, and its
+  foreign-key column the stored value; a predicate on it takes an
+  instance of the identifier's class or the stored value.
+
+`MappingException` refuses, when the metadata is built: a converter on a
+type "Entities" already maps, on a builtin type or on a union; a converter
+class that does not exist, does not implement `Converter`, is not final
+or has a required constructor parameter; a converter on a generated
+identifier or a version.
+
 ## The query builder underneath
 
 `EntityQuery::builder()` returns a copy of the underlying
@@ -1893,8 +1983,9 @@ provisional identifiers or versions, batched or bulk writes,
 automatic retries, flushing on `close()` or destruction, automatic
 timestamps, `DateTime` properties, `timestamptz` or MySQL `TIMESTAMP`
 columns, time-only values, date arithmetic, time zone or precision options,
-JSON path queries or JSON-mapped value objects,
-custom value converters, UUID generation,
+JSON path queries or JSON-mapped value objects, value objects spanning
+several columns, converters with constructor or container dependencies,
+UUID generation,
 composite identifiers, inheritance, partial entities, schema validation,
 CLI commands, streaming, or static model methods.
 

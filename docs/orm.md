@@ -79,7 +79,10 @@ The property named `id` (or carrying `#[Id]`) is the identifier. A property decl
 `array` maps a JSON column unless `#[HasMany]` or `#[ManyToMany]` makes
 it a relationship collection, and one declared `stdClass` or
 `array|stdClass` maps a JSON column that keeps objects apart from
-arrays, under the README's "JSON" contract. The
+arrays, under the README's "JSON" contract. A property typed with any
+other class, such as an `Email` or a typed identifier, maps one column
+through `#[Column(converter: ...)]`, under the README's
+["Value objects"](https://github.com/kinetis-dev/orm#value-objects). The
 README's "Entities" lists the admitted property
 types and every mapping refusal. Create the table with a migration
 ({doc}`migrations`).

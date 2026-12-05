@@ -11,10 +11,14 @@ Notable changes to `kinetis/orm`, newest first.
 - The README documents asymmetric visibility (`public private(set)`, `public protected(set)`) as the way to expose an entity field outside code reads but cannot write.
 - `SessionTransaction::afterCommit()` registers a callback that `OrmFactory::transaction()` runs once the session committed, its flushed work was applied and its manager closed, so the callback sees generated keys and may open a session of its own. A session that does not commit drops the callbacks unrun; a callback failure makes `transaction()` throw `Kinetis\Persistence\Exception\AfterCommitException` after every callback ran.
 - `SessionTransaction` implements `Kinetis\Persistence\Contract\ReportsDatabaseIdentity` with its transaction's identity, and throws `TransactionException` when that transaction reports none.
+- `#[Column(converter: ...)]` maps a property typed with a class the ORM does not map itself through a final `Kinetis\Orm\Converter`: `fromDatabase()` builds the value object on load, `toDatabase()` writes and snapshots its column value, and predicates, `find()` and cursors take an instance or the column value. An assigned identifier may be such a value object; the identity map, foreign keys and join rows hold its column value.
 
 ### Changed
 
 - `SessionTransaction` is `final` rather than `final readonly`, since it owns the session's after-commit list.
+- Every property in `MetadataRegistry::toArray()` carries a `converter` key, and a converted property has the type `converted`. Metadata exported by an earlier release is refused as stale by `fromArray()`; rebuild it.
+- `EntityRepository::find()` and `findOrFail()` take `int|string|object`, and `EntityQuery::cursorPaginate()` takes `string|object|null` as its cursor.
+- `MappingException::invalidValue()` takes the failure that caused it as an optional previous exception.
 
 ## 1.16.0
 
