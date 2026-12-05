@@ -3,8 +3,9 @@
 The mechanics behind {doc}`telemetry`: when spans are exported and what
 an export can block, how span scopes cross Fibers, each span's lifecycle,
 the framework hook boundary, and how fingerprints and vocabularies are
-built. Configuration, the spans an application gets, and the privacy
-rules an application relies on are in {doc}`telemetry`.
+built. Configuration, the spans an application gets, the privacy rules
+an application relies on, and operating tracing in production are in
+{doc}`telemetry`.
 
 ## Export
 
@@ -21,10 +22,21 @@ batch when:
   batch;
 - the tracer provider shuts down, which the package registers as a
   shutdown function — request end under PHP-FPM, worker exit under a
-  persistent worker.
+  persistent worker;
+- in a console process, the idle flush timer fires.
 
-The export runs inside the `end()` call that triggers it, so the request
-ending that span waits for the export — under a bound the package owns.
+The SDK processor has no timer of its own. In a console process — the
+CLI SAPI outside a RoadRunner or Lambda worker — `TracerFactory` wraps it in `IdleFlushSpanProcessor`, which arms one
+unreferenced Revolt timer when a sampled span ends and none is pending.
+Five seconds later the timer calls the processor's `forceFlush()` on
+the loop's callback Fiber, under the root context. HTTP workers and
+PHP-FPM keep the SDK processor unwrapped: their loops do not run while
+the process waits for a request. {doc}`telemetry` lists where the idle
+flush applies.
+
+A full or overdue batch exports inside the `end()` call that triggers
+it, so the request ending that span waits for the export — under a bound
+the package owns.
 `TracerFactory` builds the Amp client with `timeout` and `max_duration`
 both at 10.0 seconds and creates the transport with `maxRetries: 0`.
 
