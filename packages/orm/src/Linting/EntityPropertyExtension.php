@@ -5,19 +5,22 @@ declare(strict_types=1);
 namespace Kinetis\Orm\Linting;
 
 use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Transient;
 use PHPStan\Reflection\ExtendedPropertyReflection;
 use PHPStan\Rules\Properties\ReadWritePropertiesExtension;
 
 /**
  * `MetadataRegistry::entity()` maps every non-static property of an
- * `#[Entity]` class. The ORM accesses each one through reflection: it
- * reads a column's and a relationship owner's value while planning and
- * flushing, and it writes a hydrated column, a generated identifier, and
- * a loaded relationship. PHPStan sees none of that hidden use, so it
- * reports a plain column or a relationship owner the application only
- * assigns as `property.onlyWritten`. `isAlwaysRead()` is the only
- * extension answer that clears that false positive, so this extension
- * answers that every mapped property is read.
+ * `#[Entity]` class but a `#[Transient]` one, which the application reads
+ * and writes itself and PHPStan checks as usual. The ORM accesses each
+ * mapped property through reflection: it reads a column's and a
+ * relationship owner's value while planning and flushing, and it writes a
+ * hydrated column, a generated identifier, and a loaded relationship.
+ * PHPStan sees none of that hidden use, so it reports a plain column or a
+ * relationship owner the application only assigns as
+ * `property.onlyWritten`. `isAlwaysRead()` is the only extension answer
+ * that clears that false positive, so this extension answers that every
+ * mapped property is read.
  *
  * `TooWidePropertyTypeRule` drops a property as soon as an extension
  * answers `isAlwaysRead()`, so a mapped property is exempt from
@@ -36,6 +39,12 @@ final class EntityPropertyExtension implements ReadWritePropertiesExtension
     {
         if ($property->isStatic()) {
             return false;
+        }
+
+        foreach ($property->getAttributes() as $attribute) {
+            if ($attribute->getName() === Transient::class) {
+                return false;
+            }
         }
 
         foreach ($property->getDeclaringClass()->getAttributes() as $attribute) {

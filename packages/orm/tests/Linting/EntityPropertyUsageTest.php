@@ -45,6 +45,23 @@ final class EntityPropertyUsageTest extends RuleTestCase
         ]);
     }
 
+    public function test_a_transient_property_on_an_entity_keeps_its_report(): void
+    {
+        $this->analyse([__DIR__ . '/Fixtures/TransientEntity.php'], [
+            [
+                'Property Kinetis\Orm\Tests\Linting\Fixtures\TransientEntity::$pendingEvents is never read, only '
+                . 'written.',
+                22,
+                'See: https://phpstan.org/developing-extensions/always-read-written-properties',
+            ],
+            [
+                'Property Kinetis\Orm\Tests\Linting\Fixtures\TransientEntity::$cursor is never read, only written.',
+                25,
+                'See: https://phpstan.org/developing-extensions/always-read-written-properties',
+            ],
+        ]);
+    }
+
     public function test_an_ordinary_class_keeps_its_reports(): void
     {
         $this->analyse([__DIR__ . '/Fixtures/UnmappedMirror.php'], [
