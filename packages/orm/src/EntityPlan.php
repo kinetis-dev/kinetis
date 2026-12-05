@@ -14,9 +14,12 @@ use Kinetis\Orm\Exception\InvalidEntityStateException;
 use Kinetis\Orm\Exception\MappingException;
 use Kinetis\Orm\Flush\Reference;
 use Kinetis\Orm\Metadata\MetadataRegistry;
+use Kinetis\Orm\Attributes\Id;
 use ReflectionClass;
+use ReflectionNamedType;
 use ReflectionProperty;
 use stdClass;
+use Throwable;
 
 /**
  * @internal One entity's runtime mapping, built once by OrmFactory from its
@@ -49,9 +52,15 @@ use stdClass;
  * a json value compares by the JSON text its loaded value encodes to, so
  * text the server stores respaced or reordered is no change.
  *
+ * A converted property's value is an instance of its declared class, and a
+ * driver value becomes one through its converter's fromDatabase(); its
+ * database value is what the converter's toDatabase() returns. null never
+ * reaches the converter.
+ *
  * A #[BelongsTo] property is one of the mapped properties, over its
  * foreign-key column. Its converted and database value is the target's
- * identifier, and instantiate() leaves the property uninitialized.
+ * identifier as the database stores it, a converted identifier included,
+ * and instantiate() leaves the property uninitialized.
  *
  * An inverse relationship and a #[ManyToMany] join collection map no
  * column, so they are kept apart from the mapped properties: conversion,
@@ -113,6 +122,21 @@ final class EntityPlan
     /** @var array<string, JoinMapping> */
     private readonly array $joins;
 
+    /**
+     * One instance per converted property, built when the plan is.
+     *
+     * @var array<string, Converter<object>>
+     */
+    private readonly array $converters;
+
+    /**
+     * The class each converted property holds: its declared class, or for a
+     * #[BelongsTo] its target identifier's.
+     *
+     * @var array<string, class-string>
+     */
+    private readonly array $valueClasses;
+
     /** @var array<string, ReflectionProperty> */
     private readonly array $joinAccessors;
 
@@ -141,6 +165,23 @@ final class EntityPlan
 
         $this->properties = $properties;
         $this->accessors = $accessors;
+
+        $converters = [];
+        $valueClasses = [];
+
+        foreach ($properties as $name => $property) {
+            if ($property['converter'] === null) {
+                continue;
+            }
+
+            $converters[$name] = new $property['converter']();
+            $valueClasses[$name] = self::className(
+                $property['target'] === null ? $accessors[$name] : self::identifierOf($property['target']),
+            );
+        }
+
+        $this->converters = $converters;
+        $this->valueClasses = $valueClasses;
 
         $inverses = [];
         $inverseAccessors = [];
@@ -269,7 +310,9 @@ final class EntityPlan
      */
     public function parameter(string $property, mixed $value): null|bool|int|float|string
     {
-        return $this->databaseValue($this->convert($this->property($property), $value));
+        $mapping = $this->property($property);
+
+        return $this->databaseValue($mapping, $this->convert($mapping, $value));
     }
 
     /**
@@ -292,14 +335,16 @@ final class EntityPlan
     }
 
     /**
-     * A caller's identifier, converted to the key the identity map holds.
+     * A caller's identifier, converted to the key the identity map holds: the
+     * identifier's database value.
      *
      * @throws MappingException
      */
-    public function identifier(int|string $id): int|string
+    public function identifier(int|string|object $id): int|string
     {
-        /** @var int|string */
-        return $this->convert($this->properties[$this->id], $id);
+        $property = $this->properties[$this->id];
+
+        return $this->key($property, $this->convert($property, $id));
     }
 
     /**
@@ -319,14 +364,13 @@ final class EntityPlan
             throw MappingException::nullIdentifier($this->class);
         }
 
-        /** @var int|string $id */
         $values = [];
 
         foreach ($this->properties as $name => $property) {
             $values[$name] = $name === $this->id ? $id : $this->convert($property, $this->read($row, $property));
         }
 
-        return [$id, $values];
+        return [$this->key($identifier, $id), $values];
     }
 
     /**
@@ -361,7 +405,13 @@ final class EntityPlan
      */
     public function snapshot(array $values): array
     {
-        return array_map($this->databaseValue(...), $values);
+        $snapshot = [];
+
+        foreach ($values as $name => $value) {
+            $snapshot[$name] = $this->databaseValue($this->properties[$name], $value);
+        }
+
+        return $snapshot;
     }
 
     /**
@@ -405,7 +455,7 @@ final class EntityPlan
                 }
             }
 
-            $values[$name] = $this->databaseValue($this->convert($property, $value));
+            $values[$name] = $this->databaseValue($property, $this->convert($property, $value));
         }
 
         return $values;
@@ -516,6 +566,10 @@ final class EntityPlan
                 );
         }
 
+        if ($property['type'] === 'converted') {
+            return $this->converted($property, $value);
+        }
+
         if ($enum !== null && $value instanceof $enum) {
             return $value;
         }
@@ -559,8 +613,67 @@ final class EntityPlan
             );
     }
 
-    private function databaseValue(mixed $converted): null|bool|int|float|string
+    /**
+     * A converted value of an instance of the declared class goes through
+     * fromDatabase(), and the result must be one; an instance passes as it is.
+     * A #[BelongsTo] takes its target identifier's database value instead,
+     * the form every foreign key, snapshot and identity-map key holds.
+     *
+     * @param PropertyMapping $property
+     */
+    private function converted(array $property, mixed $value): object|int|float|string|bool
     {
+        $name = $property['name'];
+        $class = $this->valueClasses[$name];
+        $object = $value;
+
+        if (is_int($value) || is_float($value) || is_string($value) || is_bool($value)) {
+            try {
+                $object = $this->converters[$name]->fromDatabase($value);
+            } catch (Throwable $e) {
+                throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $value, $e);
+            }
+        }
+
+        if (!$object instanceof $class) {
+            throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $object);
+        }
+
+        return $property['target'] === null ? $object : $this->converters[$name]->toDatabase($object);
+    }
+
+    /**
+     * The identity-map key of an identifier's converted value: its database
+     * value, which a converted identifier's converter must write as an int
+     * or a string.
+     *
+     * @param PropertyMapping $property
+     */
+    private function key(array $property, mixed $converted): int|string
+    {
+        $key = $this->databaseValue($property, $converted);
+
+        return is_int($key) || is_string($key)
+            ? $key
+            : throw MappingException::invalidValue(
+                $this->class,
+                $property['name'],
+                $this->table,
+                $property['column'],
+                'an identifier whose database value is an int or a string',
+                $key,
+            );
+    }
+
+    /**
+     * @param PropertyMapping $property
+     */
+    private function databaseValue(array $property, mixed $converted): null|bool|int|float|string
+    {
+        if ($property['converter'] !== null && is_object($converted)) {
+            return $this->converters[$property['name']]->toDatabase($converted);
+        }
+
         /** @var null|bool|int|float|string|BackedEnum|DateTimeImmutable|Date|stdClass|array<array-key, mixed> $converted */
         return match (true) {
             $converted instanceof BackedEnum => $converted->value,
@@ -732,6 +845,32 @@ final class EntityPlan
         return is_object($value) && $value::class === stdClass::class;
     }
 
+    /** @return class-string the class a converted property's declared type names */
+    private static function className(ReflectionProperty $property): string
+    {
+        $type = $property->getType();
+
+        /** @var class-string MetadataRegistry admits a converter only on a property typed with one class */
+        return $type instanceof ReflectionNamedType ? $type->getName() : '';
+    }
+
+    /**
+     * The identifier property of an entity class, as MetadataRegistry picks
+     * it: the one carrying #[Id], or else the one named id.
+     *
+     * @param class-string $class
+     */
+    private static function identifierOf(string $class): ReflectionProperty
+    {
+        foreach (new ReflectionClass($class)->getProperties() as $property) {
+            if ($property->getAttributes(Id::class) !== []) {
+                return $property;
+            }
+        }
+
+        return new ReflectionProperty($class, 'id');
+    }
+
     private static function utc(DateTimeImmutable $value): string
     {
         return $value->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
@@ -755,6 +894,8 @@ final class EntityPlan
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object',
             'jsonObjectOrList' => 'a ' . stdClass::class . ' or a list of null, bool, int, finite float, UTF-8 string, list and '
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object or array',
+            'converted' => "a {$this->valueClasses[$property['name']]}, or a database value {$property['converter']}::fromDatabase() "
+                . 'reads as one',
         };
 
         if ($property['enum'] !== null) {

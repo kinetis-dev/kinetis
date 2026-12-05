@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Orm\Exception;
 
 use RuntimeException;
+use Throwable;
 
 /**
  * An entity class, serialized metadata, a property name, a relationship
@@ -251,11 +252,14 @@ final class MappingException extends RuntimeException
         string $column,
         string $expected,
         mixed $value,
+        ?Throwable $previous = null,
     ): self
     {
         return new self(
             "{$class}::\${$property} takes {$expected}, got " . get_debug_type($value) . '. '
             . self::mappingContext($table, $column),
+            0,
+            $previous,
         );
     }
 
