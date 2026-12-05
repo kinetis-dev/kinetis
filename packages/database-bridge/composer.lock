@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c1b53312f843e023798590e88a4213dc",
+    "content-hash": "8e05f983ff9d1b63ee04a13f3653d191",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -139,12 +139,15 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "c40bf956de544b11df784335293fec96f260b764"
+                "reference": "709e5d0dd0ca99e4c7832494583656d614c436fb"
             },
             "require": {
                 "php": ">=8.4 <8.6",
                 "psr/log": "^3.0.2",
                 "revolt/event-loop": "^1.0.9"
+            },
+            "conflict": {
+                "kinetis/orm": "<1.17.0"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -505,7 +508,8 @@
                 "issues": "https://github.com/php-fig/event-dispatcher/issues",
                 "source": "https://github.com/php-fig/event-dispatcher/tree/1.0.0"
             },
-            "time": "2019-01-08T18:20:26+00:00"
+            "time": "2019-01-08T18:20:26+00:00",
+            "published-time": "2019-03-25T15:31:44+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -3236,7 +3240,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "8cde4ca88dc6df93ba7901691839e034534caa51"
+                "reference": "3aeb8fcb08728f41faaee882f701bb554afdbe24"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -3246,7 +3250,8 @@
                 "psr/container": "^2.0.2",
                 "psr/http-message": "^2.0",
                 "psr/http-server-middleware": "^1.0.2",
-                "psr/log": "^3.0.2"
+                "psr/log": "^3.0.2",
+                "revolt/event-loop": "^1.0.9"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",

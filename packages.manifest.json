@@ -98,6 +98,7 @@
                 "query-builder"
             ],
             "require": {
+                "psr/event-dispatcher": "^1.0.0",
                 "psr/log": "^3.0.2"
             },
             "requireDevExtra": {
