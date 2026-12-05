@@ -45,6 +45,21 @@ Installing the package registers its pieces automatically (via
 An export request, with its `OTEL_EXPORTER_OTLP_HEADERS`, goes only to
 the configured endpoint: a redirect is never followed.
 
+### Boot status line
+
+A process that boots once — a console command, a FrankenPHP worker
+thread, a RoadRunner worker, a Lambda execution environment — logs one
+line through `error_log()` saying which provider it bound:
+
+```text
+[info] Kinetis telemetry: tracing enabled, exporting to https://otel.example.com:4318 as service "orders-api" with sampler ParentBased+AlwaysOnSampler.
+[info] Kinetis telemetry: tracing disabled because OTEL_EXPORTER_OTLP_ENDPOINT is unset or empty.
+```
+
+The endpoint appears as scheme, host and port only; its userinfo, path
+and query and every `OTEL_EXPORTER_OTLP_HEADERS` value stay out. PHP-FPM
+boots for every request and does not log the line.
+
 ### When spans are exported
 
 Spans batch in memory. A batch exports when it fills, when a span ends

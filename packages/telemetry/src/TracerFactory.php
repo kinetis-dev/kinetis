@@ -51,6 +51,8 @@ final class TracerFactory
      */
     private const float EXPORT_TIMEOUT_SECONDS = 10.0;
 
+    private const string DEFAULT_SERVICE_NAME = 'kinetis';
+
     /**
      * Null when `OTEL_EXPORTER_OTLP_ENDPOINT` isn't set — telemetry is
      * opt-in per environment, not merely per install.
@@ -86,7 +88,7 @@ final class TracerFactory
         );
 
         $resource = ResourceInfoFactory::defaultResource()->merge(ResourceInfo::create(Attributes::create([
-            'service.name' => $config->string('OTEL_SERVICE_NAME', 'kinetis'),
+            'service.name' => $config->string('OTEL_SERVICE_NAME', self::DEFAULT_SERVICE_NAME),
         ])));
 
         $processor = new BatchSpanProcessor(new SpanExporter($transport), ClockFactory::getDefault());
@@ -116,6 +118,37 @@ final class TracerFactory
         return PHP_SAPI === 'cli'
             && in_array(getenv('RR_MODE'), [false, ''], true)
             && in_array(getenv('AWS_LAMBDA_RUNTIME_API'), [false, ''], true);
+    }
+
+    /**
+     * One line stating whether tracing is on, so an unset or misspelled
+     * endpoint reads as "disabled" rather than as silence. The endpoint
+     * is reduced to its scheme, host and port by
+     * {@see Redaction::urlAttributes()}: userinfo, path and query stay
+     * out, and so does every `OTEL_EXPORTER_OTLP_HEADERS` value. The
+     * sampler is the SDK's own description of the one configured.
+     */
+    public static function statusLine(Config $config): string
+    {
+        $endpoint = $config->string('OTEL_EXPORTER_OTLP_ENDPOINT', '');
+
+        if ($endpoint === '') {
+            return 'Kinetis telemetry: tracing disabled because OTEL_EXPORTER_OTLP_ENDPOINT is unset or empty.';
+        }
+
+        $destination = Redaction::urlAttributes($endpoint);
+        $host = $destination['server.address'] ?? null;
+        $origin = $host === null
+            ? 'an endpoint with no host'
+            : ($destination['url.scheme'] ?? '?') . '://' . $host
+                . (isset($destination['server.port']) ? ':' . $destination['server.port'] : '');
+
+        return sprintf(
+            'Kinetis telemetry: tracing enabled, exporting to %s as service "%s" with sampler %s.',
+            $origin,
+            $config->string('OTEL_SERVICE_NAME', self::DEFAULT_SERVICE_NAME),
+            self::samplerFromConfig($config)->getDescription(),
+        );
     }
 
     /**

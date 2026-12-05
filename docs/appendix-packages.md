@@ -504,6 +504,11 @@ on its spans.
   attached it. Registers the provider's `shutdown()` via
   `register_shutdown_function` — request end under boot-and-die,
   worker exit under a persistent runtime, so both shapes flush.
+  Under the CLI and FrankenPHP SAPIs it logs one `[info]` line through
+  `error_log()` from `TracerFactory::statusLine(Config): string`:
+  tracing enabled with the endpoint's scheme, host and port, the service
+  name and the sampler's description, or disabled because the endpoint
+  is unset; see {doc}`telemetry`.
 - `Kinetis\Telemetry\TracerFactory::fromConfig(Config): ?TracerProvider` —
   a `BatchSpanProcessor` over the OTLP/HTTP exporter, whose transport
   is `Symfony\Component\HttpClient\Psr18Client` wrapping
