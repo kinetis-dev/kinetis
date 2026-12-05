@@ -75,7 +75,8 @@ only while the loop runs:
 
 | Process | Idle flush | Queued spans export |
 |---|---|---|
-| `queue:work`, `schedule:work`, other console commands | Yes: they wait for work on the event loop | Within about five seconds, or at exit |
+| `queue:work`, `schedule:work` | Yes: they wait for work on the event loop | Within about five seconds, or at exit |
+| Other console commands | Only while the command yields to the event loop | Within about five seconds while it yields, otherwise at exit |
 | FrankenPHP worker mode | No: the worker waits in `frankenphp_handle_request()` outside the loop | When a later request ends a span past the delay, or at worker exit |
 | RoadRunner | No: the worker waits on RoadRunner's pipe outside the loop | When a later request ends a span past the delay, or at worker exit |
 | AWS Lambda | No: the environment is frozen between invocations | When a later invocation ends a span past the delay, or at shutdown |
@@ -439,15 +440,16 @@ look like an empty backend. Watch it from three places.
 
   Kinetis registers no PSR-3 logger with the SDK, so the SDK's `psr3`
   destination falls back to `error_log` and logs a line saying so. An
-  export failure is logged at `error` as `OpenTelemetry: [error] Export
-  failure`, followed by the exception's message. Setting either key to
-  `none` silences it.
+  export failure is one multi-line entry at `error`: a first line
+  `OpenTelemetry: [error] Export failure [exception] <message> [previous]
+  <message>`, then the exception's stack trace. Match log alerts on that
+  first line. Setting either key to `none` silences it.
 
 ### Failure modes
 
 | Failure | What happens | What you see |
 |---|---|---|
-| Collector down or refusing | The export fails on its single attempt and the batch is dropped | One `Export failure` line per batch |
+| Collector down or refusing | The export fails on its single attempt and the batch is dropped | One `Export failure` entry per batch, with the exception message and a stack trace |
 | Collector slow or stalled | The request or job that triggers the export waits up to the export bound; see [When spans are exported](#when-spans-are-exported) | Added latency, then `Export failure` once the bound runs out |
 | Spans end faster than exports drain | The SDK queue holds 2048 spans; past that, ended spans are dropped | Nothing: no log line and no metric |
 | Process killed (`SIGKILL`, out of memory, a frozen and reclaimed Lambda environment) | Spans still queued in memory are lost | Traces missing their last spans |
@@ -482,9 +484,11 @@ service:
       exporters: [prometheus]
 ```
 
-The connector counts the spans it receives. The PHP SDK's ratio samplers
-record no sampling threshold the connector could scale by, so keep head
-sampling at 100% (`OTEL_TRACES_SAMPLER` left at
+The connector counts the spans it receives. For `traceidratio` and
+`parentbased_traceidratio`, Kinetis builds the SDK's
+`TraceIdRatioBasedSampler`, which passes the parent's tracestate through
+unchanged and records no sampling threshold the connector could scale
+by. Keep head sampling at 100% (`OTEL_TRACES_SAMPLER` left at
 `parentbased_always_on`) for accurate counts. To reduce trace volume,
 sample at the collector instead: connect `span_metrics` to a traces
 pipeline without the `tail_sampling` processor, and sample in a separate
