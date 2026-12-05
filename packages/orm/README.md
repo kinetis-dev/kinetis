@@ -96,9 +96,10 @@ final class Article
   letter; `app` is reserved, because a host deriving `DB_<NAME>_*` keys
   would read its `DB_NAME` from `DB_APP_NAME`, the default connection's
   application-name key. See "Connections".
-- **Columns.** Every non-static property is mapped, trait properties
-  included, and every one but an inverse relationship maps a column (see
-  "Relationships"). A column is the property name in snake case
+- **Columns.** Every non-static property without `#[Transient]` is
+  mapped, trait properties included, and every one but an inverse
+  relationship maps a column (see "Relationships" and "Transient
+  properties"). A column is the property name in snake case
   (`publishedAt` maps to `published_at`) unless `#[Column(name: ...)]`
   names it. A column
   name is one identifier: ASCII letters, digits and underscores, not
@@ -133,8 +134,9 @@ or a subclass of `DateTimeImmutable`, a unit enum), a missing or
 second identifier, a generated identifier not typed `?int`, a second
 `#[Version]`, a version property that is the identifier or is not typed
 `int`, an invalid name or connection name, the reserved connection name
-`app`, a duplicate column, and each relationship refusal under
-"Relationships".
+`app`, a duplicate column, a `#[Transient]` property without a default
+value or carrying another attribute of this package, and each
+relationship refusal under "Relationships".
 
 ## Identifiers
 
@@ -171,6 +173,97 @@ final class Ticket
   on the MySQL family — must be an int within PHP's range.
 - An identifier does not change while a manager holds its entity:
   `flush()` refuses one that did.
+
+## Transient properties
+
+```php
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Transient;
+
+#[Entity(table: 'orders')]
+final class Order
+{
+    private int $id;
+
+    private string $status;
+
+    /** @var list<object> */
+    #[Transient]
+    private array $pendingEvents = [];
+
+    public function __construct(int $id)
+    {
+        $this->id = $id;
+        $this->status = 'placed';
+        $this->pendingEvents[] = new OrderPlaced($id);
+    }
+
+    public function ship(): void
+    {
+        $this->status = 'shipped';
+        $this->pendingEvents[] = new OrderShipped($this->id);
+    }
+
+    /** @return list<object> */
+    public function releaseEvents(): array
+    {
+        $events = $this->pendingEvents;
+        $this->pendingEvents = [];
+
+        return $events;
+    }
+}
+```
+
+A property carrying `#[Transient]` is in-memory state of the object, such
+as the domain events an aggregate has recorded: it maps no column, and
+any type is admitted. A load neither selects nor hydrates it, a flush
+neither writes nor compares it, so changing only transient state writes
+nothing, and no predicate, order or `with()` can name it.
+
+Hydration skips the constructor, so a loaded entity holds the property's
+declared default: a transient property must declare one, which rules out
+a promoted or readonly property. It carries no other attribute of this
+package (`#[Id]`, `#[Column]`, `#[Version]` or a relationship).
+`MappingException` refuses either case when the metadata is built.
+
+The application owns what a transient property holds. In the example,
+`OrderPlaced` and `OrderShipped` are the application's event classes, a
+flush leaves `$pendingEvents` as it was, and the application dispatches
+what `releaseEvents()` returns.
+
+## Asymmetric visibility
+
+```php
+use Kinetis\Orm\Attributes\Entity;
+
+#[Entity(table: 'wallets')]
+final class Wallet
+{
+    public private(set) int $id;
+
+    public private(set) int $balance = 0;
+
+    public function __construct(int $id)
+    {
+        $this->id = $id;
+    }
+
+    public function deposit(int $amount): void
+    {
+        $this->balance += $amount;
+    }
+}
+
+$wallet->balance;        // readable anywhere
+$wallet->balance = 10;   // Error: only the entity's own methods write it
+```
+
+A readonly property is refused, because hydration and change tracking
+write it. `public private(set)` and `public protected(set)` are the way
+to expose a field that outside code reads but cannot write: the ORM
+hydrates, snapshots, compares and writes such a property through
+reflection like any other mapped property.
 
 ## Metadata
 
@@ -1784,9 +1877,8 @@ timestamps, `DateTime` properties, `timestamptz` or MySQL `TIMESTAMP`
 columns, time-only values, date arithmetic, time zone or precision options,
 JSON path queries or JSON-mapped value objects,
 custom value converters, UUID generation,
-composite identifiers, inheritance, partial entities, transient
-properties, schema validation, CLI commands, streaming, or static model
-methods.
+composite identifiers, inheritance, partial entities, schema validation,
+CLI commands, streaming, or static model methods.
 
 ## Static analysis
 
@@ -1798,7 +1890,7 @@ and reports a property the application only writes as
 `property.onlyWritten`. `isAlwaysRead()` is the only extension answer
 that clears that false positive, so registering this package's
 extension tells PHPStan that every non-static property of an
-`#[Entity]` class is read:
+`#[Entity]` class but a `#[Transient]` one is read:
 
 ```yaml
 # phpstan.neon
@@ -1813,7 +1905,7 @@ That exempts those properties from `property.unusedType` as well, a
 generated identifier's `?int` included: PHPStan stops checking a
 property's type as soon as an extension calls it always read, and offers
 no narrower answer. The exemption reaches nothing but `#[Entity]`
-classes, and a static property on one stays reported.
+classes, and a static or `#[Transient]` property on one stays reported.
 
 ## Installation
 

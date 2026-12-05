@@ -2,6 +2,14 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.17.0
+
+### Added
+
+- `#[Transient]` leaves an entity property out of the mapping: it is never selected, hydrated, written or compared on flush, and no query can name it. It must declare a default value and carry no other attribute of this package; `MappingException` refuses either case when the metadata is built.
+- The PHPStan extension leaves a `#[Transient]` property out of its always-read answer, so `property.onlyWritten` and `property.unusedType` apply to it.
+- The README documents asymmetric visibility (`public private(set)`, `public protected(set)`) as the way to expose an entity field outside code reads but cannot write.
+
 ## 1.16.0
 
 ### Added
