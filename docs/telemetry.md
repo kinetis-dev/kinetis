@@ -53,6 +53,23 @@ request end under PHP-FPM, worker exit under a persistent worker. The
 export runs inside the request that ends the triggering span, through
 `kinetis/revolt-http-client`'s Fiber-suspending transport.
 
+A worker that goes quiet ends no further span, so in a console process
+an idle flush also exports the batch about five seconds after its first
+span ended. A timer on the Revolt event loop triggers it, so it fires
+only while the loop runs:
+
+| Process | Idle flush | Queued spans export |
+|---|---|---|
+| `queue:work`, `schedule:work`, other console commands | Yes: they wait for work on the event loop | Within about five seconds, or at exit |
+| FrankenPHP worker mode | No: the worker waits in `frankenphp_handle_request()` outside the loop | When a later request ends a span past the delay, or at worker exit |
+| RoadRunner | No: the worker waits on RoadRunner's pipe outside the loop | When a later request ends a span past the delay, or at worker exit |
+| AWS Lambda | No: the environment is frozen between invocations | When a later invocation ends a span past the delay, or at shutdown |
+| PHP-FPM | No: the loop runs only inside a request | At request end |
+
+The idle timer never keeps a process alive or delays its exit. A flush
+or shutdown that arrives while the idle flush is exporting waits for
+that export before flushing the rest.
+
 One export is one wire attempt under a fixed budget: up to ten seconds
 to reach the collector and up to ten more to exchange the batch. A
 collector that accepts the request and never answers it costs the

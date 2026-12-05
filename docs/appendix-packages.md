@@ -511,7 +511,11 @@ on its spans.
   and `max_duration` both 10.0, and the transport is created with
   `maxRetries: 0` — so each export request suspends rather than blocks
   and is one bounded wire attempt that is never replayed; see
-  {doc}`appendix-observability`. `null` when no endpoint is configured.
+  {doc}`appendix-observability`. In a console process — the CLI SAPI
+  outside a RoadRunner or Lambda worker — the processor is wrapped in
+  the `@internal` `Kinetis\Telemetry\IdleFlushSpanProcessor`, whose
+  unreferenced five-second Revolt timer flushes a batch no later span
+  triggers. `null` when no endpoint is configured.
 - `Kinetis\Telemetry\HttpClient\TracingHttpClient`/`TracingResponse` —
   a client span per outgoing request, carrying `http.request.method`
   from the method vocabulary, `url.scheme`/`server.address`/`server.port`

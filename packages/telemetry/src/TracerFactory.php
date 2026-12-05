@@ -32,9 +32,12 @@ use Symfony\Component\HttpClient\Psr18Client;
  * Fiber-suspending transport under a finite budget, so a collector that
  * accepts a request and never answers it cannot hold the exporting
  * request open indefinitely. Spans batch in memory and export when the
- * batch fills or on shutdown — `register_shutdown_function` runs at
- * request end under boot-and-die runtimes and at worker exit under a
- * persistent one, so both shapes flush without configuration.
+ * batch fills, when a span ends past the schedule delay, or on shutdown —
+ * `register_shutdown_function` runs at request end under boot-and-die
+ * runtimes and at worker exit under a persistent one, so both shapes
+ * flush without configuration. Where the event loop keeps running while
+ * the process waits for work, {@see IdleFlushSpanProcessor} also flushes
+ * a batch once the delay has passed with no further span ending.
  */
 final class TracerFactory
 {
@@ -42,9 +45,9 @@ final class TracerFactory
      * The export budget. On the Amp client this bounds the TCP connect
      * and TLS handshake (`timeout`) and, separately, the transfer
      * (`max_duration`), so a stalled collector can cost up to twice it
-     * rather than one strict total. It is not configurable: the export
-     * runs inline inside the `end()` call that triggers it, and this is
-     * the bounded cost that request pays.
+     * rather than one strict total. It is not configurable: a full or
+     * overdue batch exports inline inside the `end()` call that
+     * triggers it, and this is the bounded cost that request pays.
      */
     private const float EXPORT_TIMEOUT_SECONDS = 10.0;
 
@@ -86,11 +89,33 @@ final class TracerFactory
             'service.name' => $config->string('OTEL_SERVICE_NAME', 'kinetis'),
         ])));
 
+        $processor = new BatchSpanProcessor(new SpanExporter($transport), ClockFactory::getDefault());
+
         return new TracerProvider(
-            new BatchSpanProcessor(new SpanExporter($transport), ClockFactory::getDefault()),
+            self::loopRunsWhileIdle()
+                ? new IdleFlushSpanProcessor($processor, BatchSpanProcessor::DEFAULT_SCHEDULE_DELAY / 1000)
+                : $processor,
             self::samplerFromConfig($config),
             resource: $resource,
         );
+    }
+
+    /**
+     * Whether this process's event loop runs while it waits for work: a
+     * console process — `queue:work` and `schedule:work` wait through
+     * Revolt timers and Fiber-suspending clients. An HTTP worker blocks
+     * outside the loop between requests instead — FrankenPHP in
+     * `frankenphp_handle_request()`, RoadRunner on its pipe, Lambda on
+     * the Runtime API — and PHP-FPM runs the loop only inside a request.
+     * There an idle timer could fire only during a request, and could
+     * leave its export suspended when the request returns. The
+     * RoadRunner and Lambda signals are the ones `RuntimeDetector` reads.
+     */
+    private static function loopRunsWhileIdle(): bool
+    {
+        return PHP_SAPI === 'cli'
+            && in_array(getenv('RR_MODE'), [false, ''], true)
+            && in_array(getenv('AWS_LAMBDA_RUNTIME_API'), [false, ''], true);
     }
 
     /**
