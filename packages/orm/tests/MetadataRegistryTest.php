@@ -13,6 +13,7 @@ use Kinetis\Orm\Tests\Fixtures\Article;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
 use Kinetis\Orm\Tests\Fixtures\Author;
+use Kinetis\Orm\Tests\Fixtures\Cart;
 use Kinetis\Orm\Tests\Fixtures\Booking;
 use Kinetis\Orm\Tests\Fixtures\Charter;
 use Kinetis\Orm\Tests\Fixtures\Comment;
@@ -67,6 +68,29 @@ final class MetadataRegistryTest extends TestCase
             ]]],
             MetadataRegistry::fromClasses([ArticleCategory::class])->toArray(),
         );
+    }
+
+    public function test_a_transient_property_appears_nowhere_in_the_mapping(): void
+    {
+        $metadata = [
+            'entities' => [[
+                'class' => Cart::class,
+                'table' => 'carts',
+                'connection' => 'default',
+                'id' => 'id',
+                'generated' => false,
+                'version' => null,
+                'properties' => [
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null],
+                    ['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null],
+                ],
+                'inverses' => [],
+                'joins' => [],
+            ]],
+        ];
+
+        self::assertSame($metadata, MetadataRegistry::fromClasses([Cart::class])->toArray());
+        self::assertSame($metadata, MetadataRegistry::fromArray($metadata)->toArray());
     }
 
     public function test_an_explicit_table_column_and_identifier_win_over_convention(): void
@@ -396,6 +420,16 @@ final class MetadataRegistryTest extends TestCase
         yield 'a readonly property' => [self::INVALID . 'ReadonlyProperty', 'ReadonlyProperty::$name cannot be mapped: it is readonly'];
         yield 'a hooked property' => [self::INVALID . 'HookedProperty', 'HookedProperty::$name cannot be mapped: it declares property hooks'];
         yield 'a virtual property' => [self::INVALID . 'VirtualProperty', 'VirtualProperty::$label cannot be mapped: it declares property hooks'];
+        $transient = ' is not a usable #[Transient] property: ';
+        yield 'a #[Transient] property without a default' => [self::INVALID . 'TransientWithoutDefault', 'TransientWithoutDefault::$pendingEvents' . $transient . 'it declares no default value'];
+        yield 'a promoted #[Transient] property' => [self::INVALID . 'TransientPromoted', 'TransientPromoted::$pendingEvents' . $transient . 'it declares no default value'];
+        yield 'a #[Transient] property carrying #[Id]' => [self::INVALID . 'TransientIdentifier', 'TransientIdentifier::$key' . $transient . 'it also carries #[Id]'];
+        yield 'a #[Transient] property carrying #[Column]' => [self::INVALID . 'TransientColumn', 'TransientColumn::$note' . $transient . 'it also carries #[Column]'];
+        yield 'a #[Transient] property carrying #[Version]' => [self::INVALID . 'TransientVersion', 'TransientVersion::$version' . $transient . 'it also carries #[Version]'];
+        yield 'a #[Transient] property carrying #[BelongsTo]' => [self::INVALID . 'TransientBelongsTo', 'TransientBelongsTo::$category' . $transient . 'it also carries #[BelongsTo]'];
+        yield 'a #[Transient] property carrying #[HasOne]' => [self::INVALID . 'TransientHasOne', 'TransientHasOne::$document' . $transient . 'it also carries #[HasOne]'];
+        yield 'a #[Transient] property carrying #[HasMany]' => [self::INVALID . 'TransientHasMany', 'TransientHasMany::$documents' . $transient . 'it also carries #[HasMany]'];
+        yield 'a #[Transient] property carrying #[ManyToMany]' => [self::INVALID . 'TransientManyToMany', 'TransientManyToMany::$categories' . $transient . 'it also carries #[ManyToMany]'];
         yield 'an untyped property' => [self::INVALID . 'UntypedProperty', 'UntypedProperty::$name cannot be mapped: it has no type'];
         yield 'a union type' => [self::INVALID . 'UnionProperty', 'UnionProperty::$code cannot be mapped: it declares the composite type'];
         yield 'an intersection type' => [self::INVALID . 'IntersectionProperty', 'IntersectionProperty::$items cannot be mapped: it declares the composite type'];

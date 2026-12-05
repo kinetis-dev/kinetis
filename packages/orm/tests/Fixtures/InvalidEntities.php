@@ -21,6 +21,7 @@ use Kinetis\Orm\Attributes\HasMany;
 use Kinetis\Orm\Attributes\HasOne;
 use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Attributes\ManyToMany;
+use Kinetis\Orm\Attributes\Transient;
 use Kinetis\Orm\Attributes\Version;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
@@ -1038,6 +1039,88 @@ final class CrossJoinOwning
     /** @var list<CrossJoinInverse> */
     #[ManyToMany(target: CrossJoinInverse::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id')]
     public array $inverses;
+}
+
+#[Entity]
+final class TransientWithoutDefault
+{
+    public int $id;
+
+    /** @var list<object> */
+    #[Transient]
+    public array $pendingEvents;
+}
+
+#[Entity]
+final class TransientPromoted
+{
+    public int $id;
+
+    /** @param list<object> $pendingEvents */
+    public function __construct(#[Transient] public array $pendingEvents = []) {}
+}
+
+#[Entity]
+final class TransientIdentifier
+{
+    #[Id, Transient]
+    public int $key = 0;
+}
+
+#[Entity]
+final class TransientColumn
+{
+    public int $id;
+
+    #[Column(name: 'note'), Transient]
+    public string $note = '';
+}
+
+#[Entity]
+final class TransientVersion
+{
+    public int $id;
+
+    #[Version, Transient]
+    public int $version = 1;
+}
+
+#[Entity]
+final class TransientBelongsTo
+{
+    public int $id;
+
+    #[BelongsTo, Transient]
+    public ?ArticleCategory $category = null;
+}
+
+#[Entity]
+final class TransientHasOne
+{
+    public int $id;
+
+    #[HasOne(target: Document::class, mappedBy: 'owner'), Transient]
+    public ?Document $document = null;
+}
+
+#[Entity]
+final class TransientHasMany
+{
+    public int $id;
+
+    /** @var list<Document> */
+    #[HasMany(target: Document::class, mappedBy: 'owner'), Transient]
+    public array $documents = [];
+}
+
+#[Entity]
+final class TransientManyToMany
+{
+    public int $id;
+
+    /** @var list<ArticleCategory> */
+    #[ManyToMany(target: ArticleCategory::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id'), Transient]
+    public array $categories = [];
 }
 
 interface EntityInterface

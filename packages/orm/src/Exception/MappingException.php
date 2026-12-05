@@ -46,7 +46,8 @@ final class MappingException extends RuntimeException
     public static function unsupportedProperty(string $class, string $property, string $reason): self
     {
         return new self(
-            "{$class}::\${$property} cannot be mapped: it {$reason}. Every non-static property of an entity is mapped.",
+            "{$class}::\${$property} cannot be mapped: it {$reason}. Every non-static property of an entity "
+            . 'without #[Transient] is mapped.',
         );
     }
 
@@ -73,6 +74,11 @@ final class MappingException extends RuntimeException
     public static function join(string $class, string $property, string $reason): self
     {
         return new self("{$class}::\${$property} is not a usable #[ManyToMany] relationship: {$reason}.");
+    }
+
+    public static function transient(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} is not a usable #[Transient] property: {$reason}.");
     }
 
     public static function invalidTable(string $class, string $table): self

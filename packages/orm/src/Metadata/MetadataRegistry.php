@@ -13,6 +13,7 @@ use Kinetis\Orm\Attributes\HasMany;
 use Kinetis\Orm\Attributes\HasOne;
 use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Attributes\ManyToMany;
+use Kinetis\Orm\Attributes\Transient;
 use Kinetis\Orm\Attributes\Version;
 use Kinetis\Orm\Date;
 use Kinetis\Orm\Exception\MappingException;
@@ -63,6 +64,10 @@ use stdClass;
  * target. Each entity class is the target of at most one of them, so one
  * mapping alone decides how a row is discovered, removed and orphaned.
  *
+ * A #[Transient] property appears nowhere in the mapping. It declares a
+ * default value, which a loaded entity keeps, and carries no other
+ * attribute of this package.
+ *
  * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null}
  * @phpstan-type InverseMapping array{name: string, kind: 'hasOne'|'hasMany', target: class-string, mappedBy: string, nullable: bool, owned: bool}
  * @phpstan-type JoinMapping array{name: string, target: class-string, table: string, joinColumn: string, inverseJoinColumn: string, mappedBy: string|null}
@@ -96,6 +101,17 @@ final readonly class MetadataRegistry
     private const string CARRIES_VERSION = 'it also carries #[Version]';
 
     private const array RELATIONSHIPS = [BelongsTo::class, HasOne::class, HasMany::class, ManyToMany::class];
+
+    /** Every other property attribute of this package, none of which a #[Transient] property may carry. */
+    private const array MAPPING_ATTRIBUTES = [
+        'Id' => Id::class,
+        'Column' => Column::class,
+        'Version' => Version::class,
+        'BelongsTo' => BelongsTo::class,
+        'HasOne' => HasOne::class,
+        'HasMany' => HasMany::class,
+        'ManyToMany' => ManyToMany::class,
+    ];
 
     /**
      * @param list<EntityMapping> $entities ordered by class name
@@ -387,7 +403,7 @@ final readonly class MetadataRegistry
         $generated = false;
 
         foreach ($class->getProperties() as $property) {
-            if ($property->isStatic()) {
+            if ($property->isStatic() || self::transient($name, $property)) {
                 continue;
             }
 
@@ -476,6 +492,36 @@ final readonly class MetadataRegistry
             'inverses' => $inverses,
             'joins' => $joins,
         ];
+    }
+
+    /**
+     * Whether $property carries #[Transient], refused when it also carries
+     * another attribute of this package or declares no default: hydration
+     * skips the constructor, so the default is its only initial value.
+     */
+    private static function transient(string $class, ReflectionProperty $property): bool
+    {
+        if ($property->getAttributes(Transient::class) === []) {
+            return false;
+        }
+
+        $name = $property->getName();
+
+        foreach (self::MAPPING_ATTRIBUTES as $short => $attribute) {
+            if ($property->getAttributes($attribute) !== []) {
+                throw MappingException::transient($class, $name, "it also carries #[{$short}]");
+            }
+        }
+
+        if (!$property->hasDefaultValue()) {
+            throw MappingException::transient(
+                $class,
+                $name,
+                'it declares no default value, and a loaded entity is built without its constructor',
+            );
+        }
+
+        return true;
     }
 
     /**
