@@ -3,8 +3,9 @@
 The mechanics behind {doc}`telemetry`: when spans are exported and what
 an export can block, how span scopes cross Fibers, each span's lifecycle,
 the framework hook boundary, and how fingerprints and vocabularies are
-built. Configuration, the spans an application gets, and the privacy
-rules an application relies on are in {doc}`telemetry`.
+built. Configuration, the spans an application gets, the privacy rules
+an application relies on, and operating tracing in production are in
+{doc}`telemetry`.
 
 ## Export
 

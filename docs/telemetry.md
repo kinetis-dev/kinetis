@@ -64,9 +64,9 @@ boots for every request and does not log the line.
 
 Spans batch in memory. A batch exports when it fills, when a span ends
 five seconds or more after the batch's first span, and at shutdown —
-request end under PHP-FPM, worker exit under a persistent worker. The
-export runs inside the request that ends the triggering span, through
-`kinetis/revolt-http-client`'s Fiber-suspending transport.
+request end under PHP-FPM, worker exit under a persistent worker. A full
+or overdue batch exports inside the request that ends the triggering
+span, through `kinetis/revolt-http-client`'s Fiber-suspending transport.
 
 A worker that goes quiet ends no further span, so in a console process
 an idle flush also exports the batch about five seconds after its first
@@ -406,6 +406,89 @@ producer report a sent job as failed. A contained failure is logged once
 to `error_log()`, naming the hook, the backend class and the exception
 class, never the exception message or the hook's arguments.
 {doc}`appendix-observability` gives the containment rules for each hook.
+
+## Operating telemetry in production
+
+### Telling that tracing is not working
+
+A process that exports nothing raises no error of its own: a missing
+endpoint, a collector that refuses every batch, and a quiet service all
+look like an empty backend. Watch it from three places.
+
+- **Alert on absence.** In the tracing backend, alert when a service
+  stops producing spans for longer than its quietest normal period. At
+  the collector, alert on its own receiver metrics: accepted spans
+  falling to zero, or refused spans rising
+  (`otelcol_receiver_accepted_spans` and
+  `otelcol_receiver_refused_spans` in the collector's internal
+  telemetry). This is the dead-man's switch. Nothing inside the
+  application can report that its own exports stopped arriving.
+- **Read the boot line.** Each console process and HTTP worker logs at
+  boot whether tracing is enabled, where it exports, the service name
+  and the sampler; see [Boot status line](#boot-status-line). A process
+  that logs "disabled" is missing `OTEL_EXPORTER_OTLP_ENDPOINT`.
+  PHP-FPM does not log the line.
+- **Route SDK errors.** The OpenTelemetry SDK logs export failures
+  itself, outside Kinetis logging. It reads two variables from the
+  process environment or `.env`:
+
+  | Key | Values | Default |
+  |---|---|---|
+  | `OTEL_PHP_LOG_DESTINATION` | `error_log`, `stderr`, `stdout`, `trigger_error`, `none` | `error_log` |
+  | `OTEL_LOG_LEVEL` | `debug`, `info`, `notice`, `warning`, `error`, `critical`, `alert`, `emergency`, `none` | `info` |
+
+  Kinetis registers no PSR-3 logger with the SDK, so the SDK's `psr3`
+  destination falls back to `error_log` and logs a line saying so. An
+  export failure is logged at `error` as `OpenTelemetry: [error] Export
+  failure`, followed by the exception's message. Setting either key to
+  `none` silences it.
+
+### Failure modes
+
+| Failure | What happens | What you see |
+|---|---|---|
+| Collector down or refusing | The export fails on its single attempt and the batch is dropped | One `Export failure` line per batch |
+| Collector slow or stalled | The request or job that triggers the export waits up to the export bound; see [When spans are exported](#when-spans-are-exported) | Added latency, then `Export failure` once the bound runs out |
+| Spans end faster than exports drain | The SDK queue holds 2048 spans; past that, ended spans are dropped | Nothing: no log line and no metric |
+| Process killed (`SIGKILL`, out of memory, a frozen and reclaimed Lambda environment) | Spans still queued in memory are lost | Traces missing their last spans |
+| Worker idle after its last span | Console workers export within about five seconds; HTTP workers hold the batch until a later request or exit; see [When spans are exported](#when-spans-are-exported) | Recent traces appearing late from HTTP workers |
+
+Run the collector as a sidecar or as an agent on the same node. A
+request or job pays for the export it triggers, so a nearby collector
+keeps that cost to a local round trip. The collector then owns batching,
+buffering and retries towards the backend through its own exporter
+queue, so a short backend outage is absorbed there instead of reaching
+the application's single-attempt export.
+
+### Request rate, errors and latency
+
+The package exports traces only; see
+[What stays out of scope](#what-stays-out-of-scope). Derive rate, error
+and duration metrics from the spans at the collector with its
+`span_metrics` connector. It emits a call count and a duration histogram
+per service, span name, span kind and status code:
+
+```yaml
+connectors:
+  span_metrics:
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp/tracing, span_metrics]
+    metrics:
+      receivers: [span_metrics]
+      exporters: [prometheus]
+```
+
+The connector counts the spans it receives. The PHP SDK's ratio samplers
+record no sampling threshold the connector could scale by, so keep head
+sampling at 100% (`OTEL_TRACES_SAMPLER` left at
+`parentbased_always_on`) for accurate counts. To reduce trace volume,
+sample at the collector instead: connect `span_metrics` to a traces
+pipeline without the `tail_sampling` processor, and sample in a separate
+pipeline that exports to the tracing backend.
 
 ## What stays out of scope
 
