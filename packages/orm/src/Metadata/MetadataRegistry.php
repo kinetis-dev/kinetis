@@ -15,6 +15,7 @@ use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Attributes\ManyToMany;
 use Kinetis\Orm\Attributes\Transient;
 use Kinetis\Orm\Attributes\Version;
+use Kinetis\Orm\Converter;
 use Kinetis\Orm\Date;
 use Kinetis\Orm\Exception\MappingException;
 use ReflectionClass;
@@ -46,6 +47,11 @@ use stdClass;
  * table with its columns swapped, so both sides read the same rows from
  * their own end.
  *
+ * A property declared with any other single class, nullable or not, maps
+ * only through #[Column(converter: ...)]: its type is converted, and the
+ * converter's class name is recorded with it. A #[BelongsTo] property
+ * takes its target identifier's type and converter.
+ *
  * A property declared exactly DateTimeImmutable, nullable or not, has the
  * type timestamp; DateTime, DateTimeInterface and subclasses of
  * DateTimeImmutable are refused as declared types. A property declared
@@ -68,11 +74,11 @@ use stdClass;
  * default value, which a loaded entity keeps, and carries no other
  * attribute of this package.
  *
- * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null}
+ * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null}
  * @phpstan-type InverseMapping array{name: string, kind: 'hasOne'|'hasMany', target: class-string, mappedBy: string, nullable: bool, owned: bool}
  * @phpstan-type JoinMapping array{name: string, target: class-string, table: string, joinColumn: string, inverseJoinColumn: string, mappedBy: string|null}
  * @phpstan-type EntityMapping array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>}
- * @psalm-type PropertyMapping = array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null}
+ * @psalm-type PropertyMapping = array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null}
  * @psalm-type InverseMapping = array{name: string, kind: 'hasOne'|'hasMany', target: class-string, mappedBy: string, nullable: bool, owned: bool}
  * @psalm-type JoinMapping = array{name: string, target: class-string, table: string, joinColumn: string, inverseJoinColumn: string, mappedBy: string|null}
  * @psalm-type EntityMapping = array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>}
@@ -168,9 +174,11 @@ final readonly class MetadataRegistry
                     throw MappingException::relationship($class, $property['name'], $crossing);
                 }
 
-                /** @var 'int'|'string' $type an identifier is typed int or string */
-                $type = array_column($target['properties'], 'type', 'name')[$target['id']];
+                $identifier = array_column($target['properties'], null, 'name')[$target['id']];
+                /** @var 'int'|'string'|'converted' $type an identifier is typed int or string, or converted */
+                $type = $identifier['type'];
                 $property['type'] = $type;
+                $property['converter'] = $identifier['converter'];
                 $mapping['properties'][$i] = $property;
             }
 
@@ -456,9 +464,12 @@ final readonly class MetadataRegistry
         if (
             $properties[$id]['enum'] !== null
             || $properties[$id]['target'] !== null
-            || !in_array($properties[$id]['type'], ['int', 'string'], true)
+            || !in_array($properties[$id]['type'], ['int', 'string', 'converted'], true)
         ) {
-            throw MappingException::identifier($name, "the identifier property \"{$id}\" must be typed int or string");
+            throw MappingException::identifier(
+                $name,
+                "the identifier property \"{$id}\" must be typed int or string, or a class with a #[Column] converter",
+            );
         }
 
         if ($generated && ($properties[$id]['type'] !== 'int' || !$properties[$id]['nullable'])) {
@@ -587,7 +598,19 @@ final readonly class MetadataRegistry
         }
 
         $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
+        $attribute = ($property->getAttributes(Column::class)[0] ?? null)?->newInstance();
+        $column = $attribute?->name ?? self::snakeCase($name);
         $enum = null;
+
+        if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
+            throw MappingException::invalidColumn($class, $name, $column);
+        }
+
+        if ($attribute?->converter !== null) {
+            $converter = self::converter($class, $name, $type, $attribute->converter);
+
+            return ['name' => $name, 'column' => $column, 'type' => 'converted', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => null, 'converter' => $converter];
+        }
 
         if ($typeName === null) {
             $scalar = 'jsonObjectOrList';
@@ -608,18 +631,46 @@ final readonly class MetadataRegistry
             throw MappingException::unsupportedProperty(
                 $class,
                 $name,
-                "declares {$typeName}, which is not string, int, float, bool, array, stdClass, DateTimeImmutable, " . Date::class . ' or a backed enum',
+                "declares {$typeName}, which is not string, int, float, bool, array, stdClass, DateTimeImmutable, " . Date::class
+                    . ', a backed enum or a class with a #[Column] converter',
             );
         }
 
-        $column = ($property->getAttributes(Column::class)[0] ?? null)?->newInstance()->name ?? self::snakeCase($name);
+        /** @var 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList' $scalar */
+        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null, 'converter' => null];
+    }
 
-        if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
-            throw MappingException::invalidColumn($class, $name, $column);
+    /**
+     * The converter class #[Column] names, admitted only on a property typed
+     * with one class the built-in types leave unmapped, and only when the
+     * ORM can build it: a final Converter with no required constructor
+     * parameter.
+     *
+     * @return class-string<Converter<object>>
+     */
+    private static function converter(string $class, string $name, ReflectionNamedType|ReflectionUnionType $type, string $converter): string
+    {
+        $typeName = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+        $reflection = class_exists($converter) ? new ReflectionClass($converter) : null;
+        $constructor = $reflection?->getConstructor();
+        $reason = match (true) {
+            $typeName === null => "it declares {$type}, and a converter maps one class",
+            in_array($typeName, [DateTimeImmutable::class, Date::class, stdClass::class], true), is_subclass_of($typeName, BackedEnum::class)
+                => "it declares {$typeName}, which the ORM maps itself",
+            $reflection === null => "{$converter} is not an existing class",
+            !$reflection->implementsInterface(Converter::class) => "{$converter} does not implement " . Converter::class,
+            !$reflection->isFinal() => "{$converter} is not final",
+            !$reflection->isInstantiable() || ($constructor !== null && $constructor->getNumberOfRequiredParameters() > 0)
+                => "{$converter} cannot be built without arguments",
+            default => null,
+        };
+
+        if ($reason !== null) {
+            throw MappingException::converter($class, $name, $reason);
         }
 
-        /** @var 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList' $scalar */
-        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null];
+        /** @var class-string<Converter<object>> $converter */
+        return $converter;
     }
 
     /**
@@ -658,7 +709,7 @@ final readonly class MetadataRegistry
         /** @var class-string $target */
         $target = $type->getName() === 'self' ? $class : $type->getName();
 
-        return ['name' => $name, 'column' => $column, 'type' => 'int', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => $target];
+        return ['name' => $name, 'column' => $column, 'type' => 'int', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => $target, 'converter' => null];
     }
 
     /**

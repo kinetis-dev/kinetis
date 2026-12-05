@@ -51,6 +51,11 @@ final class MappingException extends RuntimeException
         );
     }
 
+    public static function converter(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot use its #[Column] converter: {$reason}.");
+    }
+
     public static function identifier(string $class, string $reason): self
     {
         return new self("{$class} has no usable identifier: {$reason}.");

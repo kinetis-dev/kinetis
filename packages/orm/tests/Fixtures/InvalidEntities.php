@@ -23,9 +23,12 @@ use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Attributes\ManyToMany;
 use Kinetis\Orm\Attributes\Transient;
 use Kinetis\Orm\Attributes\Version;
+use Kinetis\Orm\Converter;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
 use Kinetis\Orm\Tests\Fixtures\Document;
+use Kinetis\Orm\Tests\Fixtures\Email;
+use Kinetis\Orm\Tests\Fixtures\EmailConverter;
 use Kinetis\Orm\Tests\Fixtures\Priority;
 use stdClass;
 use Traversable;
@@ -1121,6 +1124,133 @@ final class TransientManyToMany
     /** @var list<ArticleCategory> */
     #[ManyToMany(target: ArticleCategory::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id'), Transient]
     public array $categories = [];
+}
+
+#[Entity]
+final class UnconvertedValueObject
+{
+    public int $id;
+
+    public Email $email;
+}
+
+#[Entity]
+final class ConverterOnString
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public string $email;
+}
+
+#[Entity]
+final class ConverterOnTimestamp
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public DateTimeImmutable $at;
+}
+
+#[Entity]
+final class ConverterOnEnum
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public ArticleStatus $status;
+}
+
+#[Entity]
+final class ConverterOnJsonUnion
+{
+    public int $id;
+
+    /** @var array<string, mixed>|stdClass */
+    #[Column(converter: EmailConverter::class)]
+    public array|stdClass $data;
+}
+
+#[Entity]
+final class MissingConverter
+{
+    public int $id;
+
+    #[Column(converter: 'Kinetis\\Orm\\Tests\\Fixtures\\Invalid\\NoSuchConverter')]
+    public Email $email;
+}
+
+#[Entity]
+final class NotAConverter
+{
+    public int $id;
+
+    #[Column(converter: ArticleCategory::class)]
+    public Email $email;
+}
+
+/** @implements Converter<Email> */
+class OpenConverter implements Converter
+{
+    public function toDatabase(object $value): string
+    {
+        return '';
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email('a@b');
+    }
+}
+
+#[Entity]
+final class NonFinalConverter
+{
+    public int $id;
+
+    #[Column(converter: OpenConverter::class)]
+    public Email $email;
+}
+
+/** @implements Converter<Email> */
+final class ConfiguredConverter implements Converter
+{
+    public function __construct(public string $domain) {}
+
+    public function toDatabase(object $value): string
+    {
+        return '';
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email("a@{$this->domain}");
+    }
+}
+
+#[Entity]
+final class ConverterNeedingArguments
+{
+    public int $id;
+
+    #[Column(converter: ConfiguredConverter::class)]
+    public Email $email;
+}
+
+#[Entity]
+final class GeneratedConvertedIdentifier
+{
+    #[Id(generated: true), Column(converter: EmailConverter::class)]
+    public ?Email $id = null;
+}
+
+#[Entity]
+final class ConvertedVersion
+{
+    public int $id;
+
+    #[Version, Column(converter: EmailConverter::class)]
+    public Email $version;
 }
 
 interface EntityInterface
