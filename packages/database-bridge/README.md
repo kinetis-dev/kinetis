@@ -90,6 +90,16 @@ following automatically, through the `extra.kinetis` declaration in its
   `Kinetis\Persistence\TransactionGuard` binding. Resolving it builds the
   guard and registers `rollbackDangling()` on that scope's disposal; a
   scope that never resolves it builds no guard and registers no cleanup.
+- **Transactional events**: `Kinetis\DatabaseBridge\TransactionalEventDispatcher`
+  is autowired per request scope, like `Kinetis\Events\EventDispatcher`.
+  `dispatch($transaction, $event)` hands each `ShouldQueue` listener to
+  the bound `TransactionalListenerInvoker`, which writes its job on the
+  transaction, and runs every other listener, queued ones through
+  `ListenerInvokerInterface`, once the transaction committed. Nothing runs
+  on a rollback, and a listener failure after the commit is reported and
+  logged without stopping the rest. `kinetis/queue-sql` binds the invoker;
+  without it, every queued listener is pushed after the commit. See
+  [kinetis.dev/docs/events.html](https://kinetis.dev/docs/events.html#dispatching-inside-a-transaction).
 - **Telemetry**: every client this package builds reports its queries
   and transactions through Kinetis telemetry, so installing
   [`kinetis/telemetry`](https://github.com/kinetis-dev/telemetry) turns

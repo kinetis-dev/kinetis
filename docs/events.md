@@ -178,20 +178,61 @@ worker, under the wire-value contract {doc}`queue` documents.
 
 ### Dispatching inside a transaction
 
-`QueuedListenerInvoker` pushes when the event is dispatched, and
-`QueueInterface::push()` is not enlisted in a transaction the caller has
-open — on every backend, SQL included, since its `push()` uses the
-queue's own connection. Dispatching an event for a `ShouldQueue` listener
-inside a transaction therefore has two failure modes: a worker can pop
-and run the job before the `COMMIT`, so the listener sees rows that do
-not exist yet, and a rollback leaves a job for work that never happened.
+`EventDispatcher` runs each listener, and pushes each `ShouldQueue`
+listener's job, the moment the event is dispatched. Inside an open
+transaction that is too early: a listener acts on rows that may never
+commit, a worker can run the job before the `COMMIT`, and a rollback
+leaves a job for work that never happened.
 
-Dispatch the event after the transaction commits, accepting that a crash
-between the commit and the dispatch loses it. For atomic hand-off, leave
-the listener inline — not `ShouldQueue` — and push a job with
-`SqlQueue::pushOn()` from the code that holds the transaction, or relay
-to another backend; {doc}`queue-sql`'s "Handing off to another backend
-atomically" covers both.
+`Kinetis\DatabaseBridge\TransactionalEventDispatcher`, from
+`kinetis/database-bridge` (see {doc}`persistence`), ties the listeners to
+the transaction's outcome. Constructor-inject it like `EventDispatcher` and
+dispatch with the transaction the work runs on:
+
+```{code-block} php
+use Kinetis\DatabaseBridge\TransactionalEventDispatcher;
+use Kinetis\Persistence\Contract\SqlTransaction;
+
+$this->transactions->transaction($this->db, function (SqlTransaction $tx) use ($orderId): void {
+    $tx->execute('UPDATE orders SET status = ? WHERE id = ?', ['placed', $orderId]);
+
+    $this->events->dispatch($tx, new OrderPlaced($orderId));
+});
+```
+
+`$this->transactions` is the request's `TransactionGuard` and
+`$this->events` the `TransactionalEventDispatcher`. Listeners come from
+the same registry `EventDispatcher` reads, and each takes one of three
+paths:
+
+- **Enlisted.** With {doc}`queue-sql` installed and the bound queue a
+  `SqlQueue` on the transaction's own database, a `ShouldQueue`
+  listener's job is written on the transaction itself: it commits or
+  rolls back with the order, and no worker sees it before the `COMMIT`.
+  {doc}`queue-sql`'s "Enlisting queued listeners" states when the
+  databases count as the same.
+- **Pushed after the commit.** Any other `ShouldQueue` listener goes
+  through `ListenerInvokerInterface` once the transaction committed: a
+  push to the configured queue, or an inline call when no queue is
+  configured. A process that dies between the `COMMIT` and that push
+  loses the job. When the job must survive that, enqueue it on the SQL
+  queue with a relay job, as {doc}`queue-sql`'s "Handing off to another
+  backend atomically" shows.
+- **In process after the commit.** A listener that is not `ShouldQueue`
+  runs once the transaction committed.
+
+A rollback, or a `COMMIT` that is not acknowledged, runs and pushes
+nothing. A listener that throws after the commit is reported to
+telemetry and logged at error level, and the listeners after it still
+run: the transaction stays committed. An enlisted job carries the event
+as serialized at dispatch, so a value the database generates later, such
+as the key an {doc}`orm` session applies only once `COMMIT` returns,
+never reaches it. The event holds only values {doc}`queue`'s wire
+contract admits; one it refuses throws from `dispatch()`, and the
+transaction's owner rolls the work back. A `StoppableEventInterface`
+event is refused with `InvalidArgumentException`, because listeners that
+run after the commit cannot stop one another; dispatch it through
+`EventDispatcher`.
 
 ## Events Kinetis itself dispatches
 

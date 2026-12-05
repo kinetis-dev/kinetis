@@ -121,6 +121,38 @@ passes its `SessionTransaction` as the callback's second argument —
 session](orm.md#enqueueing-a-job-with-the-session) shows it, and what a
 job can carry from entities the session inserts.
 
+## Enlisting queued listeners
+
+{doc}`events`' "Dispatching inside a transaction" introduces
+`TransactionalEventDispatcher`. This package's bootstrap binds the piece
+that lets it write a `ShouldQueue` listener's job on the transaction:
+`Kinetis\QueueSql\SqlTransactionalListenerInvoker`, bound on every
+request scope unless your `bootstrap.php` binds
+`Kinetis\DatabaseBridge\TransactionalListenerInvoker` itself.
+
+For each queued listener it checks, at that dispatch, that a
+`QueueInterface` is bound, that it is a `SqlQueue`, and that the queue's
+link and the transaction name the same database. It then serializes the
+event and `pushOn()`s an `InvokeListenerJob` carrying it, exactly the job
+`QueuedListenerInvoker` would push. Anything else declines, and the
+dispatcher pushes that listener's job after the commit instead.
+
+The database is compared through
+`Kinetis\Persistence\Contract\ReportsDatabaseIdentity`, which every
+{doc}`persistence` driver client and transaction implements, and
+`SqlQueue::databaseIdentity()`: `mysql://host:port/database` or
+`postgresql://host:port/database`, from the configured values as
+written. Two spellings of one server, such as a host name and its
+address, compare unequal and take the after-commit push; a link or
+transaction that reports no identity does too.
+
+The identity carries no user. When the application's connection and the
+queue's connection use different database users, the enlisted `INSERT`
+runs as the transaction's user: without `INSERT` on `kinetis_queue_jobs`
+it fails, and the business transaction fails with it rather than losing
+the job. Grant that user the privilege, or keep the event out of the
+transaction.
+
 ## Handing off to another backend atomically
 
 `pushOn()` is atomic only for a job that runs from the SQL queue. A
