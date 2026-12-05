@@ -525,9 +525,10 @@ final readonly class MetadataRegistry
     }
 
     /**
-     * The refusals every non-static property shares, column or inverse
-     * relationship. The one composite type returned is array|stdClass,
-     * nullable or not, on a property no relationship attribute marks.
+     * The refusals every mapped property shares, column or relationship:
+     * each non-static property without #[Transient]. The one composite type
+     * returned is array|stdClass, nullable or not, on a property no
+     * relationship attribute marks.
      */
     private static function type(string $class, ReflectionProperty $property): ReflectionNamedType|ReflectionUnionType
     {

@@ -70,9 +70,12 @@ final class Article
 }
 ```
 
-Every non-static property but an inverse relationship maps a column,
-named in snake case unless `#[Column]` names it, and the property named
-`id` (or carrying `#[Id]`) is the identifier. A property declared
+Every non-static property but an inverse relationship or a
+`#[Transient]` one maps a column, named in snake case unless `#[Column]`
+names it; a transient property is in-memory state the ORM never loads or
+writes, under the README's
+["Transient properties"](https://github.com/kinetis-dev/orm#transient-properties).
+The property named `id` (or carrying `#[Id]`) is the identifier. A property declared
 `array` maps a JSON column unless `#[HasMany]` or `#[ManyToMany]` makes
 it a relationship collection, and one declared `stdClass` or
 `array|stdClass` maps a JSON column that keeps objects apart from
@@ -134,10 +137,12 @@ lowercase ASCII letters and digits, starting with a letter, other than
 the reserved `app` — puts it on that named connection ([Entities on other
 connections](#entities-on-other-connections)).
 
-The ORM maps every non-static property of an entity and accesses each
-one through reflection: it reads a column's and a relationship owner's
-value while it plans and flushes, and it writes a hydrated column, a
-generated identifier once the insert commits, and a loaded relationship.
+The ORM maps every non-static property of an entity but a
+`#[Transient]` one, which keeps PHPStan's usual reports, and accesses
+each mapped property through reflection: it reads a column's and a
+relationship owner's value while it plans and flushes, and it writes a
+hydrated column, a generated identifier once the insert commits, and a
+loaded relationship.
 PHPStan sees none of that hidden use, so register this package's
 extension to tell it that every mapped property is read:
 
