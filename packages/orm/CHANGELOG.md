@@ -9,6 +9,12 @@ Notable changes to `kinetis/orm`, newest first.
 - `#[Transient]` leaves an entity property out of the mapping: it is never selected, hydrated, written or compared on flush, and no query can name it. It must declare a default value and carry no other attribute of this package; `MappingException` refuses either case when the metadata is built.
 - The PHPStan extension leaves a `#[Transient]` property out of its always-read answer, so `property.onlyWritten` and `property.unusedType` apply to it.
 - The README documents asymmetric visibility (`public private(set)`, `public protected(set)`) as the way to expose an entity field outside code reads but cannot write.
+- `SessionTransaction::afterCommit()` registers a callback that `OrmFactory::transaction()` runs once the session committed, its flushed work was applied and its manager closed, so the callback sees generated keys and may open a session of its own. A session that does not commit drops the callbacks unrun; a callback failure makes `transaction()` throw `Kinetis\Persistence\Exception\AfterCommitException` after every callback ran.
+- `SessionTransaction` implements `Kinetis\Persistence\Contract\ReportsDatabaseIdentity` with its transaction's identity, and throws `TransactionException` when that transaction reports none.
+
+### Changed
+
+- `SessionTransaction` is `final` rather than `final readonly`, since it owns the session's after-commit list.
 
 ## 1.16.0
 

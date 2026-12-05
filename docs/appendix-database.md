@@ -710,6 +710,15 @@ to reach. Closing there takes the connection out from under the finish,
 the owning Fiber comes back with an `Exception\ConnectionException`, and
 the outcome is recorded once, as `unknown`.
 
+### Work after the commit
+
+`afterCommit()` registers a callback that runs inside `commit()` once the
+server acknowledged the `COMMIT` and the transaction handed its
+connection back; every other ending drops it unrun. A callback that
+throws surfaces as `Exception\AfterCommitException`, which reports
+committed work. The package README's "Work after the commit" is the
+complete contract.
+
 ### What the server does underneath the object
 
 A transaction can end where the server is while the object still

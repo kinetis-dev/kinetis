@@ -1778,6 +1778,21 @@ that needs only the manager declares one parameter.
   job's arguments, can carry a loaded entity's identifier or an assigned
   one, but not the generated key of an entity inserted in the same
   session, which reaches the object only once COMMIT returns.
+- **After commit.** `SessionTransaction::afterCommit(callable $callback)`
+  registers work to run once the session committed: after COMMIT returned,
+  the flushed work was applied and the manager closed, so a callback sees
+  generated keys and new versions and may open a session of its own. The
+  callbacks run in registration order on the session's Fiber, before
+  `transaction()` returns. Registration is accepted from that Fiber while
+  the session's transaction is open, after its writing flush too, and
+  refused with `Kinetis\Persistence\Exception\TransactionException`
+  otherwise. A session that does not commit drops them unrun. Every
+  callback is attempted; when any throws, `transaction()` throws
+  `Kinetis\Persistence\Exception\AfterCommitException` with the first
+  failure as `getPrevious()` instead of returning the result.
+  `databaseIdentity()` names the database the session's transaction
+  writes to (`Kinetis\Persistence\Contract\ReportsDatabaseIdentity`),
+  and throws `TransactionException` when that transaction reports none.
 - **Raw SQL.** A raw write is not reconciled with the manager: it changes
   no snapshot or version the manager holds, so the flush can overwrite it
   or conflict with it, and keeping the two consistent is the caller's
@@ -1822,6 +1837,7 @@ that needs only the manager declares one parameter.
 | Either of the two above, with the rollback throwing | not sent | not applied | `RollbackFailedException`: `getPrevious()` is the primary failure, `$rollbackFailure` the rollback's |
 | The callback returns with the manager closed and no ORM failure recorded | not sent | not applied | `ClosedEntityManagerException` |
 | COMMIT throws | unacknowledged | not applied | `CommitNotAcknowledgedException`: `getPrevious()` is the driver failure |
+| COMMIT returns and an after-commit callback throws | acknowledged | applied | `AfterCommitException`: every callback ran, `getPrevious()` is the first failure |
 | COMMIT returns | acknowledged | applied | nothing: the callback's result is returned |
 
 The primary failure is the first failure an entity query terminal or
@@ -1832,7 +1848,9 @@ returns rethrows the primary failure, and a rollback that throws makes it
 `RollbackFailedException::getPrevious()`.
 
 In every row but the first two the manager is closed and its entities
-detached. `CommitNotAcknowledgedException` means the ORM received no
+detached, and only the last two run the after-commit callbacks. An
+`AfterCommitException` reports committed work: do not roll back or replay
+the session for it. `CommitNotAcknowledgedException` means the ORM received no
 acknowledged COMMIT. The database may already have rolled the transaction
 back before COMMIT — PostgreSQL does for a transaction a failed statement
 aborted — or a COMMIT that was sent may have an unknown outcome. Do not

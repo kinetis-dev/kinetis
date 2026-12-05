@@ -736,6 +736,28 @@ off to another backend atomically" owns the retry cap, the
 single-database requirement, replay and unknown-`COMMIT` rules for that
 job.
 
+### Running work after the commit
+
+`SessionTransaction::afterCommit()` defers work until the session has
+committed and applied its flush, so the callback sees generated keys:
+
+```{code-block} php
+$this->orm->transaction(function (EntityManager $entities, SessionTransaction $tx): void {
+    $ticket = new Ticket('Printer on fire');
+    $entities->persist($ticket);
+    $entities->flush();
+
+    $tx->afterCommit(fn () => $this->notifier->ticketOpened($ticket->id()));
+});
+```
+
+`Ticket` is the README's generated-identifier entity and `$this->notifier`
+an application service. A session that rolls back, or whose `COMMIT` is
+not acknowledged, runs none of its callbacks. A callback that throws does
+not undo the commit: `transaction()` then throws `AfterCommitException`
+once every callback ran. The README's "Transaction sessions" gives the
+complete contract.
+
 ## Without a database
 
 With `kinetis/orm` installed and `DB_CONNECTION` unset, the application
