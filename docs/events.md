@@ -227,9 +227,14 @@ telemetry and logged at error level, and the listeners after it still
 run: the transaction stays committed. An enlisted job carries the event
 as serialized at dispatch, so a value the database generates later, such
 as the key an {doc}`orm` session applies only once `COMMIT` returns,
-never reaches it. The event holds only values {doc}`queue`'s wire
-contract admits; one it refuses throws from `dispatch()`, and the
-transaction's owner rolls the work back. A `StoppableEventInterface`
+never reaches it. A queued listener's event holds only values
+{doc}`queue`'s wire contract admits. For an enlisted listener, a value
+it refuses throws from `dispatch()`, and the transaction's owner rolls
+the work back. For a listener pushed after the commit, the refusal comes
+after the `COMMIT`: it is reported and logged like any after-commit
+failure, the transaction stays committed, and that listener's job is
+never pushed. Without a configured queue nothing is serialized. A
+`StoppableEventInterface`
 event is refused with `InvalidArgumentException`, because listeners that
 run after the commit cannot stop one another; dispatch it through
 `EventDispatcher`.
