@@ -304,7 +304,9 @@ final class EntityPlan
     /**
      * A predicate value for $property, admitted and converted like a loaded
      * value, as a database value. A relationship admits its target's
-     * identifier, not an entity.
+     * identifier, not an entity. A converted property, or a relationship to
+     * an entity with a converted identifier, admits an instance of its class,
+     * bound as toDatabase() writes it, or a database value, bound unchanged.
      *
      * @throws MappingException
      */
@@ -312,20 +314,54 @@ final class EntityPlan
     {
         $mapping = $this->property($property);
 
-        return $this->databaseValue($mapping, $this->convert($mapping, $value));
+        if ($mapping['converter'] === null || $value === null) {
+            return $this->databaseValue($mapping, $this->convert($mapping, $value));
+        }
+
+        $class = $this->valueClasses[$property];
+
+        return match (true) {
+            $value instanceof $class => $this->converters[$property]->toDatabase($value),
+            is_int($value), is_float($value), is_string($value), is_bool($value) => $value,
+            default => throw MappingException::invalidValue(
+                $this->class,
+                $property,
+                $this->table,
+                $mapping['column'],
+                $this->expected($mapping),
+                $value,
+            ),
+        };
     }
 
     /**
      * A page cursor for $property. A timestamp or date cursor is admitted
      * like a predicate value and becomes its database value, so a malformed
      * one never reaches SQL and a timestamp offset never reaches a server
-     * that would shift it through its session time zone. Any other cursor,
-     * and null, pass as given.
+     * that would shift it through its session time zone. A converted
+     * property's cursor is its database value as a string, or an instance of
+     * its class, bound as toDatabase() writes it. Any other cursor, and null,
+     * pass as given.
      *
      * @throws MappingException
      */
-    public function cursor(string $property, ?string $cursor): ?string
+    public function cursor(string $property, string|object|null $cursor): ?string
     {
+        if (is_object($cursor)) {
+            $mapping = $this->property($property);
+
+            return $mapping['converter'] !== null
+                ? (string) $this->parameter($property, $cursor)
+                : throw MappingException::invalidValue(
+                    $this->class,
+                    $property,
+                    $this->table,
+                    $mapping['column'],
+                    'a string cursor',
+                    $cursor,
+                );
+        }
+
         if ($cursor === null || !in_array($this->property($property)['type'], ['timestamp', 'date'], true)) {
             return $cursor;
         }

@@ -262,11 +262,13 @@ final class EntityQuery
      * data loaded as managed entities. The property must be unique and
      * strictly increasing, as Query requires of the cursor column. A cursor
      * on a timestamp or date property is admitted and bound as its database
-     * value; any other cursor is bound as given.
+     * value, and one on a converted property may be an instance of its
+     * class, bound as its converter writes it; any other cursor is bound as
+     * given.
      *
      * @throws MappingException
      */
-    public function cursorPaginate(int $perPage, ?string $cursor, string $property = 'id'): CursorPaginator
+    public function cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id'): CursorPaginator
     {
         $this->manager->assertUsable();
         $column = $this->plan->column($property);
