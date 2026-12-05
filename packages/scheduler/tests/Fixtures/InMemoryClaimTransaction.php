@@ -17,6 +17,9 @@ use LogicException;
  */
 final class InMemoryClaimTransaction implements SqlTransaction
 {
+    /** @var list<callable(): void> registered, never run: this fixture models no commit outcome */
+    public array $afterCommit = [];
+
     /** @var array<string, string> */
     private array $inserted = [];
 
@@ -103,6 +106,12 @@ final class InMemoryClaimTransaction implements SqlTransaction
         $this->active = false;
         $this->link->rollbacks++;
         $this->link->journal->record('rollback');
+    }
+
+    #[\Override]
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     #[\Override]

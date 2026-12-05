@@ -108,6 +108,9 @@ final class CannedMysqlTransaction implements MysqlTransaction
 {
     private bool $active = true;
 
+    /** @var list<callable(): void> registered, never run: this fixture models no commit outcome */
+    public array $afterCommit = [];
+
     public function __construct(private readonly CannedMysqlLink $link) {}
 
     #[\Override]
@@ -151,6 +154,12 @@ final class CannedMysqlTransaction implements MysqlTransaction
     {
         $this->link->ends[] = 'close';
         $this->active = false;
+    }
+
+    #[\Override]
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     #[\Override]

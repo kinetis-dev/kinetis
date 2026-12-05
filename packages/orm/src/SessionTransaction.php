@@ -75,6 +75,12 @@ final readonly class SessionTransaction implements SqlTransaction, ReportsDataba
         return $this->transaction->isClosed();
     }
 
+    #[\Override]
+    public function afterCommit(callable $callback): void
+    {
+        $this->transaction->afterCommit($callback);
+    }
+
     /** @throws TransactionException when the session's transaction reports no identity */
     #[\Override]
     public function databaseIdentity(): string

@@ -11,6 +11,7 @@ use Kinetis\Persistence\Contract\PostgresTransaction;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Contract\SqlTransaction;
+use Kinetis\Persistence\Exception\AfterCommitException;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
 use Kinetis\Persistence\Exception\TransactionException;
@@ -49,6 +50,10 @@ use Throwable;
  * ({@see __destruct()}). A foreign close() landing on a finish already
  * in flight settles it there, and the owner resuming with the connection
  * gone settles nothing a second time.
+ *
+ * After-commit callbacks run only from {@see commit()}, once {@see end()}
+ * has returned with the COMMIT acknowledged and the connection released.
+ * Settling clears them, so every other way out drops them unrun.
  *
  * The outcome recorded on the span is the truth and nothing softer:
  * `commit` only for a COMMIT the server acknowledged, `rollback` only
@@ -95,6 +100,14 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
 
     /** Built on first use: a transaction with no bound parameters needs none. */
     private ?SqlParamPreflight $preflight = null;
+
+    /**
+     * Cleared by {@see settle()}, so a transaction that outlives its
+     * request holds nothing its callbacks captured.
+     *
+     * @var list<callable(): void>
+     */
+    private array $afterCommit = [];
 
     /**
      * Records the owning Fiber and the begin moment for instrumentation.
@@ -164,7 +177,37 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
             );
         }
 
+        // Taken before end() because settling clears the list. end()
+        // returns only once the COMMIT was acknowledged and the connection
+        // and its Fiber entry were released; on any other outcome it
+        // throws and the callbacks go with this frame.
+        $callbacks = $this->afterCommit;
         $this->end(true);
+
+        $first = null;
+        $failures = 0;
+
+        foreach ($callbacks as $callback) {
+            try {
+                $callback();
+            } catch (Throwable $e) {
+                $first ??= $e;
+                $failures++;
+            }
+        }
+
+        if ($first !== null) {
+            throw new AfterCommitException($first, $failures);
+        }
+    }
+
+    #[\Override]
+    public function afterCommit(callable $callback): void
+    {
+        $this->assertOwner();
+        $this->assertActive();
+
+        $this->afterCommit[] = $callback;
     }
 
     /**
@@ -520,6 +563,7 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
     private function settle(bool $discard, string $outcome): void
     {
         $this->settled = true;
+        $this->afterCommit = [];
 
         try {
             $this->release($discard);
