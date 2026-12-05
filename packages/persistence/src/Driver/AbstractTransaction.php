@@ -8,6 +8,7 @@ use Closure;
 use Fiber;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\PostgresTransaction;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\ConnectionException;
@@ -72,7 +73,7 @@ use Throwable;
  * @internal
  * @implements SqlTransaction<never>
  */
-abstract class AbstractTransaction implements SqlTransaction
+abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIdentity
 {
     private const string INTERRUPTED_MESSAGE = 'The connection was taken out of service while this transaction was finishing; whether the server applied it is unknown';
 
@@ -102,9 +103,11 @@ abstract class AbstractTransaction implements SqlTransaction
      *
      * @param ContainedSqlInstrumentation $instrumentation The owning
      *     client's, so a transaction reports where its client does.
+     * @param non-empty-string $databaseIdentity The owning client's.
      */
     protected function __construct(
         private readonly ContainedSqlInstrumentation $instrumentation,
+        private readonly string $databaseIdentity,
     ) {
         $this->owner = Fiber::getCurrent();
         $this->instrumentationToken = $this->instrumentation->transactionStarted($this->system());
@@ -246,6 +249,12 @@ abstract class AbstractTransaction implements SqlTransaction
     public function isClosed(): bool
     {
         return !$this->isActive();
+    }
+
+    #[\Override]
+    public function databaseIdentity(): string
+    {
+        return $this->databaseIdentity;
     }
 
     /**

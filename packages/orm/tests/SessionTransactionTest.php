@@ -14,6 +14,7 @@ use Kinetis\Orm\Tests\Fixtures\Counted;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlLink;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlTransaction;
 use Kinetis\Persistence\Driver\BufferedSqlResult;
+use Kinetis\Persistence\Exception\TransactionException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -69,6 +70,14 @@ final class SessionTransactionTest extends TestCase
         self::assertInstanceOf(SessionTransaction::class, $seen);
         self::assertFalse($seen->isActive());
         self::assertTrue($seen->isClosed());
+    }
+
+    public function test_a_session_over_a_transaction_without_an_identity_names_no_database(): void
+    {
+        $this->expectException(TransactionException::class);
+        $this->expectExceptionMessage('does not implement Kinetis\\Persistence\\Contract\\ReportsDatabaseIdentity');
+
+        $this->factory->transaction(static fn (EntityManager $entities, SessionTransaction $tx): string => $tx->databaseIdentity());
     }
 
     public function test_a_one_argument_callback_still_runs_the_session(): void
