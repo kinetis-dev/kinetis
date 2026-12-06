@@ -170,6 +170,13 @@ the database's connection limit — see {doc}`persistence`'s "Sizing
 `maxConnections` under worker mode" and {doc}`performance-tuning`.
 Measure under realistic load: the two regimes want opposite corrections.
 
+### Install `ext-intl` for `kinetis/i18n`
+
+Neither the official `php` images nor the FrankenPHP images ship ext-intl,
+which `kinetis/i18n` requires. Under FrankenPHP, add
+`RUN install-php-extensions intl`; {doc}`i18n` gives the Alpine and Debian
+`php` image lines, including Alpine's full ICU locale data.
+
 ### Install `ext-event`
 
 Without a loop extension, Revolt uses a `select()`-based driver that

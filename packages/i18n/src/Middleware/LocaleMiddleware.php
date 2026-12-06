@@ -20,9 +20,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Chooses the request's locale and translates the validation failures
  * raised beneath it.
  *
- * Route middleware, attached with #[Middleware] or a group after the
- * authentication and session middleware, so an application resolver can
- * read the user or the session. The locale is the bound
+ * Route middleware, attached with #[Middleware] after the authentication
+ * and session middleware, so an application resolver can read the user
+ * or the session. The locale is the bound
  * {@see LocaleResolverInterface}'s answer when it gives one, then the
  * Accept-Language choice among APP_LOCALES, then APP_LOCALE; it replaces
  * this request's {@see CurrentLocale}.

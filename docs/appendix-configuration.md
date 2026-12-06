@@ -401,6 +401,13 @@ package.
 | `MCP_ALLOWED_ORIGINS` | *(empty)* | Comma-separated exact `Origin` values allowed on `/mcp`, trimmed. Empty rejects with `403` any request that sends an `Origin` header at all; requests without one (CLI clients, server-to-server) always pass. |
 | `MCP_HTTP_PUBLIC` | `false` | Serves `/mcp` to unauthenticated callers. Left at `false`, a request no `mcp`-group middleware registered a `CurrentUserInterface` for is answered `401` before anything is dispatched — see {doc}`mcp`'s "Securing the HTTP transport". |
 
+### Internationalisation (`kinetis/i18n`)
+
+| Key | Default | Purpose |
+|---|---|---|
+| `APP_LOCALE` | `en` | The default locale and the last fallback for a missing message. A BCP 47 language with an optional script and region, such as `pt-BR` or `zh-Hans`. |
+| `APP_LOCALES` | `APP_LOCALE` | Comma-separated locales `Accept-Language` negotiation may select. It must include `APP_LOCALE`, or startup fails. See {doc}`i18n`. |
+
 ### Telemetry (`kinetis/telemetry`)
 
 | Key | Default | Purpose |

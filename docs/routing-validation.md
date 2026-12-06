@@ -354,6 +354,9 @@ Each error carries:
 - `message` — default English text;
 - `parameters` — the values the message was built from, for translation.
 
+`kinetis/i18n` translates `message` into the request's locale and leaves the
+other three members unchanged; see {doc}`i18n`.
+
 A path or query parameter that fails its type or a constraint is reported
 the same way. To answer with something else, such as a redirect back to
 an HTML form, replace the renderer: see [Rendering validation

@@ -182,6 +182,12 @@
             "package": "kinetis/views"
         },
         {
+            "path": "i18n.md",
+            "title": "Internationalisation",
+            "description": "kinetis/i18n: choose a locale per request, translate application strings with ICU messages, and translate the framework's validation messages",
+            "package": "kinetis/i18n"
+        },
+        {
             "path": "performance-tuning.md",
             "title": "Performance tuning",
             "description": "Capacity tuning: the worker-threads x maxConnections budget, what to observe under load, and tuning by workload shape",
