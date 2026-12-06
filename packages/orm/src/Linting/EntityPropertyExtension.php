@@ -26,6 +26,11 @@ use PHPStan\Rules\Properties\ReadWritePropertiesExtension;
  * answers `isAlwaysRead()`, so a mapped property is exempt from
  * `property.unusedType` too. PHPStan offers no narrower answer.
  *
+ * Hydration writes every mapped column of a loaded entity, so a mapped
+ * readonly property is initialized without a constructor assignment.
+ * `isInitialized()` answers so for a readonly property alone, which
+ * clears `property.uninitializedReadonly`.
+ *
  * Ships under the main autoload, like the framework's linting rules,
  * because it is meant to run against a consumer's entities: their
  * `phpstan.neon` includes this package's `extension.neon`, which
@@ -36,6 +41,28 @@ final class EntityPropertyExtension implements ReadWritePropertiesExtension
 {
     #[\Override]
     public function isAlwaysRead(ExtendedPropertyReflection $property, string $propertyName): bool
+    {
+        return self::mapped($property);
+    }
+
+    #[\Override]
+    public function isAlwaysWritten(ExtendedPropertyReflection $property, string $propertyName): bool
+    {
+        return false;
+    }
+
+    #[\Override]
+    public function isInitialized(ExtendedPropertyReflection $property, string $propertyName): bool
+    {
+        $class = $property->getDeclaringClass();
+
+        return $class->hasNativeProperty($propertyName)
+            && $class->getNativeProperty($propertyName)->isReadOnly()
+            && self::mapped($property);
+    }
+
+    /** Whether `MetadataRegistry::entity()` maps $property. */
+    private static function mapped(ExtendedPropertyReflection $property): bool
     {
         if ($property->isStatic()) {
             return false;
@@ -53,18 +80,6 @@ final class EntityPropertyExtension implements ReadWritePropertiesExtension
             }
         }
 
-        return false;
-    }
-
-    #[\Override]
-    public function isAlwaysWritten(ExtendedPropertyReflection $property, string $propertyName): bool
-    {
-        return false;
-    }
-
-    #[\Override]
-    public function isInitialized(ExtendedPropertyReflection $property, string $propertyName): bool
-    {
         return false;
     }
 }
