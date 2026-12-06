@@ -14,7 +14,7 @@
             "infection/infection": "^0.35.15",
             "phpstan/phpstan": "^2.2.8",
             "phpunit/phpunit": "^13.3.3",
-            "vimeo/psalm": "^7.24.1"
+            "vimeo/psalm": "^7.29.0"
         },
         "phpstanRules": [
             "Kinetis\\Linting\\NoStaticPropertiesRule",
@@ -764,7 +764,7 @@
             "requireDevOverride": {
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.24.1"
+                "vimeo/psalm": "^7.29.0"
             },
             "requires": [
                 "framework",
