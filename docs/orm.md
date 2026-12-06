@@ -72,7 +72,9 @@ final class Article
 
 Every non-static property but an inverse relationship or a
 `#[Transient]` one maps a column, named in snake case unless `#[Column]`
-names it; a transient property is in-memory state the ORM never loads or
+names it, and an `#[Embedded]` property maps one prefixed column per
+property of its value object under the README's
+["Embeddables"](https://github.com/kinetis-dev/orm#embeddables); a transient property is in-memory state the ORM never loads or
 writes, under the README's
 ["Transient properties"](https://github.com/kinetis-dev/orm#transient-properties).
 The property named `id` (or carrying `#[Id]`) is the identifier. A property declared
@@ -82,7 +84,9 @@ it a relationship collection, and one declared `stdClass` or
 arrays, under the README's "JSON" contract. A property typed with any
 other class, such as an `Email` or a typed identifier, maps one column
 through `#[Column(converter: ...)]`, under the README's
-["Value objects"](https://github.com/kinetis-dev/orm#value-objects). The
+["Value objects"](https://github.com/kinetis-dev/orm#value-objects), or
+several through `#[Embedded]` when the class carries `#[Embeddable]`,
+with no converter. The
 README's "Entities" lists the admitted property
 types and every mapping refusal. Create the table with a migration
 ({doc}`migrations`).
@@ -116,9 +120,10 @@ adding, removing or moving one.
 
 ## Map entities and relationships
 
-Ten attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
+Eleven attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
 `#[Id]`, `#[Version]`, `#[Embedded]` and `#[Embeddable]` describe an
-entity's own table; `#[BelongsTo]`,
+entity's own table, and `#[Transient]` leaves a property out of it;
+`#[BelongsTo]`,
 `#[HasOne]`, `#[HasMany]` and `#[ManyToMany]` describe where it
 references another. The examples below show every constructor argument,
 all as named arguments. "Write a whole aggregate" and "Link rows across

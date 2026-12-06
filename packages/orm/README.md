@@ -99,7 +99,8 @@ final class Article
 - **Columns.** Every non-static property without `#[Transient]` is
   mapped, trait properties included, and every one but an inverse
   relationship maps a column (see "Relationships" and "Transient
-  properties"). A column is the property name in snake case
+  properties"); an `#[Embedded]` property maps one prefixed column per
+  property of its embeddable instead (see "Embeddables"). A column is the property name in snake case
   (`publishedAt` maps to `published_at`) unless `#[Column(name: ...)]`
   names it. A column
   name is one identifier: ASCII letters, digits and underscores, not
@@ -133,7 +134,7 @@ version or relationship (see "Readonly properties"), a hooked or virtual
 property, an untyped property, a union other than a nullable
 type or `array|\stdClass` (see "JSON"), an intersection, any other type
 (`mixed`, an object other than `\stdClass` without `#[BelongsTo]`,
-`#[HasOne]` or a converter, such as `DateTime`, `DateTimeInterface`
+`#[HasOne]`, `#[Embedded]` or a converter, such as `DateTime`, `DateTimeInterface`
 or a subclass of `DateTimeImmutable`, a unit enum), each converter
 refusal under "Value objects", a missing or
 second identifier, a generated identifier not typed `?int`, a second

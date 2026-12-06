@@ -50,8 +50,10 @@ use stdClass;
  * their own end.
  *
  * A property declared with any other single class, nullable or not, maps
- * only through #[Column(converter: ...)]: its type is converted, and the
- * converter's class name is recorded with it. A #[BelongsTo] property
+ * one column only through #[Column(converter: ...)]: its type is
+ * converted, and the converter's class name is recorded with it. A class
+ * carrying #[Embeddable] maps several columns through #[Embedded] instead,
+ * as described below. A #[BelongsTo] property
  * takes its target identifier's type and converter.
  *
  * A property declared exactly DateTimeImmutable, nullable or not, has the
