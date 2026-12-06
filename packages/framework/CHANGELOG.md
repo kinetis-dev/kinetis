@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.36.0
+
+### Added
+
+- `DiscoveryContext::packageDirectories(string $key)` returns the directory each installed package declares under `extra.kinetis.{$key}`, by package name and sorted by it, for a discovery section that compiles files packages ship. A declaration that is not a relative path to an existing directory inside the package fails the compile with `Kinetis\Cache\Exception\InvalidPackageDirectoryException`.
+
 ## 1.35.0
 
 ### Changed

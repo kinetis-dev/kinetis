@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Cache;
 
 use Kinetis\Cache\Exception\DiscoverySectionException;
+use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
 
 /**
  * Everything one discovery operation shares: a development boot, a CLI
@@ -24,7 +25,7 @@ use Kinetis\Cache\Exception\DiscoverySectionException;
  *   pass and reflection check;
  * - the installed-package inventory ({@see PackageDiscovery}), read from
  *   `vendor/composer/installed.json` once for scan roots, bootstrap
- *   classes and discovery sections alike;
+ *   classes, discovery sections and declared directories alike;
  * - the compiled discovery sections, through {@see compiled()}.
  */
 final class DiscoveryContext
@@ -87,6 +88,23 @@ final class DiscoveryContext
     public function packageBootstraps(): array
     {
         return $this->packages->bootstrapClasses();
+    }
+
+    /**
+     * The directory every installed package declares under
+     * `extra.kinetis.{$key}`, for a discovery section that reads files a
+     * package ships (`lang` for kinetis/i18n's catalogues). Each value is
+     * a path relative to the package's root naming a directory inside it.
+     *
+     * @return array<string, string> package name => absolute directory,
+     *     sorted by package name
+     * @throws InvalidPackageDirectoryException when a package's value is
+     *     not a non-empty relative path to an existing directory inside
+     *     that package
+     */
+    public function packageDirectories(string $key): array
+    {
+        return $this->packages->directories($key);
     }
 
     /**
