@@ -1481,7 +1481,6 @@ final class LeafNested
     public Money $total;
 }
 
-
 #[Entity]
 final class HoldsLeafRelationship
 {

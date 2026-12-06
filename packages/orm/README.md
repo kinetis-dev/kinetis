@@ -565,8 +565,8 @@ A backed enum binds as its backing value, and a converted property as
 no column, so naming one there throws `MappingException` before SQL too
 (see "Relationship predicates"), and so does a JSON property (see
 "JSON"). An embedded property is named by the path of one of its
-properties, such as `total.amount`, or as a whole by `where()` and
-`whereIn()` (see "Embeddables").
+properties, such as `total.amount`, or as a whole by `where()`,
+`whereIn()` and `findBy()` (see "Embeddables").
 
 `get()` and `findBy()` buffer every matching row, however many there are.
 Page through a result that can grow with `cursorPaginate()`.
