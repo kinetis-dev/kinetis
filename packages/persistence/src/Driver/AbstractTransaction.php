@@ -167,13 +167,15 @@ abstract class AbstractTransaction implements SqlTransaction, ReportsDatabaseIde
         $this->assertOwner();
         $this->assertActive();
 
-        if ($this->abortedBy !== null) {
+        $abortedBy = $this->abortedBy;
+
+        if ($abortedBy !== null) {
             // Postgres has already discarded this transaction's work.
             // Ending it as a rollback and saying so is the only honest
             // answer; the server would report the COMMIT as successful.
             $this->end(false);
 
-            throw new TransactionAbortedException($this->abortedBy);
+            throw new TransactionAbortedException($abortedBy);
         }
 
         // Taken before end() because settling clears the list. end()
