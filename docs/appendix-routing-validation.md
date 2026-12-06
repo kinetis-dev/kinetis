@@ -844,7 +844,7 @@ to a client reading the generated document. Every rule lives in
 
 `#[GreaterThan]`, `#[LessThan]`, `#[GreaterThanOrEqual]` and
 `#[LessThanOrEqual]` report `not_a_number`, `#[MultipleOf]` reports
-`not_an_integer`, `#[MinItems]`/`#[MaxItems]` report `not_a_list`, and
+`integer_expected`, `#[MinItems]`/`#[MaxItems]` report `not_a_list`, and
 the three file rules report `not_a_file`, for a value of the wrong shape
 entirely. Through a request that never happens — the
 declared type is checked before any rule runs — but a rule invoked
@@ -854,7 +854,7 @@ string rules have no such second code: `#[Email]`, `#[Url]`, `#[Uuid]`,
 own code.
 
 `#[MultipleOf]` is about whole numbers on both sides. Its divisor is an
-`int` of at least 1, and a `float` value reports `not_an_integer` rather
+`int` of at least 1, and a `float` value reports `integer_expected` rather
 than being tested: divisibility in binary floating point would need a
 tolerance the published `multipleOf` does not carry. Zero and negative
 multiples satisfy it.

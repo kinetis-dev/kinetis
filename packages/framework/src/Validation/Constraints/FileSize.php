@@ -75,7 +75,7 @@ final readonly class FileSize implements Constraint
             return new Violation(
                 [],
                 'file_too_small',
-                "must be at least {$this->minBytes} bytes.",
+                "must be at least {$this->minBytes} " . ($this->minBytes === 1 ? 'byte.' : 'bytes.'),
                 ['min' => $this->minBytes, 'size' => $size],
             );
         }
@@ -84,7 +84,7 @@ final readonly class FileSize implements Constraint
             return new Violation(
                 [],
                 'file_too_large',
-                "must be at most {$this->maxBytes} bytes.",
+                "must be at most {$this->maxBytes} " . ($this->maxBytes === 1 ? 'byte.' : 'bytes.'),
                 ['max' => $this->maxBytes, 'size' => $size],
             );
         }

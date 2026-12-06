@@ -34,7 +34,7 @@ final readonly class MinLength implements Constraint
             return new Violation(
                 [],
                 'min_length',
-                "must be at least {$this->length} characters.",
+                "must be at least {$this->length} " . ($this->length === 1 ? 'character.' : 'characters.'),
                 ['length' => $this->length],
             );
         }

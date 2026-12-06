@@ -2,6 +2,13 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.35.0
+
+### Changed
+
+- `#[MultipleOf]` reports a value that is not an `int` with the code `integer_expected` instead of `not_an_integer`, which stays the Hydrator's code for an integer outside the platform range or spelled as a non-integer. Each code now has one sentence.
+- `#[MinLength]`, `#[MaxLength]`, `#[MinItems]`, `#[MaxItems]` and `#[FileSize]` name their unit in the singular for a bound of 1: `must be at least 1 character.`, `must contain at most 1 item.`, `must be at least 1 byte.`.
+
 ## 1.33.0
 
 ### Added

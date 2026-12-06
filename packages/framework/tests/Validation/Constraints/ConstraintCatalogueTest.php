@@ -94,7 +94,11 @@ final class ConstraintCatalogueTest extends TestCase
         yield 'date' => [new Date(), '2023-02-29', 'date', 'must be a calendar date in YYYY-MM-DD form.', []];
         yield 'date-time' => [new DateTime(), '2024-01-01 10:00:00Z', 'date_time', 'must be an RFC 3339 date-time.', []];
         yield 'min items' => [new MinItems(2), ['a'], 'min_items', 'must contain at least 2 items.', ['count' => 2]];
-        yield 'max items' => [new MaxItems(1), ['a', 'b'], 'max_items', 'must contain at most 1 items.', ['count' => 1]];
+        yield 'max items' => [new MaxItems(1), ['a', 'b'], 'max_items', 'must contain at most 1 item.', ['count' => 1]];
+        yield 'min items, one' => [new MinItems(1), [], 'min_items', 'must contain at least 1 item.', ['count' => 1]];
+        yield 'max items, more than one' => [new MaxItems(2), ['a', 'b', 'c'], 'max_items', 'must contain at most 2 items.', ['count' => 2]];
+        yield 'min length, one' => [new MinLength(1), '', 'min_length', 'must be at least 1 character.', ['length' => 1]];
+        yield 'max length, one' => [new MaxLength(1), 'ab', 'max_length', 'must be at most 1 character.', ['length' => 1]];
         yield 'url' => [new Url(), 'not a url', 'url', 'must be a valid URL.', []];
         yield 'uuid' => [new Uuid(), 'not-a-uuid', 'uuid', 'must be a valid UUID.', []];
         yield 'greater than, non-number' => [new GreaterThan(0), 'nope', 'not_a_number', 'must be a number.', []];
@@ -107,8 +111,8 @@ final class ConstraintCatalogueTest extends TestCase
             [],
         ];
         yield 'less than or equal, non-number' => [new LessThanOrEqual(0), 'nope', 'not_a_number', 'must be a number.', []];
-        yield 'multiple of, a float' => [new MultipleOf(6), 12.0, 'not_an_integer', 'must be an integer.', []];
-        yield 'multiple of, a numeric string' => [new MultipleOf(6), '12', 'not_an_integer', 'must be an integer.', []];
+        yield 'multiple of, a float' => [new MultipleOf(6), 12.0, 'integer_expected', 'must be an integer.', []];
+        yield 'multiple of, a numeric string' => [new MultipleOf(6), '12', 'integer_expected', 'must be an integer.', []];
         // The string family folds a wrong direct value into its own
         // rule code rather than a shared shape code: through a request
         // the declared type has already been checked, and a rule asked
