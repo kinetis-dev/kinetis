@@ -122,13 +122,14 @@ final class Article
   entity class, and on a `#[HasMany]` or `#[ManyToMany]` property, `array`
   as a relationship collection instead of JSON (see "Relationships" and
   "Many-to-many relationships").
-- **Classes.** An entity has no parent class and is neither abstract nor
-  readonly; it may be final. Its constructor's signature and visibility
-  do not matter.
+- **Classes.** An entity has no parent class and is not abstract; it may
+  be final, and readonly under the rules in "Readonly properties". Its
+  constructor's signature and visibility do not matter.
 
 `MappingException` refuses, when the metadata is built and before any
-SQL: a class without `#[Entity]`, a readonly class or property, a hooked
-or virtual property, an untyped property, a union other than a nullable
+SQL: a class without `#[Entity]`, a readonly generated identifier,
+version or relationship (see "Readonly properties"), a hooked or virtual
+property, an untyped property, a union other than a nullable
 type or `array|\stdClass` (see "JSON"), an intersection, any other type
 (`mixed`, an object other than `\stdClass` without `#[BelongsTo]`,
 `#[HasOne]` or a converter, such as `DateTime`, `DateTimeInterface`
@@ -262,11 +263,61 @@ $wallet->balance;        // readable anywhere
 $wallet->balance = 10;   // Error: only the entity's own methods write it
 ```
 
-A readonly property is refused, because hydration and change tracking
-write it. `public private(set)` and `public protected(set)` are the way
-to expose a field that outside code reads but cannot write: the ORM
-hydrates, snapshots, compares and writes such a property through
-reflection like any other mapped property.
+`public private(set)` and `public protected(set)` expose a field that
+outside code reads but cannot write while the entity's own methods still
+change it: the ORM hydrates, snapshots, compares and writes such a
+property through reflection like any other mapped property. A field that
+never changes once set can be readonly instead.
+
+## Readonly properties
+
+```php
+use DateTimeImmutable;
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Id;
+
+#[Entity(table: 'receipts')]
+final class Receipt
+{
+    #[Id(generated: true)]
+    public ?int $id = null;
+
+    public function __construct(
+        public readonly string $number,
+        public string $note,
+    ) {}
+}
+
+#[Entity(table: 'audit_records')]
+final readonly class AuditRecord
+{
+    public function __construct(
+        public string $id,
+        public string $action,
+        public DateTimeImmutable $recordedAt,
+    ) {}
+}
+```
+
+A readonly property maps a column of any type this package maps, a
+converted one included, and an assigned identifier may be readonly. The
+constructor writes it for a new entity and hydration writes it once for
+a loaded one. PHP refuses any later assignment, so the property never
+holds another value and an UPDATE leaves its column alone: in the
+example, changing `$note` updates `note` alone. A flush still compares
+the property like any column, so one holding an object whose own state
+changes, such as a `\stdClass`, is written when that state changes.
+
+The ORM writes a generated identifier after the INSERT, a version after
+every flush and a relationship when it is loaded, so `MappingException`
+refuses each of them readonly when the metadata is built. A readonly
+class is an entity when every property passes that rule: an assigned
+identifier, no version and no relationship. It suits an append-only
+record that is inserted and read but never updated.
+
+Refreshing an entity in place is not in scope, and a future refresh
+could not reload a readonly property: PHP refuses its second write.
+Another unit of work loads the current row into a new object.
 
 ## Metadata
 
@@ -2015,6 +2066,11 @@ generated identifier's `?int` included: PHPStan stops checking a
 property's type as soon as an extension calls it always read, and offers
 no narrower answer. The exemption reaches nothing but `#[Entity]`
 classes, and a static or `#[Transient]` property on one stays reported.
+
+Hydration writes a mapped readonly property, so the extension also tells
+PHPStan that one is initialized: `property.uninitializedReadonly` does
+not report a mapped readonly property the constructor leaves unassigned.
+A readonly property of a class without `#[Entity]` stays reported.
 
 ## Installation
 
