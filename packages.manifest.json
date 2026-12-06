@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.35.1",
+            "version": "1.36.0",
             "bin": [
                 "bin/kinetis"
             ],
@@ -61,7 +61,7 @@
             "description": "Runtime-matched MySQL and Postgres clients (mysqli async, ext-pgsql async, PDO) built from a neutral connection definition, with a transaction safety net and injectable SQL instrumentation. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
             "namespace": "Kinetis\\Persistence\\",
             "testNamespace": "Kinetis\\Persistence\\Tests\\",
-            "version": "1.6.1",
+            "version": "1.7.0",
             "requiresDev": [
                 "framework"
             ],
@@ -186,7 +186,7 @@
             "description": "A data mapper over kinetis/query-builder: attributed plain PHP entities compiled into portable metadata, typed repositories and entity queries, constructor-free hydration, explicit belongs-to, has-one, has-many and many-to-many relationships loaded eagerly through batched secondary queries, owned relationships that persist, reorder and remove a whole aggregate as one graph, owning join collections that write their join table as part of it, a unit of work with an identity map, snapshot change tracking and a dependency-ordered transactional flush, factory-owned transaction sessions with locking entity reads, and per-entity connection affinity with one factory and one manager per connection. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
             "namespace": "Kinetis\\Orm\\",
             "testNamespace": "Kinetis\\Orm\\Tests\\",
-            "version": "1.17.2",
+            "version": "1.18.0",
             "requires": [
                 "persistence",
                 "query-builder"
@@ -904,7 +904,7 @@
             "description": "Internationalisation for Kinetis: a locale chosen per request from the application, Accept-Language or a default, ICU message catalogues formatted through ext-intl, and translated messages for the framework's validation violations.",
             "namespace": "Kinetis\\I18n\\",
             "testNamespace": "Kinetis\\I18n\\Tests\\",
-            "version": "1.0.1",
+            "version": "1.1.0",
             "requires": [
                 "framework"
             ],

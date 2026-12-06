@@ -18,6 +18,7 @@ use Kinetis\Persistence\Contract\PostgresTransaction;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\AfterCommitException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Throwable;
 use WeakMap;
 
@@ -132,6 +133,8 @@ final class OrmFactory
      * @throws InvalidEntityStateException when the calling Fiber is already inside transaction() on this factory
      * @throws ClosedEntityManagerException when the callback closed the manager
      * @throws RollbackFailedException
+     * @throws TransactionAbortedException when a statement failed in the
+     *         session's PostgreSQL transaction, which COMMIT then rolled back
      * @throws CommitNotAcknowledgedException
      * @throws AfterCommitException when the session committed and an after-commit callback threw
      */
@@ -243,6 +246,12 @@ final class OrmFactory
 
         try {
             $transaction->commit();
+        } catch (TransactionAbortedException $aborted) {
+            // A known outcome: commit() rolled back a transaction a failed
+            // statement had aborted.
+            $manager->finish(false);
+
+            throw $aborted;
         } catch (Throwable $commitFailure) {
             $manager->finish(false);
 

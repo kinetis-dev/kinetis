@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kinetis\Cache;
 
+use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
+
 /**
  * Finds installed Composer packages that participate in Kinetis's
  * attribute discovery — the discoverer whose subject is packages, named
@@ -30,7 +32,8 @@ namespace Kinetis\Cache;
  * ahead of the application's own bootstrap.php. `discovery` names a
  * {@see CacheableDiscoveryInterface} implementation whose own compile-time
  * data gets folded into the shared AOT cache — see
- * {@see PluginDiscovery}.
+ * {@see PluginDiscovery}. Any other key is read only by the discovery
+ * section that asks for it as a directory through {@see directories()}.
  *
  * Reads vendor/composer/installed.json — Composer's own generated record
  * of what is installed, the one place `extra` and each package's
@@ -68,6 +71,9 @@ final class PackageDiscovery
 
     /** @var array<string, array{package: string, reason: string}> keyed by the declared class */
     private array $skippedDiscovery = [];
+
+    /** @var array<string, array<string, string>> keyed by the extra.kinetis key */
+    private array $directories = [];
 
     public function __construct(string $projectRoot)
     {
@@ -249,6 +255,74 @@ final class PackageDiscovery
         }
 
         return $classes;
+    }
+
+    /**
+     * The directory each installed package declares under
+     * `extra.kinetis.{$key}`, by package name, sorted by name so the
+     * result does not depend on Composer's install order.
+     *
+     * Unlike `scan`, `bootstrap` and `discovery`, a malformed declaration
+     * is not skipped: the section reading the key would silently compile
+     * without the package's files, so it fails the compile instead.
+     *
+     * @return array<string, string> package name => absolute directory
+     * @throws InvalidPackageDirectoryException when a declaration is not a
+     *     non-empty relative path to an existing directory inside the
+     *     package's install path
+     */
+    public function directories(string $key): array
+    {
+        if (array_key_exists($key, $this->directories)) {
+            return $this->directories[$key];
+        }
+
+        $directories = [];
+
+        foreach ($this->participants as $package) {
+            if (array_key_exists($key, $package['kinetis'])) {
+                $directories[$package['name']] = self::declaredDirectory($package, $key, $package['kinetis'][$key]);
+            }
+        }
+
+        ksort($directories, SORT_STRING);
+
+        return $this->directories[$key] = $directories;
+    }
+
+    /**
+     * @param array{name: string, path: string, autoload: array<mixed, mixed>, kinetis: array<mixed, mixed>} $package
+     */
+    private static function declaredDirectory(array $package, string $key, mixed $value): string
+    {
+        $invalid = static fn (string $reason): InvalidPackageDirectoryException
+            => InvalidPackageDirectoryException::declaration($package['name'], $key, $value, $reason);
+
+        if (!is_string($value) || $value === '') {
+            throw $invalid('is not a non-empty string');
+        }
+
+        if (str_starts_with($value, '/') || str_starts_with($value, '\\') || preg_match('/^[A-Za-z]:/', $value) === 1) {
+            throw $invalid('is an absolute path');
+        }
+
+        $root = realpath($package['path']);
+
+        if ($root === false) {
+            throw $invalid("cannot be resolved: the package's install path {$package['path']} does not exist");
+        }
+
+        $directory = realpath("{$root}/{$value}");
+
+        if ($directory === false || !is_dir($directory)) {
+            throw $invalid('is not an existing directory');
+        }
+
+        if ($directory !== $root && !str_starts_with($directory, $root . DIRECTORY_SEPARATOR)) {
+            throw $invalid("resolves to {$directory}, outside the package");
+        }
+
+        return $directory;
     }
 
     /**

@@ -26,6 +26,7 @@ Internationalisation for [Kinetis](https://kinetis.dev/). `LocaleMiddleware`
 chooses each request's locale from an application resolver, then
 `Accept-Language` among `APP_LOCALES`, then `APP_LOCALE`. `CurrentLocale` and
 `Translator` format ICU messages from `lang/{locale}/{domain}.php` catalogues
+in the project and in installed packages that declare `extra.kinetis.lang`,
 through ext-intl, and the framework's validation messages are translated into
 the request's locale in seventeen shipped languages.
 
@@ -41,7 +42,8 @@ public function inbox(CurrentLocale $locale): array
 Requires ext-intl. Nothing holds a locale process-wide, so persistent workers
 serve interleaved requests in different languages safely. See the
 [internationalisation documentation](https://kinetis.dev/docs/i18n.html) for
-installation, catalogues, negotiation and validation messages.
+installation, catalogues, package catalogues, negotiation and validation
+messages.
 
 ## License
 

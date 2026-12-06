@@ -797,6 +797,19 @@ other; either mistake fails the compile — `kinetis build`, or a
 development boot — with an exception naming the sections involved. A
 consumer receives the compiled array, never the upstream instance.
 
+Any other `extra.kinetis` key belongs to the discovery section that
+reads it. A section that compiles files other packages ship reads their
+directories with `$context->packageDirectories('lang')`: every installed
+package declaring that key, mapped to the absolute directory it names
+and sorted by package name. The value is a path relative to the package
+root, such as `"lang"`, naming an existing directory inside the package.
+A value that is not a non-empty string, an absolute path, a missing
+directory, or a path that leaves the package through `../` or a symlink
+fails the compile with
+`Kinetis\Cache\Exception\InvalidPackageDirectoryException` naming the
+package, the key and the value. `kinetis/i18n` reads translation
+catalogues from the `lang` key; see {doc}`i18n`.
+
 Discovery reads these keys from Composer's installed-package record,
 `vendor/composer/installed.json`, not from the package's own
 `composer.json`. That record is written when Composer installs or

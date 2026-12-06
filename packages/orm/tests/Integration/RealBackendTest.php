@@ -40,6 +40,7 @@ use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Persistence\SqlConnectionFactory;
 use Kinetis\QueryBuilder\LockWait;
@@ -1302,6 +1303,56 @@ final class RealBackendTest extends TestCase
         }
 
         self::assertSame([IndexDocument::class . ' ' . json_encode(['documentId' => 'caught'])], self::queuedJobs($other));
+    }
+
+    /**
+     * PostgreSQL aborts the transaction at a failed statement, so a session
+     * whose callback catches a unique violation and returns is rolled back:
+     * the session throws TransactionAbortedException, caused by the
+     * violation, closes its manager and commits nothing it flushed.
+     *
+     * @param 'native'|'pdo' $driver
+     */
+    #[DataProvider('postgresDrivers')]
+    public function test_a_caught_postgres_conflict_rolls_the_session_back_as_aborted(string $driver): void
+    {
+        $factory = $this->factory('pgsql', $driver);
+        [$conflict, $manager] = [null, null];
+
+        try {
+            $factory->transaction(static function (EntityManager $entities, SessionTransaction $tx) use (&$conflict, &$manager): void {
+                $manager = $entities;
+                $document = new StoredDocument();
+                [$document->id, $document->title] = [self::NEW_UUID, 'Indexed'];
+                $entities->persist($document);
+                $entities->flush();
+
+                try {
+                    $tx->execute('INSERT INTO kin_orm_documents (id, title) VALUES (?, ?)', [self::UUID, 'Duplicate']);
+                } catch (QueryException $e) {
+                    $conflict = $e;
+                }
+            });
+            self::fail('The aborted session committed.');
+        } catch (TransactionAbortedException $e) {
+            self::assertInstanceOf(QueryException::class, $conflict);
+            self::assertTrue($conflict->isUniqueViolation());
+            self::assertSame($conflict, $e->getPrevious());
+        }
+
+        self::assertInstanceOf(EntityManager::class, $manager);
+        self::assertTrue($manager->isClosed());
+        self::assertSame(0, self::documents($this->link(), self::NEW_UUID));
+        self::assertSame(1, self::documents($this->link(), self::UUID));
+    }
+
+    /**
+     * @return iterable<string, array{'native'|'pdo'}>
+     */
+    public static function postgresDrivers(): iterable
+    {
+        yield 'PostgreSQL, native' => ['native'];
+        yield 'PostgreSQL, PDO' => ['pdo'];
     }
 
     /**

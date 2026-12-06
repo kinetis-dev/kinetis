@@ -196,7 +196,9 @@ its connection. The error number is the `QueryException`'s code, and
 retrying the whole `transaction()` is the documented response to a
 deadlock. On PostgreSQL a failed statement aborts the transaction: a
 callback that catches the failure and returns gets
-`Exception\TransactionException` from the commit, not a commit.
+`Exception\TransactionAbortedException` from the commit, not a commit.
+That outcome is known: the transaction was rolled back, and
+`getPrevious()` is the first failed statement's `QueryException`.
 
 ### Unique violations
 

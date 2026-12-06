@@ -706,6 +706,12 @@ an application table.
   the transaction back and sends no `COMMIT`. The first ORM failure is
   rethrown even when the callback caught it, and a rollback that fails
   too throws `RollbackFailedException`.
+- **`TransactionAbortedException`: rolled back.** On PostgreSQL, a
+  statement the callback ran on the session's transaction failed and the
+  callback caught it. PostgreSQL had aborted the transaction, so it was
+  rolled back and nothing committed. `getPrevious()` is the first failed
+  statement's `QueryException`; catch a unique violation outside
+  `transaction()` rather than continuing past it.
 - **`CommitNotAcknowledgedException`: unknown.** No acknowledged `COMMIT`
   came back. Do not assume the work failed and do not replay it;
   establish what the database holds first.

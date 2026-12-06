@@ -732,8 +732,9 @@ before the next one:
   is visible directly. A failed statement aborts the whole transaction
   there rather than ending it: the server answers a later `COMMIT` with a
   rollback and no error, so Kinetis ends it as the rollback it is and
-  throws `Exception\TransactionException` rather than reporting a commit
-  that did not happen.
+  throws `Exception\TransactionAbortedException`, with the first failed
+  statement's `QueryException` as `getPrevious()`, rather than reporting a
+  commit that did not happen.
 - **PDO MySQL** — `PDO::inTransaction()` reads the same status flag,
   which is what makes MySQL's implicit commit on DDL (see
   {doc}`migrations`) visible.
