@@ -768,7 +768,12 @@ final class EntityPlan
      */
     private function held(object $holder, ?string $root = null): array
     {
-        $held = $root === null ? [] : [$root => $holder];
+        /** @var array<string, object|null> $held */
+        $held = [];
+
+        if ($root !== null) {
+            $held[$root] = $holder;
+        }
 
         foreach (array_keys($this->embeddeds) as $path) {
             if ($root !== null && !str_starts_with($path, "{$root}.")) {
@@ -783,8 +788,9 @@ final class EntityPlan
                 throw InvalidEntityStateException::uninitialized($this->class, $path);
             }
 
-            /** @var object|null an #[Embedded] property is typed with its #[Embeddable] class, nullable or not */
-            $held[$path] = $owner === null ? null : $accessor->getValue($owner);
+            /** @var object|null $value an #[Embedded] property is typed with its #[Embeddable] class, nullable or not */
+            $value = $owner === null ? null : $accessor->getValue($owner);
+            $held[$path] = $value;
         }
 
         return $held;
