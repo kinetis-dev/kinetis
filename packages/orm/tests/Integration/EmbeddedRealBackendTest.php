@@ -217,6 +217,45 @@ final class EmbeddedRealBackendTest extends TestCase
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
+    #[DataProvider('drivers')]
+    public function test_whole_values_filter_column_by_column(string $dialect, string $driver): void
+    {
+        $factory = $this->factory($dialect, $driver);
+
+        $writer = $factory->open();
+        $contact = static fn (): Contact => new Contact(new Email('ada@example.com'));
+        $writer->persist(new Quote(1, new Money(300, 'EUR'), $contact(), new Money(1, 'EUR')));
+        $writer->persist(new Quote(2, new Money(100, 'EUR'), new Contact(new Email('ada@example.com'), '555')));
+        $writer->persist(new Quote(3, new Money(200, 'USD'), $contact()));
+        $writer->persist(new Site(1, new Address('Main St', new Geo(1.5, 2.5))));
+        $writer->persist(new Site(2, new Address('Main St', new Geo(3.5, 4.5), new Geo(1.5, 2.5)), new Address('Box 7', new Geo(1.5, 2.5))));
+        $writer->persist(new Rack(1));
+        $writer->persist(new Rack(2, new Bay(new Dimensions(1))));
+        $writer->flush();
+        $writer->close();
+
+        $manager = $factory->open();
+        $quotes = $manager->repository(Quote::class);
+        $sites = $manager->repository(Site::class);
+        $ids = static fn (array $entities): array => array_map(static fn (object $entity): int => $entity->id, $entities);
+
+        self::assertSame([2], $ids($quotes->query()->where('price', '=', new Money(100, 'EUR'))->get()));
+        self::assertSame([2, 3], $ids($quotes->query()->where('cost', '=', null)->orderBy('id')->get()));
+        self::assertSame([1, 3], $ids($quotes->query()->whereIn('price', [new Money(300, 'EUR'), new Money(200, 'USD'), new Money(200, 'EUR')])->orderBy('id')->get()));
+        self::assertSame([1, 3], $ids($quotes->query()->where('contact', '=', $contact())->orderBy('id')->get()), 'a null field compares as IS NULL');
+        self::assertSame([], $quotes->query()->whereIn('price', [])->get());
+
+        self::assertSame([2], $ids($sites->query()->where('address.geo', '=', new Geo(3.5, 4.5))->get()));
+        self::assertSame([1], $ids($sites->query()->where('address', '=', new Address('Main St', new Geo(1.5, 2.5)))->get()));
+        self::assertSame([1], $ids($sites->query()->where('mailing', '=', null)->get()));
+        self::assertSame([1, 2], $ids($sites->query()->whereIn('mailing.geo', [null, new Geo(1.5, 2.5)])->orderBy('id')->get()));
+        self::assertSame([1], $ids($manager->repository(Rack::class)->query()->where('bay', '=', new Bay())->get()));
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     * @param 'native'|'pdo' $driver
+     */
     private function factory(string $dialect, string $driver): OrmFactory
     {
         $prefix = $dialect === 'mysql' ? 'MYSQL' : 'POSTGRES';

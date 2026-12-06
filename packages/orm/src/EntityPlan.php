@@ -417,6 +417,65 @@ final class EntityPlan
         };
     }
 
+    /** Whether $property names an #[Embedded] property, at any depth, such as "price" or "address.geo". */
+    public function isEmbedded(string $property): bool
+    {
+        return isset($this->embeddeds[$property]);
+    }
+
+    /**
+     * The column and database value of every mapped property under the
+     * #[Embedded] path $path, read from the predicate value $value as a flush
+     * reads it: an instance of its #[Embeddable] class, or null where the
+     * columns under it can all be NULL, for a nullable path or one a
+     * nullable path encloses, as a field of either admits null.
+     *
+     * @return array<string, null|bool|int|float|string> column => database value, in declaration order
+     * @throws MappingException for a value of another class, null for a path no nullable path encloses, an object a nullable path
+     *         could not hold because its properties are all null, or a property value its property does not admit
+     * @throws InvalidEntityStateException for an uninitialized property of the value
+     */
+    public function embeddedParameters(string $path, mixed $value): array
+    {
+        $class = $this->embeddeds[$path]['class'];
+        $optional = $this->optional[$path];
+        $values = [];
+
+        if ($value !== null || !$optional) {
+            if (!$value instanceof $class) {
+                throw MappingException::embeddedPredicate(
+                    $this->class,
+                    $path,
+                    "it takes a {$class}" . ($optional ? ', or null' : '') . ', got ' . get_debug_type($value),
+                );
+            }
+
+            $held = $this->held($value, $path);
+
+            foreach ($this->leaves[$path] as $leaf) {
+                $values[$leaf] = $this->leafValue($held, $leaf);
+            }
+
+            $empty = $this->empty($held, $values);
+
+            if ($empty !== null) {
+                throw MappingException::embeddedPredicate(
+                    $this->class,
+                    $empty,
+                    'it holds an embeddable whose properties are all null, which no row stores for a nullable property; compare null instead',
+                );
+            }
+        }
+
+        $parameters = [];
+
+        foreach ($this->leaves[$path] as $leaf) {
+            $parameters[$this->properties[$leaf]['column']] = $values[$leaf] ?? null;
+        }
+
+        return $parameters;
+    }
+
     /**
      * A page cursor for $property. A timestamp or date cursor is admitted
      * like a predicate value and becomes its database value, so a malformed

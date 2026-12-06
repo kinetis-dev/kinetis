@@ -182,9 +182,14 @@ final class MappingException extends RuntimeException
     public static function embeddedValue(string $class, string $property, array $fields): self
     {
         return new self(
-            "{$class}::\${$property} is an #[Embedded] value of several columns, so no predicate, order or cursor can "
-            . 'name it as a whole. Name one of its fields: ' . implode(', ', $fields) . '.',
+            "{$class}::\${$property} is an #[Embedded] value of several columns, so no order or cursor can name it as a "
+            . 'whole. Name one of its fields: ' . implode(', ', $fields) . '.',
         );
+    }
+
+    public static function embeddedPredicate(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot be compared as a whole: {$reason}.");
     }
 
     public static function jsonColumn(string $class, string $property): self
