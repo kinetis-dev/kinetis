@@ -8,13 +8,17 @@ use PHPStan\Reflection\ConstructorsHelper;
 use PHPStan\Rules\Properties\MissingReadOnlyPropertyAssignRule;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * PHPStan reaches EntityPropertyExtension through the container that
- * extension.neon configures, as a consumer's analysis does.
+ * extension.neon configures, as a consumer's analysis does. That second
+ * container is built in a process of its own, so it does not add to the
+ * memory of the suite's process.
  *
  * @extends RuleTestCase<MissingReadOnlyPropertyAssignRule>
  */
+#[RunTestsInSeparateProcesses]
 final class EntityReadonlyPropertyTest extends RuleTestCase
 {
     /** @return list<string> */
