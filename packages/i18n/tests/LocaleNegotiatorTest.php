@@ -57,6 +57,21 @@ final class LocaleNegotiatorTest extends TestCase
         self::assertSame('de', self::negotiator()->negotiate(substr($header, 0, LocaleNegotiator::MAX_HEADER_LENGTH))->tag);
     }
 
+    public function test_a_range_longer_than_intl_accepts_is_skipped(): void
+    {
+        $range = 'de' . str_repeat('-abcdefgh', 20);
+
+        self::assertGreaterThan(156, strlen($range));
+
+        $previous = ini_set('intl.use_exceptions', '1');
+
+        try {
+            self::assertSame('fr', self::negotiator()->negotiate("{$range}, fr;q=0.5")->tag);
+        } finally {
+            ini_set('intl.use_exceptions', (string) $previous);
+        }
+    }
+
     public function test_only_the_first_entries_are_read(): void
     {
         $filler = implode(',', array_fill(0, LocaleNegotiator::MAX_ENTRIES, 'xx'));

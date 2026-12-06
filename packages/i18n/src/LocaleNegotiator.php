@@ -31,6 +31,8 @@ final readonly class LocaleNegotiator
 
     public const int MAX_ENTRIES = 32;
 
+    private const int MAX_RANGE_LENGTH = 156;
+
     private const string ENTRY_PATTERN = '/^(\*|[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)\s*(?:;\s*q\s*=\s*(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?))?$/';
 
     /**
@@ -144,7 +146,9 @@ final readonly class LocaleNegotiator
      */
     private function lookup(array $acceptable, string $range): ?Locale
     {
-        if ($acceptable === []) {
+        // intl refuses a locale longer than ICU's ULOC_FULLNAME_CAPACITY - 1
+        // bytes, and raises an IntlException under intl.use_exceptions.
+        if ($acceptable === [] || strlen($range) > self::MAX_RANGE_LENGTH) {
             return null;
         }
 
