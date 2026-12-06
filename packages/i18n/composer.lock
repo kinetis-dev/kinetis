@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2f3d515a9340e9a035ff5a92c3f3af2f",
+    "content-hash": "bc525ca1c4947596ac2422f5bd53e837",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -75,7 +75,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "42d46e7acd4afc8c5d6e47aa42311e189b68a51b"
+                "reference": "ed3b5e0a82183c9eb4bfa15b17783d15eb784cc8"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -96,7 +96,7 @@
                 "nikic/php-parser": "^5.8.0",
                 "phpstan/phpstan": "^2.2.8",
                 "phpunit/phpunit": "^13.3.3",
-                "vimeo/psalm": "^7.24.1"
+                "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
                 "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only deployment does not need it. ext-uv/ext-ev work equally."

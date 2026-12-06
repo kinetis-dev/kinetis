@@ -302,6 +302,7 @@ function runWrite(array $manifest): int
 /**
  * @param array<string, mixed> $manifest
  * @return list<string>
+ * @psalm-taint-escape input every returned key names a package in the manifest
  */
 function parseKeys(array $manifest, string $keysArg): array
 {

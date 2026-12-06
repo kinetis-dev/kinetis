@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\McpDocs\Tests;
 
-use JsonException;
-use Kinetis\McpDocs\DocsApplication;
 use Kinetis\McpDocs\DocsCatalogue;
 use Kinetis\McpDocs\DocsFetcher;
 use Kinetis\McpDocs\DocsPage;
@@ -16,9 +14,9 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Reading each source's published catalogue. Some tests read the
- * monorepo the package lives in — its own `docs/_extra/catalogue.json`
- * and manifest. The `tests/` directory is export-ignored, so they never
- * travel to the split repository.
+ * monorepo the package lives in: its own `docs/_extra/catalogue.json`.
+ * The `tests/` directory is export-ignored, so they never travel to the
+ * split repository.
  */
 final class DocsCatalogueTest extends TestCase
 {
@@ -141,24 +139,6 @@ final class DocsCatalogueTest extends TestCase
         self::assertCount(1, $pages);
         self::assertSame($expectedName, $pages[0]->name);
         self::assertStringContainsStringIgnoringCase($descriptionNeedle, $pages[0]->description);
-    }
-
-    /**
-     * The version a client is told in `initialize` is the version this
-     * package publishes.
-     *
-     * @throws JsonException
-     */
-    public function test_the_advertised_server_version_matches_the_manifest(): void
-    {
-        $manifestPath = self::MONOREPO_ROOT . '/packages.manifest.json';
-
-        self::assertFileExists($manifestPath);
-
-        $manifest = json_decode((string) file_get_contents($manifestPath), true, flags: JSON_THROW_ON_ERROR);
-
-        self::assertIsArray($manifest);
-        self::assertSame($manifest['packages']['mcp-docs']['version'], DocsApplication::SERVER_VERSION);
     }
 
     /**

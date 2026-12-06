@@ -40,8 +40,11 @@ raise. A repeat `initialize` returns the identical result: the server
 keeps no negotiated state.
 
 ```{code-block} json
-{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "Kinetis", "version": "1.0.0"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "Kinetis", "version": "1.10.3"}}}
 ```
+
+`serverInfo.version` is the version Composer records for the installed
+`kinetis/mcp` package.
 
 `capabilities` carries `tools` only when the application registered at
 least one tool, and `resources` only when it registered at least one

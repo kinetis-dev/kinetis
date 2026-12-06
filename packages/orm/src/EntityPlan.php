@@ -242,6 +242,21 @@ final class EntityPlan
         $this->embeddedAccessors = $embeddedAccessors;
         $this->embeddables = $embeddables;
 
+        [$this->converters, $this->valueClasses] = self::converters($properties, $accessors);
+        [$this->inverses, $this->inverseAccessors] = $this->relationships($mapping['inverses']);
+        [$this->joins, $this->joinAccessors] = $this->relationships($mapping['joins']);
+    }
+
+    /**
+     * A converter instance and the value class it converts for every
+     * property that names a converter.
+     *
+     * @param array<string, PropertyMapping> $properties
+     * @param array<string, ReflectionProperty> $accessors
+     * @return array{array<string, Converter<object>>, array<string, class-string>}
+     */
+    private static function converters(array $properties, array $accessors): array
+    {
         $converters = [];
         $valueClasses = [];
 
@@ -256,30 +271,28 @@ final class EntityPlan
             );
         }
 
-        $this->converters = $converters;
-        $this->valueClasses = $valueClasses;
+        return [$converters, $valueClasses];
+    }
 
-        $inverses = [];
-        $inverseAccessors = [];
+    /**
+     * Inverse or join relationships by name, and the property each one is
+     * held in.
+     *
+     * @template R of array{name: string, ...}
+     * @param list<R> $relationships
+     * @return array{array<string, R>, array<string, ReflectionProperty>}
+     */
+    private function relationships(array $relationships): array
+    {
+        $byName = [];
+        $accessors = [];
 
-        foreach ($mapping['inverses'] as $inverse) {
-            $inverses[$inverse['name']] = $inverse;
-            $inverseAccessors[$inverse['name']] = $this->reflection->getProperty($inverse['name']);
+        foreach ($relationships as $relationship) {
+            $byName[$relationship['name']] = $relationship;
+            $accessors[$relationship['name']] = $this->reflection->getProperty($relationship['name']);
         }
 
-        $this->inverses = $inverses;
-        $this->inverseAccessors = $inverseAccessors;
-
-        $joins = [];
-        $joinAccessors = [];
-
-        foreach ($mapping['joins'] as $join) {
-            $joins[$join['name']] = $join;
-            $joinAccessors[$join['name']] = $this->reflection->getProperty($join['name']);
-        }
-
-        $this->joins = $joins;
-        $this->joinAccessors = $joinAccessors;
+        return [$byName, $accessors];
     }
 
     /**
@@ -659,24 +672,35 @@ final class EntityPlan
                 continue;
             }
 
-            $value = $accessor->getValue($entity);
-
-            if ($property['target'] !== null && is_object($value)) {
-                $value = $identify($value) ?? throw InvalidEntityStateException::relationTargetNotHeld($this->class, $name);
-
-                if ($value instanceof Reference) {
-                    $values[$name] = $value;
-
-                    continue;
-                }
-            }
-
-            $values[$name] = $this->databaseValue($property, $this->convert($property, $value));
+            $values[$name] = $this->extractedValue($property, $accessor->getValue($entity), $identify);
         }
 
         $empty = $this->empty($held, $values);
 
         return $empty === null ? $values : throw InvalidEntityStateException::emptyEmbedded($this->class, $empty);
+    }
+
+    /**
+     * The database value of an initialized property that is not part of an
+     * embeddable: a relationship target's identifier or Reference, or the
+     * converted value.
+     *
+     * @param PropertyMapping $property
+     * @param Closure(object): (int|string|Reference|null) $identify
+     * @throws InvalidEntityStateException for a relationship target the manager does not hold
+     * @throws MappingException for a value its property does not admit
+     */
+    private function extractedValue(array $property, mixed $value, Closure $identify): null|bool|int|float|string|Reference
+    {
+        if ($property['target'] !== null && is_object($value)) {
+            $value = $identify($value) ?? throw InvalidEntityStateException::relationTargetNotHeld($this->class, $property['name']);
+
+            if ($value instanceof Reference) {
+                return $value;
+            }
+        }
+
+        return $this->databaseValue($property, $this->convert($property, $value));
     }
 
     /** Whether $property, a mapped property or a relationship of either kind, holds a value. */

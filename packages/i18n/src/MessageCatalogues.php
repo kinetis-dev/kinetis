@@ -98,22 +98,42 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
                 throw InvalidCacheArtifactException::malformedEntry(self::TYPE, "{$field} holds a malformed locale");
             }
 
-            foreach ($domains as $domain => $messages) {
-                if (!is_string($domain) || !is_array($messages)) {
-                    throw InvalidCacheArtifactException::malformedEntry(self::TYPE, "{$field}.{$tag} holds a malformed domain");
-                }
+            $locale = self::cachedDomains($domains, "{$field}.{$tag}");
 
-                foreach ($messages as $key => $pattern) {
-                    if (!is_string($key) || !is_string($pattern)) {
-                        throw InvalidCacheArtifactException::malformedEntry(self::TYPE, "{$field}.{$tag}.{$domain} holds a malformed message");
-                    }
-
-                    $catalogue[$tag][$domain][$key] = $pattern;
-                }
+            if ($locale !== []) {
+                $catalogue[$tag] = $locale;
             }
         }
 
         return $catalogue;
+    }
+
+    /**
+     * One locale's domains from a compiled artifact, leaving out a domain
+     * without messages.
+     *
+     * @param array<mixed> $domains
+     * @return array<string, array<string, string>>
+     */
+    private static function cachedDomains(array $domains, string $where): array
+    {
+        $locale = [];
+
+        foreach ($domains as $domain => $messages) {
+            if (!is_string($domain) || !is_array($messages)) {
+                throw InvalidCacheArtifactException::malformedEntry(self::TYPE, "{$where} holds a malformed domain");
+            }
+
+            foreach ($messages as $key => $pattern) {
+                if (!is_string($key) || !is_string($pattern)) {
+                    throw InvalidCacheArtifactException::malformedEntry(self::TYPE, "{$where}.{$domain} holds a malformed message");
+                }
+
+                $locale[$domain][$key] = $pattern;
+            }
+        }
+
+        return $locale;
     }
 
     /**
@@ -138,32 +158,50 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
                 continue;
             }
 
-            try {
-                $locale = new Locale($name);
-            } catch (InvalidLocaleException $e) {
-                throw InvalidCatalogueException::file($path, $e->getMessage(), $e);
-            }
+            $domains = self::localeDirectory($path, $name);
 
-            if ($locale->tag !== $name) {
-                throw InvalidCatalogueException::file($path, "name the directory {$locale->tag}, the locale's canonical spelling.");
-            }
-
-            $files = glob("{$path}/*.php");
-
-            foreach ($files === false ? [] : $files as $file) {
-                $domain = basename($file, '.php');
-
-                if (preg_match(self::DOMAIN_PATTERN, $domain) !== 1) {
-                    throw InvalidCatalogueException::file($file, 'a domain name holds only letters, digits, "_" and "-".');
-                }
-
-                $catalogue[$name][$domain] = self::messages($locale, $file);
+            if ($domains !== []) {
+                $catalogue[$name] = $domains;
             }
         }
 
         ksort($catalogue);
 
         return $catalogue;
+    }
+
+    /**
+     * Every catalogue file in one locale directory, which must be named
+     * with the locale's canonical tag.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function localeDirectory(string $path, string $name): array
+    {
+        try {
+            $locale = new Locale($name);
+        } catch (InvalidLocaleException $e) {
+            throw InvalidCatalogueException::file($path, $e->getMessage(), $e);
+        }
+
+        if ($locale->tag !== $name) {
+            throw InvalidCatalogueException::file($path, "name the directory {$locale->tag}, the locale's canonical spelling.");
+        }
+
+        $domains = [];
+        $files = glob("{$path}/*.php");
+
+        foreach ($files === false ? [] : $files as $file) {
+            $domain = basename($file, '.php');
+
+            if (preg_match(self::DOMAIN_PATTERN, $domain) !== 1) {
+                throw InvalidCatalogueException::file($file, 'a domain name holds only letters, digits, "_" and "-".');
+            }
+
+            $domains[$domain] = self::messages($locale, $file);
+        }
+
+        return $domains;
     }
 
     /**

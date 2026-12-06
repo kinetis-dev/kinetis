@@ -173,9 +173,11 @@ final class Translator
         $arguments = [];
 
         foreach ($parameters as $name => $value) {
-            $arguments[$name] = is_array($value)
-                ? implode(', ', array_map(self::scalar(...), array_values($value)))
-                : (is_bool($value) || $value === null ? self::scalar($value) : $value);
+            $arguments[$name] = match (true) {
+                is_array($value) => implode(', ', array_map(self::scalar(...), array_values($value))),
+                is_bool($value), $value === null => self::scalar($value),
+                default => $value,
+            };
         }
 
         return $arguments;

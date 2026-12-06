@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\McpDocs;
 
+use Composer\InstalledVersions;
 use JsonException;
 use Kinetis\McpDocs\Exception\DocsFetchException;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
@@ -15,6 +16,7 @@ use Kinetis\McpProtocol\ServerInfo;
 use Kinetis\McpProtocol\ToolAnnotations;
 use Kinetis\McpProtocol\ToolDescription;
 use Kinetis\McpProtocol\ToolResult;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -44,8 +46,7 @@ final class DocsApplication implements McpApplication
 {
     public const string SERVER_NAME = 'kinetis-mcp-docs';
 
-    /** Paired against this package's manifest version by the suite. */
-    public const string SERVER_VERSION = '1.10.1';
+    private const string PACKAGE = 'kinetis/mcp-docs';
 
     /**
      * The documentation-window tool's name. Exported because
@@ -116,12 +117,22 @@ final class DocsApplication implements McpApplication
     }
 
     /**
-     * The identity and instructions this server answers `initialize` with
-     * — one authority for the binary and the suite alike.
+     * The identity and instructions this server answers `initialize` with,
+     * one authority for the binary and the suite alike. The version is the
+     * one Composer records for the installed package.
+     *
+     * @throws RuntimeException when Composer records no version for this
+     *         package, so the server cannot state its own version.
      */
     public static function serverInfo(): ServerInfo
     {
-        return new ServerInfo(self::SERVER_NAME, self::SERVER_VERSION, self::INSTRUCTIONS);
+        $version = InstalledVersions::isInstalled(self::PACKAGE) ? InstalledVersions::getPrettyVersion(self::PACKAGE) : null;
+
+        return new ServerInfo(
+            self::SERVER_NAME,
+            $version ?? throw new RuntimeException('No installed ' . self::PACKAGE . ' package was found, so the server cannot state its own version.'),
+            self::INSTRUCTIONS,
+        );
     }
 
     /**
