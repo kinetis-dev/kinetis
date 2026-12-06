@@ -3317,9 +3317,10 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "f61a621541c1c0ef1aa3fe64875088ce466678a5"
+                "reference": "26fe74efe799bc6a85929b87438ebff0ee8ab305"
             },
             "require": {
+                "composer-runtime-api": "^2.0",
                 "kinetis/framework": "dev-main",
                 "kinetis/mcp-protocol": "dev-main",
                 "nyholm/psr7": "^1.8.2",
