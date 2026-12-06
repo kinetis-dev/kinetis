@@ -2,6 +2,9 @@ parameters:
     level: 8
     paths:
         - src
+        - tests/Fixtures/Email.php
+        - tests/Fixtures/EmailConverter.php
+        - tests/Fixtures/Subscriber.php
 
 services:
     -

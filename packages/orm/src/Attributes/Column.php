@@ -20,7 +20,7 @@ use Kinetis\Orm\Converter;
 final readonly class Column
 {
     /**
-     * @param class-string<Converter<object>>|null $converter
+     * @param class-string<Converter<covariant object>>|null $converter
      */
     public function __construct(
         public ?string $name = null,
