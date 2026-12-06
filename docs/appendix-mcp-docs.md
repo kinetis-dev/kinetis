@@ -89,7 +89,8 @@ The server speaks MCP `2025-06-18` and no other revision, over
 server. `initialize` always answers with `2025-06-18`, whichever revision
 the client asked for. Its result declares empty `tools` and `resources`
 capabilities — no `listChanged` and no `subscribe` — names the server
-`kinetis-mcp-docs` at the package's version, and carries `instructions`
+`kinetis-mcp-docs` at the version Composer records for the installed
+`kinetis/mcp-docs` package, and carries `instructions`
 telling the agent to read these pages rather than answer from memory,
 naming `kinetis://docs/agent-workflow` as the starting page, pointing at
 `kinetis_read_doc` as the way to read one, at `kinetis_search_doc` to

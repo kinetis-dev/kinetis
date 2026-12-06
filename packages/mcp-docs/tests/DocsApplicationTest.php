@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\McpDocs\Tests;
 
 use Closure;
+use Composer\InstalledVersions;
 use Kinetis\McpDocs\DocsApplication;
 use Kinetis\McpDocs\DocsCatalogue;
 use Kinetis\McpDocs\DocsFetcher;
@@ -43,7 +44,7 @@ final class DocsApplicationTest extends TestCase
 
         self::assertSame('2025-06-18', $result['protocolVersion']);
         self::assertSame(DocsApplication::SERVER_NAME, $result['serverInfo']['name']);
-        self::assertSame(DocsApplication::SERVER_VERSION, $result['serverInfo']['version']);
+        self::assertSame(InstalledVersions::getPrettyVersion('kinetis/mcp-docs'), $result['serverInfo']['version']);
         self::assertStringContainsString('kinetis://docs/agent-workflow', $result['instructions']);
     }
 
