@@ -7,6 +7,7 @@ namespace Kinetis\Orm\Linting;
 use Kinetis\Orm\Attributes\Embeddable;
 use Kinetis\Orm\Attributes\Entity;
 use Kinetis\Orm\Attributes\Transient;
+use PHPStan\Reflection\AttributeReflection;
 use PHPStan\Reflection\ExtendedPropertyReflection;
 use PHPStan\Rules\Properties\ReadWritePropertiesExtension;
 
@@ -66,22 +67,14 @@ final class EntityPropertyExtension implements ReadWritePropertiesExtension
     /** Whether `MetadataRegistry::entity()` maps $property, on an entity or an embeddable. */
     private static function mapped(ExtendedPropertyReflection $property): bool
     {
-        if ($property->isStatic()) {
-            return false;
-        }
-
-        foreach ($property->getAttributes() as $attribute) {
-            if ($attribute->getName() === Transient::class) {
-                return false;
-            }
-        }
-
-        foreach ($property->getDeclaringClass()->getAttributes() as $attribute) {
-            if ($attribute->getName() === Entity::class || $attribute->getName() === Embeddable::class) {
-                return true;
-            }
-        }
-
-        return false;
+        return !$property->isStatic()
+            && !array_any(
+                $property->getAttributes(),
+                static fn (AttributeReflection $attribute): bool => $attribute->getName() === Transient::class,
+            )
+            && array_any(
+                $property->getDeclaringClass()->getAttributes(),
+                static fn (AttributeReflection $attribute): bool => in_array($attribute->getName(), [Entity::class, Embeddable::class], true),
+            );
     }
 }

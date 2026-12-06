@@ -585,28 +585,8 @@ final readonly class MetadataRegistry
         array $within,
     ): array {
         $name = $property->getName();
-        $typeName = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
-        $reflection = $typeName !== null && class_exists($typeName) ? new ReflectionClass($typeName) : null;
-        $carried = array_find_key(
-            self::MAPPING_ATTRIBUTES,
-            static fn (string $attribute): bool => $attribute !== Embedded::class && $property->getAttributes($attribute) !== [],
-        );
-        $reason = match (true) {
-            $carried === 'Column' => 'it also carries #[Column], and the #[Embeddable] properties name their own columns and converters',
-            $carried !== null => "it also carries #[{$carried}]",
-            $typeName === null || $reflection === null => "it declares {$type}, and #[Embedded] needs one #[Embeddable] class",
-            $reflection->getAttributes(Embeddable::class) === [] => "{$typeName} has no #[Embeddable] attribute",
-            !$reflection->isFinal() => "{$typeName} is not final",
-            in_array($typeName, $within, true) => "it declares {$typeName}, which already encloses it, and an #[Embeddable] class "
-                . 'cannot contain itself: ' . implode(' -> ', [...$within, $typeName]),
-            default => null,
-        };
-
-        if ($reason !== null) {
-            throw MappingException::embedded($class, $name, $reason);
-        }
-
-        /** @var class-string $typeName */
+        $typeName = self::embeddableClass($class, $property, $type, $within);
+        $reflection = new ReflectionClass($typeName);
         $prefix = $outerPrefix . ($embedded->prefix ?? self::snakeCase($name) . '_');
         $containers = [['name' => $path, 'class' => $typeName, 'nullable' => $type->allowsNull()]];
         $leaves = [];
@@ -654,6 +634,45 @@ final readonly class MetadataRegistry
         }
 
         return [$containers, $leaves];
+    }
+
+    /**
+     * The final #[Embeddable] class an #[Embedded] property declares, as
+     * its type names it, refused when the property carries another
+     * attribute of this package or the class already encloses it.
+     *
+     * @param list<class-string> $within the enclosing #[Embeddable] classes, outermost first
+     * @return class-string
+     */
+    private static function embeddableClass(
+        string $class,
+        ReflectionProperty $property,
+        ReflectionNamedType|ReflectionUnionType $type,
+        array $within,
+    ): string {
+        $typeName = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+        $reflection = $typeName !== null && class_exists($typeName) ? new ReflectionClass($typeName) : null;
+        $carried = array_find_key(
+            self::MAPPING_ATTRIBUTES,
+            static fn (string $attribute): bool => $attribute !== Embedded::class && $property->getAttributes($attribute) !== [],
+        );
+        $reason = match (true) {
+            $carried === 'Column' => 'it also carries #[Column], and the #[Embeddable] properties name their own columns and converters',
+            $carried !== null => "it also carries #[{$carried}]",
+            $typeName === null || $reflection === null => "it declares {$type}, and #[Embedded] needs one #[Embeddable] class",
+            $reflection->getAttributes(Embeddable::class) === [] => "{$typeName} has no #[Embeddable] attribute",
+            !$reflection->isFinal() => "{$typeName} is not final",
+            in_array($typeName, $within, true) => "it declares {$typeName}, which already encloses it, and an #[Embeddable] class "
+                . 'cannot contain itself: ' . implode(' -> ', [...$within, $typeName]),
+            default => null,
+        };
+
+        if ($reason !== null) {
+            throw MappingException::embedded($class, $property->getName(), $reason);
+        }
+
+        /** @var class-string $typeName */
+        return $typeName;
     }
 
     /** Whether $type names one #[Embeddable] class, nullable or not. */
@@ -759,10 +778,8 @@ final readonly class MetadataRegistry
             return self::relationship($class, $property, $type, $relationship);
         }
 
-        $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
         $attribute = ($property->getAttributes(Column::class)[0] ?? null)?->newInstance();
         $column = $attribute->name ?? self::snakeCase($name);
-        $enum = null;
 
         if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
             throw MappingException::invalidColumn($class, $name, $column);
@@ -773,6 +790,21 @@ final readonly class MetadataRegistry
 
             return ['name' => $name, 'column' => $column, 'type' => 'converted', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => null, 'converter' => $converter, 'embedded' => null];
         }
+
+        [$scalar, $enum] = self::columnType($class, $name, $type);
+
+        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null, 'converter' => null, 'embedded' => null];
+    }
+
+    /**
+     * The column type of a property without a converter, and the backed
+     * enum class it holds, if any.
+     *
+     * @return array{'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList', class-string<BackedEnum>|null}
+     */
+    private static function columnType(string $class, string $name, ReflectionNamedType|ReflectionUnionType $type): array
+    {
+        $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
 
         if ($typeName === null) {
             $scalar = 'jsonObjectOrList';
@@ -787,8 +819,7 @@ final readonly class MetadataRegistry
         } elseif ($typeName === stdClass::class) {
             $scalar = 'jsonObject';
         } elseif (!$type->isBuiltin() && is_subclass_of($typeName, BackedEnum::class)) {
-            $enum = $typeName;
-            $scalar = new ReflectionEnum($typeName)->getBackingType()?->getName() === 'int' ? 'int' : 'string';
+            return [new ReflectionEnum($typeName)->getBackingType()?->getName() === 'int' ? 'int' : 'string', $typeName];
         } elseif (self::isEmbeddable($type)) {
             throw MappingException::unsupportedProperty($class, $name, "declares the #[Embeddable] class {$typeName} without #[Embedded]");
         } else {
@@ -801,7 +832,7 @@ final readonly class MetadataRegistry
         }
 
         /** @var 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList' $scalar */
-        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null, 'converter' => null, 'embedded' => null];
+        return [$scalar, null];
     }
 
     /**
