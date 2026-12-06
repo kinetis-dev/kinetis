@@ -294,3 +294,5 @@ full contract, which applies to telemetry instrumentation the same way.
   application, the mechanism `LISTENER_DISCOVERY_PATHS` follows.
 - {doc}`caching` — how discovered listeners are stored in the production
   cache.
+- {doc}`domain-models` — an ORM aggregate whose recorded events are
+  dispatched through `TransactionalEventDispatcher`.

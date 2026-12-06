@@ -897,6 +897,8 @@ neither tracks nor needs to roll it back.
 
 ## See also
 
+- {doc}`domain-models` — an aggregate built from these mappings, with its
+  events dispatched in the session's transaction.
 - {ref}`testing-orm` — a new manager for each test unit and request that
   resolves the ORM, and what a test may assert after each `COMMIT`
   outcome.
