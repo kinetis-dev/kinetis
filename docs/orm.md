@@ -218,13 +218,16 @@ private Money $total;
 ```
 
 `#[Embeddable]` takes no constructor arguments and marks a final value
-class; `#[Embedded]` marks an entity property typed with one, nullable
-or not. Each property of the class maps one column of the entity's own
-table, named by the prefix and the property's column name
-(`total_amount`, `total_currency`). `prefix` is optional: unnamed, it is
-the property name in snake case followed by `_`. A query names one field
-by its path, such as `total.amount`. The README's "Embeddables" is the
-complete contract.
+class; `#[Embedded]` marks a property typed with one, nullable or not,
+on an entity or on another embeddable. Each property of the class maps
+one column of the entity's own table, named by the prefix and the
+property's column name (`total_amount`, `total_currency`). `prefix` is
+optional: unnamed, it is the property name in snake case followed by
+`_`. A nested embeddable's prefix and path follow the enclosing ones
+(`address_geo_lat` under `address.geo.lat`). A query names one field by
+its path, such as `total.amount`, and `where()` and `whereIn()` also
+compare a whole embeddable with `=`, column by column. The README's
+"Embeddables" is the complete contract.
 
 ### `#[BelongsTo]`
 

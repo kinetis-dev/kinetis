@@ -565,7 +565,8 @@ A backed enum binds as its backing value, and a converted property as
 no column, so naming one there throws `MappingException` before SQL too
 (see "Relationship predicates"), and so does a JSON property (see
 "JSON"). An embedded property is named by the path of one of its
-properties, such as `total.amount` (see "Embeddables").
+properties, such as `total.amount`, or as a whole by `where()` and
+`whereIn()` (see "Embeddables").
 
 `get()` and `findBy()` buffer every matching row, however many there are.
 Page through a result that can grow with `cursorPaginate()`.
@@ -1848,6 +1849,16 @@ final readonly class Money
     ) {}
 }
 
+#[Embeddable]
+final readonly class Settlement
+{
+    public function __construct(
+        public string $reference,
+        #[Embedded]
+        public ?Money $fee = null,
+    ) {}
+}
+
 #[Entity(table: 'invoices')]
 final class Invoice
 {
@@ -1858,9 +1869,13 @@ final class Invoice
 
     #[Embedded(prefix: 'paid_')]
     public ?Money $paid = null;
+
+    #[Embedded]
+    public ?Settlement $settlement = null;
 }
 
 $invoices->query()->where('total.currency', '=', 'EUR')->orderBy('total.amount', 'DESC')->get();
+$invoices->query()->whereIn('total', [new Money(100, 'EUR'), new Money(110, 'USD')])->get();
 ```
 
 An `#[Embedded]` property holds a value object of several columns of the
@@ -1871,6 +1886,11 @@ entity's own table:
   non-static property of that class maps one column, with a type of
   "Entities" or a `#[Column(converter: ...)]`, and may be readonly.
   `#[Column(name: ...)]` names its column.
+- **Nesting.** A property of an embeddable may itself be `#[Embedded]`,
+  nullable or not, at any depth. Its prefix follows the enclosing ones
+  and its path the enclosing path, so `$settlement->fee->amount` maps
+  `settlement_fee_amount` under the path `settlement.fee.amount`. A class
+  that encloses itself, directly or through another, is refused.
 - **Columns.** Each column is the prefix followed by the property's own
   column name. The prefix is the embedded property name in snake case
   and `_` unless `#[Embedded(prefix: ...)]` names it, so `$total` maps
@@ -1885,32 +1905,48 @@ entity's own table:
   changed property writes its own column, and another object holding the
   same column values is no change. Prefer an immutable embeddable and
   replace it to change it; a mutated one is written the same way.
-- **Null.** A nullable embedded property is null exactly when all its
-  columns are NULL. Such a row loads as null, and null writes NULL to
-  every column. An embeddable whose properties are all null cannot be
-  told apart from null, so flushing one in a nullable property throws
-  `InvalidEntityStateException`; assign null instead. A NULL in the
-  column of a non-nullable property beside a value in another throws
-  `MappingException` on load. A non-nullable embedded property always
-  holds an object, even when all its columns are NULL.
-- **Queries.** `where()`, `whereIn()`, `orderBy()` and `cursorPaginate()`
-  name one property of the embeddable by its path, such as
-  `total.amount`, and reach its column. A property of a nullable
-  embeddable admits null there. Naming the embedded property as a whole
-  throws `MappingException` before SQL, naming the paths to use instead.
+- **Null.** At any depth, a nullable embedded property is null exactly
+  when every column under it, nested ones included, is NULL. Such a row
+  loads it as null, and null writes NULL to every column under it. An
+  embeddable whose properties are all null, through its nested ones too,
+  cannot be told apart from null, so flushing one in a nullable property
+  throws `InvalidEntityStateException`; assign null instead. A
+  non-nullable embedded property holds an object whenever the entity or
+  embeddable enclosing it does, even when all its columns are NULL, and
+  a NULL in the column of a non-nullable property inside that object
+  throws `MappingException` on load.
+- **Field queries.** `where()`, `whereIn()`, `orderBy()` and
+  `cursorPaginate()` name one property of the embeddable by its path,
+  such as `total.amount`, and reach its column. A property under a
+  nullable embedded property admits null there.
+- **Whole-value predicates.** `where()` also names an embedded property
+  as a whole, at any depth, with `=` alone: every column under it equals
+  the value's, and a null property of the value, nested ones included,
+  compiles to `IS NULL` for each column under it. Null as the value
+  compiles to `IS NULL` for every column under a property whose columns
+  can all be NULL: a nullable one, or one a nullable property encloses.
+  `whereIn()` matches any of its values, each compared the same way, and
+  an empty list matches no row. `MappingException` refuses, before SQL,
+  any other operator, a value of another class, null for any other
+  property, and a value holding, for a nullable property at any level,
+  an embeddable whose properties are all null, which no row stores. `orderBy()` and
+  `cursorPaginate()` name a field: the embedded property as a whole
+  throws `MappingException` before SQL, naming the paths to use.
 - **Metadata.** Each embeddable property is listed among the entity's
   `properties` under its path, with an `embedded` key naming the
-  embedded property, and the embedded property among its `embeddeds`
+  embedded property that holds it, and each embedded property, nested
+  ones under their paths such as `settlement.fee`, among its `embeddeds`
   with its class and nullability.
 
 `MappingException` refuses, when the metadata is built: `#[Embedded]` on
 a property typed other than one final `#[Embeddable]` class, such as an
 array of them; `#[Embedded]` beside `#[Id]`, `#[Version]`, `#[Column]`, a
 relationship attribute or `#[Transient]`; an embeddable class without
-non-static properties; a property of an embeddable carrying `#[Id]`,
-`#[Version]`, `#[Transient]`, `#[Embedded]` or a relationship attribute,
-declaring property hooks, or typed with another `#[Embeddable]` class; and
-an `#[Embeddable]` class on an entity property without `#[Embedded]`.
+non-static properties; an embeddable class enclosing itself; a property
+of an embeddable carrying `#[Id]`, `#[Version]`, `#[Transient]` or a
+relationship attribute, or declaring property hooks; and an
+`#[Embeddable]` class on a property of an entity or embeddable without
+`#[Embedded]`. Each refusal applies at every depth.
 
 ## The query builder underneath
 
@@ -2121,8 +2157,10 @@ provisional identifiers or versions, batched or bulk writes,
 automatic retries, flushing on `close()` or destruction, automatic
 timestamps, `DateTime` properties, `timestamptz` or MySQL `TIMESTAMP`
 columns, time-only values, date arithmetic, time zone or precision options,
-JSON path queries or JSON-mapped value objects, nested embeddables,
-collections of embeddables, predicates on a whole embeddable, converters
+JSON path queries or JSON-mapped value objects,
+collections of embeddables, relationships inside an embeddable, an
+embeddable identifier, a converter on a whole embeddable, orders or
+cursors on a whole embeddable, converters
 with constructor or container dependencies,
 UUID generation,
 composite identifiers, inheritance, partial entities, schema validation,
