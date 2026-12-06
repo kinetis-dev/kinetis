@@ -28,4 +28,14 @@ final readonly class CurrentLocale
     {
         return $this->translator->translate($key, $parameters, $this->locale, $domain);
     }
+
+    /**
+     * The message, or null when no locale of the lookup defines the key.
+     *
+     * @param array<string, mixed> $parameters ICU arguments by name
+     */
+    public function tOrNull(string $key, array $parameters = [], string $domain = 'messages'): ?string
+    {
+        return $this->translator->translateOrNull($key, $parameters, $this->locale, $domain);
+    }
 }

@@ -6,6 +6,7 @@ namespace Kinetis\I18n\Tests;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Kinetis\I18n\CurrentLocale;
 use Kinetis\I18n\Exception\TranslationException;
 use Kinetis\I18n\Locale;
 use Kinetis\I18n\Tests\Fixtures\Catalogues;
@@ -114,6 +115,28 @@ final class TranslatorTest extends TestCase
         self::assertCount(1, $loud->records);
         self::assertSame(LogLevel::WARNING, $loud->records[0]['level']);
         self::assertSame(['key' => 'nowhere', 'domain' => 'messages', 'locale' => 'de'], $loud->records[0]['context']);
+    }
+
+    public function test_translate_or_null_answers_a_miss_with_null_and_never_warns(): void
+    {
+        $logger = new RecordingLogger();
+        $translator = Catalogues::translator(logger: $logger, warnOnMissing: true);
+        $current = new CurrentLocale(new Locale('pt-BR'), $translator);
+
+        self::assertNull($translator->translateOrNull('nowhere', [], new Locale('de')));
+        self::assertNull($current->tOrNull('nowhere'));
+        self::assertNull($current->tOrNull('greeting', ['name' => 'Ada'], 'validation'));
+        self::assertSame([], $logger->records);
+    }
+
+    public function test_translate_or_null_formats_a_key_only_a_fallback_locale_defines(): void
+    {
+        $translator = Catalogues::translator();
+        $current = new CurrentLocale(new Locale('pt-BR'), $translator);
+
+        self::assertSame('Only in English.', $translator->translateOrNull('only_english', [], new Locale('pt-BR')));
+        self::assertSame('Olá, Ada.', $current->tOrNull('greeting', ['name' => 'Ada']));
+        self::assertSame('2 messages', $current->tOrNull('inbox', ['count' => 2]));
     }
 
     public function test_a_parameter_a_pattern_cannot_take_is_a_translation_exception(): void

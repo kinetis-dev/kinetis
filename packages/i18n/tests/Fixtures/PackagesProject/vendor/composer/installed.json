@@ -1,0 +1,26 @@
+{
+    "packages": [
+        {
+            "name": "acme/widgets",
+            "install-path": "../acme/widgets",
+            "extra": {
+                "kinetis": {
+                    "lang": "lang"
+                }
+            }
+        },
+        {
+            "name": "acme/gadgets",
+            "install-path": "../acme/gadgets",
+            "extra": {
+                "kinetis": {
+                    "lang": "resources/lang"
+                }
+            }
+        },
+        {
+            "name": "acme/plain",
+            "install-path": "../acme/plain"
+        }
+    ]
+}

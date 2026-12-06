@@ -13,9 +13,10 @@ use Kinetis\I18n\Exception\InvalidLocaleException;
 use MessageFormatter;
 
 /**
- * Every message this package ships and every message the application
- * defines, read from `lang/{locale}/{domain}.php` files that each return
- * a flat map of key to ICU message pattern.
+ * Every message this package ships, every message an installed package
+ * ships in the directory its `extra.kinetis.lang` names, and every
+ * message the application defines, read from `lang/{locale}/{domain}.php`
+ * files that each return a flat map of key to ICU message pattern.
  *
  * Declared as this package's `extra.kinetis` `discovery` class: a
  * development boot reads the files live, `kinetis build` compiles them
@@ -23,9 +24,12 @@ use MessageFormatter;
  * on the application scope before any bootstrap runs. Nothing is read
  * while a request is served.
  *
- * The two sources stay apart so a lookup can prefer the application's
- * message key by key, and so validation translation can tell whether the
- * application defines a key itself.
+ * Three sources stay apart so a lookup prefers the project's message,
+ * then an installed package's, then this package's, key by key, and so
+ * validation translation can tell whether a key comes from anywhere but
+ * this package. Installed packages share one source: two of them
+ * defining the same key in the same locale and domain fail the compile,
+ * so no install order decides between them.
  */
 final readonly class MessageCatalogues implements CacheableDiscoveryInterface
 {
@@ -33,28 +37,38 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
 
     private const string DOMAIN_PATTERN = '/^[A-Za-z0-9_-]+$/';
 
+    private const array SOURCES = ['package', 'installed', 'project'];
+
     /**
      * @param array<string, array<string, array<string, string>>> $package locale tag, domain, key, pattern
+     * @param array<string, array<string, array<string, string>>> $installed locale tag, domain, key, pattern
      * @param array<string, array<string, array<string, string>>> $project locale tag, domain, key, pattern
      */
     private function __construct(
         private array $package,
+        private array $installed,
         private array $project,
     ) {}
 
     /**
-     * The pattern for a key in one locale, the application's when it
-     * defines one and this package's otherwise.
+     * The pattern for a key in one locale: the project's when it defines
+     * one, else an installed package's, else this package's.
      */
     public function pattern(Locale $locale, string $domain, string $key): ?string
     {
-        return $this->project[$locale->tag][$domain][$key] ?? $this->package[$locale->tag][$domain][$key] ?? null;
+        return $this->project[$locale->tag][$domain][$key]
+            ?? $this->installed[$locale->tag][$domain][$key]
+            ?? $this->package[$locale->tag][$domain][$key]
+            ?? null;
     }
 
-    /** Whether the application's own catalogue defines the key in this locale. */
-    public function projectDefines(Locale $locale, string $domain, string $key): bool
+    /**
+     * Whether the project's or an installed package's catalogue defines
+     * the key in this locale, leaving this package's own aside.
+     */
+    public function installedOrProjectDefines(Locale $locale, string $domain, string $key): bool
     {
-        return isset($this->project[$locale->tag][$domain][$key]);
+        return isset($this->project[$locale->tag][$domain][$key]) || isset($this->installed[$locale->tag][$domain][$key]);
     }
 
     /** This package's own pattern for a key, ignoring the application. */
@@ -68,6 +82,7 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
     {
         return [
             'package' => self::read(dirname(__DIR__) . '/lang'),
+            'installed' => self::installed($context->packageDirectories('lang')),
             'project' => self::read($context->projectRoot . '/lang'),
         ];
     }
@@ -75,11 +90,59 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
     #[\Override]
     public static function fromArray(array $data): static
     {
-        if (array_keys($data) !== ['package', 'project']) {
-            throw InvalidCacheArtifactException::malformedEntry(self::TYPE, 'expected exactly the keys package and project');
+        if (array_keys($data) !== self::SOURCES) {
+            throw InvalidCacheArtifactException::malformedEntry(self::TYPE, 'expected exactly the keys package, installed and project');
         }
 
-        return new self(self::catalogue($data['package'], 'package'), self::catalogue($data['project'], 'project'));
+        return new self(
+            self::catalogue($data['package'], 'package'),
+            self::catalogue($data['installed'], 'installed'),
+            self::catalogue($data['project'], 'project'),
+        );
+    }
+
+    /**
+     * The catalogues of every installed package as one map, sorted at
+     * every level so the artifact is the same for any install order.
+     *
+     * @param array<string, string> $directories package name => lang directory, sorted by name
+     * @return array<string, array<string, array<string, string>>>
+     * @throws InvalidCatalogueException when two packages define the same
+     *     key in the same locale and domain
+     */
+    private static function installed(array $directories): array
+    {
+        $merged = [];
+        $owners = [];
+
+        foreach ($directories as $package => $directory) {
+            foreach (self::read($directory) as $tag => $domains) {
+                foreach ($domains as $domain => $messages) {
+                    foreach ($messages as $key => $pattern) {
+                        if (isset($owners[$tag][$domain][$key])) {
+                            throw InvalidCatalogueException::duplicateKey($owners[$tag][$domain][$key], $package, $tag, $domain, $key);
+                        }
+
+                        $owners[$tag][$domain][$key] = $package;
+                        $merged[$tag][$domain][$key] = $pattern;
+                    }
+                }
+            }
+        }
+
+        foreach ($merged as $tag => $domains) {
+            foreach ($domains as $domain => $messages) {
+                ksort($messages);
+                $domains[$domain] = $messages;
+            }
+
+            ksort($domains);
+            $merged[$tag] = $domains;
+        }
+
+        ksort($merged);
+
+        return $merged;
     }
 
     /**
@@ -138,7 +201,7 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
 
     /**
      * Every catalogue file under one `lang/` directory, or nothing when
-     * the directory does not exist.
+     * the directory does not exist (a project without `lang/`).
      *
      * @return array<string, array<string, array<string, string>>>
      */

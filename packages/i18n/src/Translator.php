@@ -18,7 +18,9 @@ use Psr\Log\LoggerInterface;
  * (`pt` for `pt-BR`), then in APP_LOCALE. The message is formatted in the
  * locale whose catalogue supplied it, so a fallback sentence keeps its
  * own language's plural rules and number format. A key no catalogue
- * defines returns the key itself, and in development logs a warning.
+ * defines makes {@see self::translate()} return the key itself, and in
+ * development log a warning; {@see self::translateOrNull()} returns null
+ * and logs nothing.
  *
  * Parameters are ICU arguments, never spliced into the pattern; see
  * {@see self::arguments()} for how each value is passed. One
@@ -52,12 +54,10 @@ final class Translator
      */
     public function translate(string $key, array $parameters, Locale $locale, string $domain = 'messages'): string
     {
-        foreach ($this->fallbacks($locale) as $candidate) {
-            $pattern = $this->catalogues->pattern($candidate, $domain, $key);
+        $message = $this->translateOrNull($key, $parameters, $locale, $domain);
 
-            if ($pattern !== null) {
-                return $this->format($candidate, $domain, $key, $pattern, $parameters);
-            }
+        if ($message !== null) {
+            return $message;
         }
 
         if ($this->warnOnMissing) {
@@ -72,14 +72,35 @@ final class Translator
     }
 
     /**
+     * The message from the first locale of the lookup that defines the
+     * key, or null when none does. A miss is an answer here, never logged.
+     *
+     * @param array<string, mixed> $parameters ICU arguments by name
+     * @throws TranslationException when the message cannot be formatted
+     *         with these parameters
+     */
+    public function translateOrNull(string $key, array $parameters, Locale $locale, string $domain = 'messages'): ?string
+    {
+        foreach ($this->fallbacks($locale) as $candidate) {
+            $pattern = $this->catalogues->pattern($candidate, $domain, $key);
+
+            if ($pattern !== null) {
+                return $this->format($candidate, $domain, $key, $pattern, $parameters);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The violation with its message in $locale, or unchanged.
      *
      * A message is replaced only when the `validation` domain has a key
-     * for the violation's code, and either the application's catalogue
-     * defines that key in one of the locales a lookup tries, or the
-     * message is exactly the framework's English sentence for that code
-     * and those parameters, which this package's English catalogue
-     * reproduces. A message the application wrote itself under a
+     * for the violation's code, and either the project's or an installed
+     * package's catalogue defines that key in one of the locales a lookup
+     * tries, or the message is exactly the framework's English sentence
+     * for that code and those parameters, which this package's English
+     * catalogue reproduces. A message the application wrote itself under a
      * built-in code differs from that sentence and is kept, and so is a
      * message whose parameters the pattern cannot format. The code, path
      * and parameters never change.
@@ -89,7 +110,7 @@ final class Translator
         $chain = $this->fallbacks($locale);
 
         try {
-            if (!$this->projectDefinesAny($chain, $violation->code) && !$this->isEnglishRendering($violation)) {
+            if (!$this->installedOrProjectDefinesAny($chain, $violation->code) && !$this->isEnglishRendering($violation)) {
                 return $violation;
             }
 
@@ -113,10 +134,10 @@ final class Translator
     /**
      * @param list<Locale> $chain
      */
-    private function projectDefinesAny(array $chain, string $code): bool
+    private function installedOrProjectDefinesAny(array $chain, string $code): bool
     {
         foreach ($chain as $candidate) {
-            if ($this->catalogues->projectDefines($candidate, self::VALIDATION, $code)) {
+            if ($this->catalogues->installedOrProjectDefines($candidate, self::VALIDATION, $code)) {
                 return true;
             }
         }

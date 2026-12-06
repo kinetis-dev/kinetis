@@ -743,8 +743,11 @@ vendor dependencies out of core.
   `Middleware\LocaleMiddleware`. Requires ext-intl and depends only on
   `kinetis/framework`.
 - `MessageCatalogues` is the package's discovery section: it reads the
-  package's and the project's `lang/{locale}/{domain}.php` files live in
-  development and from `.kinetis-cache/compiled.php` in production.
+  `lang/{locale}/{domain}.php` files of this package, of every installed
+  package that declares `extra.kinetis.lang`, and of the project, live in
+  development and from `.kinetis-cache/compiled.php` in production. The
+  project's message wins over a package's, key by key, and a key two packages
+  both define fails the build.
 - Ships the `validation` domain in seventeen locales, keyed by the
   framework's violation codes. `LocaleMiddleware` translates the message of a
   `ValidationException` raised beneath it and never changes `code`, `path` or
