@@ -133,9 +133,9 @@ jobs:
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, phpunit: true }
           - { name: scheduler, dir: packages/scheduler, phpunit: true }
           # ext-intl is a hard `require` the stock Alpine images lack.
-          # Composer's platform check is bypassed for the install, and only
-          # the PHPUnit leg compiles the extension: PHPStan and Psalm read
-          # intl's stubs and load none of it.
+          # Composer's platform check is bypassed for the install. PHPUnit
+          # and Psalm compile the extension, since Psalm's intl stub lacks
+          # Locale and MessageFormatter; PHPStan reads its own stubs.
           - { name: i18n, dir: packages/i18n, phpunit: true, needsIntl: true, composerFlags: "--ignore-platform-req=ext-intl" }
           - { name: mailer, dir: packages/mailer, phpunit: true }
           - { name: broadcasting, dir: packages/broadcasting, phpunit: true }
@@ -221,7 +221,12 @@ jobs:
       # One run reports both ordinary and taint issues. --taint-analysis
       # keeps taint tracking on whatever a package's psalm.xml sets.
       - name: Psalm
+        if: '!matrix.package.needsIntl'
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false
+
+      - name: Psalm (needs ext-intl)
+        if: matrix.package.needsIntl
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false"
 
       - name: Upload Psalm SARIF to code scanning
         # Requires GitHub Code Security enabled on the repo to work while
