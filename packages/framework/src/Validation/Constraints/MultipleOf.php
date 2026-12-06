@@ -16,9 +16,9 @@ use InvalidArgumentException;
  * Both sides are integers. A float divisor would make the check a
  * question about binary floating point rather than about divisibility —
  * `0.3 % 0.1` is not zero — and answering it would need a tolerance the
- * published `multipleOf` does not carry. A float value is refused for
- * the same reason, with the same `not_an_integer` code the divisor's own
- * domain implies.
+ * published `multipleOf` does not carry. A float value, or any other
+ * non-int, is refused for the same reason with the `integer_expected`
+ * code.
  *
  * The divisor must be at least 1: zero divides nothing, and a negative
  * divisor names the same multiples as its absolute value while
@@ -40,7 +40,7 @@ final readonly class MultipleOf implements Constraint
     public function validate(mixed $value): ?Violation
     {
         if (!is_int($value)) {
-            return new Violation([], 'not_an_integer', 'must be an integer.');
+            return new Violation([], 'integer_expected', 'must be an integer.');
         }
 
         if ($value % $this->divisor !== 0) {

@@ -34,7 +34,7 @@ final readonly class MaxLength implements Constraint
             return new Violation(
                 [],
                 'max_length',
-                "must be at most {$this->length} characters.",
+                "must be at most {$this->length} " . ($this->length === 1 ? 'character.' : 'characters.'),
                 ['length' => $this->length],
             );
         }

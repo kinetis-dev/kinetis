@@ -96,6 +96,18 @@ final class FileRulesTest extends TestCase
     }
 
     /**
+     * A one-byte bound names the unit in the singular, any other in the
+     * plural.
+     */
+    public function test_a_size_bound_names_its_unit_in_the_singular_only_for_one_byte(): void
+    {
+        self::assertSame('must be at least 1 byte.', new FileSize(100, 1)->validate(self::file(0))?->message);
+        self::assertSame('must be at most 1 byte.', new FileSize(1)->validate(self::file(2))?->message);
+        self::assertSame('must be at least 10 bytes.', new FileSize(100, 10)->validate(self::file(9))?->message);
+        self::assertSame('must be at most 100 bytes.', new FileSize(100)->validate(self::file(101))?->message);
+    }
+
+    /**
      * The size is read once and the stream never. An implementation
      * that consulted getSize() per bound, or measured the stream to
      * cross-check it, fails here rather than in production against a

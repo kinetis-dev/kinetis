@@ -100,7 +100,9 @@ do not configure vendor-specific cache paths or freshness flags.
 This is worker-lifetime configuration: one immutable `Views` facade and one
 engine are shared safely, while every call supplies a fresh data array. Do not
 put request-specific values into a Twig global, a Latte extension, or an
-application-scoped service used by a template.
+application-scoped service used by a template. The request's locale is such a
+value: pass `kinetis/i18n`'s `CurrentLocale`, or the strings it translated, in
+the view data; see {doc}`i18n`.
 
 ## Render from a controller
 

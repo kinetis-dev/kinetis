@@ -205,6 +205,7 @@ events
 cli
 testing
 views
+i18n
 ```
 
 ```{toctree}

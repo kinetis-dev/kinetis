@@ -154,8 +154,8 @@ jobs:
           # ci.yml's own bash leg.
           cat > /tmp/coverage-image/Dockerfile <<'DOCKERFILE'
           FROM php:8.4.27-cli-alpine
-          RUN apk add --no-cache bash gcc g++ make autoconf pkgconf re2c postgresql-dev linux-headers curl \
-           && docker-php-ext-install mysqli pdo_mysql pgsql pdo_pgsql sockets \
+          RUN apk add --no-cache bash gcc g++ make autoconf pkgconf re2c postgresql-dev linux-headers curl icu-dev icu-data-full \
+           && docker-php-ext-install mysqli pdo_mysql pgsql pdo_pgsql sockets intl \
            && curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 --output /usr/local/bin/pie.phar https://github.com/php/pie/releases/download/1.4.10/pie.phar \
            && chmod +x /usr/local/bin/pie.phar \
            && php /usr/local/bin/pie.phar install pecl/pcov -n --auto-install-build-tools --auto-install-system-dependencies
@@ -195,13 +195,15 @@ jobs:
             # loads it.
             COMPOSER_FLAGS=()
             if [ "$pkg" = "roadrunner-adapter" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-sockets); fi
+            # The composer image has no ext-intl; the coverage image does.
+            if [ "$pkg" = "i18n" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-intl); fi
             {
               docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e COMPOSER_AUTH -v "$PWD":/app -v "$RUNNER_TEMP/composer-cache":/tmp/cache -w "/app/packages/$pkg" composer:2.11 install --no-interaction --prefer-dist "${COMPOSER_FLAGS[@]}" &&
               docker run --rm --network "$NETWORK" -e MYSQL_HOST=127.0.0.1 -e POSTGRES_HOST=127.0.0.1 "${REDIS_ENV[@]}" -e REDIS_CLUSTER_SEEDS -v "$PWD":/app -w "/app/packages/$pkg" kinetis-coverage php -d memory_limit=256M vendor/bin/phpunit --coverage-clover=coverage.xml
             } > "/tmp/cov-logs/$pkg.log" 2>&1 || echo "$pkg" >> /tmp/cov-failed
             echo "$pkg done"
           }
-          for pkg in framework persistence database-bridge redis cache-redis auth auth-jwt authorization bref-adapter roadrunner-adapter mailer broadcasting mcp-protocol mcp mcp-docs migrations orbitron pingpong query-builder orm views views-php views-latte views-twig queue queue-redis queue-sql queue-rabbitmq queue-sqs queue-failed-jobs scheduler revolt-http-client aws-sigv4 neuron search search-opensearch search-elasticsearch session skeleton storage storage-s3 telemetry; do
+          for pkg in framework persistence database-bridge redis cache-redis auth auth-jwt authorization bref-adapter roadrunner-adapter mailer broadcasting mcp-protocol mcp mcp-docs migrations orbitron pingpong query-builder orm views views-php views-latte views-twig queue queue-redis queue-sql queue-rabbitmq queue-sqs queue-failed-jobs scheduler i18n revolt-http-client aws-sigv4 neuron search search-opensearch search-elasticsearch session skeleton storage storage-s3 telemetry; do
             run_pkg "$pkg" &
             while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 1; done
           done

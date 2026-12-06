@@ -149,6 +149,8 @@ jobs:
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, minMsi: 50, minCoveredMsi: 50 }
           # Provisional until its first Infection run reports a score.
           - { name: scheduler, dir: packages/scheduler, minMsi: 50, minCoveredMsi: 50 }
+          # Provisional until its first Infection run reports a score.
+          - { name: i18n, dir: packages/i18n, minMsi: 50, minCoveredMsi: 50, needsIntl: true, composerFlags: "--ignore-platform-req=ext-intl" }
           # 85% measured once the Http client's own suite landed, up from
           # the 15 the package's earlier four-test surface justified.
           - { name: revolt-http-client, dir: packages/revolt-http-client, minMsi: 75, minCoveredMsi: 75 }
@@ -270,6 +272,9 @@ jobs:
             git config --global safe.directory '*'
             if [ -n '${{ matrix.package.needsSockets }}' ]; then
               apk add --no-cache \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null
+            fi
+            if [ -n '${{ matrix.package.needsIntl }}' ]; then
+              apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl >/dev/null
             fi
             # Infection otherwise injects random ordering into its initial
             # PHPUnit run. Keep the package's explicit choice when present;

@@ -734,6 +734,21 @@ vendor dependencies out of core.
   their corresponding vendor engine. See {doc}`views` for wiring, escaping,
   persistent-worker state, and local-filesystem constraints.
 
+## `packages/i18n` (`kinetis/i18n`)
+
+- Owns `Locale`, `LocaleNegotiator` (`APP_LOCALE`, `APP_LOCALES` and
+  `Accept-Language`), the application-scoped `Translator`, the request-scoped
+  `CurrentLocale`, the optional `LocaleResolverInterface` and the route-level
+  `Middleware\LocaleMiddleware`. Requires ext-intl and depends only on
+  `kinetis/framework`.
+- `MessageCatalogues` is the package's discovery section: it reads the
+  package's and the project's `lang/{locale}/{domain}.php` files live in
+  development and from `.kinetis-cache/compiled.php` in production.
+- Ships the `validation` domain in seventeen locales, keyed by the
+  framework's violation codes. `LocaleMiddleware` translates the message of a
+  `ValidationException` raised beneath it and never changes `code`, `path` or
+  `parameters`. See {doc}`i18n`.
+
 ## See also
 
 - {doc}`appendix` — the same reference map for core (`kinetis/framework`).

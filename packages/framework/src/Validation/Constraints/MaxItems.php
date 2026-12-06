@@ -37,7 +37,7 @@ final readonly class MaxItems implements Constraint
             return new Violation(
                 [],
                 'max_items',
-                "must contain at most {$this->count} items.",
+                "must contain at most {$this->count} " . ($this->count === 1 ? 'item.' : 'items.'),
                 ['count' => $this->count],
             );
         }

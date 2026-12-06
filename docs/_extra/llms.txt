@@ -31,6 +31,7 @@ tutorial, then read whichever section you have reached.
 - [CLI](https://kinetis.dev/docs/cli.html): The kinetis CLI: built-in commands, application commands via #[Command], commands from installed packages, and restricting discovery.
 - [Testing](https://kinetis.dev/docs/testing.html): TestClient, for exercising a Kernel end-to-end in a consumer's own test suite.
 - [Views](https://kinetis.dev/docs/views.html): One controller-facing view API with mutually exclusive pure PHP, Latte, and Twig adapters, plus the asset() helper.
+- [Internationalisation](https://kinetis.dev/docs/i18n.html): kinetis/i18n: choose a locale per request, translate application strings with ICU messages, and translate the framework's validation messages.
 
 ## Working with data
 

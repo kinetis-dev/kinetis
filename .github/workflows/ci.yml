@@ -132,6 +132,11 @@ jobs:
           - { name: queue-rabbitmq, dir: packages/queue-rabbitmq, phpunit: true }
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, phpunit: true }
           - { name: scheduler, dir: packages/scheduler, phpunit: true }
+          # ext-intl is a hard `require` the stock Alpine images lack.
+          # Composer's platform check is bypassed for the install. PHPUnit
+          # and Psalm compile the extension, since Psalm's intl stub lacks
+          # Locale and MessageFormatter; PHPStan reads its own stubs.
+          - { name: i18n, dir: packages/i18n, phpunit: true, needsIntl: true, composerFlags: "--ignore-platform-req=ext-intl" }
           - { name: mailer, dir: packages/mailer, phpunit: true }
           - { name: broadcasting, dir: packages/broadcasting, phpunit: true }
           - { name: search, dir: packages/search, phpunit: true }
@@ -182,12 +187,19 @@ jobs:
         run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v "$PWD":/app -w /app/${{ matrix.package.dir }} composer:2.11 audit
 
       - name: PHPUnit
-        if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash
+        if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash && !matrix.package.needsIntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/phpunit
 
       - name: PHPUnit (needs ext-sockets — linux-headers on top of $PHPIZE_DEPS under Alpine)
         if: matrix.package.phpunit && matrix.package.needsSockets
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null && php vendor/bin/phpunit"
+
+      # icu-data-full carries every locale's data; Alpine's default ICU
+      # package holds English only, which formats numbers in English for
+      # every locale.
+      - name: PHPUnit (needs ext-intl, with full ICU data under Alpine)
+        if: matrix.package.phpunit && matrix.package.needsIntl
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/phpunit"
 
       # setup.sh is a bash script - it builds the docker command as an
       # array - and mcp-docs' suite runs it against stand-in binaries.
@@ -209,7 +221,12 @@ jobs:
       # One run reports both ordinary and taint issues. --taint-analysis
       # keeps taint tracking on whatever a package's psalm.xml sets.
       - name: Psalm
+        if: '!matrix.package.needsIntl'
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false
+
+      - name: Psalm (needs ext-intl)
+        if: matrix.package.needsIntl
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false"
 
       - name: Upload Psalm SARIF to code scanning
         # Requires GitHub Code Security enabled on the repo to work while

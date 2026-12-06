@@ -1093,7 +1093,7 @@ final class HydratorTest extends TestCase
             self::fail('Expected a ValidationException.');
         } catch (ValidationException $e) {
             self::assertSame([
-                'tags' => ['must contain at least 1 items.'],
+                'tags' => ['must contain at least 1 item.'],
                 'items' => ['must contain at most 2 items.'],
             ], $e->grouped());
         }

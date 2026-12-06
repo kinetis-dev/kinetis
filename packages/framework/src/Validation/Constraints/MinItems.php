@@ -37,7 +37,7 @@ final readonly class MinItems implements Constraint
             return new Violation(
                 [],
                 'min_items',
-                "must contain at least {$this->count} items.",
+                "must contain at least {$this->count} " . ($this->count === 1 ? 'item.' : 'items.'),
                 ['count' => $this->count],
             );
         }
