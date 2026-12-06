@@ -1758,6 +1758,7 @@ use Kinetis\Orm\Attributes\Column;
 use Kinetis\Orm\Attributes\Entity;
 use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Converter;
+use Override;
 
 final readonly class Email
 {
@@ -1772,11 +1773,13 @@ final readonly class Email
 /** @implements Converter<Email> */
 final class EmailConverter implements Converter
 {
+    #[Override]
     public function toDatabase(object $value): string
     {
         return $value->value;
     }
 
+    #[Override]
     public function fromDatabase(int|float|string|bool $value): Email
     {
         return new Email((string) $value);

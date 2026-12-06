@@ -16,6 +16,9 @@
 >
     <projectFiles>
         <directory name="src" />
+        <file name="tests/Fixtures/Email.php" />
+        <file name="tests/Fixtures/EmailConverter.php" />
+        <file name="tests/Fixtures/Subscriber.php" />
         <ignoreFiles>
             <directory name="vendor" />
         </ignoreFiles>

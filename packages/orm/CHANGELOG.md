@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.17.1
+
+### Fixed
+
+- `#[Column(converter: ...)]` accepts a converter class declared with `@implements Converter<Email>` under PHPStan and Psalm. Its parameter was typed `class-string<Converter<object>>`, which an invariant template refused for any converter of a narrower class.
+
 ## 1.17.0
 
 ### Added
