@@ -608,7 +608,7 @@ final readonly class MetadataRegistry
 
         $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
         $attribute = ($property->getAttributes(Column::class)[0] ?? null)?->newInstance();
-        $column = $attribute?->name ?? self::snakeCase($name);
+        $column = $attribute->name ?? self::snakeCase($name);
         $enum = null;
 
         if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
