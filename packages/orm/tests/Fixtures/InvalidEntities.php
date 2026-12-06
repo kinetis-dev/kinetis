@@ -16,6 +16,8 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Kinetis\Orm\Attributes\BelongsTo;
 use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Embeddable;
+use Kinetis\Orm\Attributes\Embedded;
 use Kinetis\Orm\Attributes\Entity;
 use Kinetis\Orm\Attributes\HasMany;
 use Kinetis\Orm\Attributes\HasOne;
@@ -29,6 +31,7 @@ use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
 use Kinetis\Orm\Tests\Fixtures\Document;
 use Kinetis\Orm\Tests\Fixtures\Email;
 use Kinetis\Orm\Tests\Fixtures\EmailConverter;
+use Kinetis\Orm\Tests\Fixtures\Money;
 use Kinetis\Orm\Tests\Fixtures\Priority;
 use stdClass;
 use Traversable;
@@ -1301,4 +1304,249 @@ final class ConvertedVersion
 
 interface EntityInterface
 {
+}
+
+#[Entity]
+final class EmbeddedIdentifier
+{
+    #[Id, Embedded]
+    public Money $id;
+}
+
+#[Entity]
+final class EmbeddedVersion
+{
+    public int $id;
+
+    #[Version, Embedded]
+    public Money $version;
+}
+
+#[Entity]
+final class EmbeddedWithConverter
+{
+    public int $id;
+
+    #[Embedded, Column(converter: EmailConverter::class)]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedRelationship
+{
+    public int $id;
+
+    #[Embedded, BelongsTo]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedRelationshipTarget
+{
+    public int $id;
+
+    #[BelongsTo]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedCollection
+{
+    public int $id;
+
+    /** @var list<Money> */
+    #[Embedded]
+    public array $prices;
+}
+
+#[Entity]
+final class EmbeddedPlainClass
+{
+    public int $id;
+
+    #[Embedded]
+    public Email $email;
+}
+
+#[Embeddable]
+class OpenMoney
+{
+    public int $amount;
+}
+
+#[Entity]
+final class EmbeddedOpenClass
+{
+    public int $id;
+
+    #[Embedded]
+    public OpenMoney $price;
+}
+
+#[Embeddable]
+final class EmptyValue
+{
+    public static int $instances = 0;
+}
+
+#[Entity]
+final class EmbeddedEmpty
+{
+    public int $id;
+
+    #[Embedded]
+    public EmptyValue $value;
+}
+
+#[Entity]
+final class EmbeddableWithoutEmbedded
+{
+    public int $id;
+
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedInvalidPrefix
+{
+    public int $id;
+
+    #[Embedded(prefix: 'net-')]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedDuplicateColumn
+{
+    public int $id;
+
+    #[Embedded]
+    public Money $price;
+
+    public int $priceAmount;
+}
+
+#[Entity]
+final class TransientEmbedded
+{
+    public int $id;
+
+    #[Transient, Embedded]
+    public ?Money $price = null;
+}
+
+#[Embeddable]
+final class LeafRelationship
+{
+    #[BelongsTo]
+    public ArticleCategory $category;
+}
+
+#[Embeddable]
+final class LeafIdentifier
+{
+    #[Id]
+    public int $code;
+}
+
+#[Embeddable]
+final class LeafVersion
+{
+    #[Version]
+    public int $revision;
+}
+
+#[Embeddable]
+final class LeafTransient
+{
+    public int $amount;
+
+    #[Transient]
+    public int $cache = 0;
+}
+
+#[Embeddable]
+final class LeafHooked
+{
+    public string $label {
+        set {
+            $this->label = trim($value);
+        }
+    }
+}
+
+#[Embeddable]
+final class LeafNested
+{
+    public Money $total;
+}
+
+#[Embeddable]
+final class LeafEmbedded
+{
+    #[Embedded]
+    public Money $total;
+}
+
+#[Entity]
+final class HoldsLeafRelationship
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafRelationship $value;
+}
+
+#[Entity]
+final class HoldsLeafIdentifier
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafIdentifier $value;
+}
+
+#[Entity]
+final class HoldsLeafVersion
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafVersion $value;
+}
+
+#[Entity]
+final class HoldsLeafTransient
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafTransient $value;
+}
+
+#[Entity]
+final class HoldsLeafHooked
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafHooked $value;
+}
+
+#[Entity]
+final class HoldsLeafNested
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafNested $value;
+}
+
+#[Entity]
+final class HoldsLeafEmbedded
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafEmbedded $value;
 }

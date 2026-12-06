@@ -19,6 +19,7 @@ use Kinetis\Orm\Tests\Fixtures\Cart;
 use Kinetis\Orm\Tests\Fixtures\Booking;
 use Kinetis\Orm\Tests\Fixtures\Charter;
 use Kinetis\Orm\Tests\Fixtures\Comment;
+use Kinetis\Orm\Tests\Fixtures\Contact;
 use Kinetis\Orm\Tests\Fixtures\Crate;
 use Kinetis\Orm\Tests\Fixtures\Document;
 use Kinetis\Orm\Tests\Fixtures\Email;
@@ -30,6 +31,7 @@ use Kinetis\Orm\Tests\Fixtures\Item;
 use Kinetis\Orm\Tests\Fixtures\LedgerAccount;
 use Kinetis\Orm\Tests\Fixtures\LedgerEntry;
 use Kinetis\Orm\Tests\Fixtures\Metric;
+use Kinetis\Orm\Tests\Fixtures\Money;
 use Kinetis\Orm\Tests\Fixtures\Organization;
 use Kinetis\Orm\Tests\Fixtures\Parcel;
 use Kinetis\Orm\Tests\Fixtures\Part;
@@ -41,6 +43,7 @@ use Kinetis\Orm\Tests\Fixtures\Purchase;
 use Kinetis\Orm\Tests\Fixtures\PurchaseIdConverter;
 use Kinetis\Orm\Tests\Fixtures\PurchaseLine;
 use Kinetis\Orm\Tests\Fixtures\Profile;
+use Kinetis\Orm\Tests\Fixtures\Quote;
 use Kinetis\Orm\Tests\Fixtures\Receipt;
 use Kinetis\Orm\Tests\Fixtures\Ribbon;
 use Kinetis\Orm\Tests\Fixtures\Seal;
@@ -69,11 +72,12 @@ final class MetadataRegistryTest extends TestCase
                 'generated' => false,
                 'version' => null,
                 'properties' => [
-                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'displayName', 'column' => 'display_name', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'displayName', 'column' => 'display_name', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
                 ],
                 'inverses' => [],
                 'joins' => [],
+                'embeddeds' => [],
             ]]],
             MetadataRegistry::fromClasses([ArticleCategory::class])->toArray(),
         );
@@ -90,11 +94,12 @@ final class MetadataRegistryTest extends TestCase
                 'generated' => false,
                 'version' => null,
                 'properties' => [
-                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
                 ],
                 'inverses' => [],
                 'joins' => [],
+                'embeddeds' => [],
             ]],
         ];
 
@@ -108,11 +113,41 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'email', 'column' => 'email', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
-                ['name' => 'backupEmail', 'column' => 'backup', 'type' => 'converted', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'email', 'column' => 'email', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class, 'embedded' => null],
+                ['name' => 'backupEmail', 'column' => 'backup', 'type' => 'converted', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class, 'embedded' => null],
             ],
             $metadata['entities'][0]['properties'],
+        );
+        self::assertSame($metadata, MetadataRegistry::fromArray($metadata)->toArray());
+        self::assertSame($metadata, MetadataRegistry::fromArray(eval('return ' . var_export($metadata, true) . ';'))->toArray());
+    }
+
+    public function test_each_embeddable_property_maps_a_prefixed_column_of_the_entity_and_round_trips(): void
+    {
+        $metadata = MetadataRegistry::fromClasses([Quote::class])->toArray();
+        $entity = $metadata['entities'][0];
+
+        self::assertSame(
+            [
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'price.amount', 'column' => 'price_amount', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => 'price'],
+                ['name' => 'price.currency', 'column' => 'price_currency', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => 'price'],
+                ['name' => 'contact.email', 'column' => 'email', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class, 'embedded' => 'contact'],
+                ['name' => 'contact.phone', 'column' => 'telephone', 'type' => 'string', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => 'contact'],
+                ['name' => 'cost.amount', 'column' => 'cost_amount', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => 'cost'],
+                ['name' => 'cost.currency', 'column' => 'cost_currency', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => 'cost'],
+                ['name' => 'note', 'column' => 'note', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+            ],
+            $entity['properties'],
+        );
+        self::assertSame(
+            [
+                ['name' => 'price', 'class' => Money::class, 'nullable' => false],
+                ['name' => 'contact', 'class' => Contact::class, 'nullable' => false],
+                ['name' => 'cost', 'class' => Money::class, 'nullable' => true],
+            ],
+            $entity['embeddeds'],
         );
         self::assertSame($metadata, MetadataRegistry::fromArray($metadata)->toArray());
         self::assertSame($metadata, MetadataRegistry::fromArray(eval('return ' . var_export($metadata, true) . ';'))->toArray());
@@ -127,19 +162,19 @@ final class MetadataRegistryTest extends TestCase
         self::assertFalse($entities[0]['generated']);
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'action', 'column' => 'action', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'actor', 'column' => 'actor', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
-                ['name' => 'recordedAt', 'column' => 'recorded_at', 'type' => 'timestamp', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'action', 'column' => 'action', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'actor', 'column' => 'actor', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class, 'embedded' => null],
+                ['name' => 'recordedAt', 'column' => 'recorded_at', 'type' => 'timestamp', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $entities[0]['properties'],
         );
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'number', 'column' => 'number', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'payer', 'column' => 'payer', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
-                ['name' => 'note', 'column' => 'note', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'number', 'column' => 'number', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'payer', 'column' => 'payer', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class, 'embedded' => null],
+                ['name' => 'note', 'column' => 'note', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $entities[1]['properties'],
         );
@@ -151,11 +186,11 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame('id', $entities[0]['id']);
         self::assertSame(
-            ['name' => 'id', 'column' => 'id', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => PurchaseIdConverter::class],
+            ['name' => 'id', 'column' => 'id', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => PurchaseIdConverter::class, 'embedded' => null],
             $entities[0]['properties'][0],
         );
         self::assertSame(
-            ['name' => 'purchase', 'column' => 'purchase_id', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => Purchase::class, 'converter' => PurchaseIdConverter::class],
+            ['name' => 'purchase', 'column' => 'purchase_id', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => Purchase::class, 'converter' => PurchaseIdConverter::class, 'embedded' => null],
             $entities[1]['properties'][1],
         );
     }
@@ -171,12 +206,13 @@ final class MetadataRegistryTest extends TestCase
                 'generated' => false,
                 'version' => null,
                 'properties' => [
-                    ['name' => 'uuid', 'column' => 'account_uuid', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'email', 'column' => 'email_address', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                    ['name' => 'uuid', 'column' => 'account_uuid', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'email', 'column' => 'email_address', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
                 ],
                 'inverses' => [],
                 'joins' => [],
+                'embeddeds' => [],
             ]]],
             MetadataRegistry::fromClasses([Account::class])->toArray(),
         );
@@ -193,11 +229,12 @@ final class MetadataRegistryTest extends TestCase
                 'generated' => true,
                 'version' => null,
                 'properties' => [
-                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'subject', 'column' => 'subject', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'subject', 'column' => 'subject', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
                 ],
                 'inverses' => [],
                 'joins' => [],
+                'embeddeds' => [],
             ]]],
             MetadataRegistry::fromClasses([Ticket::class])->toArray(),
         );
@@ -216,13 +253,14 @@ final class MetadataRegistryTest extends TestCase
                 'generated' => false,
                 'version' => 'version',
                 'properties' => [
-                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'version', 'column' => 'row_version', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                    ['name' => 'total', 'column' => 'total', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                    ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'version', 'column' => 'row_version', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                    ['name' => 'total', 'column' => 'total', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
                 ],
                 'inverses' => [],
                 'joins' => [],
+                'embeddeds' => [],
             ]]],
             $data,
         );
@@ -235,9 +273,9 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'occurredAt', 'column' => 'occurred_at', 'type' => 'timestamp', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'archivedAt', 'column' => 'archived_at', 'type' => 'timestamp', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'occurredAt', 'column' => 'occurred_at', 'type' => 'timestamp', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'archivedAt', 'column' => 'archived_at', 'type' => 'timestamp', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $data['entities'][0]['properties'],
         );
@@ -250,9 +288,9 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'arrivesOn', 'column' => 'arrives_on', 'type' => 'date', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'cancelledOn', 'column' => 'cancelled_on', 'type' => 'date', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'arrivesOn', 'column' => 'arrives_on', 'type' => 'date', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'cancelledOn', 'column' => 'cancelled_on', 'type' => 'date', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $data['entities'][0]['properties'],
         );
@@ -265,9 +303,9 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'answers', 'column' => 'answers', 'type' => 'json', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'extra', 'column' => 'extra_data', 'type' => 'json', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'answers', 'column' => 'answers', 'type' => 'json', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'extra', 'column' => 'extra_data', 'type' => 'json', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $data['entities'][0]['properties'],
         );
@@ -280,11 +318,11 @@ final class MetadataRegistryTest extends TestCase
 
         self::assertSame(
             [
-                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'body', 'column' => 'body', 'type' => 'jsonObject', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'meta', 'column' => 'meta_data', 'type' => 'jsonObject', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'document', 'column' => 'document', 'type' => 'jsonObjectOrList', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
-                ['name' => 'draft', 'column' => 'draft', 'type' => 'jsonObjectOrList', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'body', 'column' => 'body', 'type' => 'jsonObject', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'meta', 'column' => 'meta_data', 'type' => 'jsonObject', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'document', 'column' => 'document', 'type' => 'jsonObjectOrList', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                ['name' => 'draft', 'column' => 'draft', 'type' => 'jsonObjectOrList', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
             ],
             $data['entities'][0]['properties'],
         );
@@ -297,15 +335,15 @@ final class MetadataRegistryTest extends TestCase
         $entities = array_column($data['entities'], 'properties', 'class');
 
         self::assertSame(
-            ['name' => 'author', 'column' => 'written_by', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => Author::class, 'converter' => null],
+            ['name' => 'author', 'column' => 'written_by', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => Author::class, 'converter' => null, 'embedded' => null],
             $entities[Post::class][2],
         );
         self::assertSame(
-            ['name' => 'organization', 'column' => 'organization_id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => Organization::class, 'converter' => null],
+            ['name' => 'organization', 'column' => 'organization_id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => Organization::class, 'converter' => null, 'embedded' => null],
             $entities[Author::class][2],
         );
         self::assertSame(
-            ['name' => 'parent', 'column' => 'parent_id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => Topic::class, 'converter' => null],
+            ['name' => 'parent', 'column' => 'parent_id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => Topic::class, 'converter' => null, 'embedded' => null],
             $entities[Topic::class][1],
         );
         self::assertSame($data, MetadataRegistry::fromArray($data)->toArray());
@@ -391,11 +429,11 @@ final class MetadataRegistryTest extends TestCase
             ['id', 'title', 'summary', 'status', 'priority', 'featured', 'rating', 'authorId', 'slug'],
             array_keys($properties),
         );
-        self::assertSame(['name' => 'summary', 'column' => 'summary', 'type' => 'string', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null], $properties['summary']);
-        self::assertSame(['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => ArticleStatus::class, 'target' => null, 'converter' => null], $properties['status']);
-        self::assertSame(['name' => 'priority', 'column' => 'priority', 'type' => 'int', 'nullable' => true, 'enum' => Priority::class, 'target' => null, 'converter' => null], $properties['priority']);
-        self::assertSame(['name' => 'featured', 'column' => 'featured', 'type' => 'bool', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null], $properties['featured']);
-        self::assertSame(['name' => 'rating', 'column' => 'rating', 'type' => 'float', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null], $properties['rating']);
+        self::assertSame(['name' => 'summary', 'column' => 'summary', 'type' => 'string', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null], $properties['summary']);
+        self::assertSame(['name' => 'status', 'column' => 'status', 'type' => 'string', 'nullable' => false, 'enum' => ArticleStatus::class, 'target' => null, 'converter' => null, 'embedded' => null], $properties['status']);
+        self::assertSame(['name' => 'priority', 'column' => 'priority', 'type' => 'int', 'nullable' => true, 'enum' => Priority::class, 'target' => null, 'converter' => null, 'embedded' => null], $properties['priority']);
+        self::assertSame(['name' => 'featured', 'column' => 'featured', 'type' => 'bool', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null], $properties['featured']);
+        self::assertSame(['name' => 'rating', 'column' => 'rating', 'type' => 'float', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null], $properties['rating']);
         self::assertSame('author', $properties['authorId']['column']);
         self::assertSame('slug', $properties['slug']['column']);
     }
@@ -482,6 +520,26 @@ final class MetadataRegistryTest extends TestCase
         yield 'a class without #[Entity]' => [self::INVALID . 'NotMarked', 'NotMarked has no #[Kinetis\\Orm\\Attributes\\Entity] attribute'];
         yield 'an abstract class' => [self::INVALID . 'AbstractEntity', 'AbstractEntity cannot be mapped as an entity: it is abstract'];
         yield 'an enum' => [self::INVALID . 'EnumEntity', 'EnumEntity cannot be mapped as an entity: it is an enum'];
+        yield 'an embedded identifier' => [self::INVALID . 'EmbeddedIdentifier', 'EmbeddedIdentifier::$id is not a usable #[Embedded] property: it also carries #[Id].'];
+        yield 'an embedded version' => [self::INVALID . 'EmbeddedVersion', 'EmbeddedVersion::$version is not a usable #[Embedded] property: it also carries #[Version].'];
+        yield 'a converter on an embedded property' => [self::INVALID . 'EmbeddedWithConverter', 'EmbeddedWithConverter::$price is not a usable #[Embedded] property: it also carries #[Column], and the #[Embeddable] properties name their own columns and converters.'];
+        yield 'an embedded relationship' => [self::INVALID . 'EmbeddedRelationship', 'EmbeddedRelationship::$price is not a usable #[Embedded] property: it also carries #[BelongsTo].'];
+        yield 'a relationship to an embeddable' => [self::INVALID . 'EmbeddedRelationshipTarget', 'EmbeddedRelationshipTarget::$price is not a usable #[BelongsTo] relationship: ' . Money::class . ' is not an entity in this MetadataRegistry'];
+        yield 'an embedded collection' => [self::INVALID . 'EmbeddedCollection', 'EmbeddedCollection::$prices is not a usable #[Embedded] property: it declares array, and #[Embedded] needs one #[Embeddable] class.'];
+        yield 'an embedded class without #[Embeddable]' => [self::INVALID . 'EmbeddedPlainClass', 'EmbeddedPlainClass::$email is not a usable #[Embedded] property: ' . Email::class . ' has no #[Embeddable] attribute.'];
+        yield 'an embeddable that is not final' => [self::INVALID . 'EmbeddedOpenClass', 'EmbeddedOpenClass::$price is not a usable #[Embedded] property: ' . self::INVALID . 'OpenMoney is not final.'];
+        yield 'an embeddable without properties' => [self::INVALID . 'EmbeddedEmpty', 'EmbeddedEmpty::$value is not a usable #[Embedded] property: ' . self::INVALID . 'EmptyValue declares no non-static property to map.'];
+        yield 'an embeddable without #[Embedded]' => [self::INVALID . 'EmbeddableWithoutEmbedded', 'EmbeddableWithoutEmbedded::$price cannot be mapped: it declares the #[Embeddable] class ' . Money::class . ' without #[Embedded].'];
+        yield 'an embedded prefix that makes no identifier' => [self::INVALID . 'EmbeddedInvalidPrefix', 'EmbeddedInvalidPrefix::$price.amount maps to the column "net-amount"'];
+        yield 'an embedded column another property maps' => [self::INVALID . 'EmbeddedDuplicateColumn', 'EmbeddedDuplicateColumn::$price.amount and ' . self::INVALID . 'EmbeddedDuplicateColumn::$priceAmount both map to the column "price_amount"'];
+        yield 'a #[Transient] property carrying #[Embedded]' => [self::INVALID . 'TransientEmbedded', 'TransientEmbedded::$price is not a usable #[Transient] property: it also carries #[Embedded]'];
+        yield 'a relationship inside an embeddable' => [self::INVALID . 'HoldsLeafRelationship', 'LeafRelationship::$category cannot be mapped as a property of an #[Embeddable] class: it carries #[BelongsTo].'];
+        yield 'an identifier inside an embeddable' => [self::INVALID . 'HoldsLeafIdentifier', 'LeafIdentifier::$code cannot be mapped as a property of an #[Embeddable] class: it carries #[Id].'];
+        yield 'a version inside an embeddable' => [self::INVALID . 'HoldsLeafVersion', 'LeafVersion::$revision cannot be mapped as a property of an #[Embeddable] class: it carries #[Version].'];
+        yield 'a #[Transient] property inside an embeddable' => [self::INVALID . 'HoldsLeafTransient', 'LeafTransient::$cache cannot be mapped as a property of an #[Embeddable] class: it carries #[Transient].'];
+        yield 'a hooked property inside an embeddable' => [self::INVALID . 'HoldsLeafHooked', 'LeafHooked::$label cannot be mapped: it declares property hooks'];
+        yield 'an embeddable inside an embeddable' => [self::INVALID . 'HoldsLeafNested', 'LeafNested::$total cannot be mapped as a property of an #[Embeddable] class: it declares ' . Money::class . ', another #[Embeddable] class, and embeddables do not nest.'];
+        yield 'an #[Embedded] property inside an embeddable' => [self::INVALID . 'HoldsLeafEmbedded', 'LeafEmbedded::$total cannot be mapped as a property of an #[Embeddable] class: it carries #[Embedded].'];
         yield 'a readonly class with a generated identifier' => [self::INVALID . 'ReadonlyGeneratedEntity', 'ReadonlyGeneratedEntity has no usable identifier: the generated identifier property "id" is readonly, and the ORM assigns it after the INSERT.'];
         yield 'a readonly class with a version' => [self::INVALID . 'ReadonlyVersionedEntity', 'ReadonlyVersionedEntity has no usable version: the version property "version" is readonly, and the ORM assigns it after every flush.'];
         yield 'a readonly class with a relationship' => [self::INVALID . 'ReadonlyRelatedEntity', 'ReadonlyRelatedEntity::$category cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];
@@ -792,6 +850,16 @@ final class MetadataRegistryTest extends TestCase
         yield 'a version the source does not declare' => [['entities' => [$account, $versioned]], ArticleCategory::class . ' does not match'];
         yield 'a version the source declares left out' => [['entities' => [$dropped]], Invoice::class . ' does not match'];
         yield 'entries out of order' => [['entities' => [$category, $account]], ArticleCategory::class . ' does not match'];
+        $quote = MetadataRegistry::fromClasses([Quote::class])->toArray()['entities'][0];
+        $unembedded = $quote;
+        unset($unembedded['embeddeds']);
+        $optional = $quote;
+        $optional['embeddeds'][0]['nullable'] = true;
+        $reprefixed = $quote;
+        $reprefixed['properties'][1]['column'] = 'amount';
+        yield 'an entry without an embeddeds field' => [['entities' => [$unembedded]], Quote::class . ' does not match'];
+        yield 'a changed embedded nullability' => [['entities' => [$optional]], Quote::class . ' does not match'];
+        yield 'a changed embedded column prefix' => [['entities' => [$reprefixed]], Quote::class . ' does not match'];
         yield 'a changed relationship target' => [$graph($retargeted), Author::class . ' does not match'];
         yield 'a property without a target field' => [$graph($untargeted), Author::class . ' does not match'];
         yield 'a relationship recorded as a scalar' => [$graph($scalar), Author::class . ' does not match'];

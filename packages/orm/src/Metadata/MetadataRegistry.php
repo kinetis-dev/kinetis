@@ -8,6 +8,8 @@ use BackedEnum;
 use DateTimeImmutable;
 use Kinetis\Orm\Attributes\BelongsTo;
 use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Embeddable;
+use Kinetis\Orm\Attributes\Embedded;
 use Kinetis\Orm\Attributes\Entity;
 use Kinetis\Orm\Attributes\HasMany;
 use Kinetis\Orm\Attributes\HasOne;
@@ -74,14 +76,22 @@ use stdClass;
  * default value, which a loaded entity keeps, and carries no other
  * attribute of this package.
  *
- * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null}
+ * An #[Embedded] property is listed among the embeddeds with its
+ * #[Embeddable] class, and maps no column itself: each non-static property
+ * of that class is a mapped property named "{embedded}.{property}", whose
+ * embedded key names the #[Embedded] property and whose column is the
+ * prefix followed by the property's own column name.
+ *
+ * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null, embedded: string|null}
+ * @phpstan-type EmbeddedMapping array{name: string, class: class-string, nullable: bool}
  * @phpstan-type InverseMapping array{name: string, kind: 'hasOne'|'hasMany', target: class-string, mappedBy: string, nullable: bool, owned: bool}
  * @phpstan-type JoinMapping array{name: string, target: class-string, table: string, joinColumn: string, inverseJoinColumn: string, mappedBy: string|null}
- * @phpstan-type EntityMapping array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>}
- * @psalm-type PropertyMapping = array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null}
+ * @phpstan-type EntityMapping array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>, embeddeds: list<EmbeddedMapping>}
+ * @psalm-type PropertyMapping = array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null, embedded: string|null}
+ * @psalm-type EmbeddedMapping = array{name: string, class: class-string, nullable: bool}
  * @psalm-type InverseMapping = array{name: string, kind: 'hasOne'|'hasMany', target: class-string, mappedBy: string, nullable: bool, owned: bool}
  * @psalm-type JoinMapping = array{name: string, target: class-string, table: string, joinColumn: string, inverseJoinColumn: string, mappedBy: string|null}
- * @psalm-type EntityMapping = array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>}
+ * @psalm-type EntityMapping = array{class: class-string, table: string, connection: string, id: string, generated: bool, version: string|null, properties: list<PropertyMapping>, inverses: list<InverseMapping>, joins: list<JoinMapping>, embeddeds: list<EmbeddedMapping>}
  */
 final readonly class MetadataRegistry
 {
@@ -117,6 +127,7 @@ final readonly class MetadataRegistry
         'HasOne' => HasOne::class,
         'HasMany' => HasMany::class,
         'ManyToMany' => ManyToMany::class,
+        'Embedded' => Embedded::class,
     ];
 
     /**
@@ -404,6 +415,7 @@ final readonly class MetadataRegistry
         $properties = [];
         $inverses = [];
         $joins = [];
+        $embeddeds = [];
         $columns = [];
         $ids = [];
         $versions = [];
@@ -415,6 +427,18 @@ final readonly class MetadataRegistry
             }
 
             $type = self::type($name, $property);
+            $embedded = ($property->getAttributes(Embedded::class)[0] ?? null)?->newInstance();
+
+            if ($embedded !== null) {
+                [$embeddeds[], $leaves] = self::embedded($name, $property, $type, $embedded);
+
+                foreach ($leaves as $leaf) {
+                    self::addColumn($name, $leaf, $columns, $properties);
+                }
+
+                continue;
+            }
+
             $join = $type instanceof ReflectionNamedType ? self::join($name, $property, $type) : null;
 
             if ($join !== null) {
@@ -432,14 +456,7 @@ final readonly class MetadataRegistry
             }
 
             $mapping = self::property($name, $property, $type);
-            $key = strtolower($mapping['column']);
-
-            if (isset($columns[$key])) {
-                throw MappingException::duplicateColumn($name, $columns[$key], $mapping['name'], $mapping['column']);
-            }
-
-            $columns[$key] = $mapping['name'];
-            $properties[$mapping['name']] = $mapping;
+            self::addColumn($name, $mapping, $columns, $properties);
             $marker = $property->getAttributes(Id::class)[0] ?? null;
 
             if ($marker !== null) {
@@ -509,7 +526,115 @@ final readonly class MetadataRegistry
             'properties' => array_values($properties),
             'inverses' => $inverses,
             'joins' => $joins,
+            'embeddeds' => $embeddeds,
         ];
+    }
+
+    /**
+     * Adds $mapping to $properties, refusing a column another mapped
+     * property of the entity already maps.
+     *
+     * @param PropertyMapping $mapping
+     * @param array<string, string> $columns lowercased column => the property mapping it
+     * @param array<string, PropertyMapping> $properties
+     */
+    private static function addColumn(string $class, array $mapping, array &$columns, array &$properties): void
+    {
+        $key = strtolower($mapping['column']);
+
+        if (isset($columns[$key])) {
+            throw MappingException::duplicateColumn($class, $columns[$key], $mapping['name'], $mapping['column']);
+        }
+
+        $columns[$key] = $mapping['name'];
+        $properties[$mapping['name']] = $mapping;
+    }
+
+    /**
+     * An #[Embedded] property and the mapped property of each non-static
+     * property of its #[Embeddable] class, named "{embedded}.{property}" and
+     * mapped to the prefix followed by its own column name. A property of
+     * the embeddable maps like an entity column, and carries no other
+     * attribute of this package than #[Column].
+     *
+     * @return array{EmbeddedMapping, list<PropertyMapping>}
+     */
+    private static function embedded(
+        string $class,
+        ReflectionProperty $property,
+        ReflectionNamedType|ReflectionUnionType $type,
+        Embedded $embedded,
+    ): array {
+        $name = $property->getName();
+        $typeName = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+        $reflection = $typeName !== null && class_exists($typeName) ? new ReflectionClass($typeName) : null;
+        $carried = array_find_key(
+            self::MAPPING_ATTRIBUTES,
+            static fn (string $attribute): bool => $attribute !== Embedded::class && $property->getAttributes($attribute) !== [],
+        );
+        $reason = match (true) {
+            $carried === 'Column' => 'it also carries #[Column], and the #[Embeddable] properties name their own columns and converters',
+            $carried !== null => "it also carries #[{$carried}]",
+            $typeName === null || $reflection === null => "it declares {$type}, and #[Embedded] needs one #[Embeddable] class",
+            $reflection->getAttributes(Embeddable::class) === [] => "{$typeName} has no #[Embeddable] attribute",
+            !$reflection->isFinal() => "{$typeName} is not final",
+            default => null,
+        };
+
+        if ($reason !== null) {
+            throw MappingException::embedded($class, $name, $reason);
+        }
+
+        /** @var class-string $typeName */
+        $prefix = $embedded->prefix ?? self::snakeCase($name) . '_';
+        $leaves = [];
+
+        foreach ($reflection->getProperties() as $leaf) {
+            if ($leaf->isStatic()) {
+                continue;
+            }
+
+            $leafName = $leaf->getName();
+            $carried = array_find_key(
+                [...self::MAPPING_ATTRIBUTES, 'Transient' => Transient::class],
+                static fn (string $attribute): bool => $attribute !== Column::class && $leaf->getAttributes($attribute) !== [],
+            );
+
+            if ($carried !== null) {
+                throw MappingException::embeddable($typeName, $leafName, "it carries #[{$carried}]");
+            }
+
+            $leafType = self::type($typeName, $leaf);
+
+            if (self::isEmbeddable($leafType)) {
+                throw MappingException::embeddable($typeName, $leafName, "it declares {$leafType}, another #[Embeddable] class, and embeddables do not nest");
+            }
+
+            $mapping = self::property($typeName, $leaf, $leafType);
+            $path = "{$name}.{$leafName}";
+            $column = $prefix . $mapping['column'];
+
+            if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
+                throw MappingException::invalidColumn($class, $path, $column);
+            }
+
+            $leaves[] = array_replace($mapping, ['name' => $path, 'column' => $column, 'embedded' => $name]);
+        }
+
+        if ($leaves === []) {
+            throw MappingException::embedded($class, $name, "{$typeName} declares no non-static property to map");
+        }
+
+        return [['name' => $name, 'class' => $typeName, 'nullable' => $type->allowsNull()], $leaves];
+    }
+
+    /** Whether $type names one #[Embeddable] class, nullable or not. */
+    private static function isEmbeddable(ReflectionNamedType|ReflectionUnionType $type): bool
+    {
+        return $type instanceof ReflectionNamedType
+            && !$type->isBuiltin()
+            && class_exists($type->getName())
+            && new ReflectionClass($type->getName())->getAttributes(Embeddable::class) !== [];
     }
 
     /**
@@ -618,7 +743,7 @@ final readonly class MetadataRegistry
         if ($attribute?->converter !== null) {
             $converter = self::converter($class, $name, $type, $attribute->converter);
 
-            return ['name' => $name, 'column' => $column, 'type' => 'converted', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => null, 'converter' => $converter];
+            return ['name' => $name, 'column' => $column, 'type' => 'converted', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => null, 'converter' => $converter, 'embedded' => null];
         }
 
         if ($typeName === null) {
@@ -636,6 +761,8 @@ final readonly class MetadataRegistry
         } elseif (!$type->isBuiltin() && is_subclass_of($typeName, BackedEnum::class)) {
             $enum = $typeName;
             $scalar = new ReflectionEnum($typeName)->getBackingType()?->getName() === 'int' ? 'int' : 'string';
+        } elseif (self::isEmbeddable($type)) {
+            throw MappingException::unsupportedProperty($class, $name, "declares the #[Embeddable] class {$typeName} without #[Embedded]");
         } else {
             throw MappingException::unsupportedProperty(
                 $class,
@@ -646,7 +773,7 @@ final readonly class MetadataRegistry
         }
 
         /** @var 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList' $scalar */
-        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null, 'converter' => null];
+        return ['name' => $name, 'column' => $column, 'type' => $scalar, 'nullable' => $type->allowsNull(), 'enum' => $enum, 'target' => null, 'converter' => null, 'embedded' => null];
     }
 
     /**
@@ -718,7 +845,7 @@ final readonly class MetadataRegistry
         /** @var class-string $target */
         $target = $type->getName() === 'self' ? $class : $type->getName();
 
-        return ['name' => $name, 'column' => $column, 'type' => 'int', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => $target, 'converter' => null];
+        return ['name' => $name, 'column' => $column, 'type' => 'int', 'nullable' => $type->allowsNull(), 'enum' => null, 'target' => $target, 'converter' => null, 'embedded' => null];
     }
 
     /**

@@ -82,6 +82,16 @@ final class MappingException extends RuntimeException
         return new self("{$class}::\${$property} is not a usable #[ManyToMany] relationship: {$reason}.");
     }
 
+    public static function embedded(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} is not a usable #[Embedded] property: {$reason}.");
+    }
+
+    public static function embeddable(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot be mapped as a property of an #[Embeddable] class: {$reason}.");
+    }
+
     public static function transient(string $class, string $property, string $reason): self
     {
         return new self("{$class}::\${$property} is not a usable #[Transient] property: {$reason}.");
