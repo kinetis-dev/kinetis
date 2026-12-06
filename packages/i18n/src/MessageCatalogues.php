@@ -171,7 +171,7 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
      */
     private static function messages(Locale $locale, string $file): array
     {
-        $messages = (static fn (string $file): mixed => require $file)($file);
+        $messages = (static fn (string $file): mixed => require $file)($file); // NOSONAR
 
         if (!is_array($messages)) {
             throw InvalidCatalogueException::file($file, 'must return an array of key => message.');
