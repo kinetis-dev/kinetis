@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.18.0
+
+### Changed
+
+- `OrmFactory::transaction()` throws `Kinetis\Persistence\Exception\TransactionAbortedException` unwrapped when a statement the callback ran on the session's PostgreSQL transaction failed and was caught: the transaction was rolled back, a known outcome, and `getPrevious()` is the first failed statement's `QueryException`. Every other COMMIT failure remains `CommitNotAcknowledgedException`. Requires `kinetis/persistence` 1.7.0.
+
 ## 1.17.1
 
 ### Fixed

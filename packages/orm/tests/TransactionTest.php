@@ -25,6 +25,7 @@ use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Driver\BufferedSqlResult;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
+use Kinetis\Persistence\Exception\TransactionAbortedException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\QueryBuilder\LockWait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -193,6 +194,38 @@ final class TransactionTest extends TestCase
         self::assertTrue($manager->isClosed());
         self::assertCount(3, $this->transaction->calls);
         self::assertSame($ends, $this->transaction->ends);
+    }
+
+    /**
+     * A commit that rolled back a transaction a failed statement aborted
+     * has a known outcome, so it is not wrapped as unacknowledged.
+     */
+    public function test_an_aborted_commit_is_rethrown_unwrapped_with_nothing_applied(): void
+    {
+        $this->transaction->queue([self::invoiceRow(1, 3)], self::insertId(42), self::affected(1));
+        $aborted = new TransactionAbortedException(new QueryException('duplicate key value', sqlState: '23505'));
+        $this->transaction->onCommit = static fn (): never => throw $aborted;
+        $ticket = new Ticket('Receipt');
+        [$invoice, $manager, $thrown] = [null, null, null];
+
+        try {
+            $this->factory->transaction(static function (EntityManager $entities) use ($ticket, &$invoice, &$manager): void {
+                $manager = $entities;
+                $invoice = $entities->repository(Invoice::class)->findOrFail(1);
+                $invoice->status = 'paid';
+                $entities->persist($ticket);
+                $entities->flush();
+            });
+        } catch (Throwable $e) {
+            $thrown = $e;
+        }
+
+        self::assertSame($aborted, $thrown);
+        self::assertInstanceOf(Invoice::class, $invoice);
+        self::assertSame([null, 3], [$ticket->id, $invoice->version]);
+        self::assertInstanceOf(EntityManager::class, $manager);
+        self::assertTrue($manager->isClosed());
+        self::assertSame(['commit'], $this->transaction->ends);
     }
 
     public function test_the_result_passes_through_and_everything_the_callback_returns_is_closed_or_detached(): void

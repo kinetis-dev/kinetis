@@ -2078,8 +2078,13 @@ that needs only the manager declares one parameter.
   COMMIT decides: MySQL and MariaDB keep the
   transaction open after an ordinary statement error and commit the rest
   of its work, while PostgreSQL aborts the transaction, and a lost
-  connection, a deadlock or a MySQL lock-wait timeout end it. An ended or
-  aborted transaction fails COMMIT with `CommitNotAcknowledgedException`.
+  connection, a deadlock or a MySQL lock-wait timeout end it. An aborted
+  PostgreSQL transaction is rolled back at COMMIT and the session throws
+  `Kinetis\Persistence\Exception\TransactionAbortedException`, whose
+  `getPrevious()` is the first failed statement's `QueryException`. An
+  ended transaction fails COMMIT with `CommitNotAcknowledgedException`.
+  On PostgreSQL, a unique violation caught inside the session therefore
+  cannot be followed by more work: catch it outside `transaction()`.
 - **No nesting.** Calling `transaction()` on a factory from a Fiber already
   inside one of its sessions throws `InvalidEntityStateException` before
   anything begins. Concurrent Fibers each run their own session on one
@@ -2103,6 +2108,7 @@ that needs only the manager declares one parameter.
 | The callback throws with no ORM failure recorded, and the rollback returns | not sent | not applied | the callback's exception |
 | Either of the two above, with the rollback throwing | not sent | not applied | `RollbackFailedException`: `getPrevious()` is the primary failure, `$rollbackFailure` the rollback's |
 | The callback returns with the manager closed and no ORM failure recorded | not sent | not applied | `ClosedEntityManagerException` |
+| A caught raw statement failure aborted the PostgreSQL transaction | rolled back | not applied | `TransactionAbortedException`: `getPrevious()` is the first failed statement's `QueryException` |
 | COMMIT throws | unacknowledged | not applied | `CommitNotAcknowledgedException`: `getPrevious()` is the driver failure |
 | COMMIT returns and an after-commit callback throws | acknowledged | applied | `AfterCommitException`: every callback ran, `getPrevious()` is the first failure |
 | COMMIT returns | acknowledged | applied | nothing: the callback's result is returned |
@@ -2117,12 +2123,13 @@ returns rethrows the primary failure, and a rollback that throws makes it
 In every row but the first two the manager is closed and its entities
 detached, and only the last two run the after-commit callbacks. An
 `AfterCommitException` reports committed work: do not roll back or replay
-the session for it. `CommitNotAcknowledgedException` means the ORM received no
-acknowledged COMMIT. The database may already have rolled the transaction
-back before COMMIT — PostgreSQL does for a transaction a failed statement
-aborted — or a COMMIT that was sent may have an unknown outcome. Do not
-assume the work failed and do not replay it; establish what the database
-holds first. A `flush()` on a manager from `open()` keeps its own contract
+the session for it. A `TransactionAbortedException` reports a known
+rollback: nothing the session wrote was committed.
+`CommitNotAcknowledgedException` means the ORM received no
+acknowledged COMMIT. The database may already have ended the transaction
+before COMMIT, or a COMMIT that was sent may have an unknown outcome. Do
+not assume the work failed and do not replay it; establish what the
+database holds first. A `flush()` on a manager from `open()` keeps its own contract
 and `UnknownFlushOutcomeException`.
 
 A Fiber destroyed while suspended inside the callback sends neither

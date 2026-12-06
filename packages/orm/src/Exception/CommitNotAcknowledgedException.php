@@ -9,10 +9,11 @@ use Throwable;
 
 /**
  * OrmFactory::transaction() called COMMIT and received no acknowledgement.
- * The database may already have rolled the transaction back before COMMIT,
- * as PostgreSQL does for a transaction a failed statement aborted, or a
- * COMMIT that was sent may have an unknown outcome. getPrevious() is the
- * driver failure. The manager is closed and wrote nothing into its
+ * The database may already have ended the transaction before COMMIT, as
+ * MySQL does for a deadlock, or a COMMIT that was sent may have an unknown
+ * outcome. getPrevious() is the driver failure. A PostgreSQL transaction a
+ * failed statement aborted is not this: its rollback is known, and
+ * TransactionAbortedException reports it. The manager is closed and wrote nothing into its
  * entities. Neither assuming the work failed nor replaying it is safe.
  */
 final class CommitNotAcknowledgedException extends RuntimeException
