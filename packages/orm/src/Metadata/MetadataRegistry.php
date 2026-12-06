@@ -377,7 +377,6 @@ final readonly class MetadataRegistry
             $class->isEnum() => 'it is an enum',
             $class->isAbstract() => 'it is abstract',
             $class->isAnonymous() => 'it is an anonymous class',
-            $class->isReadOnly() => 'it is a readonly class, and a loaded entity is mutable',
             $parent !== false => "it extends {$parent->getName()}, and an entity has no parent class",
             default => null,
         };
@@ -476,6 +475,10 @@ final readonly class MetadataRegistry
             throw MappingException::identifier($name, "the generated identifier property \"{$id}\" must be typed ?int");
         }
 
+        if ($generated && $class->getProperty($id)->isReadOnly()) {
+            throw MappingException::identifier($name, "the generated identifier property \"{$id}\" is readonly, and the ORM assigns it after the INSERT");
+        }
+
         $version = match (count($versions)) {
             0 => null,
             1 => $versions[0],
@@ -490,6 +493,10 @@ final readonly class MetadataRegistry
 
         if ($mapping !== null && ($mapping['type'] !== 'int' || $mapping['nullable'] || $mapping['enum'] !== null)) {
             throw MappingException::version($name, "the version property \"{$version}\" must be typed int");
+        }
+
+        if ($version !== null && $class->getProperty($version)->isReadOnly()) {
+            throw MappingException::version($name, "the version property \"{$version}\" is readonly, and the ORM assigns it after every flush");
         }
 
         return [
@@ -546,8 +553,10 @@ final readonly class MetadataRegistry
         $name = $property->getName();
         $type = $property->getType();
 
-        if ($property->isReadOnly()) {
-            throw MappingException::unsupportedProperty($class, $name, 'is readonly');
+        // A relationship is assigned when it is eagerly loaded, after
+        // hydration has written the columns.
+        if ($property->isReadOnly() && array_any(self::RELATIONSHIPS, static fn (string $attribute): bool => $property->getAttributes($attribute) !== [])) {
+            throw MappingException::unsupportedProperty($class, $name, 'is a readonly relationship, and a relationship is assigned when it is loaded');
         }
 
         // Writing a hooked property through reflection runs its set hook,

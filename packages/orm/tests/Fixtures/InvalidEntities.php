@@ -51,9 +51,28 @@ enum EnumEntity: string
 }
 
 #[Entity]
-final readonly class ReadonlyEntity
+final readonly class ReadonlyGeneratedEntity
+{
+    #[Id(generated: true)]
+    public ?int $id;
+}
+
+#[Entity]
+final readonly class ReadonlyVersionedEntity
 {
     public int $id;
+
+    #[Version]
+    public int $version;
+}
+
+#[Entity]
+final readonly class ReadonlyRelatedEntity
+{
+    public int $id;
+
+    #[BelongsTo]
+    public ArticleCategory $category;
 }
 
 class ParentRecord
@@ -67,11 +86,38 @@ final class ChildEntity extends ParentRecord
 }
 
 #[Entity]
-final class ReadonlyProperty
+final class ReadonlyGeneratedIdentifier
+{
+    #[Id(generated: true)]
+    public readonly ?int $id;
+}
+
+#[Entity]
+final class ReadonlyVersion
 {
     public int $id;
 
-    public readonly string $name;
+    #[Version]
+    public readonly int $version;
+}
+
+#[Entity]
+final class ReadonlyBelongsTo
+{
+    public int $id;
+
+    #[BelongsTo]
+    public readonly ArticleCategory $category;
+}
+
+#[Entity]
+final class ReadonlyJoin
+{
+    public int $id;
+
+    /** @var list<ArticleCategory> */
+    #[ManyToMany(target: ArticleCategory::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id')]
+    public readonly array $categories;
 }
 
 #[Entity]

@@ -13,6 +13,7 @@ use Kinetis\Orm\Tests\Fixtures\Account;
 use Kinetis\Orm\Tests\Fixtures\Article;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
+use Kinetis\Orm\Tests\Fixtures\AuditRecord;
 use Kinetis\Orm\Tests\Fixtures\Author;
 use Kinetis\Orm\Tests\Fixtures\Cart;
 use Kinetis\Orm\Tests\Fixtures\Booking;
@@ -40,6 +41,7 @@ use Kinetis\Orm\Tests\Fixtures\Purchase;
 use Kinetis\Orm\Tests\Fixtures\PurchaseIdConverter;
 use Kinetis\Orm\Tests\Fixtures\PurchaseLine;
 use Kinetis\Orm\Tests\Fixtures\Profile;
+use Kinetis\Orm\Tests\Fixtures\Receipt;
 use Kinetis\Orm\Tests\Fixtures\Ribbon;
 use Kinetis\Orm\Tests\Fixtures\Seal;
 use Kinetis\Orm\Tests\Fixtures\Stamp;
@@ -114,6 +116,33 @@ final class MetadataRegistryTest extends TestCase
         );
         self::assertSame($metadata, MetadataRegistry::fromArray($metadata)->toArray());
         self::assertSame($metadata, MetadataRegistry::fromArray(eval('return ' . var_export($metadata, true) . ';'))->toArray());
+    }
+
+    public function test_readonly_columns_and_a_readonly_class_map_like_mutable_ones(): void
+    {
+        $entities = MetadataRegistry::fromClasses([Receipt::class, AuditRecord::class])->toArray()['entities'];
+
+        self::assertSame(AuditRecord::class, $entities[0]['class']);
+        self::assertSame('id', $entities[0]['id']);
+        self::assertFalse($entities[0]['generated']);
+        self::assertSame(
+            [
+                ['name' => 'id', 'column' => 'id', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'action', 'column' => 'action', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'actor', 'column' => 'actor', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
+                ['name' => 'recordedAt', 'column' => 'recorded_at', 'type' => 'timestamp', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+            ],
+            $entities[0]['properties'],
+        );
+        self::assertSame(
+            [
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => true, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'number', 'column' => 'number', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+                ['name' => 'payer', 'column' => 'payer', 'type' => 'converted', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => EmailConverter::class],
+                ['name' => 'note', 'column' => 'note', 'type' => 'string', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null],
+            ],
+            $entities[1]['properties'],
+        );
     }
 
     public function test_a_typed_identifier_converts_and_a_belongs_to_copies_its_converter(): void
@@ -453,9 +482,14 @@ final class MetadataRegistryTest extends TestCase
         yield 'a class without #[Entity]' => [self::INVALID . 'NotMarked', 'NotMarked has no #[Kinetis\\Orm\\Attributes\\Entity] attribute'];
         yield 'an abstract class' => [self::INVALID . 'AbstractEntity', 'AbstractEntity cannot be mapped as an entity: it is abstract'];
         yield 'an enum' => [self::INVALID . 'EnumEntity', 'EnumEntity cannot be mapped as an entity: it is an enum'];
-        yield 'a readonly class' => [self::INVALID . 'ReadonlyEntity', 'ReadonlyEntity cannot be mapped as an entity: it is a readonly class'];
+        yield 'a readonly class with a generated identifier' => [self::INVALID . 'ReadonlyGeneratedEntity', 'ReadonlyGeneratedEntity has no usable identifier: the generated identifier property "id" is readonly, and the ORM assigns it after the INSERT.'];
+        yield 'a readonly class with a version' => [self::INVALID . 'ReadonlyVersionedEntity', 'ReadonlyVersionedEntity has no usable version: the version property "version" is readonly, and the ORM assigns it after every flush.'];
+        yield 'a readonly class with a relationship' => [self::INVALID . 'ReadonlyRelatedEntity', 'ReadonlyRelatedEntity::$category cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];
         yield 'a class with a parent' => [self::INVALID . 'ChildEntity', 'it extends ' . self::INVALID . 'ParentRecord'];
-        yield 'a readonly property' => [self::INVALID . 'ReadonlyProperty', 'ReadonlyProperty::$name cannot be mapped: it is readonly'];
+        yield 'a readonly generated identifier' => [self::INVALID . 'ReadonlyGeneratedIdentifier', 'ReadonlyGeneratedIdentifier has no usable identifier: the generated identifier property "id" is readonly, and the ORM assigns it after the INSERT.'];
+        yield 'a readonly version' => [self::INVALID . 'ReadonlyVersion', 'ReadonlyVersion has no usable version: the version property "version" is readonly, and the ORM assigns it after every flush.'];
+        yield 'a readonly #[BelongsTo]' => [self::INVALID . 'ReadonlyBelongsTo', 'ReadonlyBelongsTo::$category cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];
+        yield 'a readonly #[ManyToMany]' => [self::INVALID . 'ReadonlyJoin', 'ReadonlyJoin::$categories cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];
         yield 'a hooked property' => [self::INVALID . 'HookedProperty', 'HookedProperty::$name cannot be mapped: it declares property hooks'];
         yield 'a virtual property' => [self::INVALID . 'VirtualProperty', 'VirtualProperty::$label cannot be mapped: it declares property hooks'];
         $transient = ' is not a usable #[Transient] property: ';
@@ -544,7 +578,7 @@ final class MetadataRegistryTest extends TestCase
         yield 'an inverse relationship carrying #[Column]' => [self::INVALID . 'InverseWithColumn', 'InverseWithColumn::$children' . $inverse . 'it also carries #[Column]'];
         yield 'an inverse relationship carrying #[Id]' => [self::INVALID . 'InverseIdentifier', 'InverseIdentifier::$twin' . $inverse . 'it also carries #[Id]'];
         yield 'an inverse relationship carrying #[Version]' => [self::INVALID . 'InverseVersion', 'InverseVersion::$children' . $inverse . 'it also carries #[Version]'];
-        yield 'a readonly inverse relationship' => [self::INVALID . 'InverseReadonly', 'InverseReadonly::$children cannot be mapped: it is readonly'];
+        yield 'a readonly inverse relationship' => [self::INVALID . 'InverseReadonly', 'InverseReadonly::$children cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];
         yield 'a #[HasMany] target outside the registry' => [self::INVALID . 'HasManyUnknownTarget', 'HasManyUnknownTarget::$documents' . $inverse . Document::class . ' is not an entity in this MetadataRegistry'];
         yield 'a #[HasOne] target outside the registry' => [self::INVALID . 'HasOneUnknownTarget', 'HasOneUnknownTarget::$document' . $inverse . Document::class . ' is not an entity in this MetadataRegistry'];
         yield 'an unknown mappedBy' => [self::INVALID . 'InverseUnknownMappedBy', 'InverseUnknownMappedBy::$children' . $inverse . 'mappedBy names "parent", which is not a mapped property of ' . self::INVALID . 'InverseUnknownMappedBy'];
