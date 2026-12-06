@@ -135,6 +135,34 @@ final class EmbeddedRealBackendTest extends TestCase
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
+    #[DataProvider('drivers')]
+    public function test_field_paths_filter_order_and_page_on_their_columns(string $dialect, string $driver): void
+    {
+        $factory = $this->factory($dialect, $driver);
+
+        $writer = $factory->open();
+        $contact = static fn (): Contact => new Contact(new Email('ada@example.com'));
+        $writer->persist(new Quote(1, new Money(300, 'EUR'), $contact(), new Money(1, 'EUR')));
+        $writer->persist(new Quote(2, new Money(100, 'EUR'), $contact()));
+        $writer->persist(new Quote(3, new Money(200, 'USD'), $contact()));
+        $writer->flush();
+        $writer->close();
+
+        $quotes = $factory->open()->repository(Quote::class);
+        $ids = static fn (array $quotes): array => array_map(static fn (Quote $quote): int => $quote->id, $quotes);
+
+        self::assertSame([1, 2], $ids($quotes->query()->where('price.currency', '=', 'EUR')->orderBy('price.amount', 'DESC')->get()));
+        self::assertSame([2, 3], $ids($quotes->query()->where('cost.amount', '=', null)->orderBy('price.amount')->get()));
+        self::assertSame([3], $ids($quotes->query()->whereIn('price.amount', [200, 999])->get()));
+
+        $page = $quotes->query()->cursorPaginate(2, '100', 'price.amount');
+        self::assertSame([3, 1], $ids($page->data));
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     * @param 'native'|'pdo' $driver
+     */
     private function factory(string $dialect, string $driver): OrmFactory
     {
         $prefix = $dialect === 'mysql' ? 'MYSQL' : 'POSTGRES';

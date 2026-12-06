@@ -178,6 +178,15 @@ final class MappingException extends RuntimeException
         );
     }
 
+    /** @param list<string> $fields */
+    public static function embeddedValue(string $class, string $property, array $fields): self
+    {
+        return new self(
+            "{$class}::\${$property} is an #[Embedded] value of several columns, so no predicate, order or cursor can "
+            . 'name it as a whole. Name one of its fields: ' . implode(', ', $fields) . '.',
+        );
+    }
+
     public static function jsonColumn(string $class, string $property): self
     {
         return new self(

@@ -271,7 +271,7 @@ final class EntityPlan
     /**
      * The column a predicate, order or cursor on $property names.
      *
-     * @throws MappingException for a property this entity does not map, one that maps no column, or a json property
+     * @throws MappingException for a property this entity does not map, one that maps no column or several, or a json property
      */
     public function column(string $property): string
     {
@@ -361,12 +361,18 @@ final class EntityPlan
      * identifier, not an entity. A converted property, or a relationship to
      * an entity with a converted identifier, admits an instance of its class,
      * bound as toDatabase() writes it, or a database value, bound unchanged.
+     * A field of a nullable embeddable admits null, which its column holds
+     * while the embeddable is null.
      *
      * @throws MappingException
      */
     public function parameter(string $property, mixed $value): null|bool|int|float|string
     {
         $mapping = $this->property($property);
+
+        if ($value === null && $mapping['embedded'] !== null && $this->embeddeds[$mapping['embedded']]['nullable']) {
+            return null;
+        }
 
         if ($mapping['converter'] === null || $value === null) {
             return $this->databaseValue($mapping, $this->convert($mapping, $value));
@@ -687,9 +693,11 @@ final class EntityPlan
      */
     private function property(string $property): array
     {
-        return $this->properties[$property] ?? throw (isset($this->inverses[$property]) || isset($this->joins[$property])
-            ? MappingException::notAColumn($this->class, $property)
-            : MappingException::unknownProperty($this->class, $property));
+        return $this->properties[$property] ?? throw match (true) {
+            isset($this->leaves[$property]) => MappingException::embeddedValue($this->class, $property, $this->leaves[$property]),
+            isset($this->inverses[$property]), isset($this->joins[$property]) => MappingException::notAColumn($this->class, $property),
+            default => MappingException::unknownProperty($this->class, $property),
+        };
     }
 
     /**
