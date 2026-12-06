@@ -62,6 +62,12 @@ use Throwable;
  * identifier as the database stores it, a converted identifier included,
  * and instantiate() leaves the property uninitialized.
  *
+ * An #[Embedded] property maps no column of its own: each property of its
+ * #[Embeddable] class is one of the mapped properties, named
+ * "{embedded}.{property}" and read and written on the embeddable object
+ * the entity holds. instantiate() builds that object without its
+ * constructor, as it builds the entity, so every load holds a new one.
+ *
  * An inverse relationship and a #[ManyToMany] join collection map no
  * column, so they are kept apart from the mapped properties: conversion,
  * instantiate(), extract() and every column operation leave them out, and
@@ -110,8 +116,19 @@ final class EntityPlan
     /** @var array<string, PropertyMapping> */
     private readonly array $properties;
 
-    /** @var array<string, ReflectionProperty> */
+    /**
+     * Each mapped property's reflection: on the entity, or for a property of
+     * an embeddable on its #[Embeddable] class.
+     *
+     * @var array<string, ReflectionProperty>
+     */
     private readonly array $accessors;
+
+    /** @var array<string, ReflectionProperty> each #[Embedded] property of the entity */
+    private readonly array $embeddedAccessors;
+
+    /** @var array<string, ReflectionClass<object>> each #[Embedded] property's class */
+    private readonly array $embeddables;
 
     /** @var array<string, InverseMapping> */
     private readonly array $inverses;
@@ -155,12 +172,26 @@ final class EntityPlan
         $this->version = $mapping['version'];
         $this->reflection = new ReflectionClass($class);
 
+        $embeddedAccessors = [];
+        $embeddables = [];
+
+        foreach ($mapping['embeddeds'] as $embedded) {
+            $embeddedAccessors[$embedded['name']] = $this->reflection->getProperty($embedded['name']);
+            $embeddables[$embedded['name']] = new ReflectionClass($embedded['class']);
+        }
+
+        $this->embeddedAccessors = $embeddedAccessors;
+        $this->embeddables = $embeddables;
+
         $properties = [];
         $accessors = [];
 
         foreach ($mapping['properties'] as $property) {
-            $properties[$property['name']] = $property;
-            $accessors[$property['name']] = $this->reflection->getProperty($property['name']);
+            $name = $property['name'];
+            $properties[$name] = $property;
+            $accessors[$name] = $property['embedded'] === null
+                ? $this->reflection->getProperty($name)
+                : $embeddables[$property['embedded']]->getProperty(substr($name, strrpos($name, '.') + 1));
         }
 
         $this->properties = $properties;
@@ -413,8 +444,10 @@ final class EntityPlan
      * Allocates the entity without its constructor and writes every
      * column-mapped property directly but a relationship, which stays
      * uninitialized until it is eagerly loaded, as every inverse
-     * relationship does. No hook, setter or magic method runs: hooked
-     * properties are refused when the metadata is built.
+     * relationship does. Each embeddable is allocated the same way, its
+     * properties written, and then assigned to its #[Embedded] property. No
+     * hook, setter or magic method runs: hooked properties are refused when
+     * the metadata is built.
      *
      * @param array<string, mixed> $values convertRow()'s values
      * @return T
@@ -422,11 +455,20 @@ final class EntityPlan
     public function instantiate(array $values): object
     {
         $entity = $this->reflection->newInstanceWithoutConstructor();
+        $held = array_map(static fn (ReflectionClass $class): object => $class->newInstanceWithoutConstructor(), $this->embeddables);
 
         foreach ($this->accessors as $name => $accessor) {
-            if ($this->properties[$name]['target'] === null) {
+            $property = $this->properties[$name];
+
+            if ($property['embedded'] !== null) {
+                $accessor->setValue($held[$property['embedded']], $values[$name]);
+            } elseif ($property['target'] === null) {
                 $accessor->setValue($entity, $values[$name]);
             }
+        }
+
+        foreach ($held as $name => $embeddable) {
+            $this->embeddedAccessors[$name]->setValue($entity, $embeddable);
         }
 
         return $entity;
@@ -456,7 +498,8 @@ final class EntityPlan
      * that entity's identifier from $identify, or its Reference when an
      * insert of this flush generates it. An uninitialized relationship of a
      * managed entity keeps the foreign key of its $snapshot, so a
-     * relationship that was never loaded is never written.
+     * relationship that was never loaded is never written. A property of an
+     * embeddable is read on the object its #[Embedded] property holds.
      *
      * @param array<string, null|bool|int|float|string>|null $snapshot the managed entity's snapshot, or null
      * @param Closure(object): (int|string|Reference|null) $identify a target's identifier, a Reference to the insert that generates it, or null when the manager does not hold the target
@@ -467,11 +510,18 @@ final class EntityPlan
     public function extract(object $entity, ?array $snapshot, Closure $identify): array
     {
         $values = [];
+        $held = [];
 
         foreach ($this->accessors as $name => $accessor) {
             $property = $this->properties[$name];
+            $embedded = $property['embedded'];
+            $owner = $entity;
 
-            if (!$accessor->isInitialized($entity)) {
+            if ($embedded !== null) {
+                $owner = $held[$embedded] ??= $this->embedded($entity, $embedded);
+            }
+
+            if (!$accessor->isInitialized($owner)) {
                 $values[$name] = $property['target'] !== null && $snapshot !== null
                     ? $snapshot[$name]
                     : throw InvalidEntityStateException::uninitialized($this->class, $name);
@@ -479,7 +529,7 @@ final class EntityPlan
                 continue;
             }
 
-            $value = $accessor->getValue($entity);
+            $value = $accessor->getValue($owner);
 
             if ($property['target'] !== null && is_object($value)) {
                 $value = $identify($value) ?? throw InvalidEntityStateException::relationTargetNotHeld($this->class, $name);
@@ -552,6 +602,19 @@ final class EntityPlan
     public function assign(object $entity, string $property, int|object|array|null $value): void
     {
         $this->accessor($property)->setValue($entity, $value);
+    }
+
+    /** The object the #[Embedded] property $name of $entity holds. */
+    private function embedded(object $entity, string $name): object
+    {
+        $accessor = $this->embeddedAccessors[$name];
+
+        if (!$accessor->isInitialized($entity)) {
+            throw InvalidEntityStateException::uninitialized($this->class, $name);
+        }
+
+        /** @var object an #[Embedded] property is typed with its #[Embeddable] class */
+        return $accessor->getValue($entity);
     }
 
     private function accessor(string $property): ReflectionProperty
