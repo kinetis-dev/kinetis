@@ -82,7 +82,11 @@ use stdClass;
  * #[Embeddable] class, and maps no column itself: each non-static property
  * of that class is a mapped property named "{embedded}.{property}", whose
  * embedded key names the #[Embedded] property and whose column is the
- * prefix followed by the property's own column name.
+ * prefix followed by the property's own column name. A property of an
+ * #[Embeddable] class may itself be #[Embedded]: it is listed among the
+ * embeddeds under its path, such as "address.geo", after the one that
+ * encloses it, and its properties are named and prefixed from it in turn,
+ * such as "address.geo.lat" mapping address_geo_lat.
  *
  * @phpstan-type PropertyMapping array{name: string, column: string, type: 'string'|'int'|'float'|'bool'|'timestamp'|'date'|'json'|'jsonObject'|'jsonObjectOrList'|'converted', nullable: bool, enum: class-string<BackedEnum>|null, target: class-string|null, converter: class-string<Converter<object>>|null, embedded: string|null}
  * @phpstan-type EmbeddedMapping array{name: string, class: class-string, nullable: bool}
@@ -432,7 +436,8 @@ final readonly class MetadataRegistry
             $embedded = ($property->getAttributes(Embedded::class)[0] ?? null)?->newInstance();
 
             if ($embedded !== null) {
-                [$embeddeds[], $leaves] = self::embedded($name, $property, $type, $embedded);
+                [$containers, $leaves] = self::embedded($name, $name, $property, $type, $embedded, $property->getName(), '', []);
+                array_push($embeddeds, ...$containers);
 
                 foreach ($leaves as $leaf) {
                     self::addColumn($name, $leaf, $columns, $properties);
@@ -554,18 +559,30 @@ final readonly class MetadataRegistry
 
     /**
      * An #[Embedded] property and the mapped property of each non-static
-     * property of its #[Embeddable] class, named "{embedded}.{property}" and
+     * property of its #[Embeddable] class, named "{path}.{property}" and
      * mapped to the prefix followed by its own column name. A property of
      * the embeddable maps like an entity column, and carries no other
-     * attribute of this package than #[Column].
+     * attribute of this package than #[Column], or #[Embedded] when it holds
+     * another #[Embeddable] class: that one is listed after it with the path
+     * "{path}.{property}", and its columns take both prefixes in turn. An
+     * #[Embeddable] class never encloses itself, directly or through
+     * another.
      *
-     * @return array{EmbeddedMapping, list<PropertyMapping>}
+     * @param string $entity the entity class whose columns these are
+     * @param string $class the class declaring $property: the entity, or the enclosing #[Embeddable] class
+     * @param string $outerPrefix the prefixes of the enclosing #[Embedded] properties
+     * @param list<class-string> $within the enclosing #[Embeddable] classes, outermost first
+     * @return array{list<EmbeddedMapping>, list<PropertyMapping>} this property and every one nested in it, outermost first, and every mapped property in declaration order
      */
     private static function embedded(
+        string $entity,
         string $class,
         ReflectionProperty $property,
         ReflectionNamedType|ReflectionUnionType $type,
         Embedded $embedded,
+        string $path,
+        string $outerPrefix,
+        array $within,
     ): array {
         $name = $property->getName();
         $typeName = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
@@ -580,6 +597,8 @@ final readonly class MetadataRegistry
             $typeName === null || $reflection === null => "it declares {$type}, and #[Embedded] needs one #[Embeddable] class",
             $reflection->getAttributes(Embeddable::class) === [] => "{$typeName} has no #[Embeddable] attribute",
             !$reflection->isFinal() => "{$typeName} is not final",
+            in_array($typeName, $within, true) => "it declares {$typeName}, which already encloses it, and an #[Embeddable] class "
+                . 'cannot contain itself: ' . implode(' -> ', [...$within, $typeName]),
             default => null,
         };
 
@@ -588,7 +607,8 @@ final readonly class MetadataRegistry
         }
 
         /** @var class-string $typeName */
-        $prefix = $embedded->prefix ?? self::snakeCase($name) . '_';
+        $prefix = $outerPrefix . ($embedded->prefix ?? self::snakeCase($name) . '_');
+        $containers = [['name' => $path, 'class' => $typeName, 'nullable' => $type->allowsNull()]];
         $leaves = [];
 
         foreach ($reflection->getProperties() as $leaf) {
@@ -599,7 +619,8 @@ final readonly class MetadataRegistry
             $leafName = $leaf->getName();
             $carried = array_find_key(
                 [...self::MAPPING_ATTRIBUTES, 'Transient' => Transient::class],
-                static fn (string $attribute): bool => $attribute !== Column::class && $leaf->getAttributes($attribute) !== [],
+                static fn (string $attribute): bool => !in_array($attribute, [Column::class, Embedded::class], true)
+                    && $leaf->getAttributes($attribute) !== [],
             );
 
             if ($carried !== null) {
@@ -607,27 +628,32 @@ final readonly class MetadataRegistry
             }
 
             $leafType = self::type($typeName, $leaf);
+            $leafPath = "{$path}.{$leafName}";
+            $nested = ($leaf->getAttributes(Embedded::class)[0] ?? null)?->newInstance();
 
-            if (self::isEmbeddable($leafType)) {
-                throw MappingException::embeddable($typeName, $leafName, "it declares {$leafType}, another #[Embeddable] class, and embeddables do not nest");
+            if ($nested !== null) {
+                [$inner, $innerLeaves] = self::embedded($entity, $typeName, $leaf, $leafType, $nested, $leafPath, $prefix, [...$within, $typeName]);
+                array_push($containers, ...$inner);
+                array_push($leaves, ...$innerLeaves);
+
+                continue;
             }
 
             $mapping = self::property($typeName, $leaf, $leafType);
-            $path = "{$name}.{$leafName}";
             $column = $prefix . $mapping['column'];
 
             if (preg_match('/^' . self::IDENTIFIER . '$/D', $column) !== 1) {
-                throw MappingException::invalidColumn($class, $path, $column);
+                throw MappingException::invalidColumn($entity, $leafPath, $column);
             }
 
-            $leaves[] = array_replace($mapping, ['name' => $path, 'column' => $column, 'embedded' => $name]);
+            $leaves[] = array_replace($mapping, ['name' => $leafPath, 'column' => $column, 'embedded' => $path]);
         }
 
         if ($leaves === []) {
             throw MappingException::embedded($class, $name, "{$typeName} declares no non-static property to map");
         }
 
-        return [['name' => $name, 'class' => $typeName, 'nullable' => $type->allowsNull()], $leaves];
+        return [$containers, $leaves];
     }
 
     /** Whether $type names one #[Embeddable] class, nullable or not. */

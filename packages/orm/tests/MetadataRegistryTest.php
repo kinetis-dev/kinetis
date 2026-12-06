@@ -10,6 +10,7 @@ use Kinetis\Orm\Date;
 use Kinetis\Orm\Exception\MappingException;
 use Kinetis\Orm\Metadata\MetadataRegistry;
 use Kinetis\Orm\Tests\Fixtures\Account;
+use Kinetis\Orm\Tests\Fixtures\Address;
 use Kinetis\Orm\Tests\Fixtures\Article;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
@@ -26,6 +27,7 @@ use Kinetis\Orm\Tests\Fixtures\Email;
 use Kinetis\Orm\Tests\Fixtures\EmailConverter;
 use Kinetis\Orm\Tests\Fixtures\Edition;
 use Kinetis\Orm\Tests\Fixtures\Event;
+use Kinetis\Orm\Tests\Fixtures\Geo;
 use Kinetis\Orm\Tests\Fixtures\Invoice;
 use Kinetis\Orm\Tests\Fixtures\Item;
 use Kinetis\Orm\Tests\Fixtures\LedgerAccount;
@@ -47,6 +49,7 @@ use Kinetis\Orm\Tests\Fixtures\Quote;
 use Kinetis\Orm\Tests\Fixtures\Receipt;
 use Kinetis\Orm\Tests\Fixtures\Ribbon;
 use Kinetis\Orm\Tests\Fixtures\Seal;
+use Kinetis\Orm\Tests\Fixtures\Site;
 use Kinetis\Orm\Tests\Fixtures\Stamp;
 use Kinetis\Orm\Tests\Fixtures\Subscriber;
 use Kinetis\Orm\Tests\Fixtures\Survey;
@@ -146,6 +149,45 @@ final class MetadataRegistryTest extends TestCase
                 ['name' => 'price', 'class' => Money::class, 'nullable' => false],
                 ['name' => 'contact', 'class' => Contact::class, 'nullable' => false],
                 ['name' => 'cost', 'class' => Money::class, 'nullable' => true],
+            ],
+            $entity['embeddeds'],
+        );
+        self::assertSame($metadata, MetadataRegistry::fromArray($metadata)->toArray());
+        self::assertSame($metadata, MetadataRegistry::fromArray(eval('return ' . var_export($metadata, true) . ';'))->toArray());
+    }
+
+    public function test_a_nested_embeddable_chains_its_path_and_prefix_and_round_trips(): void
+    {
+        $metadata = MetadataRegistry::fromClasses([Site::class])->toArray();
+        $entity = $metadata['entities'][0];
+        $leaf = static fn (string $name, string $column, string $type, bool $nullable, string $embedded): array => [
+            'name' => $name, 'column' => $column, 'type' => $type, 'nullable' => $nullable, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => $embedded,
+        ];
+
+        self::assertSame(
+            [
+                ['name' => 'id', 'column' => 'id', 'type' => 'int', 'nullable' => false, 'enum' => null, 'target' => null, 'converter' => null, 'embedded' => null],
+                $leaf('address.street', 'address_street', 'string', false, 'address'),
+                $leaf('address.geo.lat', 'address_geo_lat', 'float', false, 'address.geo'),
+                $leaf('address.geo.lng', 'address_geo_lng', 'float', false, 'address.geo'),
+                $leaf('address.pin.lat', 'address_at_lat', 'float', false, 'address.pin'),
+                $leaf('address.pin.lng', 'address_at_lng', 'float', false, 'address.pin'),
+                $leaf('mailing.street', 'mailing_street', 'string', false, 'mailing'),
+                $leaf('mailing.geo.lat', 'mailing_geo_lat', 'float', false, 'mailing.geo'),
+                $leaf('mailing.geo.lng', 'mailing_geo_lng', 'float', false, 'mailing.geo'),
+                $leaf('mailing.pin.lat', 'mailing_at_lat', 'float', false, 'mailing.pin'),
+                $leaf('mailing.pin.lng', 'mailing_at_lng', 'float', false, 'mailing.pin'),
+            ],
+            $entity['properties'],
+        );
+        self::assertSame(
+            [
+                ['name' => 'address', 'class' => Address::class, 'nullable' => false],
+                ['name' => 'address.geo', 'class' => Geo::class, 'nullable' => false],
+                ['name' => 'address.pin', 'class' => Geo::class, 'nullable' => true],
+                ['name' => 'mailing', 'class' => Address::class, 'nullable' => true],
+                ['name' => 'mailing.geo', 'class' => Geo::class, 'nullable' => false],
+                ['name' => 'mailing.pin', 'class' => Geo::class, 'nullable' => true],
             ],
             $entity['embeddeds'],
         );
@@ -538,8 +580,17 @@ final class MetadataRegistryTest extends TestCase
         yield 'a version inside an embeddable' => [self::INVALID . 'HoldsLeafVersion', 'LeafVersion::$revision cannot be mapped as a property of an #[Embeddable] class: it carries #[Version].'];
         yield 'a #[Transient] property inside an embeddable' => [self::INVALID . 'HoldsLeafTransient', 'LeafTransient::$cache cannot be mapped as a property of an #[Embeddable] class: it carries #[Transient].'];
         yield 'a hooked property inside an embeddable' => [self::INVALID . 'HoldsLeafHooked', 'LeafHooked::$label cannot be mapped: it declares property hooks'];
-        yield 'an embeddable inside an embeddable' => [self::INVALID . 'HoldsLeafNested', 'LeafNested::$total cannot be mapped as a property of an #[Embeddable] class: it declares ' . Money::class . ', another #[Embeddable] class, and embeddables do not nest.'];
-        yield 'an #[Embedded] property inside an embeddable' => [self::INVALID . 'HoldsLeafEmbedded', 'LeafEmbedded::$total cannot be mapped as a property of an #[Embeddable] class: it carries #[Embedded].'];
+        yield 'an embeddable inside an embeddable without #[Embedded]' => [self::INVALID . 'HoldsLeafNested', 'LeafNested::$total cannot be mapped: it declares the #[Embeddable] class ' . Money::class . ' without #[Embedded].'];
+        yield 'an embeddable enclosing itself' => [self::INVALID . 'HoldsSelfEnclosing', 'SelfEnclosing::$next is not a usable #[Embedded] property: it declares ' . self::INVALID . 'SelfEnclosing, which already encloses it, and an #[Embeddable] class cannot contain itself: ' . self::INVALID . 'SelfEnclosing -> ' . self::INVALID . 'SelfEnclosing.'];
+        yield 'embeddables enclosing each other' => [self::INVALID . 'HoldsCycle', 'CycleInner::$outer is not a usable #[Embedded] property: it declares ' . self::INVALID . 'CycleOuter, which already encloses it, and an #[Embeddable] class cannot contain itself: ' . self::INVALID . 'CycleOuter -> ' . self::INVALID . 'CycleInner -> ' . self::INVALID . 'CycleOuter.'];
+        yield 'an identifier inside a nested embeddable' => [self::INVALID . 'HoldsNestedLeafIdentifier', 'LeafIdentifier::$code cannot be mapped as a property of an #[Embeddable] class: it carries #[Id].'];
+        yield 'a version inside a nested embeddable' => [self::INVALID . 'HoldsNestedLeafVersion', 'LeafVersion::$revision cannot be mapped as a property of an #[Embeddable] class: it carries #[Version].'];
+        yield 'a relationship inside a nested embeddable' => [self::INVALID . 'HoldsNestedLeafRelationship', 'LeafRelationship::$category cannot be mapped as a property of an #[Embeddable] class: it carries #[BelongsTo].'];
+        yield 'a #[Transient] property inside a nested embeddable' => [self::INVALID . 'HoldsNestedLeafTransient', 'LeafTransient::$cache cannot be mapped as a property of an #[Embeddable] class: it carries #[Transient].'];
+        yield 'a hooked property inside a nested embeddable' => [self::INVALID . 'HoldsNestedLeafHooked', 'LeafHooked::$label cannot be mapped: it declares property hooks'];
+        yield 'a converter on a nested embedded property' => [self::INVALID . 'HoldsNestedWithConverter', 'NestsWithConverter::$total is not a usable #[Embedded] property: it also carries #[Column], and the #[Embeddable] properties name their own columns and converters.'];
+        yield 'a nested embedded collection' => [self::INVALID . 'HoldsNestedCollection', 'NestsCollection::$totals is not a usable #[Embedded] property: it declares array, and #[Embedded] needs one #[Embeddable] class.'];
+        yield 'a chained embedded column another property maps' => [self::INVALID . 'NestedDuplicateColumn', 'NestedDuplicateColumn::$wrap.price.amount and ' . self::INVALID . 'NestedDuplicateColumn::$wrapPriceAmount both map to the column "wrap_price_amount"'];
         yield 'a readonly class with a generated identifier' => [self::INVALID . 'ReadonlyGeneratedEntity', 'ReadonlyGeneratedEntity has no usable identifier: the generated identifier property "id" is readonly, and the ORM assigns it after the INSERT.'];
         yield 'a readonly class with a version' => [self::INVALID . 'ReadonlyVersionedEntity', 'ReadonlyVersionedEntity has no usable version: the version property "version" is readonly, and the ORM assigns it after every flush.'];
         yield 'a readonly class with a relationship' => [self::INVALID . 'ReadonlyRelatedEntity', 'ReadonlyRelatedEntity::$category cannot be mapped: it is a readonly relationship, and a relationship is assigned when it is loaded'];

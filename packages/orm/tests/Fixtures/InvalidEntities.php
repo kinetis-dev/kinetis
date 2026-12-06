@@ -1481,12 +1481,6 @@ final class LeafNested
     public Money $total;
 }
 
-#[Embeddable]
-final class LeafEmbedded
-{
-    #[Embedded]
-    public Money $total;
-}
 
 #[Entity]
 final class HoldsLeafRelationship
@@ -1542,11 +1536,178 @@ final class HoldsLeafNested
     public LeafNested $value;
 }
 
+#[Embeddable]
+final class SelfEnclosing
+{
+    public int $amount;
+
+    #[Embedded]
+    public ?SelfEnclosing $next = null;
+}
+
 #[Entity]
-final class HoldsLeafEmbedded
+final class HoldsSelfEnclosing
 {
     public int $id;
 
     #[Embedded]
-    public LeafEmbedded $value;
+    public SelfEnclosing $value;
+}
+
+#[Embeddable]
+final class CycleOuter
+{
+    public int $amount;
+
+    #[Embedded]
+    public ?CycleInner $inner = null;
+}
+
+#[Embeddable]
+final class CycleInner
+{
+    public int $count;
+
+    #[Embedded]
+    public ?CycleOuter $outer = null;
+}
+
+#[Entity]
+final class HoldsCycle
+{
+    public int $id;
+
+    #[Embedded]
+    public CycleOuter $value;
+}
+
+#[Embeddable]
+final class NestsLeafIdentifier
+{
+    #[Embedded]
+    public LeafIdentifier $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafIdentifier
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafIdentifier $value;
+}
+
+#[Embeddable]
+final class NestsLeafVersion
+{
+    #[Embedded]
+    public LeafVersion $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafVersion
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafVersion $value;
+}
+
+#[Embeddable]
+final class NestsLeafRelationship
+{
+    #[Embedded]
+    public LeafRelationship $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafRelationship
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafRelationship $value;
+}
+
+#[Embeddable]
+final class NestsLeafTransient
+{
+    #[Embedded]
+    public LeafTransient $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafTransient
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafTransient $value;
+}
+
+#[Embeddable]
+final class NestsLeafHooked
+{
+    #[Embedded]
+    public LeafHooked $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafHooked
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafHooked $value;
+}
+
+#[Embeddable]
+final class NestsWithConverter
+{
+    #[Embedded, Column(converter: EmailConverter::class)]
+    public Money $total;
+}
+
+#[Entity]
+final class HoldsNestedWithConverter
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsWithConverter $value;
+}
+
+#[Embeddable]
+final class NestsCollection
+{
+    /** @var list<Money> */
+    #[Embedded]
+    public array $totals;
+}
+
+#[Entity]
+final class HoldsNestedCollection
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsCollection $value;
+}
+
+#[Embeddable]
+final class NestsMoney
+{
+    #[Embedded]
+    public Money $price;
+}
+
+#[Entity]
+final class NestedDuplicateColumn
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsMoney $wrap;
+
+    public int $wrapPriceAmount;
 }
