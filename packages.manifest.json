@@ -898,6 +898,26 @@
             },
             "kinetis": []
         },
+        "i18n": {
+            "name": "kinetis/i18n",
+            "description": "Internationalisation for Kinetis: a locale chosen per request from the application, Accept-Language or a default, ICU message catalogues formatted through ext-intl, and translated messages for the framework's validation violations.",
+            "namespace": "Kinetis\\I18n\\",
+            "testNamespace": "Kinetis\\I18n\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework"
+            ],
+            "require": {
+                "ext-intl": "*",
+                "psr/http-message": "^2.0",
+                "psr/http-server-middleware": "^1.0.2",
+                "psr/log": "^3.0.2"
+            },
+            "kinetis": {
+                "bootstrap": "Kinetis\\I18n\\PackageBootstrap",
+                "discovery": "Kinetis\\I18n\\MessageCatalogues"
+            }
+        },
         "broadcasting": {
             "name": "kinetis/broadcasting",
             "description": "Real-time broadcasting for Kinetis through Pusher-protocol servers (Soketi, Laravel Reverb, Pusher), a Mercure hub, or Centrifugo - attribute-based private/presence channel authorization and non-blocking drivers over kinetis/revolt-http-client.",
