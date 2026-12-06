@@ -117,9 +117,9 @@ final class DocsApplication implements McpApplication
     }
 
     /**
-     * The identity and instructions this server answers `initialize` with
-     * — one authority for the binary and the suite alike. The version is
-     * the one Composer records for the installed package.
+     * The identity and instructions this server answers `initialize` with,
+     * one authority for the binary and the suite alike. The version is the
+     * one Composer records for the installed package.
      *
      * @throws RuntimeException when Composer records no version for this
      *         package, so the server cannot state its own version.

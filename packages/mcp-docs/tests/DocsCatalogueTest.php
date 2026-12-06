@@ -14,7 +14,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Reading each source's published catalogue. Some tests read the
- * monorepo the package lives in — its own `docs/_extra/catalogue.json`.
+ * monorepo the package lives in: its own `docs/_extra/catalogue.json`.
  * The `tests/` directory is export-ignored, so they never travel to the
  * split repository.
  */
