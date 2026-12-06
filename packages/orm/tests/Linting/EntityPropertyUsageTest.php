@@ -33,6 +33,11 @@ final class EntityPropertyUsageTest extends RuleTestCase
         $this->analyse([__DIR__ . '/Fixtures/MappedEntity.php'], []);
     }
 
+    public function test_the_orm_reads_every_property_of_an_embeddable(): void
+    {
+        $this->analyse([__DIR__ . '/Fixtures/WrittenEmbeddable.php'], []);
+    }
+
     public function test_a_static_property_on_an_entity_keeps_its_report(): void
     {
         $this->analyse([__DIR__ . '/Fixtures/StaticGuardEntity.php'], [

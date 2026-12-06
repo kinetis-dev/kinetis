@@ -117,7 +117,8 @@ final class Article
   `DateTimeImmutable` (see "Timestamps"), `Kinetis\Orm\Date` (see
   "Dates"), `array`, `stdClass` or `array|stdClass` over a JSON column
   (see "JSON"), any other class through `#[Column(converter: ...)]` (see
-  "Value objects"), and the nullable form of each;
+  "Value objects") or, as several columns, through `#[Embedded]` (see
+  "Embeddables"), and the nullable form of each;
   on a `#[BelongsTo]` or `#[HasOne]` property, an
   entity class, and on a `#[HasMany]` or `#[ManyToMany]` property, `array`
   as a relationship collection instead of JSON (see "Relationships" and
@@ -139,8 +140,9 @@ second identifier, a generated identifier not typed `?int`, a second
 `#[Version]`, a version property that is the identifier or is not typed
 `int`, an invalid name or connection name, the reserved connection name
 `app`, a duplicate column, a `#[Transient]` property without a default
-value or carrying another attribute of this package, and each
-relationship refusal under "Relationships".
+value or carrying another attribute of this package, each relationship
+refusal under "Relationships", and each embeddable refusal under
+"Embeddables".
 
 ## Identifiers
 
@@ -340,7 +342,8 @@ and flags, ordered by class, so the same classes always produce the same
 array. Each entity lists its column-mapped `properties` and, apart from
 them, its inverse relationships as `inverses` and its `#[ManyToMany]`
 relationships as `joins`, each carrying the join table and the two
-columns that end of it reads, and its `connection`. `connections()` lists
+columns that end of it reads, its `#[Embedded]` properties as `embeddeds`
+(see "Embeddables"), and its `connection`. `connections()` lists
 every connection an entity names, each once and in byte order, and
 `connectionFor($class)` returns one entity's. `fromArray()` accepts only what
 `toArray()` writes for those classes as they are declared now: a missing or extra field, a
@@ -560,7 +563,8 @@ A backed enum binds as its backing value, and a converted property as
 "Value objects" describes. An inverse relationship maps
 no column, so naming one there throws `MappingException` before SQL too
 (see "Relationship predicates"), and so does a JSON property (see
-"JSON").
+"JSON"). An embedded property is named by the path of one of its
+properties, such as `total.amount` (see "Embeddables").
 
 `get()` and `findBy()` buffer every matching row, however many there are.
 Page through a result that can grow with `cursorPaginate()`.
@@ -1825,6 +1829,88 @@ class that does not exist, does not implement `Converter`, is not final
 or has a required constructor parameter; a converter on a generated
 identifier or a version.
 
+## Embeddables
+
+```php
+use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Embeddable;
+use Kinetis\Orm\Attributes\Embedded;
+use Kinetis\Orm\Attributes\Entity;
+
+#[Embeddable]
+final readonly class Money
+{
+    public function __construct(
+        public int $amount,
+        #[Column(name: 'currency_code')]
+        public string $currency,
+    ) {}
+}
+
+#[Entity(table: 'invoices')]
+final class Invoice
+{
+    public int $id;
+
+    #[Embedded]
+    public Money $total;
+
+    #[Embedded(prefix: 'paid_')]
+    public ?Money $paid = null;
+}
+
+$invoices->query()->where('total.currency', '=', 'EUR')->orderBy('total.amount', 'DESC')->get();
+```
+
+An `#[Embedded]` property holds a value object of several columns of the
+entity's own table:
+
+- **Class.** The property's type names one final class carrying
+  `#[Embeddable]`, nullable or not; a readonly class is admitted. Each
+  non-static property of that class maps one column, with a type of
+  "Entities" or a `#[Column(converter: ...)]`, and may be readonly.
+  `#[Column(name: ...)]` names its column.
+- **Columns.** Each column is the prefix followed by the property's own
+  column name. The prefix is the embedded property name in snake case
+  and `_` unless `#[Embedded(prefix: ...)]` names it, so `$total` maps
+  `total_amount` and `total_currency_code`, and `$paid` maps
+  `paid_amount` and `paid_currency_code`. One class may be embedded
+  several times under different prefixes; two properties mapping one
+  column are refused like any duplicate column.
+- **Loading.** The ORM builds the value object without its constructor,
+  as it builds an entity, so a check in the constructor does not run on
+  a loaded value. Every load builds a new object.
+- **Writing.** Each column is snapshotted and compared on its own: a
+  changed property writes its own column, and another object holding the
+  same column values is no change. Prefer an immutable embeddable and
+  replace it to change it; a mutated one is written the same way.
+- **Null.** A nullable embedded property is null exactly when all its
+  columns are NULL. Such a row loads as null, and null writes NULL to
+  every column. An embeddable whose properties are all null cannot be
+  told apart from null, so flushing one in a nullable property throws
+  `InvalidEntityStateException`; assign null instead. A NULL in the
+  column of a non-nullable property beside a value in another throws
+  `MappingException` on load. A non-nullable embedded property always
+  holds an object, even when all its columns are NULL.
+- **Queries.** `where()`, `whereIn()`, `orderBy()` and `cursorPaginate()`
+  name one property of the embeddable by its path, such as
+  `total.amount`, and reach its column. A property of a nullable
+  embeddable admits null there. Naming the embedded property as a whole
+  throws `MappingException` before SQL, naming the paths to use instead.
+- **Metadata.** Each embeddable property is listed among the entity's
+  `properties` under its path, with an `embedded` key naming the
+  embedded property, and the embedded property among its `embeddeds`
+  with its class and nullability.
+
+`MappingException` refuses, when the metadata is built: `#[Embedded]` on
+a property typed other than one final `#[Embeddable]` class, such as an
+array of them; `#[Embedded]` beside `#[Id]`, `#[Version]`, `#[Column]`, a
+relationship attribute or `#[Transient]`; an embeddable class without
+non-static properties; a property of an embeddable carrying `#[Id]`,
+`#[Version]`, `#[Transient]`, `#[Embedded]` or a relationship attribute,
+declaring property hooks, or typed with another `#[Embeddable]` class; and
+an `#[Embeddable]` class on an entity property without `#[Embedded]`.
+
 ## The query builder underneath
 
 `EntityQuery::builder()` returns a copy of the underlying
@@ -2034,8 +2120,9 @@ provisional identifiers or versions, batched or bulk writes,
 automatic retries, flushing on `close()` or destruction, automatic
 timestamps, `DateTime` properties, `timestamptz` or MySQL `TIMESTAMP`
 columns, time-only values, date arithmetic, time zone or precision options,
-JSON path queries or JSON-mapped value objects, value objects spanning
-several columns, converters with constructor or container dependencies,
+JSON path queries or JSON-mapped value objects, nested embeddables,
+collections of embeddables, predicates on a whole embeddable, converters
+with constructor or container dependencies,
 UUID generation,
 composite identifiers, inheritance, partial entities, schema validation,
 CLI commands, streaming, or static model methods.
@@ -2050,7 +2137,8 @@ and reports a property the application only writes as
 `property.onlyWritten`. `isAlwaysRead()` is the only extension answer
 that clears that false positive, so registering this package's
 extension tells PHPStan that every non-static property of an
-`#[Entity]` class but a `#[Transient]` one is read:
+`#[Entity]` class but a `#[Transient]` one, and every non-static property
+of an `#[Embeddable]` class, is read:
 
 ```yaml
 # phpstan.neon
@@ -2064,13 +2152,15 @@ hand.
 That exempts those properties from `property.unusedType` as well, a
 generated identifier's `?int` included: PHPStan stops checking a
 property's type as soon as an extension calls it always read, and offers
-no narrower answer. The exemption reaches nothing but `#[Entity]`
-classes, and a static or `#[Transient]` property on one stays reported.
+no narrower answer. The exemption reaches nothing but `#[Entity]` and
+`#[Embeddable]` classes, and a static or `#[Transient]` property on one
+stays reported.
 
 Hydration writes a mapped readonly property, so the extension also tells
 PHPStan that one is initialized: `property.uninitializedReadonly` does
 not report a mapped readonly property the constructor leaves unassigned.
-A readonly property of a class without `#[Entity]` stays reported.
+A readonly property of a class without `#[Entity]` or `#[Embeddable]`
+stays reported.
 
 ## Installation
 

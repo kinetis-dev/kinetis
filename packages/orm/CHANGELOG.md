@@ -13,12 +13,14 @@ Notable changes to `kinetis/orm`, newest first.
 - The PHPStan extension reports a mapped readonly property as initialized, so `property.uninitializedReadonly` does not report one hydration alone writes.
 - `SessionTransaction::afterCommit()` registers a callback that `OrmFactory::transaction()` runs once the session committed, its flushed work was applied and its manager closed, so the callback sees generated keys and may open a session of its own. A session that does not commit drops the callbacks unrun; a callback failure makes `transaction()` throw `Kinetis\Persistence\Exception\AfterCommitException` after every callback ran.
 - `SessionTransaction` implements `Kinetis\Persistence\Contract\ReportsDatabaseIdentity` with its transaction's identity, and throws `TransactionException` when that transaction reports none.
+- `#[Embedded]` maps an entity property typed with a final `#[Embeddable]` class, nullable or not, to one column of the entity's table per property of that class, named by a prefix (`price_` for `$price` unless `#[Embedded(prefix: ...)]` names it) and the property's column name. Each column loads, snapshots and writes on its own, so an equal replacement writes nothing; a nullable one is null exactly when all its columns are NULL. Predicates, orders and cursors name a field path such as `price.amount`; the embedded property as a whole is refused. Identifiers, versions, relationships, converters on the whole value, collections and nested embeddables are refused when the metadata is built.
+- The PHPStan extension treats every non-static property of an `#[Embeddable]` class as read, and a readonly one as initialized.
 - `#[Column(converter: ...)]` maps a property typed with a class the ORM does not map itself through a final `Kinetis\Orm\Converter`: `fromDatabase()` builds the value object on load, `toDatabase()` writes and snapshots its column value, and predicates, `find()` and cursors take an instance or the column value. An assigned identifier may be such a value object; the identity map, foreign keys and join rows hold its column value.
 
 ### Changed
 
 - `SessionTransaction` is `final` rather than `final readonly`, since it owns the session's after-commit list.
-- Every property in `MetadataRegistry::toArray()` carries a `converter` key, and a converted property has the type `converted`. Metadata exported by an earlier release is refused as stale by `fromArray()`; rebuild it.
+- Every property in `MetadataRegistry::toArray()` carries a `converter` key and an `embedded` key, a converted property has the type `converted`, and every entity carries an `embeddeds` list. Metadata exported by an earlier release is refused as stale by `fromArray()`; rebuild it.
 - `EntityRepository::find()` and `findOrFail()` take `int|string|object`, and `EntityQuery::cursorPaginate()` takes `string|object|null` as its cursor.
 - `MappingException::invalidValue()` takes the failure that caused it as an optional previous exception.
 

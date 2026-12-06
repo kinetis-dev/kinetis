@@ -37,6 +37,11 @@ final class EntityReadonlyPropertyTest extends RuleTestCase
         $this->analyse([__DIR__ . '/Fixtures/ReadonlyEntity.php', __DIR__ . '/Fixtures/ReadonlyRecord.php'], []);
     }
 
+    public function test_hydration_initializes_every_readonly_property_of_an_embeddable(): void
+    {
+        $this->analyse([__DIR__ . '/Fixtures/ReadonlyEmbeddable.php'], []);
+    }
+
     public function test_an_ordinary_class_keeps_its_report(): void
     {
         $this->analyse([__DIR__ . '/Fixtures/UnmappedReadonly.php'], [

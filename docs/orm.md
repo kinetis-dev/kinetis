@@ -116,8 +116,9 @@ adding, removing or moving one.
 
 ## Map entities and relationships
 
-Eight attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
-`#[Id]` and `#[Version]` describe an entity's own table; `#[BelongsTo]`,
+Ten attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
+`#[Id]`, `#[Version]`, `#[Embedded]` and `#[Embeddable]` describe an
+entity's own table; `#[BelongsTo]`,
 `#[HasOne]`, `#[HasMany]` and `#[ManyToMany]` describe where it
 references another. The examples below show every constructor argument,
 all as named arguments. "Write a whole aggregate" and "Link rows across
@@ -197,6 +198,28 @@ Takes no constructor arguments. Marks the one property, typed non-null
 locking: the application initializes it, conventionally to `1`, and the
 ORM never infers, defaults, generates or reads one back. The README's
 "Optimistic locking" is the complete contract.
+
+### `#[Embedded]` and `#[Embeddable]`
+
+```{code-block} php
+#[Embeddable]
+final readonly class Money
+{
+    public function __construct(public int $amount, public string $currency) {}
+}
+
+#[Embedded(prefix: 'total_')]
+private Money $total;
+```
+
+`#[Embeddable]` takes no constructor arguments and marks a final value
+class; `#[Embedded]` marks an entity property typed with one, nullable
+or not. Each property of the class maps one column of the entity's own
+table, named by the prefix and the property's column name
+(`total_amount`, `total_currency`). `prefix` is optional: unnamed, it is
+the property name in snake case followed by `_`. A query names one field
+by its path, such as `total.amount`. The README's "Embeddables" is the
+complete contract.
 
 ### `#[BelongsTo]`
 
