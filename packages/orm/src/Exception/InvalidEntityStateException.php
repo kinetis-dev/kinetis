@@ -10,6 +10,7 @@ use Throwable;
 /**
  * An entity operation outside the unit-of-work lifecycle — an unmapped
  * class, an object the EntityManager does not hold, an incomplete entity,
+ * an embeddable that would load back as null,
  * a relationship target the EntityManager does not hold, a conflicting or
  * changed identifier, a changed or exhausted version, a
  * call while flush() runs, a locking read outside a transaction session, a
@@ -96,6 +97,14 @@ final class InvalidEntityStateException extends RuntimeException
     public static function uninitialized(string $class, string $property): self
     {
         return new self("{$class}::\${$property} is not initialized. Every mapped property needs a value to be written.");
+    }
+
+    public static function emptyEmbedded(string $class, string $property): self
+    {
+        return new self(
+            "{$class}::\${$property} holds an embeddable whose properties are all null. The property is nullable, and a "
+            . 'row whose embeddable columns are all NULL loads it as null, so assign null instead.',
+        );
     }
 
     public static function relationTargetNotHeld(string $class, string $property): self

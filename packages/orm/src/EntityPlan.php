@@ -67,6 +67,11 @@ use Throwable;
  * "{embedded}.{property}" and read and written on the embeddable object
  * the entity holds. instantiate() builds that object without its
  * constructor, as it builds the entity, so every load holds a new one.
+ * A nullable #[Embedded] property is null exactly when every column of its
+ * embeddable is NULL: a row with all of them NULL loads as null, null
+ * writes NULL to each, and an embeddable whose properties are all null is
+ * refused for it, since it would load back as null. A non-nullable one
+ * always holds an object.
  *
  * An inverse relationship and a #[ManyToMany] join collection map no
  * column, so they are kept apart from the mapped properties: conversion,
@@ -74,10 +79,12 @@ use Throwable;
  * only the relationship methods reach them.
  *
  * @template T of object
+ * @phpstan-import-type EmbeddedMapping from MetadataRegistry
  * @phpstan-import-type EntityMapping from MetadataRegistry
  * @phpstan-import-type InverseMapping from MetadataRegistry
  * @phpstan-import-type JoinMapping from MetadataRegistry
  * @phpstan-import-type PropertyMapping from MetadataRegistry
+ * @psalm-import-type EmbeddedMapping from MetadataRegistry
  * @psalm-import-type EntityMapping from MetadataRegistry
  * @psalm-import-type InverseMapping from MetadataRegistry
  * @psalm-import-type JoinMapping from MetadataRegistry
@@ -123,6 +130,12 @@ final class EntityPlan
      * @var array<string, ReflectionProperty>
      */
     private readonly array $accessors;
+
+    /** @var array<string, EmbeddedMapping> */
+    private readonly array $embeddeds;
+
+    /** @var array<string, list<string>> each #[Embedded] property's mapped properties */
+    private readonly array $leaves;
 
     /** @var array<string, ReflectionProperty> each #[Embedded] property of the entity */
     private readonly array $embeddedAccessors;
@@ -172,23 +185,32 @@ final class EntityPlan
         $this->version = $mapping['version'];
         $this->reflection = new ReflectionClass($class);
 
+        $embeddeds = [];
         $embeddedAccessors = [];
         $embeddables = [];
 
         foreach ($mapping['embeddeds'] as $embedded) {
+            $embeddeds[$embedded['name']] = $embedded;
             $embeddedAccessors[$embedded['name']] = $this->reflection->getProperty($embedded['name']);
             $embeddables[$embedded['name']] = new ReflectionClass($embedded['class']);
         }
 
+        $this->embeddeds = $embeddeds;
         $this->embeddedAccessors = $embeddedAccessors;
         $this->embeddables = $embeddables;
 
         $properties = [];
         $accessors = [];
+        $leaves = [];
 
         foreach ($mapping['properties'] as $property) {
             $name = $property['name'];
             $properties[$name] = $property;
+
+            if ($property['embedded'] !== null) {
+                $leaves[$property['embedded']][] = $name;
+            }
+
             $accessors[$name] = $property['embedded'] === null
                 ? $this->reflection->getProperty($name)
                 : $embeddables[$property['embedded']]->getProperty(substr($name, strrpos($name, '.') + 1));
@@ -196,6 +218,7 @@ final class EntityPlan
 
         $this->properties = $properties;
         $this->accessors = $accessors;
+        $this->leaves = $leaves;
 
         $converters = [];
         $valueClasses = [];
@@ -417,6 +440,8 @@ final class EntityPlan
     /**
      * Every mapped column of $row, converted before anything is allocated:
      * the identifier first, then each property. Extra columns are ignored.
+     * The columns of a nullable embeddable that are all NULL convert to null
+     * without each property's own nullability being asked.
      *
      * @param array<string, mixed> $row
      * @return array{int|string, array<string, mixed>} the identifier and the value of every property
@@ -431,10 +456,21 @@ final class EntityPlan
             throw MappingException::nullIdentifier($this->class);
         }
 
+        $absent = [];
+
+        foreach ($this->embeddeds as $name => $embedded) {
+            $absent[$name] = $embedded['nullable']
+                && array_all($this->leaves[$name], fn (string $leaf): bool => $this->read($row, $this->properties[$leaf]) === null);
+        }
+
         $values = [];
 
         foreach ($this->properties as $name => $property) {
-            $values[$name] = $name === $this->id ? $id : $this->convert($property, $this->read($row, $property));
+            $values[$name] = match (true) {
+                $name === $this->id => $id,
+                $property['embedded'] !== null && $absent[$property['embedded']] => null,
+                default => $this->convert($property, $this->read($row, $property)),
+            };
         }
 
         return [$this->key($identifier, $id), $values];
@@ -455,14 +491,21 @@ final class EntityPlan
     public function instantiate(array $values): object
     {
         $entity = $this->reflection->newInstanceWithoutConstructor();
-        $held = array_map(static fn (ReflectionClass $class): object => $class->newInstanceWithoutConstructor(), $this->embeddables);
+        $held = [];
+
+        foreach ($this->embeddables as $name => $class) {
+            $held[$name] = $this->embeddeds[$name]['nullable'] && array_all($this->leaves[$name], static fn (string $leaf): bool => $values[$leaf] === null)
+                ? null
+                : $class->newInstanceWithoutConstructor();
+        }
 
         foreach ($this->accessors as $name => $accessor) {
             $property = $this->properties[$name];
+            $embeddable = $property['embedded'] === null ? null : $held[$property['embedded']];
 
-            if ($property['embedded'] !== null) {
-                $accessor->setValue($held[$property['embedded']], $values[$name]);
-            } elseif ($property['target'] === null) {
+            if ($embeddable !== null) {
+                $accessor->setValue($embeddable, $values[$name]);
+            } elseif ($property['embedded'] === null && $property['target'] === null) {
                 $accessor->setValue($entity, $values[$name]);
             }
         }
@@ -499,12 +542,13 @@ final class EntityPlan
      * insert of this flush generates it. An uninitialized relationship of a
      * managed entity keeps the foreign key of its $snapshot, so a
      * relationship that was never loaded is never written. A property of an
-     * embeddable is read on the object its #[Embedded] property holds.
+     * embeddable is read on the object its #[Embedded] property holds, and is
+     * null when that property holds null.
      *
      * @param array<string, null|bool|int|float|string>|null $snapshot the managed entity's snapshot, or null
      * @param Closure(object): (int|string|Reference|null) $identify a target's identifier, a Reference to the insert that generates it, or null when the manager does not hold the target
      * @return array<string, null|bool|int|float|string|Reference> property => database value
-     * @throws InvalidEntityStateException for an uninitialized property or a relationship target the manager does not hold
+     * @throws InvalidEntityStateException for an uninitialized property, a relationship target the manager does not hold, or an embeddable of a nullable property whose properties are all null
      * @throws MappingException for a value its property does not admit, such as a non-finite float
      */
     public function extract(object $entity, ?array $snapshot, Closure $identify): array
@@ -518,7 +562,17 @@ final class EntityPlan
             $owner = $entity;
 
             if ($embedded !== null) {
-                $owner = $held[$embedded] ??= $this->embedded($entity, $embedded);
+                if (!array_key_exists($embedded, $held)) {
+                    $held[$embedded] = $this->embedded($entity, $embedded);
+                }
+
+                $owner = $held[$embedded];
+
+                if ($owner === null) {
+                    $values[$name] = null;
+
+                    continue;
+                }
             }
 
             if (!$accessor->isInitialized($owner)) {
@@ -542,6 +596,12 @@ final class EntityPlan
             }
 
             $values[$name] = $this->databaseValue($property, $this->convert($property, $value));
+        }
+
+        foreach ($held as $name => $embeddable) {
+            if ($embeddable !== null && $this->embeddeds[$name]['nullable'] && array_all($this->leaves[$name], static fn (string $leaf): bool => $values[$leaf] === null)) {
+                throw InvalidEntityStateException::emptyEmbedded($this->class, $name);
+            }
         }
 
         return $values;
@@ -604,8 +664,8 @@ final class EntityPlan
         $this->accessor($property)->setValue($entity, $value);
     }
 
-    /** The object the #[Embedded] property $name of $entity holds. */
-    private function embedded(object $entity, string $name): object
+    /** The object the #[Embedded] property $name of $entity holds, or null. */
+    private function embedded(object $entity, string $name): ?object
     {
         $accessor = $this->embeddedAccessors[$name];
 
@@ -613,7 +673,7 @@ final class EntityPlan
             throw InvalidEntityStateException::uninitialized($this->class, $name);
         }
 
-        /** @var object an #[Embedded] property is typed with its #[Embeddable] class */
+        /** @var object|null an #[Embedded] property is typed with its #[Embeddable] class, nullable or not */
         return $accessor->getValue($entity);
     }
 
