@@ -25,7 +25,9 @@ use Throwable;
  * into the next.
  *
  * Runs inside the compose stack (`docker compose exec app`), where
- * `ping_messages` already exists because the `migrate` service created it.
+ * `ping_messages` already exists because the `migrate` service created it,
+ * and the scheduler writes `cron` rows into it concurrently, so every
+ * assertion here counts only the scenarios this suite writes itself.
  * Outside the stack there is no database to reach, so the suite skips
  * rather than failing — the same environment gating every other
  * real-backend test in this repo uses.
@@ -207,12 +209,21 @@ final class PingControllerTest extends ApplicationTestCase
         $tally = $this->client->get('/pong/tally')->assertOk();
         $counts = $this->app->createRequestScope()->get(PingRepository::class)->countByScenario();
 
-        $tally->assertJsonPath('total', $counts->total);
+        // Not `total`: it includes the scheduler's concurrent cron rows.
+        $tally->assertJsonPath('counts.direct', $counts->counts['direct']);
     }
 
+    /**
+     * The rows this suite writes. Inside the compose stack the scheduler
+     * and queue worker keep inserting `cron` rows into the same table
+     * while the suite runs, so a count that included them could change
+     * between any two reads.
+     */
     private function pingCount(): int
     {
-        $row = $this->databaseLink()->query('SELECT COUNT(*) AS c FROM ping_messages')->fetchRow();
+        $row = $this->databaseLink()
+            ->query("SELECT COUNT(*) AS c FROM ping_messages WHERE scenario <> 'cron'")
+            ->fetchRow();
 
         return (int) ($row['c'] ?? 0);
     }
