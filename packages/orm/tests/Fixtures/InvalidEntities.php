@@ -16,15 +16,22 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Kinetis\Orm\Attributes\BelongsTo;
 use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Embeddable;
+use Kinetis\Orm\Attributes\Embedded;
 use Kinetis\Orm\Attributes\Entity;
 use Kinetis\Orm\Attributes\HasMany;
 use Kinetis\Orm\Attributes\HasOne;
 use Kinetis\Orm\Attributes\Id;
 use Kinetis\Orm\Attributes\ManyToMany;
+use Kinetis\Orm\Attributes\Transient;
 use Kinetis\Orm\Attributes\Version;
+use Kinetis\Orm\Converter;
 use Kinetis\Orm\Tests\Fixtures\ArticleCategory;
 use Kinetis\Orm\Tests\Fixtures\ArticleStatus;
 use Kinetis\Orm\Tests\Fixtures\Document;
+use Kinetis\Orm\Tests\Fixtures\Email;
+use Kinetis\Orm\Tests\Fixtures\EmailConverter;
+use Kinetis\Orm\Tests\Fixtures\Money;
 use Kinetis\Orm\Tests\Fixtures\Priority;
 use stdClass;
 use Traversable;
@@ -47,9 +54,28 @@ enum EnumEntity: string
 }
 
 #[Entity]
-final readonly class ReadonlyEntity
+final readonly class ReadonlyGeneratedEntity
+{
+    #[Id(generated: true)]
+    public ?int $id;
+}
+
+#[Entity]
+final readonly class ReadonlyVersionedEntity
 {
     public int $id;
+
+    #[Version]
+    public int $version;
+}
+
+#[Entity]
+final readonly class ReadonlyRelatedEntity
+{
+    public int $id;
+
+    #[BelongsTo]
+    public ArticleCategory $category;
 }
 
 class ParentRecord
@@ -63,11 +89,38 @@ final class ChildEntity extends ParentRecord
 }
 
 #[Entity]
-final class ReadonlyProperty
+final class ReadonlyGeneratedIdentifier
+{
+    #[Id(generated: true)]
+    public readonly ?int $id;
+}
+
+#[Entity]
+final class ReadonlyVersion
 {
     public int $id;
 
-    public readonly string $name;
+    #[Version]
+    public readonly int $version;
+}
+
+#[Entity]
+final class ReadonlyBelongsTo
+{
+    public int $id;
+
+    #[BelongsTo]
+    public readonly ArticleCategory $category;
+}
+
+#[Entity]
+final class ReadonlyJoin
+{
+    public int $id;
+
+    /** @var list<ArticleCategory> */
+    #[ManyToMany(target: ArticleCategory::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id')]
+    public readonly array $categories;
 }
 
 #[Entity]
@@ -1040,6 +1093,620 @@ final class CrossJoinOwning
     public array $inverses;
 }
 
+#[Entity]
+final class TransientWithoutDefault
+{
+    public int $id;
+
+    /** @var list<object> */
+    #[Transient]
+    public array $pendingEvents;
+}
+
+#[Entity]
+final class TransientPromoted
+{
+    public int $id;
+
+    /** @param list<object> $pendingEvents */
+    public function __construct(#[Transient] public array $pendingEvents = []) {}
+}
+
+#[Entity]
+final class TransientIdentifier
+{
+    #[Id, Transient]
+    public int $key = 0;
+}
+
+#[Entity]
+final class TransientColumn
+{
+    public int $id;
+
+    #[Column(name: 'note'), Transient]
+    public string $note = '';
+}
+
+#[Entity]
+final class TransientVersion
+{
+    public int $id;
+
+    #[Version, Transient]
+    public int $version = 1;
+}
+
+#[Entity]
+final class TransientBelongsTo
+{
+    public int $id;
+
+    #[BelongsTo, Transient]
+    public ?ArticleCategory $category = null;
+}
+
+#[Entity]
+final class TransientHasOne
+{
+    public int $id;
+
+    #[HasOne(target: Document::class, mappedBy: 'owner'), Transient]
+    public ?Document $document = null;
+}
+
+#[Entity]
+final class TransientHasMany
+{
+    public int $id;
+
+    /** @var list<Document> */
+    #[HasMany(target: Document::class, mappedBy: 'owner'), Transient]
+    public array $documents = [];
+}
+
+#[Entity]
+final class TransientManyToMany
+{
+    public int $id;
+
+    /** @var list<ArticleCategory> */
+    #[ManyToMany(target: ArticleCategory::class, table: 'j', joinColumn: 'a_id', inverseJoinColumn: 'b_id'), Transient]
+    public array $categories = [];
+}
+
+#[Entity]
+final class UnconvertedValueObject
+{
+    public int $id;
+
+    public Email $email;
+}
+
+#[Entity]
+final class ConverterOnString
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public string $email;
+}
+
+#[Entity]
+final class ConverterOnTimestamp
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public DateTimeImmutable $at;
+}
+
+#[Entity]
+final class ConverterOnEnum
+{
+    public int $id;
+
+    #[Column(converter: EmailConverter::class)]
+    public ArticleStatus $status;
+}
+
+#[Entity]
+final class ConverterOnJsonUnion
+{
+    public int $id;
+
+    /** @var array<string, mixed>|stdClass */
+    #[Column(converter: EmailConverter::class)]
+    public array|stdClass $data;
+}
+
+#[Entity]
+final class MissingConverter
+{
+    public int $id;
+
+    #[Column(converter: 'Kinetis\\Orm\\Tests\\Fixtures\\Invalid\\NoSuchConverter')]
+    public Email $email;
+}
+
+#[Entity]
+final class NotAConverter
+{
+    public int $id;
+
+    #[Column(converter: ArticleCategory::class)]
+    public Email $email;
+}
+
+/** @implements Converter<Email> */
+class OpenConverter implements Converter
+{
+    public function toDatabase(object $value): string
+    {
+        return '';
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email('a@b');
+    }
+}
+
+#[Entity]
+final class NonFinalConverter
+{
+    public int $id;
+
+    #[Column(converter: OpenConverter::class)]
+    public Email $email;
+}
+
+/** @implements Converter<Email> */
+final class ConfiguredConverter implements Converter
+{
+    public function __construct(public string $domain) {}
+
+    public function toDatabase(object $value): string
+    {
+        return '';
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email("a@{$this->domain}");
+    }
+}
+
+#[Entity]
+final class ConverterNeedingArguments
+{
+    public int $id;
+
+    #[Column(converter: ConfiguredConverter::class)]
+    public Email $email;
+}
+
+#[Entity]
+final class GeneratedConvertedIdentifier
+{
+    #[Id(generated: true), Column(converter: EmailConverter::class)]
+    public ?Email $id = null;
+}
+
+#[Entity]
+final class ConvertedVersion
+{
+    public int $id;
+
+    #[Version, Column(converter: EmailConverter::class)]
+    public Email $version;
+}
+
 interface EntityInterface
 {
+}
+
+#[Entity]
+final class EmbeddedIdentifier
+{
+    #[Id, Embedded]
+    public Money $id;
+}
+
+#[Entity]
+final class EmbeddedVersion
+{
+    public int $id;
+
+    #[Version, Embedded]
+    public Money $version;
+}
+
+#[Entity]
+final class EmbeddedWithConverter
+{
+    public int $id;
+
+    #[Embedded, Column(converter: EmailConverter::class)]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedRelationship
+{
+    public int $id;
+
+    #[Embedded, BelongsTo]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedRelationshipTarget
+{
+    public int $id;
+
+    #[BelongsTo]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedCollection
+{
+    public int $id;
+
+    /** @var list<Money> */
+    #[Embedded]
+    public array $prices;
+}
+
+#[Entity]
+final class EmbeddedPlainClass
+{
+    public int $id;
+
+    #[Embedded]
+    public Email $email;
+}
+
+#[Embeddable]
+class OpenMoney
+{
+    public int $amount;
+}
+
+#[Entity]
+final class EmbeddedOpenClass
+{
+    public int $id;
+
+    #[Embedded]
+    public OpenMoney $price;
+}
+
+#[Embeddable]
+final class EmptyValue
+{
+    public static int $instances = 0;
+}
+
+#[Entity]
+final class EmbeddedEmpty
+{
+    public int $id;
+
+    #[Embedded]
+    public EmptyValue $value;
+}
+
+#[Entity]
+final class EmbeddableWithoutEmbedded
+{
+    public int $id;
+
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedInvalidPrefix
+{
+    public int $id;
+
+    #[Embedded(prefix: 'net-')]
+    public Money $price;
+}
+
+#[Entity]
+final class EmbeddedDuplicateColumn
+{
+    public int $id;
+
+    #[Embedded]
+    public Money $price;
+
+    public int $priceAmount;
+}
+
+#[Entity]
+final class TransientEmbedded
+{
+    public int $id;
+
+    #[Transient, Embedded]
+    public ?Money $price = null;
+}
+
+#[Embeddable]
+final class LeafRelationship
+{
+    #[BelongsTo]
+    public ArticleCategory $category;
+}
+
+#[Embeddable]
+final class LeafIdentifier
+{
+    #[Id]
+    public int $code;
+}
+
+#[Embeddable]
+final class LeafVersion
+{
+    #[Version]
+    public int $revision;
+}
+
+#[Embeddable]
+final class LeafTransient
+{
+    public int $amount;
+
+    #[Transient]
+    public int $cache = 0;
+}
+
+#[Embeddable]
+final class LeafHooked
+{
+    public string $label {
+        set {
+            $this->label = trim($value);
+        }
+    }
+}
+
+#[Embeddable]
+final class LeafNested
+{
+    public Money $total;
+}
+
+#[Entity]
+final class HoldsLeafRelationship
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafRelationship $value;
+}
+
+#[Entity]
+final class HoldsLeafIdentifier
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafIdentifier $value;
+}
+
+#[Entity]
+final class HoldsLeafVersion
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafVersion $value;
+}
+
+#[Entity]
+final class HoldsLeafTransient
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafTransient $value;
+}
+
+#[Entity]
+final class HoldsLeafHooked
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafHooked $value;
+}
+
+#[Entity]
+final class HoldsLeafNested
+{
+    public int $id;
+
+    #[Embedded]
+    public LeafNested $value;
+}
+
+#[Embeddable]
+final class SelfEnclosing
+{
+    public int $amount;
+
+    #[Embedded]
+    public ?SelfEnclosing $next = null;
+}
+
+#[Entity]
+final class HoldsSelfEnclosing
+{
+    public int $id;
+
+    #[Embedded]
+    public SelfEnclosing $value;
+}
+
+#[Embeddable]
+final class CycleOuter
+{
+    public int $amount;
+
+    #[Embedded]
+    public ?CycleInner $inner = null;
+}
+
+#[Embeddable]
+final class CycleInner
+{
+    public int $count;
+
+    #[Embedded]
+    public ?CycleOuter $outer = null;
+}
+
+#[Entity]
+final class HoldsCycle
+{
+    public int $id;
+
+    #[Embedded]
+    public CycleOuter $value;
+}
+
+#[Embeddable]
+final class NestsLeafIdentifier
+{
+    #[Embedded]
+    public LeafIdentifier $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafIdentifier
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafIdentifier $value;
+}
+
+#[Embeddable]
+final class NestsLeafVersion
+{
+    #[Embedded]
+    public LeafVersion $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafVersion
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafVersion $value;
+}
+
+#[Embeddable]
+final class NestsLeafRelationship
+{
+    #[Embedded]
+    public LeafRelationship $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafRelationship
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafRelationship $value;
+}
+
+#[Embeddable]
+final class NestsLeafTransient
+{
+    #[Embedded]
+    public LeafTransient $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafTransient
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafTransient $value;
+}
+
+#[Embeddable]
+final class NestsLeafHooked
+{
+    #[Embedded]
+    public LeafHooked $inner;
+}
+
+#[Entity]
+final class HoldsNestedLeafHooked
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsLeafHooked $value;
+}
+
+#[Embeddable]
+final class NestsWithConverter
+{
+    #[Embedded, Column(converter: EmailConverter::class)]
+    public Money $total;
+}
+
+#[Entity]
+final class HoldsNestedWithConverter
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsWithConverter $value;
+}
+
+#[Embeddable]
+final class NestsCollection
+{
+    /** @var list<Money> */
+    #[Embedded]
+    public array $totals;
+}
+
+#[Entity]
+final class HoldsNestedCollection
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsCollection $value;
+}
+
+#[Embeddable]
+final class NestsMoney
+{
+    #[Embedded]
+    public Money $price;
+}
+
+#[Entity]
+final class NestedDuplicateColumn
+{
+    public int $id;
+
+    #[Embedded]
+    public NestsMoney $wrap;
+
+    public int $wrapPriceAmount;
 }

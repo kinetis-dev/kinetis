@@ -38,6 +38,7 @@ use Kinetis\Orm\Tests\Fixtures\StoredTicket;
 use Kinetis\Persistence\ConnectionDefinition;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Exception\QueryException;
 use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Persistence\SqlConnectionFactory;
@@ -1217,6 +1218,22 @@ final class RealBackendTest extends TestCase
             self::fail('A SessionTransaction ran a statement after its session ended.');
         } catch (TransactionException) {
         }
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     * @param 'native'|'pdo' $driver
+     */
+    #[DataProvider('drivers')]
+    public function test_the_session_transaction_reports_its_drivers_database_identity(string $dialect, string $driver): void
+    {
+        $factory = $this->factory($dialect, $driver);
+        $link = $this->link;
+        self::assertInstanceOf(ReportsDatabaseIdentity::class, $link);
+
+        $identity = $factory->transaction(static fn (EntityManager $entities, SessionTransaction $tx): string => $tx->databaseIdentity());
+
+        self::assertSame($link->databaseIdentity(), $identity);
     }
 
     /**

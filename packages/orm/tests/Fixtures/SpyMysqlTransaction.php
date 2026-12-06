@@ -12,7 +12,9 @@ use Kinetis\Persistence\Contract\MysqlTransaction;
  * spy links; commit(), rollback() and close() are recorded in $ends, in
  * call order. A hook runs inside commit() or rollback() before it returns,
  * where a driver waits on the server: throwing fails the call, and
- * suspending the Fiber holds it open.
+ * suspending the Fiber holds it open. Like a driver, a commit() whose hook
+ * returns runs the afterCommit() callbacks in order, and every end drops
+ * them.
  */
 final class SpyMysqlTransaction implements MysqlTransaction
 {
@@ -27,10 +29,18 @@ final class SpyMysqlTransaction implements MysqlTransaction
 
     private bool $active = true;
 
+    /** @var list<callable(): void> */
+    private array $afterCommit = [];
+
     public function commit(): void
     {
         $this->ends[] = 'commit';
+        $callbacks = $this->afterCommit;
         $this->finish($this->onCommit);
+
+        foreach ($callbacks as $callback) {
+            $callback();
+        }
     }
 
     public function rollback(): void
@@ -43,6 +53,12 @@ final class SpyMysqlTransaction implements MysqlTransaction
     {
         $this->ends[] = 'close';
         $this->active = false;
+        $this->afterCommit = [];
+    }
+
+    public function afterCommit(callable $callback): void
+    {
+        $this->afterCommit[] = $callback;
     }
 
     public function isActive(): bool
@@ -63,6 +79,7 @@ final class SpyMysqlTransaction implements MysqlTransaction
             }
         } finally {
             $this->active = false;
+            $this->afterCommit = [];
         }
     }
 }

@@ -96,16 +96,19 @@ final class Article
   letter; `app` is reserved, because a host deriving `DB_<NAME>_*` keys
   would read its `DB_NAME` from `DB_APP_NAME`, the default connection's
   application-name key. See "Connections".
-- **Columns.** Every non-static property is mapped, trait properties
-  included, and every one but an inverse relationship maps a column (see
-  "Relationships"). A column is the property name in snake case
+- **Columns.** Every non-static property without `#[Transient]` is
+  mapped, trait properties included, and every one but an inverse
+  relationship maps a column (see "Relationships" and "Transient
+  properties"); an `#[Embedded]` property maps one prefixed column per
+  property of its embeddable instead (see "Embeddables"). A column is the property name in snake case
   (`publishedAt` maps to `published_at`) unless `#[Column(name: ...)]`
   names it. A column
   name is one identifier: ASCII letters, digits and underscores, not
   starting with a digit. Two columns differing only by case are refused.
 - **Identifier.** The property carrying `#[Id]`, or else the property
-  named exactly `id`. There is exactly one, typed `int` or `string`,
-  assigned by the application unless the database generates it (see
+  named exactly `id`. There is exactly one, typed `int` or `string`, or
+  a value-object class with a converter (see "Value objects"), assigned
+  by the application unless the database generates it (see
   "Identifiers").
 - **Version.** Optional: the one property carrying `#[Version]`, typed
   `int` and not the identifier, opts the entity into optimistic locking
@@ -114,27 +117,33 @@ final class Article
 - **Types.** `string`, `int`, `float`, `bool`, a backed enum,
   `DateTimeImmutable` (see "Timestamps"), `Kinetis\Orm\Date` (see
   "Dates"), `array`, `stdClass` or `array|stdClass` over a JSON column
-  (see "JSON"), and the nullable form of each;
+  (see "JSON"), any other class through `#[Column(converter: ...)]` (see
+  "Value objects") or, as several columns, through `#[Embedded]` (see
+  "Embeddables"), and the nullable form of each;
   on a `#[BelongsTo]` or `#[HasOne]` property, an
   entity class, and on a `#[HasMany]` or `#[ManyToMany]` property, `array`
   as a relationship collection instead of JSON (see "Relationships" and
   "Many-to-many relationships").
-- **Classes.** An entity has no parent class and is neither abstract nor
-  readonly; it may be final. Its constructor's signature and visibility
-  do not matter.
+- **Classes.** An entity has no parent class and is not abstract; it may
+  be final, and readonly under the rules in "Readonly properties". Its
+  constructor's signature and visibility do not matter.
 
 `MappingException` refuses, when the metadata is built and before any
-SQL: a class without `#[Entity]`, a readonly class or property, a hooked
-or virtual property, an untyped property, a union other than a nullable
+SQL: a class without `#[Entity]`, a readonly generated identifier,
+version or relationship (see "Readonly properties"), a hooked or virtual
+property, an untyped property, a union other than a nullable
 type or `array|\stdClass` (see "JSON"), an intersection, any other type
-(`mixed`, an object other than `\stdClass` without `#[BelongsTo]` or
-`#[HasOne]`, such as `DateTime`, `DateTimeInterface`
-or a subclass of `DateTimeImmutable`, a unit enum), a missing or
+(`mixed`, an object other than `\stdClass` without `#[BelongsTo]`,
+`#[HasOne]`, `#[Embedded]` or a converter, such as `DateTime`, `DateTimeInterface`
+or a subclass of `DateTimeImmutable`, a unit enum), each converter
+refusal under "Value objects", a missing or
 second identifier, a generated identifier not typed `?int`, a second
 `#[Version]`, a version property that is the identifier or is not typed
 `int`, an invalid name or connection name, the reserved connection name
-`app`, a duplicate column, and each relationship refusal under
-"Relationships".
+`app`, a duplicate column, a `#[Transient]` property without a default
+value or carrying another attribute of this package, each relationship
+refusal under "Relationships", and each embeddable refusal under
+"Embeddables".
 
 ## Identifiers
 
@@ -157,8 +166,8 @@ final class Ticket
 }
 ```
 
-- **Assigned**, the default. The application sets a non-null `int` or
-  `string` before `persist()`. A string identifier covers
+- **Assigned**, the default. The application sets a non-null `int`,
+  `string` or typed identifier (see "Value objects") before `persist()`. A string identifier covers
   application-generated UUID text stored in a PostgreSQL `uuid` or a
   MySQL/MariaDB `CHAR(36)` column; this package does not generate,
   normalize or validate UUIDs. The property may be nullable, but
@@ -171,6 +180,147 @@ final class Ticket
   on the MySQL family — must be an int within PHP's range.
 - An identifier does not change while a manager holds its entity:
   `flush()` refuses one that did.
+
+## Transient properties
+
+```php
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Transient;
+
+#[Entity(table: 'orders')]
+final class Order
+{
+    private int $id;
+
+    private string $status;
+
+    /** @var list<object> */
+    #[Transient]
+    private array $pendingEvents = [];
+
+    public function __construct(int $id)
+    {
+        $this->id = $id;
+        $this->status = 'placed';
+        $this->pendingEvents[] = new OrderPlaced($id);
+    }
+
+    public function ship(): void
+    {
+        $this->status = 'shipped';
+        $this->pendingEvents[] = new OrderShipped($this->id);
+    }
+
+    /** @return list<object> */
+    public function releaseEvents(): array
+    {
+        $events = $this->pendingEvents;
+        $this->pendingEvents = [];
+
+        return $events;
+    }
+}
+```
+
+A property carrying `#[Transient]` is in-memory state of the object, such
+as the domain events an aggregate has recorded: it maps no column, and
+any type is admitted. A load neither selects nor hydrates it, a flush
+neither writes nor compares it, so changing only transient state writes
+nothing, and no predicate, order or `with()` can name it.
+
+Hydration skips the constructor, so a loaded entity holds the property's
+declared default: a transient property must declare one, which rules out
+a promoted or readonly property. It carries no other attribute of this
+package (`#[Id]`, `#[Column]`, `#[Version]` or a relationship).
+`MappingException` refuses either case when the metadata is built.
+
+The application owns what a transient property holds. In the example,
+`OrderPlaced` and `OrderShipped` are the application's event classes, a
+flush leaves `$pendingEvents` as it was, and the application dispatches
+what `releaseEvents()` returns.
+
+## Asymmetric visibility
+
+```php
+use Kinetis\Orm\Attributes\Entity;
+
+#[Entity(table: 'wallets')]
+final class Wallet
+{
+    public private(set) int $id;
+
+    public private(set) int $balance = 0;
+
+    public function __construct(int $id)
+    {
+        $this->id = $id;
+    }
+
+    public function deposit(int $amount): void
+    {
+        $this->balance += $amount;
+    }
+}
+
+$wallet->balance;        // readable anywhere
+$wallet->balance = 10;   // Error: only the entity's own methods write it
+```
+
+`public private(set)` and `public protected(set)` expose a field that
+outside code reads but cannot write while the entity's own methods still
+change it: the ORM hydrates, snapshots, compares and writes such a
+property through reflection like any other mapped property. A field that
+never changes once set can be readonly instead.
+
+## Readonly properties
+
+```php
+use DateTimeImmutable;
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Id;
+
+#[Entity(table: 'receipts')]
+final class Receipt
+{
+    #[Id(generated: true)]
+    public ?int $id = null;
+
+    public function __construct(
+        public readonly string $number,
+        public string $note,
+    ) {}
+}
+
+#[Entity(table: 'audit_records')]
+final readonly class AuditRecord
+{
+    public function __construct(
+        public string $id,
+        public string $action,
+        public DateTimeImmutable $recordedAt,
+    ) {}
+}
+```
+
+A readonly property maps a column of any type this package maps, a
+converted one included, and an assigned identifier may be readonly. The
+constructor writes it for a new entity and hydration writes it once for
+a loaded one. PHP refuses any later assignment, so the property never
+holds another value and an UPDATE leaves its column alone: in the
+example, changing `$note` updates `note` alone. A flush still compares
+the property like any column, so one holding an object whose own state
+changes, such as a `\stdClass`, is written when that state changes.
+
+The ORM writes a generated identifier after the INSERT, a version after
+every flush and a relationship when it is loaded, so `MappingException`
+refuses each of them readonly when the metadata is built. A readonly
+class is an entity when every property passes that rule: an assigned
+identifier, no version and no relationship. It suits an append-only
+record that is inserted and read but never updated.
+
+Refreshing an entity in place is not in scope, and a future refresh
+could not reload a readonly property: PHP refuses its second write.
+Another unit of work loads the current row into a new object.
 
 ## Metadata
 
@@ -193,7 +343,8 @@ and flags, ordered by class, so the same classes always produce the same
 array. Each entity lists its column-mapped `properties` and, apart from
 them, its inverse relationships as `inverses` and its `#[ManyToMany]`
 relationships as `joins`, each carrying the join table and the two
-columns that end of it reads, and its `connection`. `connections()` lists
+columns that end of it reads, its `#[Embedded]` properties as `embeddeds`
+(see "Embeddables"), and its `connection`. `connections()` lists
 every connection an entity names, each once and in byte order, and
 `connectionFor($class)` returns one entity's. `fromArray()` accepts only what
 `toArray()` writes for those classes as they are declared now: a missing or extra field, a
@@ -349,6 +500,7 @@ Every entity query selects all mapped columns. Loading a row:
 | `array` | JSON text of an array or object, decoded into an array (see "JSON") |
 | `stdClass` | JSON text of an object, decoded with every object a `stdClass` and every array a list (see "JSON") |
 | `array\|stdClass` | JSON text of an array or object, decoded with every object a `stdClass` and every array a list (see "JSON") |
+| a class with a converter | an instance of the class, or a value its converter's `fromDatabase()` turns into one (see "Value objects") |
 | `?T` | also `null` |
 
 A mapped-value message names the class, property, table and column, and
@@ -374,7 +526,9 @@ $page = $articles->query()  // EntityQuery<Article>
 `find()` converts its argument like the identifier property and returns
 a held identity under exactly that key without SQL. Otherwise it queries
 the identifier column, and the row that comes back resolves through the
-identity map by the identifier the database returned. A UUID looked up in
+identity map by the identifier the database returned. A typed identifier
+is looked up by an instance of its class or by its stored value (see
+"Value objects"). A UUID looked up in
 different letter case misses the held key and queries; it returns the
 object already held only when the column's type or collation matches that
 spelling and the database returns the stored identifier.
@@ -396,18 +550,23 @@ spelling and the database returns the stored identifier.
 - `paginate(int $perPage, int $page = 1)` — a
   `Kinetis\QueryBuilder\Paginator` whose `data` holds managed entities;
   it requires an `orderBy()`;
-- `cursorPaginate(int $perPage, ?string $cursor, string $property = 'id')`
+- `cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id')`
   — a `Kinetis\QueryBuilder\CursorPaginator` over the column the property
   maps to, which must be unique and increasing; a timestamp or date
-  cursor is admitted as "Timestamps" or "Dates" describes.
+  cursor is admitted as "Timestamps" or "Dates" describes, and a cursor
+  on a converted property as "Value objects" does. An object cursor on
+  any other property throws `MappingException` before SQL.
 
 A property name resolves to its column and a value converts through the
 property's type before either reaches the query builder, so an unknown
 property or an inadmissible value throws `MappingException` before SQL.
-A backed enum binds as its backing value. An inverse relationship maps
+A backed enum binds as its backing value, and a converted property as
+"Value objects" describes. An inverse relationship maps
 no column, so naming one there throws `MappingException` before SQL too
 (see "Relationship predicates"), and so does a JSON property (see
-"JSON").
+"JSON"). An embedded property is named by the path of one of its
+properties, such as `total.amount`, or as a whole by `where()`,
+`whereIn()` and `findBy()` (see "Embeddables").
 
 `get()` and `findBy()` buffer every matching row, however many there are.
 Page through a result that can grow with `cursorPaginate()`.
@@ -1591,6 +1750,204 @@ $entities->flush(); // UPDATE webhooks SET headers = ?, payload = ? WHERE id = ?
   `Kinetis\Persistence\Exception\QueryException`. JSON `null` stored in
   the column loads as neither `null` nor an array and is refused.
 
+## Value objects
+
+```php
+use InvalidArgumentException;
+use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Entity;
+use Kinetis\Orm\Attributes\Id;
+use Kinetis\Orm\Converter;
+
+final readonly class Email
+{
+    public function __construct(public string $value)
+    {
+        if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Not an email address.');
+        }
+    }
+}
+
+/** @implements Converter<Email> */
+final class EmailConverter implements Converter
+{
+    public function toDatabase(object $value): string
+    {
+        return $value->value;
+    }
+
+    public function fromDatabase(int|float|string|bool $value): Email
+    {
+        return new Email((string) $value);
+    }
+}
+
+#[Entity(table: 'customers')]
+final class Customer
+{
+    #[Id, Column(converter: CustomerIdConverter::class)]
+    private CustomerId $id;
+
+    #[Column(converter: EmailConverter::class)]
+    private Email $email;
+}
+```
+
+`CustomerId` and `CustomerIdConverter` are an application value object
+and its converter, written like `Email` and `EmailConverter` over an int
+or a string. `#[Column(converter: ...)]` maps a property typed with one
+class, nullable or not, that no other row of "Entities" maps, through a
+`Kinetis\Orm\Converter`, which holds one column value:
+
+- **Converter.** A final class implementing `Converter`, with no
+  required constructor parameter and no state: the ORM builds one per
+  property when the factory is created and keeps it. The metadata
+  records its class name.
+- **Loading.** `fromDatabase()` receives the driver's value, so an
+  integer column may arrive as its decimal string, and returns the
+  property's class. A throw from it, or another class, is a
+  `MappingException` naming the class, property, table and column, with
+  the throw as `getPrevious()`. `null` never reaches the converter; a
+  nullable property type admits it.
+- **Writing.** `toDatabase()` returns the column value, which the
+  snapshot holds, so two instances with the same column value are no
+  change. A throw from it propagates unchanged.
+- **Queries.** `where()`, `whereIn()`, `find()` and a `cursorPaginate()`
+  cursor take an instance of the class, bound as `toDatabase()` writes
+  it, or a column value, bound unchanged; anything else throws
+  `MappingException` before SQL. `orderBy()`, range operators and cursors
+  compare the stored column value, not the value object.
+- **Typed identifiers.** An assigned identifier may use a converter whose
+  `toDatabase()` returns an int or a string; that value keys the identity
+  map, every foreign key and every join row. A generated identifier stays
+  `?int`. A `#[BelongsTo]` to the entity holds the entity, and its
+  foreign-key column the stored value; a predicate on it takes an
+  instance of the identifier's class or the stored value.
+
+`MappingException` refuses, when the metadata is built: a converter on a
+type "Entities" already maps, on a builtin type or on a union; a converter
+class that does not exist, does not implement `Converter`, is not final
+or has a required constructor parameter; a converter on a generated
+identifier or a version.
+
+## Embeddables
+
+```php
+use Kinetis\Orm\Attributes\Column;
+use Kinetis\Orm\Attributes\Embeddable;
+use Kinetis\Orm\Attributes\Embedded;
+use Kinetis\Orm\Attributes\Entity;
+
+#[Embeddable]
+final readonly class Money
+{
+    public function __construct(
+        public int $amount,
+        #[Column(name: 'currency_code')]
+        public string $currency,
+    ) {}
+}
+
+#[Embeddable]
+final readonly class Settlement
+{
+    public function __construct(
+        public string $reference,
+        #[Embedded]
+        public ?Money $fee = null,
+    ) {}
+}
+
+#[Entity(table: 'invoices')]
+final class Invoice
+{
+    public int $id;
+
+    #[Embedded]
+    public Money $total;
+
+    #[Embedded(prefix: 'paid_')]
+    public ?Money $paid = null;
+
+    #[Embedded]
+    public ?Settlement $settlement = null;
+}
+
+$invoices->query()->where('total.currency', '=', 'EUR')->orderBy('total.amount', 'DESC')->get();
+$invoices->query()->whereIn('total', [new Money(100, 'EUR'), new Money(110, 'USD')])->get();
+```
+
+An `#[Embedded]` property holds a value object of several columns of the
+entity's own table:
+
+- **Class.** The property's type names one final class carrying
+  `#[Embeddable]`, nullable or not; a readonly class is admitted. Each
+  non-static property of that class maps one column, with a type of
+  "Entities" or a `#[Column(converter: ...)]`, and may be readonly.
+  `#[Column(name: ...)]` names its column.
+- **Nesting.** A property of an embeddable may itself be `#[Embedded]`,
+  nullable or not, at any depth. Its prefix follows the enclosing ones
+  and its path the enclosing path, so `$settlement->fee->amount` maps
+  `settlement_fee_amount` under the path `settlement.fee.amount`. A class
+  that encloses itself, directly or through another, is refused.
+- **Columns.** Each column is the prefix followed by the property's own
+  column name. The prefix is the embedded property name in snake case
+  and `_` unless `#[Embedded(prefix: ...)]` names it, so `$total` maps
+  `total_amount` and `total_currency_code`, and `$paid` maps
+  `paid_amount` and `paid_currency_code`. One class may be embedded
+  several times under different prefixes; two properties mapping one
+  column are refused like any duplicate column.
+- **Loading.** The ORM builds the value object without its constructor,
+  as it builds an entity, so a check in the constructor does not run on
+  a loaded value. Every load builds a new object.
+- **Writing.** Each column is snapshotted and compared on its own: a
+  changed property writes its own column, and another object holding the
+  same column values is no change. Prefer an immutable embeddable and
+  replace it to change it; a mutated one is written the same way.
+- **Null.** At any depth, a nullable embedded property is null exactly
+  when every column under it, nested ones included, is NULL. Such a row
+  loads it as null, and null writes NULL to every column under it. An
+  embeddable whose properties are all null, through its nested ones too,
+  cannot be told apart from null, so flushing one in a nullable property
+  throws `InvalidEntityStateException`; assign null instead. A
+  non-nullable embedded property holds an object whenever the entity or
+  embeddable enclosing it does, even when all its columns are NULL, and
+  a NULL in the column of a non-nullable property inside that object
+  throws `MappingException` on load.
+- **Field queries.** `where()`, `whereIn()`, `orderBy()` and
+  `cursorPaginate()` name one property of the embeddable by its path,
+  such as `total.amount`, and reach its column. A property under a
+  nullable embedded property admits null there.
+- **Whole-value predicates.** `where()` also names an embedded property
+  as a whole, at any depth, with `=` alone: every column under it equals
+  the value's, and a null property of the value, nested ones included,
+  compiles to `IS NULL` for each column under it. Null as the value
+  compiles to `IS NULL` for every column under a property whose columns
+  can all be NULL: a nullable one, or one a nullable property encloses.
+  `whereIn()` matches any of its values, each compared the same way, and
+  an empty list matches no row. `MappingException` refuses, before SQL,
+  any other operator, a value of another class, null for any other
+  property, and a value holding, for a nullable property at any level,
+  an embeddable whose properties are all null, which no row stores. `orderBy()` and
+  `cursorPaginate()` name a field: the embedded property as a whole
+  throws `MappingException` before SQL, naming the paths to use.
+- **Metadata.** Each embeddable property is listed among the entity's
+  `properties` under its path, with an `embedded` key naming the
+  embedded property that holds it, and each embedded property, nested
+  ones under their paths such as `settlement.fee`, among its `embeddeds`
+  with its class and nullability.
+
+`MappingException` refuses, when the metadata is built: `#[Embedded]` on
+a property typed other than one final `#[Embeddable]` class, such as an
+array of them; `#[Embedded]` beside `#[Id]`, `#[Version]`, `#[Column]`, a
+relationship attribute or `#[Transient]`; an embeddable class without
+non-static properties; an embeddable class enclosing itself; a property
+of an embeddable carrying `#[Id]`, `#[Version]`, `#[Transient]` or a
+relationship attribute, or declaring property hooks; and an
+`#[Embeddable]` class on a property of an entity or embeddable without
+`#[Embedded]`. Each refusal applies at every depth.
+
 ## The query builder underneath
 
 `EntityQuery::builder()` returns a copy of the underlying
@@ -1685,6 +2042,21 @@ that needs only the manager declares one parameter.
   job's arguments, can carry a loaded entity's identifier or an assigned
   one, but not the generated key of an entity inserted in the same
   session, which reaches the object only once COMMIT returns.
+- **After commit.** `SessionTransaction::afterCommit(callable $callback)`
+  registers work to run once the session committed: after COMMIT returned,
+  the flushed work was applied and the manager closed, so a callback sees
+  generated keys and new versions and may open a session of its own. The
+  callbacks run in registration order on the session's Fiber, before
+  `transaction()` returns. Registration is accepted from that Fiber while
+  the session's transaction is open, after its writing flush too, and
+  refused with `Kinetis\Persistence\Exception\TransactionException`
+  otherwise. A session that does not commit drops them unrun. Every
+  callback is attempted; when any throws, `transaction()` throws
+  `Kinetis\Persistence\Exception\AfterCommitException` with the first
+  failure as `getPrevious()` instead of returning the result.
+  `databaseIdentity()` names the database the session's transaction
+  writes to (`Kinetis\Persistence\Contract\ReportsDatabaseIdentity`),
+  and throws `TransactionException` when that transaction reports none.
 - **Raw SQL.** A raw write is not reconciled with the manager: it changes
   no snapshot or version the manager holds, so the flush can overwrite it
   or conflict with it, and keeping the two consistent is the caller's
@@ -1729,6 +2101,7 @@ that needs only the manager declares one parameter.
 | Either of the two above, with the rollback throwing | not sent | not applied | `RollbackFailedException`: `getPrevious()` is the primary failure, `$rollbackFailure` the rollback's |
 | The callback returns with the manager closed and no ORM failure recorded | not sent | not applied | `ClosedEntityManagerException` |
 | COMMIT throws | unacknowledged | not applied | `CommitNotAcknowledgedException`: `getPrevious()` is the driver failure |
+| COMMIT returns and an after-commit callback throws | acknowledged | applied | `AfterCommitException`: every callback ran, `getPrevious()` is the first failure |
 | COMMIT returns | acknowledged | applied | nothing: the callback's result is returned |
 
 The primary failure is the first failure an entity query terminal or
@@ -1739,7 +2112,9 @@ returns rethrows the primary failure, and a rollback that throws makes it
 `RollbackFailedException::getPrevious()`.
 
 In every row but the first two the manager is closed and its entities
-detached. `CommitNotAcknowledgedException` means the ORM received no
+detached, and only the last two run the after-commit callbacks. An
+`AfterCommitException` reports committed work: do not roll back or replay
+the session for it. `CommitNotAcknowledgedException` means the ORM received no
 acknowledged COMMIT. The database may already have rolled the transaction
 back before COMMIT — PostgreSQL does for a transaction a failed statement
 aborted — or a COMMIT that was sent may have an unknown outcome. Do not
@@ -1783,10 +2158,13 @@ automatic retries, flushing on `close()` or destruction, automatic
 timestamps, `DateTime` properties, `timestamptz` or MySQL `TIMESTAMP`
 columns, time-only values, date arithmetic, time zone or precision options,
 JSON path queries or JSON-mapped value objects,
-custom value converters, UUID generation,
-composite identifiers, inheritance, partial entities, transient
-properties, schema validation, CLI commands, streaming, or static model
-methods.
+collections of embeddables, relationships inside an embeddable, an
+embeddable identifier, a converter on a whole embeddable, orders or
+cursors on a whole embeddable, converters
+with constructor or container dependencies,
+UUID generation,
+composite identifiers, inheritance, partial entities, schema validation,
+CLI commands, streaming, or static model methods.
 
 ## Static analysis
 
@@ -1798,7 +2176,8 @@ and reports a property the application only writes as
 `property.onlyWritten`. `isAlwaysRead()` is the only extension answer
 that clears that false positive, so registering this package's
 extension tells PHPStan that every non-static property of an
-`#[Entity]` class is read:
+`#[Entity]` class but a `#[Transient]` one, and every non-static property
+of an `#[Embeddable]` class, is read:
 
 ```yaml
 # phpstan.neon
@@ -1812,8 +2191,15 @@ hand.
 That exempts those properties from `property.unusedType` as well, a
 generated identifier's `?int` included: PHPStan stops checking a
 property's type as soon as an extension calls it always read, and offers
-no narrower answer. The exemption reaches nothing but `#[Entity]`
-classes, and a static property on one stays reported.
+no narrower answer. The exemption reaches nothing but `#[Entity]` and
+`#[Embeddable]` classes, and a static or `#[Transient]` property on one
+stays reported.
+
+Hydration writes a mapped readonly property, so the extension also tells
+PHPStan that one is initialized: `property.uninitializedReadonly` does
+not report a mapped readonly property the constructor leaves unassigned.
+A readonly property of a class without `#[Entity]` or `#[Embeddable]`
+stays reported.
 
 ## Installation
 

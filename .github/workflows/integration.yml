@@ -259,12 +259,24 @@ jobs:
         options: >-
           --health-cmd="${{ matrix.mysql.healthCmd }}"
           --health-interval=5s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser"
+          --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
+          extensions: mysqli, pgsql, sockets
 
       - name: Cache Composer downloads
         uses: actions/cache@v6
@@ -281,6 +293,16 @@ jobs:
         run: php tests-integration/run.php
         env:
           MYSQL_HOST: 127.0.0.1
+
+      - name: Env-gated PHPUnit integration suite
+        # tests/Integration/ skips without MYSQL_HOST/POSTGRES_HOST, so the
+        # ci.yml run of the same suite stays database-free. Its cases enlist
+        # queued listeners on native mysqli and ext-pgsql transactions.
+        working-directory: packages/queue-sql
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+          POSTGRES_HOST: 127.0.0.1
 
   queue-failed-jobs:
     name: queue-failed-jobs (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})

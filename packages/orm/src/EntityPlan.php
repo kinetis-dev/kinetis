@@ -14,9 +14,12 @@ use Kinetis\Orm\Exception\InvalidEntityStateException;
 use Kinetis\Orm\Exception\MappingException;
 use Kinetis\Orm\Flush\Reference;
 use Kinetis\Orm\Metadata\MetadataRegistry;
+use Kinetis\Orm\Attributes\Id;
 use ReflectionClass;
+use ReflectionNamedType;
 use ReflectionProperty;
 use stdClass;
+use Throwable;
 
 /**
  * @internal One entity's runtime mapping, built once by OrmFactory from its
@@ -49,9 +52,32 @@ use stdClass;
  * a json value compares by the JSON text its loaded value encodes to, so
  * text the server stores respaced or reordered is no change.
  *
+ * A converted property's value is an instance of its declared class, and a
+ * driver value becomes one through its converter's fromDatabase(); its
+ * database value is what the converter's toDatabase() returns. null never
+ * reaches the converter.
+ *
  * A #[BelongsTo] property is one of the mapped properties, over its
  * foreign-key column. Its converted and database value is the target's
- * identifier, and instantiate() leaves the property uninitialized.
+ * identifier as the database stores it, a converted identifier included,
+ * and instantiate() leaves the property uninitialized.
+ *
+ * An #[Embedded] property maps no column of its own: each property of its
+ * #[Embeddable] class is one of the mapped properties, named
+ * "{embedded}.{property}" and read and written on the embeddable object
+ * the entity holds. instantiate() builds that object without its
+ * constructor, as it builds the entity, so every load holds a new one.
+ * An #[Embeddable] class may hold another through its own #[Embedded]
+ * property, whose mapped properties are named by the whole path, such as
+ * "address.geo.lat".
+ *
+ * A nullable #[Embedded] property, at any depth, is null exactly when every
+ * column under it, nested ones included, is NULL: such a row loads it as
+ * null, null writes NULL to each, and an embeddable whose properties are
+ * all null, recursively, is refused for it, since it would load back as
+ * null. A non-nullable one holds an object whenever the property enclosing
+ * it does, even when all its columns are NULL, and each non-nullable
+ * property inside that object must then have a value.
  *
  * An inverse relationship and a #[ManyToMany] join collection map no
  * column, so they are kept apart from the mapped properties: conversion,
@@ -59,10 +85,12 @@ use stdClass;
  * only the relationship methods reach them.
  *
  * @template T of object
+ * @phpstan-import-type EmbeddedMapping from MetadataRegistry
  * @phpstan-import-type EntityMapping from MetadataRegistry
  * @phpstan-import-type InverseMapping from MetadataRegistry
  * @phpstan-import-type JoinMapping from MetadataRegistry
  * @phpstan-import-type PropertyMapping from MetadataRegistry
+ * @psalm-import-type EmbeddedMapping from MetadataRegistry
  * @psalm-import-type EntityMapping from MetadataRegistry
  * @psalm-import-type InverseMapping from MetadataRegistry
  * @psalm-import-type JoinMapping from MetadataRegistry
@@ -101,8 +129,31 @@ final class EntityPlan
     /** @var array<string, PropertyMapping> */
     private readonly array $properties;
 
-    /** @var array<string, ReflectionProperty> */
+    /**
+     * Each mapped property's reflection: on the entity, or for a property of
+     * an embeddable on its #[Embeddable] class.
+     *
+     * @var array<string, ReflectionProperty>
+     */
     private readonly array $accessors;
+
+    /** @var array<string, EmbeddedMapping> by path, each enclosing one before those it encloses */
+    private readonly array $embeddeds;
+
+    /** @var array<string, string|null> each #[Embedded] path's enclosing #[Embedded] path, or null on the entity */
+    private readonly array $parents;
+
+    /** @var array<string, list<string>> each #[Embedded] path's mapped properties, nested ones included */
+    private readonly array $leaves;
+
+    /** @var array<string, bool> whether an #[Embedded] path or one enclosing it is nullable, so its columns can be NULL */
+    private readonly array $optional;
+
+    /** @var array<string, ReflectionProperty> each #[Embedded] property, on the entity or its enclosing #[Embeddable] class */
+    private readonly array $embeddedAccessors;
+
+    /** @var array<string, ReflectionClass<object>> each #[Embedded] path's class */
+    private readonly array $embeddables;
 
     /** @var array<string, InverseMapping> */
     private readonly array $inverses;
@@ -112,6 +163,21 @@ final class EntityPlan
 
     /** @var array<string, JoinMapping> */
     private readonly array $joins;
+
+    /**
+     * One instance per converted property, built when the plan is.
+     *
+     * @var array<string, Converter<object>>
+     */
+    private readonly array $converters;
+
+    /**
+     * The class each converted property holds: its declared class, or for a
+     * #[BelongsTo] its target identifier's.
+     *
+     * @var array<string, class-string>
+     */
+    private readonly array $valueClasses;
 
     /** @var array<string, ReflectionProperty> */
     private readonly array $joinAccessors;
@@ -131,16 +197,67 @@ final class EntityPlan
         $this->version = $mapping['version'];
         $this->reflection = new ReflectionClass($class);
 
+        $embeddeds = [];
+        $parents = [];
+        $leaves = [];
+        $optional = [];
+        $embeddedAccessors = [];
+        $embeddables = [];
+
+        foreach ($mapping['embeddeds'] as $embedded) {
+            $path = $embedded['name'];
+            $dot = strrpos($path, '.');
+            $parent = $dot === false ? null : substr($path, 0, $dot);
+            $embeddeds[$path] = $embedded;
+            $parents[$path] = $parent;
+            $leaves[$path] = [];
+            $optional[$path] = $embedded['nullable'] || ($parent !== null && $optional[$parent]);
+            $embeddedAccessors[$path] = ($parent === null ? $this->reflection : $embeddables[$parent])
+                ->getProperty($dot === false ? $path : substr($path, $dot + 1));
+            $embeddables[$path] = new ReflectionClass($embedded['class']);
+        }
+
         $properties = [];
         $accessors = [];
 
         foreach ($mapping['properties'] as $property) {
-            $properties[$property['name']] = $property;
-            $accessors[$property['name']] = $this->reflection->getProperty($property['name']);
+            $name = $property['name'];
+            $properties[$name] = $property;
+
+            for ($path = $property['embedded']; $path !== null; $path = $parents[$path]) {
+                $leaves[$path][] = $name;
+            }
+
+            $accessors[$name] = $property['embedded'] === null
+                ? $this->reflection->getProperty($name)
+                : $embeddables[$property['embedded']]->getProperty(substr($name, strrpos($name, '.') + 1));
         }
 
         $this->properties = $properties;
         $this->accessors = $accessors;
+        $this->embeddeds = $embeddeds;
+        $this->parents = $parents;
+        $this->leaves = $leaves;
+        $this->optional = $optional;
+        $this->embeddedAccessors = $embeddedAccessors;
+        $this->embeddables = $embeddables;
+
+        $converters = [];
+        $valueClasses = [];
+
+        foreach ($properties as $name => $property) {
+            if ($property['converter'] === null) {
+                continue;
+            }
+
+            $converters[$name] = new $property['converter']();
+            $valueClasses[$name] = self::className(
+                $property['target'] === null ? $accessors[$name] : self::identifierOf($property['target']),
+            );
+        }
+
+        $this->converters = $converters;
+        $this->valueClasses = $valueClasses;
 
         $inverses = [];
         $inverseAccessors = [];
@@ -176,7 +293,7 @@ final class EntityPlan
     /**
      * The column a predicate, order or cursor on $property names.
      *
-     * @throws MappingException for a property this entity does not map, one that maps no column, or a json property
+     * @throws MappingException for a property this entity does not map, one that maps no column or several, or a json property
      */
     public function column(string $property): string
     {
@@ -263,26 +380,130 @@ final class EntityPlan
     /**
      * A predicate value for $property, admitted and converted like a loaded
      * value, as a database value. A relationship admits its target's
-     * identifier, not an entity.
+     * identifier, not an entity. A converted property, or a relationship to
+     * an entity with a converted identifier, admits an instance of its class,
+     * bound as toDatabase() writes it, or a database value, bound unchanged.
+     * A field of a nullable embeddable, or of one a nullable embeddable
+     * encloses, admits null, which its column holds while that embeddable
+     * is null.
      *
      * @throws MappingException
      */
     public function parameter(string $property, mixed $value): null|bool|int|float|string
     {
-        return $this->databaseValue($this->convert($this->property($property), $value));
+        $mapping = $this->property($property);
+
+        if ($value === null && $mapping['embedded'] !== null && $this->optional[$mapping['embedded']]) {
+            return null;
+        }
+
+        if ($mapping['converter'] === null || $value === null) {
+            return $this->databaseValue($mapping, $this->convert($mapping, $value));
+        }
+
+        $class = $this->valueClasses[$property];
+
+        return match (true) {
+            $value instanceof $class => $this->converters[$property]->toDatabase($value),
+            is_int($value), is_float($value), is_string($value), is_bool($value) => $value,
+            default => throw MappingException::invalidValue(
+                $this->class,
+                $property,
+                $this->table,
+                $mapping['column'],
+                $this->expected($mapping),
+                $value,
+            ),
+        };
+    }
+
+    /** Whether $property names an #[Embedded] property, at any depth, such as "price" or "address.geo". */
+    public function isEmbedded(string $property): bool
+    {
+        return isset($this->embeddeds[$property]);
+    }
+
+    /**
+     * The column and database value of every mapped property under the
+     * #[Embedded] path $path, read from the predicate value $value as a flush
+     * reads it: an instance of its #[Embeddable] class, or null where the
+     * columns under it can all be NULL, for a nullable path or one a
+     * nullable path encloses, as a field of either admits null.
+     *
+     * @return array<string, null|bool|int|float|string> column => database value, in declaration order
+     * @throws MappingException for a value of another class, null for a path no nullable path encloses, an object a nullable path
+     *         could not hold because its properties are all null, or a property value its property does not admit
+     * @throws InvalidEntityStateException for an uninitialized property of the value
+     */
+    public function embeddedParameters(string $path, mixed $value): array
+    {
+        $class = $this->embeddeds[$path]['class'];
+        $optional = $this->optional[$path];
+        $values = [];
+
+        if ($value !== null || !$optional) {
+            if (!$value instanceof $class) {
+                throw MappingException::embeddedPredicate(
+                    $this->class,
+                    $path,
+                    "it takes a {$class}" . ($optional ? ', or null' : '') . ', got ' . get_debug_type($value),
+                );
+            }
+
+            $held = $this->held($value, $path);
+
+            foreach ($this->leaves[$path] as $leaf) {
+                $values[$leaf] = $this->leafValue($held, $leaf);
+            }
+
+            $empty = $this->empty($held, $values);
+
+            if ($empty !== null) {
+                throw MappingException::embeddedPredicate(
+                    $this->class,
+                    $empty,
+                    'it holds an embeddable whose properties are all null, which no row stores for a nullable property; compare null instead',
+                );
+            }
+        }
+
+        $parameters = [];
+
+        foreach ($this->leaves[$path] as $leaf) {
+            $parameters[$this->properties[$leaf]['column']] = $values[$leaf] ?? null;
+        }
+
+        return $parameters;
     }
 
     /**
      * A page cursor for $property. A timestamp or date cursor is admitted
      * like a predicate value and becomes its database value, so a malformed
      * one never reaches SQL and a timestamp offset never reaches a server
-     * that would shift it through its session time zone. Any other cursor,
-     * and null, pass as given.
+     * that would shift it through its session time zone. A converted
+     * property's cursor is its database value as a string, or an instance of
+     * its class, bound as toDatabase() writes it. Any other cursor, and null,
+     * pass as given.
      *
      * @throws MappingException
      */
-    public function cursor(string $property, ?string $cursor): ?string
+    public function cursor(string $property, string|object|null $cursor): ?string
     {
+        if (is_object($cursor)) {
+            $mapping = $this->property($property);
+
+            return $mapping['converter'] !== null
+                ? (string) $this->parameter($property, $cursor)
+                : throw MappingException::invalidValue(
+                    $this->class,
+                    $property,
+                    $this->table,
+                    $mapping['column'],
+                    'a string cursor',
+                    $cursor,
+                );
+        }
+
         if ($cursor === null || !in_array($this->property($property)['type'], ['timestamp', 'date'], true)) {
             return $cursor;
         }
@@ -292,19 +513,23 @@ final class EntityPlan
     }
 
     /**
-     * A caller's identifier, converted to the key the identity map holds.
+     * A caller's identifier, converted to the key the identity map holds: the
+     * identifier's database value.
      *
      * @throws MappingException
      */
-    public function identifier(int|string $id): int|string
+    public function identifier(int|string|object $id): int|string
     {
-        /** @var int|string */
-        return $this->convert($this->properties[$this->id], $id);
+        $property = $this->properties[$this->id];
+
+        return $this->key($property, $this->convert($property, $id));
     }
 
     /**
      * Every mapped column of $row, converted before anything is allocated:
      * the identifier first, then each property. Extra columns are ignored.
+     * The columns of an embeddable that loads as null convert to null
+     * without each property's own nullability being asked.
      *
      * @param array<string, mixed> $row
      * @return array{int|string, array<string, mixed>} the identifier and the value of every property
@@ -319,22 +544,29 @@ final class EntityPlan
             throw MappingException::nullIdentifier($this->class);
         }
 
-        /** @var int|string $id */
+        $absent = $this->absent(fn (string $leaf): bool => $this->read($row, $this->properties[$leaf]) === null);
+
         $values = [];
 
         foreach ($this->properties as $name => $property) {
-            $values[$name] = $name === $this->id ? $id : $this->convert($property, $this->read($row, $property));
+            $values[$name] = match (true) {
+                $name === $this->id => $id,
+                $property['embedded'] !== null && $absent[$property['embedded']] => null,
+                default => $this->convert($property, $this->read($row, $property)),
+            };
         }
 
-        return [$id, $values];
+        return [$this->key($identifier, $id), $values];
     }
 
     /**
      * Allocates the entity without its constructor and writes every
      * column-mapped property directly but a relationship, which stays
      * uninitialized until it is eagerly loaded, as every inverse
-     * relationship does. No hook, setter or magic method runs: hooked
-     * properties are refused when the metadata is built.
+     * relationship does. Each embeddable is allocated the same way, its
+     * properties written, and then assigned to its #[Embedded] property on
+     * the entity or on the embeddable enclosing it. No hook, setter or magic method runs: hooked properties are refused when
+     * the metadata is built.
      *
      * @param array<string, mixed> $values convertRow()'s values
      * @return T
@@ -342,10 +574,29 @@ final class EntityPlan
     public function instantiate(array $values): object
     {
         $entity = $this->reflection->newInstanceWithoutConstructor();
+        $held = [];
+
+        foreach ($this->absent(static fn (string $leaf): bool => $values[$leaf] === null) as $path => $absent) {
+            $held[$path] = $absent ? null : $this->embeddables[$path]->newInstanceWithoutConstructor();
+        }
 
         foreach ($this->accessors as $name => $accessor) {
-            if ($this->properties[$name]['target'] === null) {
+            $property = $this->properties[$name];
+            $embeddable = $property['embedded'] === null ? null : $held[$property['embedded']];
+
+            if ($embeddable !== null) {
+                $accessor->setValue($embeddable, $values[$name]);
+            } elseif ($property['embedded'] === null && $property['target'] === null) {
                 $accessor->setValue($entity, $values[$name]);
+            }
+        }
+
+        foreach ($held as $path => $embeddable) {
+            $parent = $this->parents[$path];
+            $owner = $parent === null ? $entity : $held[$parent];
+
+            if ($owner !== null) {
+                $this->embeddedAccessors[$path]->setValue($owner, $embeddable);
             }
         }
 
@@ -361,7 +612,13 @@ final class EntityPlan
      */
     public function snapshot(array $values): array
     {
-        return array_map($this->databaseValue(...), $values);
+        $snapshot = [];
+
+        foreach ($values as $name => $value) {
+            $snapshot[$name] = $this->databaseValue($this->properties[$name], $value);
+        }
+
+        return $snapshot;
     }
 
     /**
@@ -370,20 +627,29 @@ final class EntityPlan
      * that entity's identifier from $identify, or its Reference when an
      * insert of this flush generates it. An uninitialized relationship of a
      * managed entity keeps the foreign key of its $snapshot, so a
-     * relationship that was never loaded is never written.
+     * relationship that was never loaded is never written. A property of an
+     * embeddable is read on the object its #[Embedded] property holds, and is
+     * null when that property, or one enclosing it, holds null.
      *
      * @param array<string, null|bool|int|float|string>|null $snapshot the managed entity's snapshot, or null
      * @param Closure(object): (int|string|Reference|null) $identify a target's identifier, a Reference to the insert that generates it, or null when the manager does not hold the target
      * @return array<string, null|bool|int|float|string|Reference> property => database value
-     * @throws InvalidEntityStateException for an uninitialized property or a relationship target the manager does not hold
+     * @throws InvalidEntityStateException for an uninitialized property, a relationship target the manager does not hold, or an embeddable of a nullable property whose properties, nested ones included, are all null
      * @throws MappingException for a value its property does not admit, such as a non-finite float
      */
     public function extract(object $entity, ?array $snapshot, Closure $identify): array
     {
         $values = [];
+        $held = $this->held($entity);
 
         foreach ($this->accessors as $name => $accessor) {
             $property = $this->properties[$name];
+
+            if ($property['embedded'] !== null) {
+                $values[$name] = $this->leafValue($held, $name);
+
+                continue;
+            }
 
             if (!$accessor->isInitialized($entity)) {
                 $values[$name] = $property['target'] !== null && $snapshot !== null
@@ -405,10 +671,12 @@ final class EntityPlan
                 }
             }
 
-            $values[$name] = $this->databaseValue($this->convert($property, $value));
+            $values[$name] = $this->databaseValue($property, $this->convert($property, $value));
         }
 
-        return $values;
+        $empty = $this->empty($held, $values);
+
+        return $empty === null ? $values : throw InvalidEntityStateException::emptyEmbedded($this->class, $empty);
     }
 
     /** Whether $property, a mapped property or a relationship of either kind, holds a value. */
@@ -468,6 +736,110 @@ final class EntityPlan
         $this->accessor($property)->setValue($entity, $value);
     }
 
+    /**
+     * Which #[Embedded] paths hold null: each one enclosed by a path that
+     * does, and each nullable one whose properties, nested ones included,
+     * are all null. A non-nullable one enclosed by a path that holds an
+     * object always holds one too.
+     *
+     * @param Closure(string): bool $isNull whether the mapped property named is null
+     * @return array<string, bool> by path, each enclosing one first
+     */
+    private function absent(Closure $isNull): array
+    {
+        $absent = [];
+
+        foreach ($this->embeddeds as $path => $embedded) {
+            $parent = $this->parents[$path];
+            $absent[$path] = ($parent !== null && $absent[$parent])
+                || ($embedded['nullable'] && array_all($this->leaves[$path], $isNull));
+        }
+
+        return $absent;
+    }
+
+    /**
+     * The object each #[Embedded] path holds, or null: with $root null, every
+     * path of the entity $holder; otherwise $root, which holds $holder, and
+     * every path it encloses.
+     *
+     * @return array<string, object|null> by path, each enclosing one first
+     * @throws InvalidEntityStateException for an uninitialized #[Embedded] property
+     */
+    private function held(object $holder, ?string $root = null): array
+    {
+        /** @var array<string, object|null> $held */
+        $held = [];
+
+        if ($root !== null) {
+            $held[$root] = $holder;
+        }
+
+        foreach (array_keys($this->embeddeds) as $path) {
+            if ($root !== null && !str_starts_with($path, "{$root}.")) {
+                continue;
+            }
+
+            $parent = $this->parents[$path];
+            $owner = $parent === null ? $holder : $held[$parent];
+            $accessor = $this->embeddedAccessors[$path];
+
+            if ($owner !== null && !$accessor->isInitialized($owner)) {
+                throw InvalidEntityStateException::uninitialized($this->class, $path);
+            }
+
+            /** @var object|null $value an #[Embedded] property is typed with its #[Embeddable] class, nullable or not */
+            $value = $owner === null ? null : $accessor->getValue($owner);
+            $held[$path] = $value;
+        }
+
+        return $held;
+    }
+
+    /**
+     * The database value of the embeddable property $name, read on the
+     * object held() found for its #[Embedded] path: null when that holds
+     * null.
+     *
+     * @param array<string, object|null> $held
+     * @throws InvalidEntityStateException for an uninitialized property
+     * @throws MappingException for a value its property does not admit
+     */
+    private function leafValue(array $held, string $name): null|bool|int|float|string
+    {
+        $property = $this->properties[$name];
+        $owner = $held[$property['embedded']];
+        $accessor = $this->accessors[$name];
+
+        if ($owner === null) {
+            return null;
+        }
+
+        if (!$accessor->isInitialized($owner)) {
+            throw InvalidEntityStateException::uninitialized($this->class, $name);
+        }
+
+        return $this->databaseValue($property, $this->convert($property, $accessor->getValue($owner)));
+    }
+
+    /**
+     * The first nullable #[Embedded] path in $held that holds an object
+     * whose properties, nested ones included, are all null, which would load
+     * back as null; null when there is none.
+     *
+     * @param array<string, object|null> $held
+     * @param array<string, mixed> $values property => database value
+     */
+    private function empty(array $held, array $values): ?string
+    {
+        return array_find_key(
+            $held,
+            fn (?object $object, string $path): bool => $object !== null
+                && $this->embeddeds[$path]['nullable']
+                && array_all($this->leaves[$path], static fn (string $leaf): bool => $values[$leaf] === null),
+        );
+    }
+
     private function accessor(string $property): ReflectionProperty
     {
         return $this->accessors[$property] ?? $this->inverseAccessors[$property] ?? $this->joinAccessors[$property];
@@ -478,9 +850,11 @@ final class EntityPlan
      */
     private function property(string $property): array
     {
-        return $this->properties[$property] ?? throw (isset($this->inverses[$property]) || isset($this->joins[$property])
-            ? MappingException::notAColumn($this->class, $property)
-            : MappingException::unknownProperty($this->class, $property));
+        return $this->properties[$property] ?? throw match (true) {
+            isset($this->leaves[$property]) => MappingException::embeddedValue($this->class, $property, $this->leaves[$property]),
+            isset($this->inverses[$property]), isset($this->joins[$property]) => MappingException::notAColumn($this->class, $property),
+            default => MappingException::unknownProperty($this->class, $property),
+        };
     }
 
     /**
@@ -514,6 +888,10 @@ final class EntityPlan
                     $this->expected($property),
                     $value,
                 );
+        }
+
+        if ($property['type'] === 'converted') {
+            return $this->converted($property, $value);
         }
 
         if ($enum !== null && $value instanceof $enum) {
@@ -559,8 +937,67 @@ final class EntityPlan
             );
     }
 
-    private function databaseValue(mixed $converted): null|bool|int|float|string
+    /**
+     * A converted value of an instance of the declared class goes through
+     * fromDatabase(), and the result must be one; an instance passes as it is.
+     * A #[BelongsTo] takes its target identifier's database value instead,
+     * the form every foreign key, snapshot and identity-map key holds.
+     *
+     * @param PropertyMapping $property
+     */
+    private function converted(array $property, mixed $value): object|int|float|string|bool
     {
+        $name = $property['name'];
+        $class = $this->valueClasses[$name];
+        $object = $value;
+
+        if (is_int($value) || is_float($value) || is_string($value) || is_bool($value)) {
+            try {
+                $object = $this->converters[$name]->fromDatabase($value);
+            } catch (Throwable $e) {
+                throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $value, $e);
+            }
+        }
+
+        if (!$object instanceof $class) {
+            throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $object);
+        }
+
+        return $property['target'] === null ? $object : $this->converters[$name]->toDatabase($object);
+    }
+
+    /**
+     * The identity-map key of an identifier's converted value: its database
+     * value, which a converted identifier's converter must write as an int
+     * or a string.
+     *
+     * @param PropertyMapping $property
+     */
+    private function key(array $property, mixed $converted): int|string
+    {
+        $key = $this->databaseValue($property, $converted);
+
+        return is_int($key) || is_string($key)
+            ? $key
+            : throw MappingException::invalidValue(
+                $this->class,
+                $property['name'],
+                $this->table,
+                $property['column'],
+                'an identifier whose database value is an int or a string',
+                $key,
+            );
+    }
+
+    /**
+     * @param PropertyMapping $property
+     */
+    private function databaseValue(array $property, mixed $converted): null|bool|int|float|string
+    {
+        if ($property['converter'] !== null && is_object($converted)) {
+            return $this->converters[$property['name']]->toDatabase($converted);
+        }
+
         /** @var null|bool|int|float|string|BackedEnum|DateTimeImmutable|Date|stdClass|array<array-key, mixed> $converted */
         return match (true) {
             $converted instanceof BackedEnum => $converted->value,
@@ -732,6 +1169,32 @@ final class EntityPlan
         return is_object($value) && $value::class === stdClass::class;
     }
 
+    /** @return class-string the class a converted property's declared type names */
+    private static function className(ReflectionProperty $property): string
+    {
+        $type = $property->getType();
+
+        /** @var class-string MetadataRegistry admits a converter only on a property typed with one class */
+        return $type instanceof ReflectionNamedType ? $type->getName() : '';
+    }
+
+    /**
+     * The identifier property of an entity class, as MetadataRegistry picks
+     * it: the one carrying #[Id], or else the one named id.
+     *
+     * @param class-string $class
+     */
+    private static function identifierOf(string $class): ReflectionProperty
+    {
+        foreach (new ReflectionClass($class)->getProperties() as $property) {
+            if ($property->getAttributes(Id::class) !== []) {
+                return $property;
+            }
+        }
+
+        return new ReflectionProperty($class, 'id');
+    }
+
     private static function utc(DateTimeImmutable $value): string
     {
         return $value->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
@@ -755,6 +1218,8 @@ final class EntityPlan
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object',
             'jsonObjectOrList' => 'a ' . stdClass::class . ' or a list of null, bool, int, finite float, UTF-8 string, list and '
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object or array',
+            'converted' => "a {$this->valueClasses[$property['name']]}, or a database value {$property['converter']}::fromDatabase() "
+                . 'reads as one',
         };
 
         if ($property['enum'] !== null) {

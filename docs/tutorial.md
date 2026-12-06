@@ -664,9 +664,9 @@ final class Ping
 }
 ```
 
-Every non-static property maps a column, named in snake case, so
-`pongedAt` is `ponged_at` and all five columns of `ping_messages` are
-covered without naming one of them. `#[Id(generated: true)]` says MySQL
+Every non-static property without `#[Transient]` here maps a column, named
+in snake case, so `pongedAt` is `ponged_at` and all five columns of
+`ping_messages` are covered without naming one of them. `#[Id(generated: true)]` says MySQL
 assigns the key: the property is `?int`, holds null until that row's
 INSERT commits, and `id()` refuses rather than handing a null onward for
 the next layer to guess about. Each `DateTimeImmutable` property maps one

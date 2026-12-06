@@ -80,6 +80,12 @@
             "package": "kinetis/orm"
         },
         {
+            "path": "domain-models.md",
+            "title": "Domain models",
+            "description": "Build a DDD aggregate on the ORM: value objects, embeddables, readonly fields, recorded events dispatched in the transaction, and a projected read side",
+            "package": "kinetis/orm"
+        },
+        {
             "path": "migrations.md",
             "title": "Migrations",
             "description": "kinetis/migrations: a thin database migration runner — raw SQL up()/down(), no schema-diffing",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Orm\Exception;
 
 use RuntimeException;
+use Throwable;
 
 /**
  * An entity class, serialized metadata, a property name, a relationship
@@ -46,8 +47,14 @@ final class MappingException extends RuntimeException
     public static function unsupportedProperty(string $class, string $property, string $reason): self
     {
         return new self(
-            "{$class}::\${$property} cannot be mapped: it {$reason}. Every non-static property of an entity is mapped.",
+            "{$class}::\${$property} cannot be mapped: it {$reason}. Every non-static property of an entity "
+            . 'without #[Transient] is mapped.',
         );
+    }
+
+    public static function converter(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot use its #[Column] converter: {$reason}.");
     }
 
     public static function identifier(string $class, string $reason): self
@@ -73,6 +80,21 @@ final class MappingException extends RuntimeException
     public static function join(string $class, string $property, string $reason): self
     {
         return new self("{$class}::\${$property} is not a usable #[ManyToMany] relationship: {$reason}.");
+    }
+
+    public static function embedded(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} is not a usable #[Embedded] property: {$reason}.");
+    }
+
+    public static function embeddable(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot be mapped as a property of an #[Embeddable] class: {$reason}.");
+    }
+
+    public static function transient(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} is not a usable #[Transient] property: {$reason}.");
     }
 
     public static function invalidTable(string $class, string $table): self
@@ -154,6 +176,20 @@ final class MappingException extends RuntimeException
             . "Filter and page its targets through their own repository, an inverse relationship by the target's "
             . '#[BelongsTo] property and a #[ManyToMany] by its join table through builder().',
         );
+    }
+
+    /** @param list<string> $fields */
+    public static function embeddedValue(string $class, string $property, array $fields): self
+    {
+        return new self(
+            "{$class}::\${$property} is an #[Embedded] value of several columns, so no order or cursor can name it as a "
+            . 'whole. Name one of its fields: ' . implode(', ', $fields) . '.',
+        );
+    }
+
+    public static function embeddedPredicate(string $class, string $property, string $reason): self
+    {
+        return new self("{$class}::\${$property} cannot be compared as a whole: {$reason}.");
     }
 
     public static function jsonColumn(string $class, string $property): self
@@ -240,11 +276,14 @@ final class MappingException extends RuntimeException
         string $column,
         string $expected,
         mixed $value,
+        ?Throwable $previous = null,
     ): self
     {
         return new self(
             "{$class}::\${$property} takes {$expected}, got " . get_debug_type($value) . '. '
             . self::mappingContext($table, $column),
+            0,
+            $previous,
         );
     }
 

@@ -6,6 +6,7 @@ namespace Kinetis\Orm;
 
 use Kinetis\Orm\Exception\InvalidEntityStateException;
 use Kinetis\Orm\Exception\MappingException;
+use Kinetis\QueryBuilder\Conditions;
 use Kinetis\QueryBuilder\CursorPaginator;
 use Kinetis\QueryBuilder\LockWait;
 use Kinetis\QueryBuilder\Paginator;
@@ -17,7 +18,9 @@ use Kinetis\QueryBuilder\Query;
  * properties: each resolves to its column, and each predicate value is
  * converted through the property's type before it reaches Query, so an
  * unknown property or an inadmissible value throws MappingException before
- * SQL runs. The terminals return managed entities.
+ * SQL runs. A predicate names an #[Embedded] property's fields by path,
+ * such as `price.amount`, or the property as a whole; order and cursor
+ * name a field. The terminals return managed entities.
  *
  * with() names the relationships get(), first(), paginate() and
  * cursorPaginate() load into those entities after the root select, each
@@ -59,18 +62,42 @@ final class EntityQuery
      * A null $value follows Query::where(): `=` compiles to IS NULL, `!=`
      * and `<>` to IS NOT NULL, and any other operator is refused.
      *
+     * An #[Embedded] property, at any depth, is compared as a whole with `=`
+     * alone: every column under it equals the value's, and a null property
+     * of the value, or a null value for a nullable property, compiles to IS
+     * NULL for its columns.
+     *
      * @return $this
      * @throws MappingException
      */
     public function where(string $property, string $operator, mixed $value): self
     {
         $this->manager->assertUsable();
+
+        if ($this->plan->isEmbedded($property)) {
+            if (trim($operator) !== '=') {
+                throw MappingException::embeddedPredicate(
+                    $this->plan->class,
+                    $property,
+                    "an #[Embedded] value is compared with = alone, got \"{$operator}\"",
+                );
+            }
+
+            $columns = $this->plan->embeddedParameters($property, $value);
+            $this->query->whereGroup(static fn (Conditions $all): Conditions => self::equal($all, $columns));
+
+            return $this;
+        }
+
         $this->query->where($this->plan->column($property), $operator, $this->plan->parameter($property, $value));
 
         return $this;
     }
 
     /**
+     * An #[Embedded] property matches any of $values, each compared as
+     * where() compares it with `=`. An empty list matches no row.
+     *
      * @param array<array-key, mixed> $values
      * @return $this
      * @throws MappingException
@@ -78,6 +105,28 @@ final class EntityQuery
     public function whereIn(string $property, array $values): self
     {
         $this->manager->assertUsable();
+
+        if ($this->plan->isEmbedded($property)) {
+            $groups = array_map(
+                fn (mixed $value): array => $this->plan->embeddedParameters($property, $value),
+                array_values($values),
+            );
+
+            if ($groups === []) {
+                $this->query->whereIn($this->plan->column($this->plan->id), []);
+
+                return $this;
+            }
+
+            $this->query->whereGroup(static function (Conditions $any) use ($groups): void {
+                foreach ($groups as $columns) {
+                    $any->orWhereGroup(static fn (Conditions $all): Conditions => self::equal($all, $columns));
+                }
+            });
+
+            return $this;
+        }
+
         $column = $this->plan->column($property);
         $this->query->whereIn($column, array_map(
             fn (mixed $value): null|bool|int|float|string => $this->plan->parameter($property, $value),
@@ -262,11 +311,13 @@ final class EntityQuery
      * data loaded as managed entities. The property must be unique and
      * strictly increasing, as Query requires of the cursor column. A cursor
      * on a timestamp or date property is admitted and bound as its database
-     * value; any other cursor is bound as given.
+     * value, and one on a converted property may be an instance of its
+     * class, bound as its converter writes it; any other cursor is bound as
+     * given.
      *
      * @throws MappingException
      */
-    public function cursorPaginate(int $perPage, ?string $cursor, string $property = 'id'): CursorPaginator
+    public function cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id'): CursorPaginator
     {
         $this->manager->assertUsable();
         $column = $this->plan->column($property);
@@ -280,6 +331,18 @@ final class EntityQuery
 
             return new CursorPaginator($this->manager->load($this->plan, $rows, $this->relations), $page->nextCursor, $page->hasMore);
         });
+    }
+
+    /**
+     * @param array<string, null|bool|int|float|string> $columns column => database value
+     */
+    private static function equal(Conditions $all, array $columns): Conditions
+    {
+        foreach ($columns as $column => $value) {
+            $all->where($column, '=', $value);
+        }
+
+        return $all;
     }
 
     /**

@@ -40,6 +40,17 @@ final class EntityPropertyTypeTest extends RuleTestCase
         ]);
     }
 
+    public function test_a_transient_property_on_an_entity_keeps_its_report(): void
+    {
+        $this->analyse([__DIR__ . '/Fixtures/TransientEntity.php'], [
+            [
+                'Property Kinetis\Orm\Tests\Linting\Fixtures\TransientEntity::$cursor (int|null) is never assigned '
+                . 'int so it can be removed from the property type.',
+                25,
+            ],
+        ]);
+    }
+
     public function test_an_ordinary_class_keeps_its_reports(): void
     {
         $this->analyse([__DIR__ . '/Fixtures/UnmappedMirror.php'], [

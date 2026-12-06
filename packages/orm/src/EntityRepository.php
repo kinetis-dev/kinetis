@@ -30,12 +30,13 @@ final readonly class EntityRepository
      * identifier property first, and an identity the manager holds under
      * exactly that key returns without SQL. Otherwise the identifier column
      * is queried, and a returned row resolves through the identity map by
-     * the identifier the database returned.
+     * the identifier the database returned. A converted identifier is an
+     * instance of its class or its database value.
      *
      * @return T|null
      * @throws MappingException for an identifier its property does not admit
      */
-    public function find(int|string $id): ?object
+    public function find(int|string|object $id): ?object
     {
         $this->manager->assertUsable();
 
@@ -47,7 +48,7 @@ final readonly class EntityRepository
      * @return T
      * @throws EntityNotFoundException
      */
-    public function findOrFail(int|string $id): object
+    public function findOrFail(int|string|object $id): object
     {
         return $this->find($id) ?? throw EntityNotFoundException::forClass($this->plan->class);
     }

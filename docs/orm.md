@@ -70,13 +70,23 @@ final class Article
 }
 ```
 
-Every non-static property but an inverse relationship maps a column,
-named in snake case unless `#[Column]` names it, and the property named
-`id` (or carrying `#[Id]`) is the identifier. A property declared
+Every non-static property but an inverse relationship or a
+`#[Transient]` one maps a column, named in snake case unless `#[Column]`
+names it, and an `#[Embedded]` property maps one prefixed column per
+property of its value object under the README's
+["Embeddables"](https://github.com/kinetis-dev/orm#embeddables); a transient property is in-memory state the ORM never loads or
+writes, under the README's
+["Transient properties"](https://github.com/kinetis-dev/orm#transient-properties).
+The property named `id` (or carrying `#[Id]`) is the identifier. A property declared
 `array` maps a JSON column unless `#[HasMany]` or `#[ManyToMany]` makes
 it a relationship collection, and one declared `stdClass` or
 `array|stdClass` maps a JSON column that keeps objects apart from
-arrays, under the README's "JSON" contract. The
+arrays, under the README's "JSON" contract. A property typed with any
+other class, such as an `Email` or a typed identifier, maps one column
+through `#[Column(converter: ...)]`, under the README's
+["Value objects"](https://github.com/kinetis-dev/orm#value-objects), or
+several through `#[Embedded]` when the class carries `#[Embeddable]`,
+with no converter. The
 README's "Entities" lists the admitted property
 types and every mapping refusal. Create the table with a migration
 ({doc}`migrations`).
@@ -110,8 +120,10 @@ adding, removing or moving one.
 
 ## Map entities and relationships
 
-Eight attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
-`#[Id]` and `#[Version]` describe an entity's own table; `#[BelongsTo]`,
+Eleven attributes cover the ORM's mapping. `#[Entity]`, `#[Column]`,
+`#[Id]`, `#[Version]`, `#[Embedded]` and `#[Embeddable]` describe an
+entity's own table, and `#[Transient]` leaves a property out of it;
+`#[BelongsTo]`,
 `#[HasOne]`, `#[HasMany]` and `#[ManyToMany]` describe where it
 references another. The examples below show every constructor argument,
 all as named arguments. "Write a whole aggregate" and "Link rows across
@@ -134,10 +146,12 @@ lowercase ASCII letters and digits, starting with a letter, other than
 the reserved `app` — puts it on that named connection ([Entities on other
 connections](#entities-on-other-connections)).
 
-The ORM maps every non-static property of an entity and accesses each
-one through reflection: it reads a column's and a relationship owner's
-value while it plans and flushes, and it writes a hydrated column, a
-generated identifier once the insert commits, and a loaded relationship.
+The ORM maps every non-static property of an entity but a
+`#[Transient]` one, which keeps PHPStan's usual reports, and accesses
+each mapped property through reflection: it reads a column's and a
+relationship owner's value while it plans and flushes, and it writes a
+hydrated column, a generated identifier once the insert commits, and a
+loaded relationship.
 PHPStan sees none of that hidden use, so register this package's
 extension to tell it that every mapped property is read:
 
@@ -189,6 +203,31 @@ Takes no constructor arguments. Marks the one property, typed non-null
 locking: the application initializes it, conventionally to `1`, and the
 ORM never infers, defaults, generates or reads one back. The README's
 "Optimistic locking" is the complete contract.
+
+### `#[Embedded]` and `#[Embeddable]`
+
+```{code-block} php
+#[Embeddable]
+final readonly class Money
+{
+    public function __construct(public int $amount, public string $currency) {}
+}
+
+#[Embedded(prefix: 'total_')]
+private Money $total;
+```
+
+`#[Embeddable]` takes no constructor arguments and marks a final value
+class; `#[Embedded]` marks a property typed with one, nullable or not,
+on an entity or on another embeddable. Each property of the class maps
+one column of the entity's own table, named by the prefix and the
+property's column name (`total_amount`, `total_currency`). `prefix` is
+optional: unnamed, it is the property name in snake case followed by
+`_`. A nested embeddable's prefix and path follow the enclosing ones
+(`address_geo_lat` under `address.geo.lat`). A query names one field by
+its path, such as `total.amount`, and `where()` and `whereIn()` also
+compare a whole embeddable with `=`, column by column. The README's
+"Embeddables" is the complete contract.
 
 ### `#[BelongsTo]`
 
@@ -731,6 +770,28 @@ off to another backend atomically" owns the retry cap, the
 single-database requirement, replay and unknown-`COMMIT` rules for that
 job.
 
+### Running work after the commit
+
+`SessionTransaction::afterCommit()` defers work until the session has
+committed and applied its flush, so the callback sees generated keys:
+
+```{code-block} php
+$this->orm->transaction(function (EntityManager $entities, SessionTransaction $tx): void {
+    $ticket = new Ticket('Printer on fire');
+    $entities->persist($ticket);
+    $entities->flush();
+
+    $tx->afterCommit(fn () => $this->notifier->ticketOpened($ticket->id()));
+});
+```
+
+`Ticket` is the README's generated-identifier entity and `$this->notifier`
+an application service. A session that rolls back, or whose `COMMIT` is
+not acknowledged, runs none of its callbacks. A callback that throws does
+not undo the commit: `transaction()` then throws `AfterCommitException`
+once every callback ran. The README's "Transaction sessions" gives the
+complete contract.
+
 ## Without a database
 
 With `kinetis/orm` installed and `DB_CONNECTION` unset, the application
@@ -836,6 +897,8 @@ neither tracks nor needs to roll it back.
 
 ## See also
 
+- {doc}`domain-models` — an aggregate built from these mappings, with its
+  events dispatched in the session's transaction.
 - {ref}`testing-orm` — a new manager for each test unit and request that
   resolves the ORM, and what a test may assert after each `COMMIT`
   outcome.

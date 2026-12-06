@@ -12,9 +12,12 @@ use Kinetis\Orm\Exception\InvalidEntityStateException;
 use Kinetis\Orm\Exception\RollbackFailedException;
 use Kinetis\Orm\Metadata\MetadataRegistry;
 use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Persistence\Contract\PostgresTransaction;
 use Kinetis\Persistence\Contract\ReportsJsonDepth;
 use Kinetis\Persistence\Contract\SqlTransaction;
+use Kinetis\Persistence\Exception\AfterCommitException;
 use Throwable;
 use WeakMap;
 
@@ -118,8 +121,10 @@ final class OrmFactory
      * Begins a transaction on the client, passes $callback an EntityManager
      * bound to it and a SessionTransaction over it, and commits once the
      * callback returns. The manager is closed and its entities detached
-     * before this returns or throws. The package README's "Transaction
-     * sessions" states the contract and every failure.
+     * before this returns or throws, and the callbacks registered through
+     * SessionTransaction::afterCommit() run after that, once the session
+     * committed. The package README's "Transaction sessions" states the
+     * contract and every failure.
      *
      * @template TResult
      * @param callable(EntityManager, SessionTransaction): TResult $callback
@@ -128,6 +133,7 @@ final class OrmFactory
      * @throws ClosedEntityManagerException when the callback closed the manager
      * @throws RollbackFailedException
      * @throws CommitNotAcknowledgedException
+     * @throws AfterCommitException when the session committed and an after-commit callback threw
      */
     public function transaction(callable $callback): mixed
     {
@@ -149,7 +155,7 @@ final class OrmFactory
         // while suspended unwinds without sending anything, and the dropped
         // transaction records its own unacknowledged outcome.
         try {
-            return $this->session($callback);
+            [$result, $callbacks] = $this->session($callback);
         } finally {
             if ($fiber === null) {
                 $this->mainSession = false;
@@ -157,6 +163,52 @@ final class OrmFactory
                 $this->sessions->offsetUnset($fiber);
             }
         }
+
+        // After the mark is cleared, so a callback may open a session of its
+        // own. Every callback is attempted.
+        $first = null;
+        $failures = 0;
+
+        foreach ($callbacks as $afterCommit) {
+            try {
+                $afterCommit();
+            } catch (Throwable $e) {
+                $first ??= $e;
+                $failures++;
+            }
+        }
+
+        if ($first !== null) {
+            throw new AfterCommitException($first, $failures);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @template TResult
+     * @param callable(EntityManager, SessionTransaction): TResult $callback
+     * @return array{TResult, list<callable(): void>} the result and, once
+     *         committed and applied, the session's after-commit callbacks
+     */
+    private function session(callable $callback): array
+    {
+        $transaction = $this->link->beginTransaction();
+        $manager = EntityManager::bind($transaction, $this->plans, $this->jsonDepth);
+        $session = SessionTransaction::of($transaction);
+
+        $callbacks = [];
+
+        // The list is taken on every way out, so a SessionTransaction the
+        // callback kept holds nothing its callbacks captured.
+        try {
+            $result = $this->run($callback, $transaction, $manager, $session);
+            $callbacks = $session->takeAfterCommit();
+        } finally {
+            $session->takeAfterCommit();
+        }
+
+        return [$result, $callbacks];
     }
 
     /**
@@ -164,13 +216,14 @@ final class OrmFactory
      * @param callable(EntityManager, SessionTransaction): TResult $callback
      * @return TResult
      */
-    private function session(callable $callback): mixed
-    {
-        $transaction = $this->link->beginTransaction();
-        $manager = EntityManager::bind($transaction, $this->plans, $this->jsonDepth);
-
+    private function run(
+        callable $callback,
+        MysqlTransaction|PostgresTransaction $transaction,
+        EntityManager $manager,
+        SessionTransaction $session,
+    ): mixed {
         try {
-            $result = $callback($manager, SessionTransaction::of($transaction));
+            $result = $callback($manager, $session);
         } catch (Throwable $callbackFailure) {
             // A recorded ORM failure stays primary: the callback may have
             // caught it before throwing an exception of its own.

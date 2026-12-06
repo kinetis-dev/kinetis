@@ -2,6 +2,28 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.17.0
+
+### Added
+
+- `#[Transient]` leaves an entity property out of the mapping: it is never selected, hydrated, written or compared on flush, and no query can name it. It must declare a default value and carry no other attribute of this package; `MappingException` refuses either case when the metadata is built.
+- The PHPStan extension leaves a `#[Transient]` property out of its always-read answer, so `property.onlyWritten` and `property.unusedType` apply to it.
+- The README documents asymmetric visibility (`public private(set)`, `public protected(set)`) for an entity field outside code reads but cannot write.
+- A readonly property maps a column of any mapped type, a converted one and an assigned identifier included: the constructor or hydration writes it once, so no flush writes it with a new value. A readonly class is an entity when it has an assigned identifier, no version and no relationship. `MappingException` refuses a readonly generated identifier, version or relationship, which the ORM writes after hydration.
+- The PHPStan extension reports a mapped readonly property as initialized, so `property.uninitializedReadonly` does not report one hydration alone writes.
+- `SessionTransaction::afterCommit()` registers a callback that `OrmFactory::transaction()` runs once the session committed, its flushed work was applied and its manager closed, so the callback sees generated keys and may open a session of its own. A session that does not commit drops the callbacks unrun; a callback failure makes `transaction()` throw `Kinetis\Persistence\Exception\AfterCommitException` after every callback ran.
+- `SessionTransaction` implements `Kinetis\Persistence\Contract\ReportsDatabaseIdentity` with its transaction's identity, and throws `TransactionException` when that transaction reports none.
+- `#[Embedded]` maps an entity property typed with a final `#[Embeddable]` class, nullable or not, to one column of the entity's table per property of that class, named by a prefix (`price_` for `$price` unless `#[Embedded(prefix: ...)]` names it) and the property's column name. A property of an embeddable may itself be `#[Embedded]` at any depth, its prefix and path chained (`address_geo_lat` under `address.geo.lat`); a class enclosing itself is refused. Each column loads, snapshots and writes on its own, so an equal replacement writes nothing; a nullable one, at any depth, is null exactly when every column under it is NULL, and a non-nullable one holds an object whenever its enclosing one does. Predicates, orders and cursors name a field path such as `price.amount`; `where()` and `whereIn()` also compare an embedded property as a whole with `=`, column by column, while an order or cursor on it is refused. Identifiers, versions, relationships, converters on the whole value and collections are refused when the metadata is built, at every depth.
+- The PHPStan extension treats every non-static property of an `#[Embeddable]` class as read, and a readonly one as initialized.
+- `#[Column(converter: ...)]` maps a property typed with a class the ORM does not map itself through a final `Kinetis\Orm\Converter`: `fromDatabase()` builds the value object on load, `toDatabase()` writes and snapshots its column value, and predicates, `find()` and cursors take an instance or the column value. An assigned identifier may be such a value object; the identity map, foreign keys and join rows hold its column value.
+
+### Changed
+
+- `SessionTransaction` is `final` rather than `final readonly`, since it owns the session's after-commit list.
+- Every property in `MetadataRegistry::toArray()` carries a `converter` key and an `embedded` key, a converted property has the type `converted`, and every entity carries an `embeddeds` list. Metadata exported by an earlier release is refused as stale by `fromArray()`; rebuild it.
+- `EntityRepository::find()` and `findOrFail()` take `int|string|object`, and `EntityQuery::cursorPaginate()` takes `string|object|null` as its cursor.
+- `MappingException::invalidValue()` takes the failure that caused it as an optional previous exception.
+
 ## 1.16.0
 
 ### Added
