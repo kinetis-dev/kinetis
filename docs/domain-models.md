@@ -1,9 +1,10 @@
 # Domain models
 
 ````{note}
-Not part of core. The example uses {doc}`orm`, {doc}`events`' transactional
-dispatcher from `kinetis/database-bridge`, and {doc}`queue-sql` for the
-queued listener:
+The example uses three packages outside core: `kinetis/orm` (see
+{doc}`orm`), `kinetis/database-bridge` for the transactional event
+dispatcher (see {doc}`events`), and `kinetis/queue-sql` for the queued
+listener (see {doc}`queue-sql`). Install them separately:
 
 ```{code-block} sh
 composer require kinetis/orm kinetis/database-bridge kinetis/queue-sql

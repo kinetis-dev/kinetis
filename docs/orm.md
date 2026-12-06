@@ -198,7 +198,7 @@ holding null until the entity's insert commits.
 private int $version = 1; // a signed BIGINT NOT NULL column
 ```
 
-Takes no constructor arguments. Marks the one property, typed non-null
+Has no options. Marks the one property, typed non-null
 `int` and not the identifier, that opts the entity into optimistic
 locking: the application initializes it, conventionally to `1`, and the
 ORM never infers, defaults, generates or reads one back. The README's
@@ -217,9 +217,10 @@ final readonly class Money
 private Money $total;
 ```
 
-`#[Embeddable]` takes no constructor arguments and marks a final value
-class; `#[Embedded]` marks a property typed with one, nullable or not,
-on an entity or on another embeddable. Each property of the class maps
+`#[Embeddable]` has no options and marks a final value class. The
+class's own constructor may take any arguments; loading skips it.
+`#[Embedded]` marks a property typed with an embeddable, nullable or
+not, on an entity or on another embeddable. Each property of the class maps
 one column of the entity's own table, named by the prefix and the
 property's column name (`total_amount`, `total_currency`). `prefix` is
 optional: unnamed, it is the property name in snake case followed by
