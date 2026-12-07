@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3c882e7fb524f72d82e5e02e1bd6ec14",
+    "content-hash": "747c776cd474ce6df29597952806849b",
     "packages": [
         {
             "name": "eventsauce/clock",
