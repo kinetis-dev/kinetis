@@ -904,7 +904,7 @@
             "description": "Internationalisation for Kinetis: a locale chosen per request from the application, Accept-Language or a default, ICU message catalogues formatted through ext-intl, and translated messages for the framework's validation violations.",
             "namespace": "Kinetis\\I18n\\",
             "testNamespace": "Kinetis\\I18n\\Tests\\",
-            "version": "1.1.0",
+            "version": "1.1.1",
             "requires": [
                 "framework"
             ],
@@ -944,7 +944,7 @@
             "description": "Event-sourced aggregates for Kinetis: an EventSauce message and aggregate repository over the non-blocking SQL clients of kinetis/persistence, appending a stream in one multi-row INSERT guarded by a unique version key, and dispatching each recorded event to Kinetis listeners in the same transaction.",
             "namespace": "Kinetis\\EventSourcing\\",
             "testNamespace": "Kinetis\\EventSourcing\\Tests\\",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "requires": [
                 "framework",
                 "persistence",
