@@ -297,9 +297,13 @@ $app->bind(ClassNameInflector::class, static fn (): ClassNameInflector => new Ex
     Order::class => 'order',
     OrderId::class => 'order_id',
     OrderPlaced::class => 'order_placed',
-    OrderShipped::class => 'order_shipped',
+    OrderShipped::class => ['order_shipped', 'app.domain.order_shipped'],
 ]));
 ```
+
+A class given a list writes its first name and reads every name in the
+list, so a renamed class keeps reading the rows stored under its earlier
+name.
 
 To change an event's shape, rebind `MessageSerializer` to EventSauce's
 `UpcastingMessageSerializer`, which rewrites each stored message before
