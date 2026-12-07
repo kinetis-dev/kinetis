@@ -19,15 +19,15 @@ on:
 # run outright; on main nothing is cancelled, but stacked pushes queue
 # as at most one pending run instead of piling their whole job matrix
 # behind each other's. release.yml groups on a constant instead of this
-# per-ref pair, and never cancels — see that file for why a publication
-# needs both.
+# per-ref pair, and never cancels (see that file for why a publication
+# needs both).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # The cache above removes almost every download; this covers what is
-  # left — a cold cache, or a lock file that just changed. The job's own
+  # left: a cold cache, or a lock file that just changed. The job's own
   # ephemeral token lifts the anonymous codeload.github.com rate limit
   # that a run hit while fetching php-fig/log. No secret to provision.
   COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # minMsi/minCoveredMsi are real thresholds, not 0 — each measured
+        # minMsi/minCoveredMsi are real thresholds, not 0: each measured
         # directly against this exact codebase (not estimated), then set
         # a real margin below the measured score so ordinary variance
         # doesn't flake the gate while a genuine regression still fails
@@ -49,11 +49,11 @@ jobs:
         # being true the moment any package's coverage ever drops below
         # 100%, and at that point the two numbers need to already mean
         # different things. A few packages score low by design, not by
-        # neglect — queue-sqs/storage-s3 wrap real AWS clients that are
+        # neglect: queue-sqs/storage-s3 wrap real AWS clients that are
         # deliberately real-backend-verified only (see kinetis/queue's
         # own RedisQueue/SqlQueue precedent for this project's established
         # "don't fake what a real backend has to prove" testing
-        # discipline) — their thresholds reflect that scope honestly
+        # discipline); their thresholds reflect that scope honestly
         # rather than being padded to look stronger than they are.
         package:
           # The framework is split into shards along its top-level src/
@@ -79,7 +79,7 @@ jobs:
           - { name: redis, dir: packages/redis, minMsi: 60, minCoveredMsi: 60 }
           - { name: cache-redis, dir: packages/cache-redis, minMsi: 75, minCoveredMsi: 75 }
           - { name: auth, dir: packages/auth, minMsi: 70, minCoveredMsi: 70 }
-          # Re-measured for real (66.75% in CI, 69% locally — Infection's
+          # Re-measured for real (66.75% in CI, 69% locally, Infection's
           # own timeout-driven run-to-run variance, not a regression) once
           # this package's own Infection job ran for the first time against
           # its current source: PHPStan/Psalm/Infection had all been
@@ -90,7 +90,7 @@ jobs:
           # convention.
           - { name: auth-jwt, dir: packages/auth-jwt, minMsi: 60, minCoveredMsi: 60 }
           - { name: bref-adapter, dir: packages/bref-adapter, minMsi: 70, minCoveredMsi: 70 }
-          # composerFlags bypasses the ext-sockets platform check —
+          # composerFlags bypasses the ext-sockets platform check:
           # confirmed for real that a from-scratch install fails without
           # it under Alpine; see ci.yml's matrix for the same reasoning.
           - { name: roadrunner-adapter, dir: packages/roadrunner-adapter, minMsi: 85, minCoveredMsi: 85, composerFlags: "--ignore-platform-req=ext-sockets" }
@@ -136,7 +136,7 @@ jobs:
           # 90% floor was never actually run against these packages'
           # current source (see auth-jwt's own comment above for why), and
           # is inconsistent with each package's own documented, deliberate
-          # scope — kinetis/queue's own docs record that RedisQueue/
+          # scope; kinetis/queue's own docs record that RedisQueue/
           # SqlQueue/RabbitMqQueue have no committed PHPUnit test for the
           # backend class itself, correctness proven only against a real,
           # live backend instead. Each threshold below is the lower of a
@@ -188,7 +188,7 @@ jobs:
           restore-keys: composer-
 
       - name: Install dependencies
-        # GIT_CONFIG_* env vars work around "detected dubious ownership" —
+        # GIT_CONFIG_* env vars work around "detected dubious ownership":
         # the container runs as a different UID than the host checkout it
         # bind-mounts, which git (invoked internally by Composer for
         # path-repo version resolution) refuses by default.
@@ -242,7 +242,7 @@ jobs:
             # $sources is a word list of paths without spaces.
             # shellcheck disable=SC2086
             if ! git diff --diff-filter=AM --name-only "origin/$BASE_REF" -- $sources '.github/workflows/infection.yml' | grep -q .; then
-              echo "No changed source files under ${sources# } — skipping."
+              echo "No changed source files under ${sources# }: skipping."
               exit 0
             fi
           fi
@@ -253,13 +253,13 @@ jobs:
           # rather than `pecl install pcov`: PECL's own channel
           # (pecl.php.net) is a real, recurring source of "No releases
           # available" failures in this exact CI, confirmed rather than
-          # assumed — sonarqube.yml already carries a channel-update retry
+          # assumed; sonarqube.yml already carries a channel-update retry
           # working around the identical failure. PIE resolves pcov via
           # Packagist (backed by pecl/pcov's real GitHub releases)
           # instead, and its own --auto-install-build-tools/
           # --auto-install-system-dependencies flags replace the manual
-          # `apk add gcc g++ make autoconf pkgconf re2c` this used to need
-          # — confirmed directly against a real php:8.4-cli-alpine and
+          # `apk add gcc g++ make autoconf pkgconf re2c` this used to need:
+          # confirmed directly against a real php:8.4-cli-alpine and
           # php:8.5-cli-alpine container with none of those packages
           # pre-installed. PIE also writes and enables the extension's own
           # ini file itself, so the old `echo 'extension=pcov.so' > ...`

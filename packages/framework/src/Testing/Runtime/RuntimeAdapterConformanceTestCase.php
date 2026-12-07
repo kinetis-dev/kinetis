@@ -24,15 +24,15 @@ use PHPUnit\Framework\TestCase;
  *     }
  *
  * Scope rule: only behavior every environment can exhibit belongs here.
- * An input only one environment can produce — a base64-flagged event
- * body, an event that fails shape validation — is that adapter's own
+ * An input only one environment can produce (a base64-flagged event
+ * body, an event that fails shape validation) is that adapter's own
  * test to write, held to the same contract through the public assertion
  * helpers here.
  *
  * Facts the environment decides (the client IP it reports, the scheme it
  * serves, whether it can stream, whether cookie order survives, what it
  * cannot parse) come from the driver and are asserted against in *both*
- * directions, so every method here runs on every adapter — none is
+ * directions, so every method here runs on every adapter; none is
  * skipped for an environment that "doesn't do" something, and an
  * environment that cannot do something has to fail at it visibly rather
  * than quietly.
@@ -41,7 +41,7 @@ use PHPUnit\Framework\TestCase;
  * a `400` carrying {@see RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE}
  * and nothing else; a body past {@see FormLimits} is a `413` naming the
  * limit. Both happen before the handler, and neither ever hands on a
- * form with the over-limit part quietly removed — every over-limit case
+ * form with the over-limit part quietly removed; every over-limit case
  * here puts a security-significant field last, past the ceiling, and
  * proves the handler never ran at all.
  */
@@ -75,8 +75,8 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A purely-numeric query parameter name ends up as a PHP int array
-     * key on every adapter — `json_decode()` and `parse_str()` both
-     * coerce it, and re-keying can't undo it — but PHP's own array
+     * key on every adapter (`json_decode()` and `parse_str()` both
+     * coerce it, and re-keying can't undo it), but PHP's own array
      * lookup coerces a numeric-string read the same way, so the value
      * is still reachable by its real name. Pinned as the shared,
      * honest outcome rather than "fixed" differently per adapter.
@@ -90,7 +90,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * The query string is the client's bytes, and the parameters are
-     * `parse_str()`'s reading of exactly those bytes — on every adapter,
+     * `parse_str()`'s reading of exactly those bytes, on every adapter,
      * including the two whose environment hands them a parsed map of its
      * own alongside the raw string. A repeated parameter is where those
      * two readings diverge: PHP keeps the last one, and an environment
@@ -111,7 +111,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * The authority a client addressed is the authority the application
-     * sees — in the URI and in the `Host` header, agreeing. An adapter
+     * sees, in the URI and in the `Host` header, agreeing. An adapter
      * that fills the URI in from its own listening socket, or from a
      * gateway's own record of itself, passes every path-and-query test
      * and still builds URLs no client can follow.
@@ -145,8 +145,8 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * Every adapter here can run behind something that terminates TLS —
-     * a proxy, a gateway, a load balancer — and `X-Forwarded-Proto` is
+     * Every adapter here can run behind something that terminates TLS
+     * (a proxy, a gateway, a load balancer), and `X-Forwarded-Proto` is
      * how that thing says so. An adapter that ignores it behind such an
      * edge makes every absolute URL the application generates `http://`,
      * which is a redirect loop or a mixed-content failure rather than a
@@ -156,7 +156,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * it decides whether it means anything. Asserted in both directions
      * of the driver's declaration: an environment that treats this
      * client as an edge has to honor the header, and one that does not
-     * has to ignore it completely and serve its own scheme — never
+     * has to ignore it completely and serve its own scheme, never
      * "honor it a little", which is what letting a directly reachable
      * client choose the scheme its own request appears to have arrived
      * over amounts to.
@@ -185,12 +185,12 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * decides this the same way it decides a forwarded `https`: an edge
      * is describing what it terminated, so the request is `http`, and a
      * directly reachable client is describing its own request, so the
-     * header is ignored and the scheme the environment serves stands —
+     * header is ignored and the scheme the environment serves stands,
      * `https` included, since ignoring a header means the request is
      * what it would have been without it.
      *
-     * An environment no plaintext request can reach —
-     * {@see RuntimeAdapterDriver::supportsPlaintextRequests()} says so —
+     * An environment no plaintext request can reach
+     * ({@see RuntimeAdapterDriver::supportsPlaintextRequests()} says so)
      * has neither to honor nor to ignore: the header describes a request
      * that cannot have arrived, which is a contradiction in the input
      * rather than a scheme to settle, and it is refused before the
@@ -216,7 +216,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * The request target as sent, byte for byte — not rebuilt from a
+     * The request target as sent, byte for byte, not rebuilt from a
      * parsed path and a re-encoded query, which is where a `+`, a
      * percent-encoded byte or a repeated key quietly changes.
      */
@@ -279,7 +279,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * their values intact. Order is the environment's to declare: a
      * runtime that carries cookies through a hash map loses the client's
      * order and cannot get it back, which is a real difference worth
-     * stating rather than a failure — but the names and values are
+     * stating rather than a failure, but the names and values are
      * asserted either way, and so is the shape of the `Cookie` header
      * itself, which `cookieParams` is only this framework's reading of.
      */
@@ -330,9 +330,9 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A form body is a form body whatever method carried it. No adapter
-     * has a per-method branch to get wrong — every one of them stages
+     * has a per-method branch to get wrong (every one of them stages
      * the raw bytes and hands them to the same `Kinetis\Http\Form`
-     * entry point — and a caller must not be able to tell which method
+     * entry point), and a caller must not be able to tell which method
      * it used, so every combination runs.
      */
     final public function test_a_url_encoded_put_body_is_parsed_the_same_as_post(): void
@@ -362,7 +362,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A part name is not a key. `user[address][city]` nests, `tags[]`
-     * appends, and a repeated plain name replaces — PHP's own rules,
+     * appends, and a repeated plain name replaces: PHP's own rules,
      * reached through `parse_str()` rather than by assigning
      * `$fields[$name]`, which would flatten all three. Asserted on every
      * adapter because what is being proved is that each one delivers the
@@ -417,10 +417,10 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * Parsing a form must not damage the body it parsed. Every adapter
-     * holds the client's bytes in full and parses a copy — the SAPI ones
+     * holds the client's bytes in full and parses a copy (the SAPI ones
      * because `enable_post_data_reading=0` leaves `php://input` for the
      * framework to stage, the satellites because a Lambda event and a
-     * RoadRunner request each arrive as one string — so the raw body is
+     * RoadRunner request each arrive as one string), so the raw body is
      * still there afterwards, byte for byte. A handler reading
      * `getBody()` after `getParsedBody()` gets the request, not a prefix
      * of it and not an empty stream.
@@ -458,7 +458,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * A media type's type and subtype are case-insensitive (RFC 9110
      * §8.3.1), so a client spelling the header this way is sending a
-     * form body — and every environment here has to read it as one,
+     * form body, and every environment here has to read it as one,
      * whether the parsing is the SAPI's own or the adapter's.
      */
     final public function test_a_mixed_case_form_content_type_is_parsed(): void
@@ -534,11 +534,11 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * The byte cap on a raw request body is `RequestBodyMiddleware`'s,
-     * identical under every adapter — but its cheap first check reads
+     * identical under every adapter, but its cheap first check reads
      * the declared `Content-Length`, which only
      * works if the adapter delivers that header as the environment
      * received it. The header is declared here explicitly, so what's
-     * asserted is that a *supplied* value comes through unchanged — not
+     * asserted is that a *supplied* value comes through unchanged, not
      * that a driver can count bytes. A driver adds one only when the
      * request carries none.
      */
@@ -557,7 +557,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A raw body well past any form-parsing limit the environment
-     * enforces arrives whole — no truncation, no silent cap the
+     * enforces arrives whole: no truncation, no silent cap the
      * application can't see. The size the application accepts is its own
      * decision, made in the Kernel with the full body available.
      */
@@ -584,7 +584,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * "0" is the body PHP's own truthiness most easily loses — any
+     * "0" is the body PHP's own truthiness most easily loses; any
      * `?: ''` on the way through collapses it to empty.
      */
     final public function test_a_body_of_the_literal_zero_is_not_treated_as_empty(): void
@@ -656,7 +656,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * The case a limit checked on the *parsed* form cannot see at all.
      * `a=1` repeated past the ceiling is that many pairs on the wire and
      * exactly one leaf afterwards, so a count taken from
-     * `getParsedBody()` reads it as a one-field form — and every parser
+     * `getParsedBody()` reads it as a one-field form, and every parser
      * involved answers its own limit by dropping the tail and reporting
      * success. A `csrf_token` sitting past the edge is then the field
      * that disappears, in a form that looks complete.
@@ -681,7 +681,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * Far past the ceiling rather than one past it, on the two methods a
-     * SAPI never parsed for itself — so an environment that reaches a
+     * SAPI never parsed for itself, so an environment that reaches a
      * limit of its own before this framework's meets the same `413` at
      * the same place, instead of a different status or a truncated form.
      */
@@ -707,7 +707,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A part carrying no `Content-Disposition` name builds neither a
-     * field nor a file, so it appears nowhere in the parsed result — and
+     * field nor a file, so it appears nowhere in the parsed result, and
      * a ceiling counted from that result cannot see it. It still costs a
      * parser a part, which is why the count comes from the envelope.
      */
@@ -746,7 +746,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * A file input the user left alone is still submitted: an empty part
      * with `filename=""`. PHP reports it in `$_FILES` as present, with
-     * `UPLOAD_ERR_NO_FILE` and no name, type or bytes — so upload
+     * `UPLOAD_ERR_NO_FILE` and no name, type or bytes, so upload
      * validation written against PHP reads "nothing was chosen" and
      * rejects it. An adapter reporting the same part as a successful
      * zero-byte upload would make that validation accept under one
@@ -793,7 +793,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * A comma inside one header's value is not a second header — the
+     * A comma inside one header's value is not a second header; the
      * fold used for repeated headers must not be applied in reverse.
      */
     final public function test_a_header_value_containing_a_comma_is_not_split(): void
@@ -832,12 +832,12 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * Asserted in both directions of the driver's declaration. A
      * streaming environment has to deliver every chunk, in order, *as it
-     * is written* — the chunks are spaced out on the emitting side, so
+     * is written*: the chunks are spaced out on the emitting side, so
      * a response that arrives whole at the end shows up as near-zero
      * time between its first and last byte, which is what a buffering
      * proxy in front of the SAPI produces and exactly what this catches.
-     * One that can't stream has to refuse the response outright — after
-     * the handler ran, since that is where the adapter first sees it —
+     * One that can't stream has to refuse the response outright (after
+     * the handler ran, since that is where the adapter first sees it),
      * never buffer it silently or drop it.
      */
     final public function test_a_streamed_response_is_delivered_or_refused_as_the_environment_declares(): void
@@ -852,7 +852,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
             self::assertSame(implode('', $chunks), $response->body);
             self::assertNotNull($response->bodyArrivalSpanSeconds, 'a streaming driver has to time the body on the wire');
             // Three 300 ms gaps were written; a generous floor, so a slow
-            // runner can't fail this — only a proxy holding the body
+            // runner can't fail this, only a proxy holding the body
             // back until the end, which arrives in well under 100 ms.
             self::assertGreaterThan(0.5, $response->bodyArrivalSpanSeconds, 'the body arrived all at once: something between the adapter and the client is buffering the stream');
 
@@ -871,7 +871,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * reached, nothing escaping as a fatal or an uncaught exception. The
      * trigger is built here rather than declared per driver, because
      * every runtime delivers its raw body to the same
-     * `Kinetis\Http\Form` parse — a multipart content type whose
+     * `Kinetis\Http\Form` parse: a multipart content type whose
      * declared boundary appears nowhere in the body is unparseable in
      * exactly the same way everywhere. {@see assertMalformedBodyResponse()}
      * is the contract as code, so an adapter's own tests hold its
@@ -896,7 +896,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * {@see RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE}, and nothing
      * about the input, which may be attacker-controlled. Public so an
      * adapter's own tests apply it to inputs only its environment can
-     * produce — a base64-flagged Lambda body that isn't base64, say.
+     * produce, a base64-flagged Lambda body that isn't base64, say.
      */
     final public static function assertMalformedBodyResponse(WireResponse $response): void
     {
@@ -909,7 +909,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
      * The other half of the policy: input this framework understood and
      * refused for being past a {@see FormLimits} ceiling. A `413` in
      * this framework's own error shape, carrying a message that names a
-     * configured limit — which limit bound first is the runtime's
+     * configured limit; which limit bound first is the runtime's
      * business, since one configured tighter than the contract reaches
      * its own first, and both are real refusals. Public for the same
      * reason as {@see assertMalformedBodyResponse()}: an adapter whose
@@ -934,7 +934,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * `Kinetis\Http\Form\MultipartEnvelope` is one reading of
      * `multipart/form-data`, and these are the places a second reading
-     * exists — where one parser decodes, splits or normalizes what
+     * exists, where one parser decodes, splits or normalizes what
      * another passes through byte for byte. Every runtime answers them
      * identically, because every runtime hands the raw bytes to the one
      * middleware that applies that contract. Sent as raw wire bodies
@@ -960,7 +960,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * A delimiter line ends right after the boundary. RFC 2046 allows
      * transport padding there, no client sends it, and
-     * `MultipartEnvelope` does not accept it — so a padded line is not a
+     * `MultipartEnvelope` does not accept it, so a padded line is not a
      * delimiter, and a body that relies on one closes nowhere.
      */
     final public function test_a_padded_delimiter_line_does_not_delimit(): void
@@ -974,7 +974,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A boundary after a bare LF is a delimiter to a parser reading the
-     * body line by line and payload to one matching CRLF delimiters —
+     * body line by line and payload to one matching CRLF delimiters:
      * two different forms from the same bytes, so neither is served.
      */
     final public function test_a_boundary_after_a_bare_newline_is_refused(): void
@@ -991,7 +991,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * `Content-Transfer-Encoding: base64` is decoded by a parser that
      * implements it and handed over as its literal text by one that does
-     * not — one form field with two values depending on who reads it.
+     * not: one form field with two values depending on who reads it.
      * RFC 7578 §4.7 does not use the header at all.
      */
     final public function test_a_part_declaring_a_decoding_transfer_encoding_is_refused(): void
@@ -1007,7 +1007,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * An RFC 5987 extended parameter is percent-decoded and
      * charset-converted by one parser and read as literal text by
-     * another — and the conversion runs through `mb_convert_encoding()`,
+     * another, and the conversion runs through `mb_convert_encoding()`,
      * where a charset the client invented raises an error from the
      * middle of the parse.
      */
@@ -1032,7 +1032,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A nested envelope is a whole further form to a parser that
-     * recurses into it and one part's bytes to one that does not — and
+     * recurses into it and one part's bytes to one that does not, and
      * no ceiling counted the parts inside it. RFC 7578 §4.3 settles
      * multiple files as repeated parts under one name.
      */
@@ -1048,8 +1048,8 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * One part, two names. Which one wins is the parser's own choice —
-     * the first line, the last line, or neither — so the part is refused
+     * One part, two names. Which one wins is the parser's own choice
+     * (the first line, the last line, or neither), so the part is refused
      * rather than resolved into whichever this runtime happens to pick.
      */
     final public function test_a_part_repeating_its_content_disposition_is_refused(): void
@@ -1090,7 +1090,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A file part that declares no `Content-Type` has no client media
-     * type — not `application/octet-stream`, which is what a parser's own
+     * type, not `application/octet-stream`, which is what a parser's own
      * default would report and a media type the client never sent.
      */
     final public function test_a_file_part_declaring_no_content_type_reports_none(): void
@@ -1125,7 +1125,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     }
 
     /**
-     * A part with no `name` key carries no `Content-Disposition` at all —
+     * A part with no `name` key carries no `Content-Disposition` at all:
      * an unnamed part, which builds nothing and still costs one.
      * `extraHeaders` are written as sent, repeats included, which is what
      * a header-line ceiling has to be measured against.
@@ -1192,7 +1192,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
 
     /**
      * A well-formed body under a `Content-Type` two parsers would read
-     * differently — so what is refused is the header, and the handler is
+     * differently, so what is refused is the header, and the handler is
      * what proves it: no runtime may reach one with a form another
      * reading of that header would have built differently.
      */
@@ -1250,8 +1250,8 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * The authority is asserted here as well as in its own cases
      * because parsing a form is where an adapter is most likely to
-     * rebuild the request — a SAPI has to, for a PUT or PATCH body PHP
-     * doesn't populate — and a rebuilt request that drops the client's
+     * rebuild the request (a SAPI has to, for a PUT or PATCH body PHP
+     * doesn't populate), and a rebuilt request that drops the client's
      * authority looks correct until something generates a URL from it.
      */
     private function assertUrlEncodedParsed(string $method): void

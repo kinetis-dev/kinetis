@@ -12,7 +12,7 @@ use Attribute;
  * An application's own rule, defined entirely outside the framework and
  * registered nowhere. It owns both halves of its contract: the violation
  * a broken value gets, and the JSON Schema keyword that states the same
- * rule to a client — `pattern` holding the undelimited ECMA-262
+ * rule to a client: `pattern` holding the undelimited ECMA-262
  * expression JSON Schema requires, equivalent to the PCRE checked below.
  */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]

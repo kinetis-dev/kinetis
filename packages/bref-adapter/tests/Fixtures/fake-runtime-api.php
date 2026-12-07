@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * A minimal stand-in for the Lambda Runtime API, driven by a real
- * BrefLambdaAdapter over a real socket — the same "against a real
+ * BrefLambdaAdapter over a real socket, the same "against a real
  * server, not a mock" discipline every other real-backend proof in this
  * project follows. State lives on disk under LAMBDA_TEST_STATE_DIR
  * (set via proc_open()'s own $env argument) since `php -S` spawns a
@@ -12,7 +12,7 @@ declare(strict_types=1);
  * requests the way it would behind a persistent worker.
  *
  * .../invocation/next answers with the fixture event exactly once, then
- * starts failing with a 500 — that failure is what run()'s underlying
+ * starts failing with a 500; that failure is what run()'s underlying
  * request() now surfaces as a thrown exception instead of silently
  * returning '', which is what stops this file's otherwise-infinite
  * poll loop after exactly one real invocation, for the test driving it.

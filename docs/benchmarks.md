@@ -1,8 +1,8 @@
 # Benchmarks
 
 Kinetis wins five of six TechEmpower-style benchmark tests against eight
-other PHP frameworks — Laravel, Laravel Octane, Symfony, CodeIgniter,
-Yii2, CakePHP, and Slim on two runtimes — measured on isolated AWS
+other PHP frameworks (Laravel, Laravel Octane, Symfony, CodeIgniter,
+Yii2, CakePHP, and Slim on two runtimes), measured on isolated AWS
 hardware on August 18, 2026. TechEmpower sunset its own benchmark
 project in March 2026, so no neutral third party runs this kind of
 comparison anymore, which is exactly why the full methodology and every
@@ -14,14 +14,14 @@ was tested and what came out, not how the rig is built.
 ## What was tested
 
 Six [TechEmpower Framework Benchmarks](https://github.com/TechEmpower/FrameworkBenchmarks)
-test types — `/json`, `/plaintext`, `/db`, `/fortunes`, `/queries`,
-`/updates` — against identical MySQL schema and data, one implementation
+test types (`/json`, `/plaintext`, `/db`, `/fortunes`, `/queries`,
+`/updates`) against identical MySQL schema and data, one implementation
 per framework using that framework's own idiomatic routing, database
 layer, and templating. Every target runs the same production PHP
 configuration (opcache with a tracing JIT, timestamps disabled, access
 logging off) and its own ahead-of-time caching mechanism where it has
-one. Three separate EC2 instances — application, database, load
-generator — provide real machine isolation, the same methodology
+one. Three separate EC2 instances (application, database, load
+generator) provide real machine isolation, the same methodology
 TechEmpower's own benchmark used; its test types remain the de facto
 standard for comparing web frameworks.
 
@@ -32,7 +32,7 @@ FrankenPHP worker mode and on classic nginx with PHP-FPM.
 
 Slim is a minimalistic "framework": the target is nothing more than a
 request router and a PSR-7 implementation (`slim/slim` with
-`slim/psr7`) — no ORM, no templating, no service container, no
+`slim/psr7`), with no ORM, no templating, no service container and no
 validation. That is what makes the second pair a control rather than a
 competitor: `slim-frankenphp` puts that bare router on the same
 FrankenPHP worker runtime Kinetis runs on, which is the only way to tell
@@ -41,14 +41,14 @@ runtime underneath it. It is excluded from the leader board below and
 given its own comparison further down.
 
 What that comparison shows is worth saying up front: Kinetis carries a
-full framework on top of that same runtime — attribute routing,
+full framework on top of that same runtime (attribute routing,
 validation, dependency injection, a middleware pipeline, OpenAPI
-generation — and where it trails the bare router it trails by
+generation) and where it trails the bare router it trails by
 2.4% on average and 3.8% at worst. Once a request
 issues more than a handful of queries, it is ahead instead.
 
-The fairness rules — what was tuned, why, and what was deliberately left
-alone — are documented in full in the repository's own README; they
+The fairness rules (what was tuned, why, and what was deliberately left
+alone) are documented in full in the repository's own README; they
 aren't repeated here.
 
 ## Who leads each test
@@ -61,14 +61,14 @@ each test, with the margin over second place.
 </div>
 
 The same application on classic PHP-FPM tells its own story. `kinetis-fpm`
-leads every full framework in the field — including `yii2`, the
-fastest of them — on `/json`, `/plaintext` and `/db`, by around
+leads every full framework in the field (including `yii2`, the
+fastest of them) on `/json`, `/plaintext` and `/db`, by around
 3%, and is level with the fastest on `/fortunes`. It gives
 that back on `/queries` and `/updates`: under a boot-and-die runtime
 Kinetis uses a blocking PDO driver, so a request's concurrent query
 fan-out has nothing to overlap and pays for the scheduling anyway. Query
-fan-out is where the persistent worker earns its keep — see
-{doc}`runtime-adapters`.
+fan-out is where the persistent worker earns its keep (see
+{doc}`runtime-adapters`).
 
 ## Every measurement
 
@@ -163,24 +163,24 @@ highlighted; anything between sits inside this rig's run-to-run noise.
 The two track each other within a few percent until query fan-out grows:
 0.99&times; at one query per request, 1.14&times; at
 ten, 1.16&times; at twenty. That gap is Kinetis issuing a
-request's queries concurrently — see {doc}`concurrency` — and it is the
+request's queries concurrently (see {doc}`concurrency`), and it is the
 one place where the framework rather than the runtime shows up. The
 single 1.13&times; on `/updates` at five queries is an outlier the
 levels either side of it don't support; treat it as noise.
 
 ## RoadRunner: a third runtime
 
-Kinetis also runs on [RoadRunner](https://roadrunner.dev/) — see
-{doc}`runtime-adapters` — a second persistent-worker runtime alongside
+Kinetis also runs on [RoadRunner](https://roadrunner.dev/) (see
+{doc}`runtime-adapters`), a second persistent-worker runtime alongside
 FrankenPHP. A follow-up sweep, same full methodology and machine
 isolation as above, compared three targets on the same AWS rig:
 `kinetis` (the FrankenPHP leader from above), `kinetis-roadrunner` (the
 identical Kinetis application under RoadRunner instead), and
-`spiral-roadrunner` — [Spiral Framework](https://spiral.dev/)'s own
-RoadRunner target, built and tuned specifically for that runtime.
+`spiral-roadrunner` ([Spiral Framework](https://spiral.dev/)'s own
+RoadRunner target, built and tuned specifically for that runtime).
 RoadRunner's worker pool was sized the same way as the FrankenPHP worker
-threads above, 2.5&times; vCPUs. Full detail — every concurrency level,
-every query count — is in the
+threads above, 2.5&times; vCPUs. Full detail (every concurrency level,
+every query count) is in the
 [benchmark repository](https://github.com/aln-1/kinetis-benchmarks);
 this is the overview.
 
@@ -194,7 +194,7 @@ this is the overview.
 | `/updates` &middot; n=20 | 1,514 | 1,493 | 1,302 |
 
 **FrankenPHP beats RoadRunner by a wide margin on the same Kinetis
-application** — <span class="bench-stat-win">47&ndash;62%</span> ahead on
+application**: <span class="bench-stat-win">47&ndash;62%</span> ahead on
 `/json`, `/plaintext`, `/db`, and `/fortunes`. That gap narrows to
 roughly nothing on `/queries` and `/updates`, the same pattern the
 FrankenPHP-vs-PHP-FPM and FrankenPHP-vs-Slim comparisons above both
@@ -205,10 +205,10 @@ happens inside the request.
 **Spiral, purpose-built and tuned for RoadRunner, still trails Kinetis
 on that same runtime.** Kinetis leads by
 <span class="bench-stat-win">11&ndash;36%</span> on `/json`,
-`/plaintext`, `/queries`, and `/updates` — the query-fan-out routes show
+`/plaintext`, `/queries`, and `/updates`: the query-fan-out routes show
 the widest gap, the same concurrent-dispatch advantage the framework
 shows on FrankenPHP too. Spiral only edges ahead on `/db` and
-`/fortunes` — <span class="bench-stat-loss">&lt;1&ndash;6%</span> — and
+`/fortunes` (<span class="bench-stat-loss">&lt;1&ndash;6%</span>) and
 by a small margin.
 
 ## Versions tested
@@ -229,8 +229,8 @@ by a small margin.
 `kinetis`/`kinetis-fpm` also ran kinetis/persistence 1.0.0 and
 kinetis/query-builder 1.0.0. FrankenPHP-based targets run a newer PHP
 than the PHP-FPM targets because that's what the `dunglas/frankenphp`
-image ships — see {doc}`runtime-adapters` for how Kinetis picks a
-runtime.
+image ships (see {doc}`runtime-adapters` for how Kinetis picks a
+runtime).
 
 ## Reading these numbers
 
@@ -239,7 +239,7 @@ targets got 20 workers on 8 vCPUs. An earlier run on a 2-CPU machine
 with 2 workers each put `kinetis` further ahead of the control on
 `/queries` and `/updates`. Where workers are plentiful, a blocking
 framework gets its parallelism from workers instead, and the gap
-narrows — see {doc}`performance-tuning` for how to size a deployment.
+narrows (see {doc}`performance-tuning` for how to size a deployment).
 
 **`/updates` is bound by the database's own write path.** At twenty
 queries per request every target lands between 716
@@ -254,7 +254,7 @@ identical conditions, but every cell is a single 15-second run after a
 from noise.
 
 **Not comparable to published TechEmpower figures.** The methodology
-matches — separate application, database and client machines — but the
+matches (separate application, database and client machines), but the
 hardware and configuration do not.
 
 ## Full methodology
@@ -262,16 +262,16 @@ hardware and configuration do not.
 The [benchmark repository](https://github.com/aln-1/kinetis-benchmarks)
 has the complete picture: every framework's implementation, the AWS
 infrastructure as code, and the fairness rules applied identically
-across all ten targets — everything needed to run the same sweep
+across all ten targets, which is everything needed to run the same sweep
 yourself and check these numbers directly.
 
 ## See also
 
-- {doc}`performance-tuning` — the settings these numbers were produced
+- {doc}`performance-tuning`: the settings these numbers were produced
   with, and how to apply them to your own application.
-- {doc}`runtime-adapters` — worker thread sizing, the single setting that
+- {doc}`runtime-adapters`: worker thread sizing, the single setting that
   moved these results most.
-- {doc}`caching` — the production AOT cache the benchmarked configuration
+- {doc}`caching`: the production AOT cache the benchmarked configuration
   builds ahead of time.
-- {doc}`concurrency` — the reason the query-heavy tests scale the way
+- {doc}`concurrency`: the reason the query-heavy tests scale the way
   they do.

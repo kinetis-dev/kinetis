@@ -36,7 +36,7 @@ final class ActionEventListenerTest extends TestCase
     }
 
     /**
-     * A ponged ping additionally notifies the private channel — the one
+     * A ponged ping additionally notifies the private channel, the one
      * stage that means "this visitor's ping actually completed", which
      * is also the demo for kinetis/broadcasting's private channels.
      */

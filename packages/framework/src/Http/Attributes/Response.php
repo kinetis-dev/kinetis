@@ -8,7 +8,7 @@ use Attribute;
 
 /**
  * Documents an additional status code a route can produce beyond its
- * RouteAttribute's default — the OpenAPI-facing counterpart to returning a
+ * RouteAttribute's default, the OpenAPI-facing counterpart to returning a
  * ResponseInterface directly from the controller (see Dispatcher::dispatch()).
  * Repeatable, since a single method can short-circuit to more than one
  * non-default status (404, a 3xx redirect, ...). Purely descriptive: nothing
@@ -22,8 +22,8 @@ use Attribute;
  * included. An attribute repeating that status is ignored, so it can
  * never replace that richer entry with a bare description.
  *
- * `$body` names the DTO this status's own payload is shaped like — an
- * error envelope, a problem document — published as that class's
+ * `$body` names the DTO this status's own payload is shaped like (an
+ * error envelope, a problem document), published as that class's
  * component schema under `$mediaType`. Without it the entry stays
  * description-only and `$mediaType` describes nothing, so it is ignored.
  */

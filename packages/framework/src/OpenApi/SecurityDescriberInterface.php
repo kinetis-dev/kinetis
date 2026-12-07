@@ -6,7 +6,7 @@ namespace Kinetis\OpenApi;
 
 /**
  * A middleware class that states, as static metadata, which
- * authentication it enforces — the one thing that makes a middleware
+ * authentication it enforces, the one thing that makes a middleware
  * security-bearing for {@see OpenApiGenerator}. Every other middleware
  * leaves the document unchanged.
  *

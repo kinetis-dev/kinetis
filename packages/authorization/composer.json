@@ -1,6 +1,6 @@
 {
     "name": "kinetis/authorization",
-    "description": "Ability-based authorization for Kinetis — Gate wraps a callable Policy check, normalizing a bool/AuthorizationResponse result into an allow/deny decision and raising a denial as an exception that declares its own 403.",
+    "description": "Ability-based authorization for Kinetis: Gate wraps a callable Policy check, normalizing a bool/AuthorizationResponse result into an allow/deny decision and raising a denial as an exception that declares its own 403.",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -14,8 +14,8 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
-        "phpstan/phpstan": "^2.2.8",
-        "phpunit/phpunit": "^13.3.3",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.1",
         "vimeo/psalm": "^7.29.0"
     },
     "autoload": {

@@ -66,8 +66,8 @@ final class CommandDiscoveryTest extends TestCase
     {
         // Developing Kinetis itself makes the project root and framework
         // root the same repository, so BuildCommand/McpServeCommand would
-        // surface from classesInProject() *and* classesUnderFrameworkSegment()
-        // — a real crash (InvalidCommandException: duplicate name) caught by
+        // surface from classesInProject() *and* classesUnderFrameworkSegment():
+        // a real crash (InvalidCommandException: duplicate name) caught by
         // actually running bin/kinetis against this monorepo, not by review.
         $registry = CommandDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 2)));
 

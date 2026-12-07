@@ -41,8 +41,8 @@ vendor/bin/kinetis queue:prune --hours=168
 
 Copy the stub matching your database into your
 [`kinetis/migrations`](https://github.com/kinetis-dev/migrations)
-`migrations/` directory — `migrations/<name>/` when the records live on a
-named database connection — with a timestamp prefix, and run
+`migrations/` directory (`migrations/<name>/` when the records live on a
+named database connection) with a timestamp prefix, and run
 `vendor/bin/kinetis migrate`:
 
 ```text
@@ -72,8 +72,8 @@ The database connection the store uses: the
 for application code such as a dashboard. Inject it and call
 `retry($id)`, `retryMany($ids)` or
 `retryMatching($connection, $queue, $limit)`; each returns a
-`RetryResult` per record — `Retried`, `NotFound`, or `Failed` with a
-reason — and never a job argument:
+`RetryResult` per record (`Retried`, `NotFound`, or `Failed` with a
+reason) and never a job argument:
 
 ```php
 $result = $retrier->retry('3f9c0b2a64d14e8f9a0c51d7e2b46a18');
@@ -84,7 +84,7 @@ What each status means, and which failures are thrown instead, is in
 
 ## Delivery
 
-A job the worker gives up on is held by the backend, recorded, or both —
+A job the worker gives up on is held by the backend, recorded, or both,
 never neither. A crash between recording and deleting, or an
 interrupted `queue:retry`, can leave a duplicate record or push a job
 twice, within the queue's at-least-once contract. See
@@ -103,4 +103,4 @@ Requires PHP 8.4 or 8.5, [`kinetis/framework`](https://github.com/kinetis-dev/fr
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

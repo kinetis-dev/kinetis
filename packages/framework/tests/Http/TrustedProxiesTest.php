@@ -77,7 +77,7 @@ final class TrustedProxiesTest extends TestCase
 
     /**
      * One IPv6 address has many spellings, and a peer arrives spelled
-     * however whatever is in front of it spells it — which is not how an
+     * however whatever is in front of it spells it, which is not how an
      * operator wrote `TRUSTED_PROXIES`. Compared as text, the expanded
      * form of the configured edge is a different host, so the edge is
      * disbelieved: the scheme falls back to the listener's own and the
@@ -161,9 +161,9 @@ final class TrustedProxiesTest extends TestCase
     }
 
     /**
-     * There is no rule that picks the right answer out of two — the
+     * There is no rule that picks the right answer out of two: the
      * first entry is the client's hop under one convention and the last
-     * under another — so a trusted proxy sending several has to be
+     * under another, so a trusted proxy sending several has to be
      * fixed, not guessed at.
      */
     #[DataProvider('unreadableSchemes')]

@@ -56,7 +56,7 @@ final class GcCommandTest extends TestCase
 
         self::assertSame(1, $exitCode);
         self::assertSame('', $output);
-        self::assertSame("No session store is bound — set SESSION_DRIVER (file, redis, or sql).\n", $error);
+        self::assertSame("No session store is bound; set SESSION_DRIVER (file, redis, or sql).\n", $error);
     }
 
     /**

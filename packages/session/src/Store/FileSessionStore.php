@@ -11,16 +11,16 @@ use Kinetis\Session\Support\SessionExpiry;
 
 /**
  * One JSON file per session under a single directory, needing no
- * backing service at all — suited to local development. Expiry is an
+ * backing service at all, suited to local development. Expiry is an
  * `expiresAt` timestamp inside the envelope, checked on read; an
- * expired file is deleted when next read, and gc() sweeps the rest —
+ * expired file is deleted when next read, and gc() sweeps the rest;
  * schedule the `session:gc` command for that, nothing runs it
  * implicitly. A session is live only while `expiresAt` is strictly in
  * the future, the same `expires_at > now`/`expires_at <= now` boundary
  * {@see SqlSessionStore} enforces at the database level, so both stores
  * agree on the exact second a session expires. `expiresAt` comes from
- * {@see SessionExpiry::timestampFor()} — never `time() +
- * $lifetimeSeconds` directly — so an invalid lifetime fails here rather
+ * {@see SessionExpiry::timestampFor()} (never `time() +
+ * $lifetimeSeconds` directly), so an invalid lifetime fails here rather
  * than corrupting the stored envelope.
  *
  * Multi-process safe only in the last-write-wins sense the store
@@ -29,10 +29,10 @@ use Kinetis\Session\Support\SessionExpiry;
  *
  * Confidentiality is enforced, not merely intended: the session
  * directory must have no group or world permissions at all (validated
- * at construction against its real, current mode — a pre-existing,
+ * at construction against its real, current mode: a pre-existing,
  * externally-provisioned directory is refused rather than silently
  * corrected), and every session file's real, resulting mode is verified
- * as private (0600) before it can ever become the live session — a
+ * as private (0600) before it can ever become the live session; a
  * chmod() call that reports success without genuinely narrowing the
  * file's permissions never gets to publish it.
  */
@@ -49,7 +49,7 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
      * A freshly created directory always gets DIRECTORY_MODE (mkdir()'s
      * mode argument has no group/world bits for umask to strip in the
      * first place), but a pre-existing, externally-provisioned directory
-     * is never trusted just because it exists — its actual permissions
+     * is never trusted just because it exists; its actual permissions
      * are validated here, every construction, so a group- or
      * world-accessible directory can never silently widen the window
      * create() relies on staying private between writing a temp file and
@@ -134,7 +134,7 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
         // Compared against the exact expected byte count, not merely
         // "not false": file_put_contents() can create a partial file
         // before failing (e.g. the disk fills up mid-write), and a short
-        // write must never be published under the live session path —
+        // write must never be published under the live session path:
         // the next read would see truncated, invalid JSON and treat a
         // session that existed a moment ago as simply missing.
         if (@\file_put_contents($tmpPath, $payload) !== \strlen($payload)) {
@@ -146,8 +146,8 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
         // A chmod() that reports success is not proof enough on its own:
         // its actual resulting mode is verified directly before this temp
         // file is ever allowed to become the live session, so a silent
-        // mismatch here — the call "succeeding" without genuinely
-        // narrowing the file to FILE_MODE — can never publish a session
+        // mismatch here (the call "succeeding" without genuinely
+        // narrowing the file to FILE_MODE) can never publish a session
         // payload wider than intended.
         if (!@\chmod($tmpPath, self::FILE_MODE)) {
             @\unlink($tmpPath);
@@ -178,7 +178,7 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
      *
      * The replacement is written in full before the file is truncated to
      * its length, so no step empties a live record. A read overlapping
-     * that write still sees a mixed envelope, which decodes as absent —
+     * that write still sees a mixed envelope, which decodes as absent:
      * this development store's limit, and it fails closed.
      *
      * @param array<string, mixed> $data
@@ -191,7 +191,7 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
         $handle = @\fopen($path, 'r+');
 
         if ($handle === false) {
-            // Gone is the ordinary case — destroyed, rotated, or swept.
+            // Gone is the ordinary case: destroyed, rotated, or swept.
             // A file still sitting there means an I/O or permission
             // failure instead, which must not read as a stale write.
             if (\file_exists($path)) {
@@ -228,9 +228,9 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
         }
 
         // unlink() fails for two genuinely different reasons: the file
-        // was already gone — a benign, idempotent no-op, since a
+        // was already gone (a benign, idempotent no-op, since a
         // concurrent destroy(), an expiry-driven read(), or a gc()
-        // sweep could easily have removed it first — or a real I/O/
+        // sweep could easily have removed it first) or a real I/O/
         // permission failure that left the file still on disk. Only
         // the second one is an actual error; checking which one
         // happened is what keeps a genuinely failed logout/regenerate()
@@ -313,7 +313,7 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
     {
         // Ids are validated by the middleware before ever reaching a
         // store, but a filesystem path is built here, so this store
-        // guards on its own too — defense in depth against traversal.
+        // guards on its own too, as defense in depth against traversal.
         if (\preg_match('/^[a-f0-9]{32}$/', $id) !== 1) {
             throw new SessionException('Invalid session id.');
         }

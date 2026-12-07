@@ -11,7 +11,7 @@ use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Builds a PSR-7 request and dispatches it straight through a Kernel —
+ * Builds a PSR-7 request and dispatches it straight through a Kernel,
  * the same thing every Kernel test in this repo already does by hand
  * (construct a ServerRequest, call handle()), wrapped so a consumer
  * testing their own app doesn't have to.
@@ -20,13 +20,13 @@ use Psr\Http\Message\ServerRequestInterface;
  * response with assertions attached.
  *
  * Five request-building modes, each honest about the bytes it actually
- * sends — no mode claims a Content-Type the body doesn't match:
+ * sends; no mode claims a Content-Type the body doesn't match:
  *
- * - `get()`/`post()`/`put()`/`patch()` — the JSON shorthand. An array
+ * - `get()`/`post()`/`put()`/`patch()`: the JSON shorthand. An array
  *   `$body` is always `json_encode()`'d; `getParsedBody()` is left null,
  *   matching how a real JSON request arrives (Kinetis's own dispatcher
  *   decodes a JSON body itself, at bind time, not via `getParsedBody()`).
- * - `postForm()`/`putForm()`/`patchForm()` — a genuine
+ * - `postForm()`/`putForm()`/`patchForm()`: a genuine
  *   `application/x-www-form-urlencoded` body: the raw bytes are exactly
  *   `http_build_query($form)`, and nothing else is attached. The Kernel's
  *   own `RequestBodyMiddleware` parses those bytes on the way in, so
@@ -36,16 +36,16 @@ use Psr\Http\Message\ServerRequestInterface;
  *   is omitted entirely). `CsrfMiddleware`'s own `_token`-in-a-form-body
  *   fallback, and anything else reading `getParsedBody()`, is therefore
  *   reachable with exactly the shape a real form post produces.
- * - `raw()` — a plain string body sent exactly as given, no encoding
+ * - `raw()`: a plain string body sent exactly as given, no encoding
  *   inferred from it at all; for a webhook payload, binary content, or
  *   any shape none of the other modes cover. Nothing here attaches a
  *   parsed body; what the Kernel's own `RequestBodyMiddleware` makes of
  *   the bytes follows from the `Content-Type` the caller supplied, the
  *   same as a real request.
- * - `send()` — the direct escape hatch: dispatches a fully hand-built
+ * - `send()`: the direct escape hatch: dispatches a fully hand-built
  *   `ServerRequestInterface` exactly as given. This is what a multipart
- *   or uploaded-file request needs — this class deliberately never
- *   guesses a multipart boundary from a plain array — and it's also
+ *   or uploaded-file request needs (this class deliberately never
+ *   guesses a multipart boundary from a plain array), and it's also
  *   what every other method here is, underneath, a convenience for.
  *
  * `delete()` takes no body at all, matching the method's own convention.
@@ -58,7 +58,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * letter-case with two different values gets a clear exception rather
  * than one silently winning; two differently-cased keys agreeing on the
  * same value are collapsed to exactly one canonical entry, never left
- * as two — Nyholm's own header storage treats two differently-cased
+ * as two: Nyholm's own header storage treats two differently-cased
  * keys as one *repeated* header and combines their values into a single
  * comma-joined field (`"application/json, application/json"`),
  * corrupting even a same-value "harmless" duplicate if both were left
@@ -68,16 +68,16 @@ use Psr\Http\Message\ServerRequestInterface;
  * `$body`, is caught the same way a body-carrying call's is.
  *
  * Query parameters (`get()`'s `$query`, or `request()`'s own) are merged
- * into the request URI's own query component via `UriInterface::withQuery()`
- * — never raw string concatenation, which would corrupt a URI that
+ * into the request URI's own query component via `UriInterface::withQuery()`,
+ * never raw string concatenation, which would corrupt a URI that
  * already carries a `#fragment` by appending the new query *after* the
  * fragment instead of before it. `getQueryParams()` is parsed back out of
- * that same, now-authoritative query string — the two always agree, the
+ * that same, now-authoritative query string; the two always agree, the
  * same relationship a real incoming request has.
  *
  * A `Cookie` header stands in the same relationship to
  * `getCookieParams()`, and every mode that builds a request fills the
- * latter from the former, so cookies arrive in both places — the shape
+ * latter from the former, so cookies arrive in both places, the shape
  * every runtime adapter delivers, and the only one a consumer reading
  * cookies (kinetis/session's `SessionMiddleware`) looks at. `send()`
  * dispatches its request exactly as handed over, this included: a
@@ -135,12 +135,12 @@ final readonly class TestClient
 
     /**
      * The JSON shorthand every method above delegates to. An array
-     * `$body` is always sent as JSON — `Content-Type` defaults to
+     * `$body` is always sent as JSON: `Content-Type` defaults to
      * `application/json`, and an explicit override must itself be a
      * JSON media type as {@see MediaType::isJson()} classifies one
      * (`application/json`, or an `application/*+json` structured suffix
-     * for a real API's own vendor media type — RFC 6839; parameters like
-     * `; charset=UTF-8` are fine) — anything else throws rather than
+     * for a real API's own vendor media type, RFC 6839; parameters like
+     * `; charset=UTF-8` are fine); anything else throws rather than
      * silently sending JSON bytes under a Content-Type that claims
      * otherwise. postForm()/raw()/send() are the explicit, honest way to
      * send a body this shorthand can't; see each one's own docblock.
@@ -157,7 +157,7 @@ final readonly class TestClient
         array $query = [],
     ): TestResponse {
         // Content-Type is resolved unconditionally, not only when $body
-        // carries something — a conflicting or duplicated Content-Type
+        // carries something; a conflicting or duplicated Content-Type
         // header on a bodyless call (get()/delete(), or request() with
         // an empty array $body) must be caught too, not silently pass
         // through because there was nothing to validate a shape against.
@@ -185,7 +185,7 @@ final readonly class TestClient
     /**
      * A genuine `application/x-www-form-urlencoded` body: the raw bytes
      * sent are exactly `http_build_query($form)`, parsed on the way in by
-     * the same middleware a real request meets — so `getParsedBody()`
+     * the same middleware a real request meets, so `getParsedBody()`
      * carries what the wire carries, not `$form`'s own PHP types; see
      * this class's own docblock for why.
      *
@@ -216,7 +216,7 @@ final readonly class TestClient
     }
 
     /**
-     * A raw string body, sent exactly as given — no JSON encoding, no
+     * A raw string body, sent exactly as given, with no JSON encoding, no
      * form encoding, nothing inferred from it. For a webhook payload,
      * binary content, or any shape none of this class's other methods
      * already cover. Nothing here attaches a parsed body; what the
@@ -234,8 +234,8 @@ final readonly class TestClient
      * The direct escape hatch: dispatches a fully hand-built PSR-7
      * request exactly as given, through the same real Kernel every
      * other method here uses. This is what a multipart or
-     * uploaded-file request needs — this class deliberately never
-     * guesses a multipart boundary from a plain array — or any other
+     * uploaded-file request needs (this class deliberately never
+     * guesses a multipart boundary from a plain array), or any other
      * shape none of the methods above cover. Every method above is,
      * underneath, just a convenience for building one of these and
      * calling this.
@@ -267,13 +267,13 @@ final readonly class TestClient
      * The one place every mode above resolves its own Content-Type:
      * case-insensitively finds and canonicalizes whatever the caller
      * already supplied, defaults to $default when nothing was supplied,
-     * and validates the result's bare media type — never the full
+     * and validates the result's bare media type, never the full
      * header string, so a `; charset=...` parameter never causes a
      * legitimate override to be rejected.
      *
      * $isAllowed receives the bare media type, which {@see MediaType}'s
-     * own predicates re-normalize harmlessly — {@see MediaType::of()} is
-     * idempotent — so one of them can be passed straight in.
+     * own predicates re-normalize harmlessly ({@see MediaType::of()} is
+     * idempotent), so one of them can be passed straight in.
      *
      * @param array<string, string> $headers
      * @param callable(string): bool $isAllowed
@@ -305,13 +305,13 @@ final readonly class TestClient
 
     /**
      * Collapses every case-insensitive "content-type" key in $headers
-     * down to exactly one canonical "Content-Type" entry — throwing if
+     * down to exactly one canonical "Content-Type" entry, throwing if
      * two differently-cased keys disagree on the value, never leaving
      * two present even when they agree. HTTP header field names carry
      * no case meaning (RFC 7230), and Nyholm's own header storage treats
      * two differently-cased keys as one *repeated* header, combining
      * their values into a single comma-joined field
-     * ("application/json, application/json") — corrupting even a
+     * ("application/json, application/json"), corrupting even a
      * same-value "harmless" duplicate if both were left in the array
      * handed to it, not just a genuinely conflicting one.
      *
@@ -331,7 +331,7 @@ final readonly class TestClient
                 throw new InvalidArgumentException(
                     "Conflicting Content-Type headers given: \"{$found[0]}: {$found[1]}\" and \"{$key}: "
                     . "{$value}\". HTTP header names are case-insensitive, so these describe the same header "
-                    . 'with two different values — pass exactly one.',
+                    . 'with two different values; pass exactly one.',
                 );
             }
 
@@ -375,7 +375,7 @@ final readonly class TestClient
 
         if ($query !== []) {
             // Merged through the URI's own withQuery(), never raw string
-            // concatenation onto $uri — a URI carrying a #fragment would
+            // concatenation onto $uri: a URI carrying a #fragment would
             // otherwise have the appended "?query" land *after* the
             // fragment and become part of it, not a real query string.
             $existingQuery = $request->getUri()->getQuery();
@@ -385,9 +385,9 @@ final readonly class TestClient
             $request = $request->withUri($request->getUri()->withQuery($mergedQuery));
         }
 
-        // getQueryParams() must agree with the URI's own query string —
+        // getQueryParams() must agree with the URI's own query string,
         // the same relationship a real request has, where the query
-        // string is the one thing both are read from — never set
+        // string is the one thing both are read from, never set
         // independently of it.
         \parse_str($request->getUri()->getQuery(), $queryParams);
 

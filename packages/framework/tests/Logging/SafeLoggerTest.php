@@ -27,7 +27,7 @@ final class SafeLoggerTest extends TestCase
 
     /**
      * The entire point of this class: a logger that throws must not
-     * propagate — the caller is always a terminal/fallback boundary that
+     * propagate; the caller is always a terminal/fallback boundary that
      * has already decided its own outcome (a 500, a regenerated
      * document), and this logging attempt is diagnostic only.
      */
@@ -37,7 +37,7 @@ final class SafeLoggerTest extends TestCase
 
         SafeLogger::log($logger, LogLevel::ERROR, 'unhandled exception', []);
 
-        // No exception reached this point — the assertion below just
+        // No exception reached this point; the assertion below just
         // confirms the call was genuinely attempted, not skipped.
         self::assertCount(1, $logger->entries);
     }
@@ -66,7 +66,7 @@ final class SafeLoggerTest extends TestCase
     /**
      * The actual gap logFrom() exists to close: SafeLogger::log($container
      * ->get(LoggerInterface::class), ...) is not safe on its own, since PHP
-     * evaluates that argument before log() is ever entered — a throwing
+     * evaluates that argument before log() is ever entered: a throwing
      * resolver (a broken logger binding/factory) must be contained too,
      * not just the resolved logger's own log() call.
      */
@@ -78,7 +78,7 @@ final class SafeLoggerTest extends TestCase
 
         SafeLogger::logFrom($resolveLogger, LogLevel::ERROR, 'unhandled exception', []);
 
-        // No exception reached this point — that is the entire assertion.
+        // No exception reached this point; that is the entire assertion.
         self::assertTrue(true);
     }
 }

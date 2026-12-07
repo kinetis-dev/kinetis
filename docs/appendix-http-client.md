@@ -12,8 +12,8 @@ to, the headers it owns, the bounds an operation runs under, and the set
 of per-call options. Input it refuses throws `HttpRequestException` with
 the `InvalidRequest` category and reaches no network.
 
-Everything else — the request method, and the value types inside `json`,
-`body`, and `query` — is Symfony's HTTP client's to validate, where that
+Everything else (the request method, and the value types inside `json`,
+`body`, and `query`) is Symfony's HTTP client's to validate, where that
 grammar is already defined. When it refuses to construct a request, the
 failure is also `InvalidRequest`, carrying neither the value it refused
 nor the vendor's message. That failure is never retried: the same
@@ -31,14 +31,14 @@ extends**, never one a rooted target replaces:
 $api = $http->withBaseUrl('https://api.example.com/v1');
 
 $api->get('/orders');  // https://api.example.com/v1/orders
-$api->get('orders');   // the same URL — the slash is normalized either way
+$api->get('orders');   // the same URL: the slash is normalized either way
 ```
 
 Once a base URL is set, a request URL must be relative to it. An
 absolute or scheme-relative URL there is refused. A client with no base
 URL takes absolute URLs, and only absolute ones.
 
-A `.` or `..` segment is refused rather than resolved, in both — written
+A `.` or `..` segment is refused rather than resolved, in both: written
 plainly or percent-encoded, so `%2e%2e` is the same refusal as `..`. So
 is a percent-encoded `/` or `\` inside a segment: a separator that
 appears only after decoding hides the segments behind it, which is what
@@ -55,10 +55,10 @@ ASCII**, which has to be percent-encoded before it can be sent.
 A client carrying an `Authorization` or `Cookie` header, set for the
 client or for one call, requires `withBaseUrl()`. Without a base URL the
 call site chooses the whole URL, which would mean the call site chooses
-who receives the credential. With one, every rule above holds — the
+who receives the credential. With one, every rule above holds (the
 target is relative, an absolute or scheme-relative URL is refused, a
 scheme downgrade is refused because it would be an absolute URL, and a
-redirect is followed only to a URL under the base URL — so the
+redirect is followed only to a URL under the base URL), so the
 credential has one reachable destination.
 There is no list of sensitive headers to strip on the way out, because
 nothing this client sends leaves the origin it was configured for.
@@ -88,8 +88,8 @@ read.
 
 With `withRedirects($max, $allow)`, this client follows them in its own
 loop, under the same `ResponseBudget` as the request that started the
-chain — one deadline, one byte ceiling, one attempt count that
-`withRetries()` also draws on — and without a pacer slot of its own.
+chain (one deadline, one byte ceiling, one attempt count that
+`withRetries()` also draws on) and without a pacer slot of its own.
 Each answer is decided in this order, and returned unfollowed at the
 first rule that refuses it:
 
@@ -100,11 +100,11 @@ first rule that refuses it:
    never sent again;
 3. `Location` is present and resolves, by RFC 3986 §5.2 against the URL
    just requested, to a URL the rules above accept for a client without
-   a base URL — http(s), no userinfo, printable ASCII, no encoded
+   a base URL: http(s), no userinfo, printable ASCII, no encoded
    separator or dot segment once resolved; its fragment is dropped;
 4. it does not go from https to http;
 5. on a client with a base URL, the resolved URL starts with that base
-   URL's prefix — same origin and path prefix — so a credential header
+   URL's prefix (same origin and path prefix), so a credential header
    never reaches anything outside it;
 6. `$allow`, when given, returns exactly `true` for the resolved URL; an
    exception it throws releases the redirect answer and propagates;
@@ -123,7 +123,7 @@ A client with a base URL follows only under it, so its headers stay on
 its origin. A client without one cannot carry an `Authorization` or
 `Cookie` header, since both require a base URL, and a `CookieJar` sends
 a cookie only to the host that set it; but any other header it was
-given — an API key in a header of the API's own, such as `X-Api-Key` —
+given (an API key in a header of the API's own, such as `X-Api-Key`)
 is sent to every origin a redirect leads to. Give a client that sends
 such a header a base URL, or leave its redirects off.
 
@@ -140,27 +140,27 @@ $http->withHeaders([
 ```
 
 A name is an RFC 9110 token. Anything else as a value is refused rather
-than converted — a number, a boolean, `null`, a `Stringable`, a
+than converted: a number, a boolean, `null`, a `Stringable`, a
 resource, an iterator. What a cast would produce is not what you wrote,
 and a header is not the place to find that out. A value carrying CR, LF,
 NUL, or another control character is refused outright: that is response
 splitting, not a header.
 
 **Within one array a name appears once.** Two spellings of one field
-name in the same array — `'Authorization'` and `'authorization'` — carry
+name in the same array (`'Authorization'` and `'authorization'`) carry
 no order that HTTP itself would honour, so the array is refused rather
 than one spelling being picked for you. Repetition is expressed by the
 list form.
 
 Precedence lives *between* arrays: a later `withHeaders()` overrides an
 earlier one for the same name, case-insensitively, and a per-call header
-overrides a configured one the same way — never sending both as
+overrides a configured one the same way, never sending both as
 ambiguous duplicates:
 
 ```{code-block} php
 $api = $http->withHeaders(['Authorization' => 'Bearer old-token']);
 
-// Overrides the configured Authorization, casing and all — only one
+// Overrides the configured Authorization, casing and all: only one
 // Authorization header is ever sent.
 $api->send('GET', '/orders', ['headers' => ['authorization' => 'Bearer new-token']]);
 ```
@@ -168,8 +168,8 @@ $api->send('GET', '/orders', ['headers' => ['authorization' => 'Bearer new-token
 Three names are this client's own and are refused wherever you write
 them: `Host` and `Proxy-Authorization`, for the reasons above, and
 `Accept-Encoding`, because this client decodes what it asks for and
-counts the decoded bytes against the ceiling — see
-{ref}`http-client-reference-ceiling`.
+counts the decoded bytes against the ceiling (see
+{ref}`http-client-reference-ceiling`).
 
 ### Cookies
 
@@ -205,7 +205,7 @@ in it.
 
 ## `send()` options and streamed bodies
 
-`send()` is the general form — any method, a raw body, an upload, a
+`send()` is the general form: any method, a raw body, an upload, a
 header only this call needs:
 
 ```{code-block} php
@@ -238,9 +238,9 @@ client without retries.
 
 ### The deadline
 
-`withTimeout()` is the budget for the **whole operation** — every
+`withTimeout()` is the budget for the **whole operation** (every
 attempt, every backoff between them, and every read of the response that
-comes out of it — not a fresh allowance per attempt. It is a finite
+comes out of it), not a fresh allowance per attempt. It is a finite
 number of seconds greater than zero, and defaults to
 `Http::DEFAULT_TIMEOUT_SECONDS`, 30. Running out throws
 `HttpRequestException` with the `Timeout` category.
@@ -249,7 +249,7 @@ It is measured on a **monotonic** clock, so a clock correction during a
 long request cannot shorten or extend it, and it is enforced by this
 client rather than only handed to the transport. Every attempt is given
 what is left of the budget as `timeout` and `max_duration`, and a
-transport is free to ignore both — so the deadline is checked again
+transport is free to ignore both, so the deadline is checked again
 before and after every read, and from inside the transfer through the
 same progress hook the byte ceiling uses. A transport that blocks past
 the budget and then answers gets a `Timeout`, not a late success. What
@@ -260,12 +260,12 @@ does that.
 
 `withRetries()` is the only retry layer there is, and it retries only a
 request whose method is exactly `GET`, `HEAD`, `OPTIONS`, `TRACE`,
-`PUT`, or `DELETE` — the methods RFC 9110 defines as idempotent. It
+`PUT`, or `DELETE`: the methods RFC 9110 defines as idempotent. It
 sends such a request again, up to `$times` more times (at most 10), with
 backoff doubling from 100 ms or the server's `Retry-After`, whichever is
 longer, for:
 
-- a transport failure — DNS, a refused connection, a dropped socket;
+- a transport failure: DNS, a refused connection, a dropped socket;
 - a status the server itself marks as worth repeating: 429, 500, 502,
   503, 504.
 
@@ -275,7 +275,7 @@ its `Retry-After` unread, and `withRetries(3, [])` retries transport
 failures only. Any other status, or a value that is not an integer, is
 refused with the `InvalidRequest` category.
 
-Every other status is an answer, returned as it is — repeating the
+Every other status is an answer, returned as it is: repeating the
 request cannot change a 404. Running out of retries is not itself a
 failure either: the last answer the server gave is the answer you get. A
 transport failure that outlives them has no answer to give back, so it
@@ -304,13 +304,13 @@ a slot that does not come in time ends the operation or the retries.
 by a client with retries configured. Neither a transport failure nor a
 retryable status proves such a request was not applied: the first leaves
 its outcome unknown, and a 503 can follow work the server already did.
-The method is matched exactly, and nothing else about the request — an
-idempotency-key header included — changes the decision.
+The method is matched exactly, and nothing else about the request (an
+idempotency-key header included) changes the decision.
 
 A client with retries waits for the response status inside `send()` on
 a method it retries, since that status is what the decision is made on.
-Every other request — any method on a client without retries, and a
-method this client never retries on one with them — returns from
+Every other request (any method on a client without retries, and a
+method this client never retries on one with them) returns from
 `send()` as soon as it is issued, and every read stays deferred: the
 path that lets `concurrently()` overlap requests, and the one where a
 `POST`'s transport failure raises from the read that meets it.
@@ -333,7 +333,7 @@ attempt count in the exception message.
 ## Response byte ceiling
 
 `withMaxResponseBytes()` is the ceiling one response body may reach, in
-bytes. It defaults to `Http::DEFAULT_MAX_RESPONSE_BYTES` — 8 MiB —
+bytes. It defaults to `Http::DEFAULT_MAX_RESPONSE_BYTES` (8 MiB)
 because an upstream you do not control decides how much it sends, and a
 worker that buffers whatever arrives is a worker one reply can exhaust.
 
@@ -351,8 +351,8 @@ size it inflates to, held to within one step of the ceiling, and never
 inflated whole first.
 
 No `Content-Encoding`, or `identity`, passes the bytes through. Any
-other encoding — `br`, `zstd`, or a stacked list such as
-`gzip, deflate` — throws with the `Conversion` category when the first
+other encoding (`br`, `zstd`, or a stacked list such as
+`gzip, deflate`) throws with the `Conversion` category when the first
 body byte arrives, as does compressed data that is corrupt, carries
 bytes after its end, or stops before it. An empty body, such as a
 `HEAD` answer's, needs no decoding. `Content-Encoding` and
@@ -378,7 +378,7 @@ rather than left holding a connection nothing will read.
 
 The refusal surfaces from whichever read reaches it. Usually that is
 `body()`, `json()`, `jsonPath()`, or `chunks()` and the pieces it
-yields ({ref}`http-client-reference-chunks`). It can also be `status()` — a
+yields ({ref}`http-client-reference-chunks`). It can also be `status()`: a
 transport delivers body bytes while it answers a status wait, and a
 client with retries waits for the status inside `send()` on every method
 it retries. What the ceiling never does is fetch a body nobody asked
@@ -403,7 +403,7 @@ headers. The body is read once and kept, so `body()` and `json()`
 together fetch once. `header()` returns the first value of a header, and
 `headers()` every value, keyed by lowercase name.
 
-`json()`/`jsonPath()` expect a JSON object or array — anything a JSON
+`json()`/`jsonPath()` expect a JSON object or array: anything a JSON
 API returns for a resource. A body that is valid JSON but whose
 top-level value is a bare string, number, boolean, or `null` throws with
 the `Conversion` category the same way invalid JSON does, reporting the
@@ -440,8 +440,8 @@ response. The {doc}`revolt-http-client` guide shows it in use.
   the bound: the Amp transport runs its progress hook only when it is
   read, after it has already queued what arrived.
 - **Ownership.** A stream read to its end leaves nothing to release. A
-  stream left before its end — `break`, an exception, a failure, or the
-  generator being destroyed — cancels the transport response at that
+  stream left before its end (`break`, an exception, a failure, or the
+  generator being destroyed) cancels the transport response at that
   point. A generator that is created and never iterated reads nothing,
   and the response releases as described below.
 - **Exclusivity.** The body is read once. Once `chunks()` has returned a
@@ -499,13 +499,13 @@ at the point of failure from the fixed list in the
 HTTP status for `ErrorStatus` and `Conversion`, and 0 otherwise.
 
 `InvalidRequest` covers everything this client or the transport refused
-to send — a misconfigured client, a per-call option, a body value — and
+to send (a misconfigured client, a per-call option, a body value) and
 always means the same thing: nothing reached the network, and a repeat
 would be refused the same way.
 
 ```{warning}
 An exception from this package carries the request method, the origin
-(scheme, host, and non-default port), an HTTP status, and a category —
+(scheme, host, and non-default port), an HTTP status, and a category,
 and nothing else. No path, no query string, no userinfo, no header, no
 credential, no request or response body. A vendor exception is never
 chained and its message is never copied either, because a lower-level
@@ -518,11 +518,11 @@ that: parameters that forward your input are marked
 `#[\SensitiveParameter]`, so a rendered trace shows a redaction marker
 where an argument would have been. What PHP puts there is a
 `SensitiveParameterValue` object that still holds the value, so
-`getTrace()` and `serialize($e)` — anything reading trace *arguments*
-rather than rendering them — are not safe to forward.
+`getTrace()` and `serialize($e)` (anything reading trace *arguments*
+rather than rendering them) are not safe to forward.
 
 The upstream's own error payload is where an API explains itself, and it
-is read from the response — the one place where taking it is a
+is read from the response, the one place where taking it is a
 decision:
 
     if ($response->failed()) {
@@ -562,8 +562,8 @@ three of them need the transport's cooperation:
   cannot pin them. A transport that carries them answers for where they
   go.
 - **It suspends, or it blocks.** Only the Revolt-backed default suspends
-  the calling Fiber. A synchronous Symfony transport — `CurlHttpClient`,
-  `NativeHttpClient` — is accepted and blocks the process for the length
+  the calling Fiber. A synchronous Symfony transport (`CurlHttpClient`,
+  `NativeHttpClient`) is accepted and blocks the process for the length
   of the request, so nothing else on the event loop runs meanwhile. The
   timeouts, retries, and ceiling still apply to it; the concurrency does
   not.
@@ -571,7 +571,7 @@ three of them need the transport's cooperation:
 ## The transport on its own
 
 `AmpHttpClientFactory::create()` returns the underlying
-`Symfony\Contracts\HttpClient\HttpClientInterface` — a thin factory
+`Symfony\Contracts\HttpClient\HttpClientInterface`: a thin factory
 around `Symfony\Component\HttpClient\AmpHttpClient`, backed by the
 current, Revolt-based `amphp/http-client` generation. Use it where a
 library wants to be handed a client of its own:
@@ -592,7 +592,7 @@ connection limits (`maxHostConnections` defaults to 6). One request
 through it is one wire attempt: the Amp delegate is the connection pool
 itself, with no interceptor above it to repeat a failed request, where
 Symfony's own `AmpHttpClient` default installs AMPHP's `RetryRequests`.
-That leaves the retry decision with whoever can count it —
+That leaves the retry decision with whoever can count it:
 `withRetries()` for `Http`, which is built on this same transport, or an
 SDK's own retry policy for a client handed one. Pass a
 `$clientConfigurator` to build the delegate yourself, and the
@@ -612,7 +612,7 @@ no total deadline, no response-byte ceiling.
 
 This package depends on nothing beyond `symfony/http-client` (and its
 `symfony/http-client-contracts`), `amphp/http-client`, and
-`revolt/event-loop` — no `kinetis/framework`, and no Kinetis-specific
+`revolt/event-loop`: no `kinetis/framework`, and no Kinetis-specific
 class anywhere in it. `composer require kinetis/revolt-http-client` in
 an unrelated project is a complete install, of `Http` and of the
 transport.
@@ -628,13 +628,13 @@ use Kinetis\RevoltHttpClient\AmpHttpClientFactory;
 $s3 = new S3Client(['region' => 'us-east-1'], null, AmpHttpClientFactory::create());
 ```
 
-Any other library that accepts an injectable `HttpClientInterface` —
-Symfony's own components, or a third-party SDK built the same way —
+Any other library that accepts an injectable `HttpClientInterface`
+(Symfony's own components, or a third-party SDK built the same way)
 takes it the same way.
 
 ## See also
 
-- {doc}`revolt-http-client` — send a request, configure a client and
+- {doc}`revolt-http-client`: send a request, configure a client and
   handle failures.
-- {doc}`concurrency` — overlapping requests with `concurrently()`.
-- {doc}`telemetry` — the tracing transport for outgoing requests.
+- {doc}`concurrency`: overlapping requests with `concurrently()`.
+- {doc}`telemetry`: the tracing transport for outgoing requests.

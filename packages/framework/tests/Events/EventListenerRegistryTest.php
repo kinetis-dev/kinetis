@@ -108,7 +108,7 @@ final class EventListenerRegistryTest extends TestCase
 
     public function test_listeners_sharing_a_priority_are_ordered_alphabetically_by_class_name(): void
     {
-        // Registered in the "wrong" (Z-then-A) order deliberately — proves
+        // Registered in the "wrong" (Z-then-A) order deliberately; proves
         // the tiebreak comes from sorting, not registration order.
         $registry = new EventListenerRegistry();
         $registry->register(SamePriorityOrderListenerB::class);
@@ -148,7 +148,7 @@ final class EventListenerRegistryTest extends TestCase
 
     /**
      * Atomicity: a class with one valid #[Listener] method and one
-     * invalid one must register neither — not the valid one reflected
+     * invalid one must register neither, not the valid one reflected
      * before the failure, not any trace of the class at all. And the
      * failure must not be a one-time thing: a second register() call for
      * the exact same still-invalid class must throw again too, proving
@@ -170,7 +170,7 @@ final class EventListenerRegistryTest extends TestCase
 
         try {
             $registry->register(PartiallyInvalidListener::class);
-            self::fail('Expected InvalidListenerException on the second attempt — a silent no-op here would mean the first failure incorrectly marked the class as registered.');
+            self::fail('Expected InvalidListenerException on the second attempt; a silent no-op here would mean the first failure incorrectly marked the class as registered.');
         } catch (InvalidListenerException) {
             // expected
         }
@@ -178,7 +178,7 @@ final class EventListenerRegistryTest extends TestCase
         self::assertSame([], $registry->listenersFor(OrderPlaced::class));
 
         // A genuinely different class must still register normally
-        // afterward — the failed class's own state never leaked into the
+        // afterward; the failed class's own state never leaked into the
         // registry's general bookkeeping.
         $registry->register(RecordingListener::class);
         self::assertCount(1, $registry->listenersFor(OrderPlaced::class));
@@ -186,7 +186,7 @@ final class EventListenerRegistryTest extends TestCase
 
     /**
      * Kinetis has no deployed artifact compiled by a pre-fix version to
-     * preserve — a duplicate {class, method} pair in compiled data is
+     * preserve: a duplicate {class, method} pair in compiled data is
      * corruption, not a legacy shape to tolerate, and is rejected
      * outright rather than silently resolved by keeping one occurrence.
      */
@@ -201,7 +201,7 @@ final class EventListenerRegistryTest extends TestCase
 
     /**
      * The sharper case: two entries naming the same {class, method} but
-     * disagreeing on priority or queued must reject too — there is no
+     * disagreeing on priority or queued must reject too; there is no
      * principled way to pick a winner, so this must never be resolved by
      * silently keeping whichever one happens to appear first.
      *
@@ -230,7 +230,7 @@ final class EventListenerRegistryTest extends TestCase
 
     /**
      * fromArray()'s own reconstructed $registeredClasses set must match
-     * what registering the same data live would have produced — a class
+     * what registering the same data live would have produced: a class
      * already present in compiled data and then also passed to
      * register() (a legitimate, documented pattern: a consumer's own
      * bootstrap adding to an otherwise-compiled registry) must not
@@ -326,7 +326,7 @@ final class EventListenerRegistryTest extends TestCase
 
     /**
      * A format-version match alone doesn't rule out a genuinely corrupt
-     * or hand-edited entry — this must throw loudly rather than reach
+     * or hand-edited entry; this must throw loudly rather than reach
      * EventDispatcher as a silent undefined-array-key.
      *
      * @param array<string, mixed> $entry
@@ -340,7 +340,7 @@ final class EventListenerRegistryTest extends TestCase
     }
 
     /**
-     * fromArray() never trusts the input's own order — every event's
+     * fromArray() never trusts the input's own order; every event's
      * list is re-sorted by the identical priority-desc/class/method
      * comparator register() itself uses.
      */

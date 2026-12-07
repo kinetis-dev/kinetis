@@ -8,7 +8,7 @@ use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
 
 /**
  * Finds installed Composer packages that participate in Kinetis's
- * attribute discovery — the discoverer whose subject is packages, named
+ * attribute discovery: the discoverer whose subject is packages, named
  * consistently with RouteDiscovery/CommandDiscovery/McpDiscovery.
  *
  * Participation is purely convention: a package declares, in its own
@@ -22,7 +22,7 @@ use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
  *         }
  *     }
  *
- * and installing it is the entire integration step — no registration
+ * and installing it is the entire integration step, with no registration
  * file, no veto list. `scan` is a comma-separated list of PSR-4
  * namespace prefixes offered for discovery (the same comma-separated
  * list shape as ROUTE_DISCOVERY_PATHS and `--queue=high,default`);
@@ -31,13 +31,13 @@ use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
  * {@see \Kinetis\Container\PackageBootstrapInterface} implementation run
  * ahead of the application's own bootstrap.php. `discovery` names a
  * {@see CacheableDiscoveryInterface} implementation whose own compile-time
- * data gets folded into the shared AOT cache — see
+ * data gets folded into the shared AOT cache; see
  * {@see PluginDiscovery}. Any other key is read only by the discovery
  * section that asks for it as a directory through {@see directories()}.
  *
- * Reads vendor/composer/installed.json — Composer's own generated record
+ * Reads vendor/composer/installed.json (Composer's own generated record
  * of what is installed, the one place `extra` and each package's
- * autoload map and install path all live together — once per
+ * autoload map and install path all live together) once per
  * {@see DiscoveryContext}, which owns this inventory; scan roots,
  * bootstrap classes and discovery sections all derive from that one
  * parse, each resolved once. Declared prefixes resolve against the
@@ -48,7 +48,7 @@ use Kinetis\Cache\Exception\InvalidPackageDirectoryException;
  * is read per request at all.
  *
  * A declared prefix that doesn't match the package's own PSR-4 roots is
- * a package-author mistake — surfaced via error_log() and skipped, never
+ * a package-author mistake, surfaced via error_log() and skipped, never
  * fatal for the consuming application (discovery runs before the
  * container is booted, so there is no logger to resolve yet). Each
  * mistake is reported once per inventory.
@@ -115,7 +115,7 @@ final class PackageDiscovery
                 if ($resolved === null) {
                     error_log(
                         "Kinetis\\Cache\\PackageDiscovery: package \"{$package['name']}\" declares scan prefix "
-                        . "\"{$prefix}\" in extra.kinetis, but its own autoload.psr-4 map has no matching root — skipped.",
+                        . "\"{$prefix}\" in extra.kinetis, but its own autoload.psr-4 map has no matching root; skipped.",
                     );
 
                     continue;
@@ -130,7 +130,7 @@ final class PackageDiscovery
 
     /**
      * Bootstrap classes declared by installed packages, in Composer's
-     * recorded order (dependencies first) — each run before the
+     * recorded order (dependencies first), each run before the
      * application's own bootstrap.php by RoutesFile::loadBootstrap().
      *
      * @return list<class-string>
@@ -157,7 +157,7 @@ final class PackageDiscovery
             if (!class_exists($bootstrap)) {
                 error_log(
                     "Kinetis\\Cache\\PackageDiscovery: package \"{$package['name']}\" declares bootstrap class "
-                    . "\"{$bootstrap}\" in extra.kinetis, but no such class is autoloadable — skipped.",
+                    . "\"{$bootstrap}\" in extra.kinetis, but no such class is autoloadable; skipped.",
                 );
 
                 continue;
@@ -172,7 +172,7 @@ final class PackageDiscovery
 
     /**
      * Classes declared by installed packages implementing
-     * {@see CacheableDiscoveryInterface}, in Composer's recorded order —
+     * {@see CacheableDiscoveryInterface}, in Composer's recorded order:
      * the entire package-side surface of the pluggable AOT-cache
      * mechanism. Everything else (compiling each through
      * {@see DiscoveryContext::compiled()}, writing/loading the shared
@@ -180,7 +180,7 @@ final class PackageDiscovery
      * the framework's own job; see {@see PluginDiscovery}.
      *
      * A declared class that doesn't exist, isn't autoloadable, or doesn't
-     * implement the interface is a package-author mistake — surfaced via
+     * implement the interface is a package-author mistake, surfaced via
      * error_log() and skipped, the same tolerance
      * `scanRoots()`/`bootstrapClasses()` already give their own malformed
      * declarations. The skip is remembered, so a section that reads the
@@ -230,7 +230,7 @@ final class PackageDiscovery
 
                 error_log(
                     "Kinetis\\Cache\\PackageDiscovery: package \"{$package['name']}\" declares discovery class "
-                    . "\"{$discovery}\" in extra.kinetis, but no such class is autoloadable — skipped.",
+                    . "\"{$discovery}\" in extra.kinetis, but no such class is autoloadable; skipped.",
                 );
 
                 continue;
@@ -244,7 +244,7 @@ final class PackageDiscovery
 
                 error_log(
                     "Kinetis\\Cache\\PackageDiscovery: package \"{$package['name']}\" declares discovery class "
-                    . "\"{$discovery}\" in extra.kinetis, but it does not implement CacheableDiscoveryInterface — skipped.",
+                    . "\"{$discovery}\" in extra.kinetis, but it does not implement CacheableDiscoveryInterface; skipped.",
                 );
 
                 continue;
@@ -376,7 +376,7 @@ final class PackageDiscovery
     /**
      * A declared prefix may equal a registered PSR-4 prefix or extend one
      * (a package registering "Vendor\Pkg\" => "src/" can offer
-     * "Vendor\Pkg\Console\" for scanning) — the remainder maps onto a
+     * "Vendor\Pkg\Console\" for scanning); the remainder maps onto a
      * subdirectory the same way PSR-4 itself does.
      *
      * @param array{name: string, path: string, autoload: array<mixed, mixed>, kinetis: array<mixed, mixed>} $package

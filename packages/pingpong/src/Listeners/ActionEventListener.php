@@ -11,7 +11,7 @@ use Kinetis\Events\Listener;
 /**
  * Republishes every ActionEvent so the dashboard can flash it, over
  * kinetis/broadcasting's driver-agnostic Broadcaster rather than a
- * Soketi-specific client directly — the public diagram channel every
+ * Soketi-specific client directly: the public diagram channel every
  * stage flashes on, plus a private, per-visitor notification the moment
  * a ping is ponged, demonstrating kinetis/broadcasting's private-channel
  * authorization (see App\Broadcasting\NotificationChannelAuthorizer).

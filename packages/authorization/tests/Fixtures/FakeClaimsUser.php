@@ -8,7 +8,7 @@ use Kinetis\Http\CurrentUserInterface;
 
 /**
  * Stands in for a richer CurrentUserInterface implementation that carries
- * more than an id — kinetis/auth-jwt's own JwtUser is the real-world
+ * more than an id; kinetis/auth-jwt's own JwtUser is the real-world
  * shape this mirrors (id() from the sub claim, roles/permissions already
  * decoded from the token, no query needed to read them).
  */

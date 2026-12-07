@@ -17,7 +17,7 @@ final readonly class MiddlewareGroupController
     }
 
     /**
-     * A group reference and a plain class-string on the same route — the
+     * A group reference and a plain class-string on the same route; the
      * group expands where its own reference sits, so declaration order
      * still governs the whole list.
      */

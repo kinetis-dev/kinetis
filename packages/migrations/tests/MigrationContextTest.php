@@ -71,7 +71,7 @@ final class MigrationContextTest extends TestCase
      *
      * The process environment and the Composer bin directory point
      * elsewhere on purpose: the context reads the Config and ProjectRoot
-     * the entry point bound — a test's overrides included — never the
+     * the entry point bound, a test's overrides included, never the
      * environment itself. Read from the environment, the selection below
      * would be refused and the dialect would be the wrong one.
      *

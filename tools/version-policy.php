@@ -29,9 +29,9 @@ const INCUBATION_MAJOR = 1;
 const BUMP_COMPONENTS = ['patch', 'minor'];
 
 /**
- * The one parser. Every version this tooling reads — the manifest on
+ * The one parser. Every version this tooling reads (the manifest on
  * disk, a manifest at a past commit, a --bump target, a --set-version
- * argument — comes through here, so all of them agree on what a version
+ * argument) comes through here, so all of them agree on what a version
  * even is.
  *
  * A component is canonical decimal, at most nine digits. `01` and
@@ -102,7 +102,7 @@ function allowedNextVersions(string $current): array
 }
 
 /**
- * The policy itself. $old is null for a package with no prior entry —
+ * The policy itself. $old is null for a package with no prior entry:
  * one being added in this same change.
  *
  * @return string|null a description of why the move is rejected, or
@@ -117,7 +117,7 @@ function versionTransitionProblem(?string $old, string $new): ?string
     }
 
     if ($newParts['major'] !== INCUBATION_MAJOR) {
-        return "version '{$new}' leaves the " . INCUBATION_MAJOR . '.x line — '
+        return "version '{$new}' leaves the " . INCUBATION_MAJOR . '.x line; '
             . 'a breaking change ships as a minor bump through incubation';
     }
 
@@ -144,13 +144,13 @@ function versionTransitionProblem(?string $old, string $new): ?string
     }
 
     if ($new === $old) {
-        return "version '{$new}' is unchanged — a release needs a new version";
+        return "version '{$new}' is unchanged; a release needs a new version";
     }
 
     if (array_values($newParts) < array_values($oldParts)) {
         return "version {$new} is lower than {$old}";
     }
 
-    return "version jumped from {$old} to {$new} — the only steps allowed are "
+    return "version jumped from {$old} to {$new}; the only steps allowed are "
         . implode(' or ', $allowed) . ', so every version in between stays reachable';
 }

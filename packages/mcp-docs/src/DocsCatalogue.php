@@ -10,7 +10,7 @@ use Kinetis\McpDocs\Exception\DocsFetchException;
 /**
  * The pages this server exposes, read from each source's own published
  * catalogue, `docs/_extra/catalogue.json`, at the installed release of
- * the source's owner package — falling back to `main` exactly as a page
+ * the source's owner package, falling back to `main` exactly as a page
  * does. The monorepo validates its catalogue against `docs/` on every
  * change, so the list matches the pages of the release it is read at.
  *

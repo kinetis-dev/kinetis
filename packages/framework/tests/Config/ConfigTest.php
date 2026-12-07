@@ -59,7 +59,7 @@ final class ConfigTest extends TestCase
 
     /**
      * The same "REDIS_HOST= is how a value gets turned off" convention
-     * already established elsewhere — an explicitly-empty value is
+     * already established elsewhere: an explicitly-empty value is
      * treated the same as an absent one, not as "configured to zero."
      */
     public function test_int_treats_an_explicitly_empty_value_as_unset(): void
@@ -172,12 +172,12 @@ final class ConfigTest extends TestCase
 
     /**
      * $decimal (PHP_INT_MAX or PHP_INT_MIN, as a string) plus one unit of
-     * magnitude — computed via plain string arithmetic, never by casting
+     * magnitude, computed via plain string arithmetic, never by casting
      * to (int)/(float), which would itself overflow on the exact
      * platform this exists to test correctly on. "One beyond" a positive
      * bound means one larger; "one beyond" a negative bound (PHP_INT_MIN)
-     * means one more negative, i.e. the magnitude also increases by one
-     * — a single increment-the-digits routine covers both, since the
+     * means one more negative, i.e. the magnitude also increases by one;
+     * a single increment-the-digits routine covers both, since the
      * sign is only reattached afterward.
      */
     private static function oneBeyondMagnitude(string $decimal): string
@@ -373,17 +373,17 @@ final class ConfigTest extends TestCase
 
     /**
      * PHP's own string-to-number parsing is locale-independent by
-     * design — confirmed directly, not assumed: even under a real
+     * design, confirmed directly, not assumed: even under a real
      * comma-decimal LC_NUMERIC locale, `(float) "1.5"` still parses to
      * 1.5 and `is_numeric("1,5")` is still false. This class's own
      * grammar reaches no locale-sensitive function at all (a fixed
-     * preg_match() pattern, then a plain (float) cast) — rejecting
+     * preg_match() pattern, then a plain (float) cast), so rejecting
      * "1,5" under the process's default "C"/"POSIX" locale alone would
      * not, by itself, prove the same holds after a real LC_NUMERIC
      * change, so this switches to one for real before asserting.
      * Skips when no comma-decimal locale is genuinely installed
      * (confirmed by checking localeconv() actually changed, not just
-     * that setlocale() returned a name — musl libc, the standard
+     * that setlocale() returned a name: musl libc, the standard
      * php:8.4-cli-alpine image's own libc, accepts any locale name
      * without error but never actually changes numeric formatting).
      */

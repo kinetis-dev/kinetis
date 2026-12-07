@@ -10,7 +10,7 @@ use Psr\SimpleCache\CacheInterface;
 use RuntimeException;
 
 /**
- * get() throws rather than answering — a cache backend that is down, the
+ * get() throws rather than answering: a cache backend that is down, the
  * one case a revocation lookup must not turn into "this token is fine".
  * Every other method is a harmless stand-in; the tests this fixture
  * exists for never reach them.

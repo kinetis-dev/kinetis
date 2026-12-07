@@ -27,7 +27,7 @@ use ReflectionUnionType;
 use stdClass;
 
 /**
- * Builds an OpenAPI 3.1 document from a Router's registered routes — no
+ * Builds an OpenAPI 3.1 document from a Router's registered routes, with no
  * docblocks or separate annotations required. It reflects each route's
  * controller method the same way Dispatcher does at request time: a
  * #[Body] parameter's DTO becomes a requestBody schema (built by
@@ -35,38 +35,38 @@ use stdClass;
  * Hydrator validates against), #[Query] and path parameters become
  * `parameters` entries, and the method's declared return type becomes the
  * default response's schema (see describeDefaultResponse()). This is why
- * it's "zero-config" — the metadata already exists for routing/validation,
+ * it's "zero-config": the metadata already exists for routing/validation,
  * this just reads it a second time for a different purpose.
  *
- * Every DTO schema referenced by a requestBody or response — including a
- * nested DTO reached through another one, at any depth — is deduplicated
+ * Every DTO schema referenced by a requestBody or response (including a
+ * nested DTO reached through another one, at any depth) is deduplicated
  * into `components/schemas` and referenced by `$ref`, via schemaRefFor()
  * below, rather than inlined at every point of use. One instance of this
  * class is one `generate()` call's worth of state: the registry resets at
  * the start of generate() so reusing an instance across calls can't leak
  * a stale component from a previous document into a new one.
  *
- * A route's RouteAttribute status is only its *default* response — a
+ * A route's RouteAttribute status is only its *default* response; a
  * controller can return a ResponseInterface directly to produce a
  * different one at runtime (a 404 when a fetched entity doesn't exist, a
  * 3xx redirect, ...), which the route attribute alone can't describe.
  * Repeatable #[Response] attributes on the same method document those
  * additional statuses; see describeOperation(). Their schema is never
- * derived — a #[Response(404, ...)] is typically describing a shape the
+ * derived: a #[Response(404, ...)] is typically describing a shape the
  * method's declared return type doesn't capture at all (an error body, not
- * the success DTO) — so a status whose payload has one names its DTO
+ * the success DTO), so a status whose payload has one names its DTO
  * explicitly through the attribute's own `body`, and one that does not
  * stays description-only.
  *
  * #[Hidden] on a route method, or on the controller it is registered on,
- * excludes the route entirely — checked before describeOperation() ever
+ * excludes the route entirely, checked before describeOperation() ever
  * runs, so a hidden route's own DTOs never register a components/schemas
  * entry either. Read from the registered class rather than the declaring
  * one, so it obeys the same rule as every other attribute; see
  * Kinetis\Reflection\AttributeScope.
  *
- * A route returning a wrapper class whose `data` is a list — a paginator
- * envelope, say — describes `data` as a bare {type: array} by default: the
+ * A route returning a wrapper class whose `data` is a list (a paginator
+ * envelope, say) describes `data` as a bare {type: array} by default: the
  * same wrapper is reused by every route regardless of what it actually
  * holds, so reflecting the return type alone can't recover the item shape.
  * #[PaginatedItem(SomeClass::class)] on the method names it explicitly;
@@ -75,8 +75,8 @@ use stdClass;
  * Security is read the same second-hand way, from the middleware that
  * already protects each route: $globalMiddleware is the pipeline every
  * request runs and becomes the document's root `security`, and a route's
- * own #[Middleware] list — groups expanded exactly as dispatch expands
- * them — is composed onto it. Only a middleware implementing
+ * own #[Middleware] list (groups expanded exactly as dispatch expands
+ * them) is composed onto it. Only a middleware implementing
  * Kinetis\OpenApi\SecurityDescriberInterface contributes, and only as
  * class-strings: nothing here constructs a middleware. #[OpenApiSecurity]
  * on a controller or a route method replaces that inference outright;
@@ -173,9 +173,9 @@ final class OpenApiGenerator
 
     /**
      * Dispatches each of $method's own parameters by which binding
-     * attribute it carries — #[Body] describes the request body,
+     * attribute it carries: #[Body] describes the request body,
      * #[Query] and a route path parameter each become one `parameters`
-     * entry — building the two pieces describeOperation() assembles into
+     * entry, building the two pieces describeOperation() assembles into
      * its own final `operation` object.
      *
      * @phpstan-impure mutates $this->componentSchemas/$this->schemaNamesByClass
@@ -235,7 +235,7 @@ final class OpenApiGenerator
     /**
      * @phpstan-impure mutates $this->componentSchemas/$this->schemaNamesByClass
      *     (via schemaRefFor(), transitively through describeRequestBody()/
-     *     describeDefaultResponse()) — annotated so PHPStan doesn't assume
+     *     describeDefaultResponse()), annotated so PHPStan doesn't assume
      *     generate()'s $this->componentSchemas is still `[]` after this runs.
      * @param list<class-string> $globalDescribers
      * @param list<SecurityRequirement>|null $rootSecurity
@@ -291,9 +291,9 @@ final class OpenApiGenerator
      * published, the empty list a no-argument declaration produces
      * included: it removes the inherited root security from the document
      * and leaves the middleware untouched. Otherwise the security is
-     * inferred from the middleware that runs — the global pipeline
+     * inferred from the middleware that runs (the global pipeline
      * first, then the route's own, which is sequential and therefore
-     * AND — and published only where it differs from the root security
+     * AND) and published only where it differs from the root security
      * the operation already inherits, so an ordinary route under global
      * authentication adds nothing to the document.
      *
@@ -338,7 +338,7 @@ final class OpenApiGenerator
      *
      * The class attribute is read from the controller the route was
      * registered on, which PHP never lets a parent supply, and the
-     * method from the one that class declares — Router refuses a routed
+     * method from the one that class declares; Router refuses a routed
      * method reached through a parent. Both readings are therefore
      * scoped to the concrete controller; see
      * Kinetis\Reflection\AttributeScope.
@@ -361,8 +361,8 @@ final class OpenApiGenerator
      * declared body's component schema under the declared media type.
      *
      * The body goes through the same schemaRefFor() a request body and
-     * the default response use, so a DTO named by two statuses — or by
-     * a status and a request body — is one `components/schemas` entry
+     * the default response use, so a DTO named by two statuses (or by
+     * a status and a request body) is one `components/schemas` entry
      * referenced twice. An attribute with no body publishes a
      * description and nothing else, and its media type describes
      * nothing, so it is not read at all.
@@ -395,12 +395,12 @@ final class OpenApiGenerator
 
     /**
      * Dispatcher's own resolveBodyFromPlan() branches purely on the real
-     * request's Content-Type header — a #[Body] DTO with no uploaded file
+     * request's Content-Type header: a #[Body] DTO with no uploaded file
      * in it can be submitted as `application/json`,
      * `application/x-www-form-urlencoded`, or `multipart/form-data`,
      * unconditionally, with no route-level opt-in required for any of the
      * three. Every one of those content types therefore gets the identical
-     * schema here too — an earlier version advertised only
+     * schema here too; an earlier version advertised only
      * `application/json`, which was untruthful about the other two
      * genuinely-working encodings a client following this document would
      * have no way to discover.
@@ -408,12 +408,12 @@ final class OpenApiGenerator
      * A DTO that declares an uploaded file anywhere in it publishes
      * `multipart/form-data` alone. Only a multipart body can carry a file
      * at all, and Dispatcher merges uploaded files into a form-encoded
-     * body only — so a JSON or urlencoded entry would advertise a request
+     * body only, so a JSON or urlencoded entry would advertise a request
      * that cannot hydrate the DTO it names. Narrower than the runtime is
      * safe; wider is a document that lies.
      *
      * An UploadedFileInterface-typed *controller parameter* is not
-     * described here at all — it is not a request body, and this method
+     * described here at all; it is not a request body, and this method
      * describes the one #[Body] parameter it was handed. An application
      * that needs its upload input documented declares the file as a field
      * of a #[Body] DTO.
@@ -464,8 +464,8 @@ final class OpenApiGenerator
      *
      * Read from the plan rather than re-reflected, so the document is
      * scoped by exactly what hydration would bind. The plan is plain
-     * data with no cycles — a recursive class reference is refused where
-     * the plan is compiled — so this walk terminates.
+     * data with no cycles (a recursive class reference is refused where
+     * the plan is compiled), so this walk terminates.
      *
      * @param array<string, mixed> $plan
      */
@@ -522,7 +522,7 @@ final class OpenApiGenerator
      * schema-producing class, since a raw ResponseInterface passthrough or
      * a bare array return has no shape reflection alone can recover. A
      * method with no declared return type, or one that resolves to nothing
-     * schema-producing, gets no `content` key at all — the response stays
+     * schema-producing, gets no `content` key at all; the response stays
      * description-only.
      *
      * @return array<string, mixed>|null
@@ -563,7 +563,7 @@ final class OpenApiGenerator
 
         if ($class === ResponseInterface::class) {
             // A raw passthrough response (a 404, a redirect, ...) has no
-            // fixed shape to describe — see the class docblock.
+            // fixed shape to describe; see the class docblock.
             return null;
         }
 
@@ -578,10 +578,10 @@ final class OpenApiGenerator
     }
 
     /**
-     * Describes the wrapper's own shape inline — never through
+     * Describes the wrapper's own shape inline (never through
      * schemaRefFor() for the wrapper itself, since one shared wrapper
      * component would collapse two different routes' different item types
-     * into one — then replaces `data` with an array of the item class.
+     * into one), then replaces `data` with an array of the item class.
      * The item class and every other class the wrapper reaches still go
      * through schemaRefFor(), so they're deduped/$ref'd normally.
      *
@@ -605,8 +605,8 @@ final class OpenApiGenerator
      * Registers $class's schema into components/schemas on first reference
      * (recursively, via JsonSchema's $classSchema callback, so a nested
      * DTO reached through this one is deduped too, at any depth) and
-     * returns a $ref to it. A second reference to the same class — from a
-     * different route, or a different field of the same route — reuses the
+     * returns a $ref to it. A second reference to the same class (from a
+     * different route, or a different field of the same route) reuses the
      * already-registered entry rather than describing it again.
      *
      * The name is registered *before* the recursive JsonSchema::forClass()
@@ -630,7 +630,7 @@ final class OpenApiGenerator
 
     /**
      * The DTO's short class name is used as-is when it's not already taken
-     * by a *different* class — the common case, and the more readable
+     * by a *different* class, the common case, and the more readable
      * component name. Two distinct classes sharing a short name (e.g. two
      * different `CreateRequest`s in different namespaces) fall back to the
      * fully-qualified name with `\` replaced by `.` (a valid OpenAPI

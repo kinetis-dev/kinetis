@@ -8,7 +8,7 @@ composer require kinetis/session
 ```
 ````
 
-Cookie-backed sessions and CSRF protection for browser applications —
+Cookie-backed sessions and CSRF protection for browser applications:
 the counterpart to the token-based {doc}`auth` and {doc}`auth-jwt`
 packages. {doc}`appendix-sessions` holds the lifecycle and store
 contracts behind this page.
@@ -24,20 +24,20 @@ SESSION_DRIVER=file
 
 | Key | Default | Purpose |
 |---|---|---|
-| `SESSION_DRIVER` | — | `file`, `redis`, or `sql`. Any other value stops the application at boot. |
+| `SESSION_DRIVER` | None | `file`, `redis`, or `sql`. Any other value stops the application at boot. |
 | `SESSION_LIFETIME` | `7200` | Seconds a session stays readable after its last write. Every write restarts both the cookie's `Max-Age` and the store's expiry. |
 | `SESSION_COOKIE` | `kinetis_session` | The cookie name. See [Cookie security](#cookie-security). |
 | `SESSION_SAMESITE` | `Lax` | `Strict`, `Lax`, or `None`. `None` requires `SESSION_SECURE`. |
 | `SESSION_SECURE` | `true` | The cookie's `Secure` attribute. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
 
-- **`file`** — one JSON file per session and no backing service; suited
+- **`file`**: one JSON file per session and no backing service, suited
   to local development on one host.
-- **`redis`** — stores sessions through the Redis cache the application
+- **`redis`**: stores sessions through the Redis cache the application
   already configures. Needs `kinetis/cache-redis` and `REDIS_URL`,
   `REDIS_HOST`, or `REDIS_CLUSTER` with `REDIS_CLUSTER_SEEDS`. Expiry is
   the key's TTL.
-- **`sql`** — a `kinetis_sessions` table on the connection
+- **`sql`**: a `kinetis_sessions` table on the connection
   `kinetis/database-bridge` binds from `DB_CONNECTION`. Create the table
   from the package's `create_kinetis_sessions_table` {doc}`migrations`
   stub, as {ref}`migrations-package-tables` describes.
@@ -104,7 +104,7 @@ final readonly class PreferencesController
 
 `get()`, `set()`, `has()`, `remove()` and `all()` are the data surface.
 `flash($key, $value)` stores a value readable through `flashed($key)` on
-the following request only — the companion to the redirect above. Values
+the following request only: the companion to the redirect above. Values
 must be JSON-serializable: every store saves the session as JSON, and a
 read returns plain arrays and scalars.
 
@@ -141,7 +141,7 @@ own; {doc}`views` covers escaping in each engine.
   declaration order is execution order. Reversed, every state-changing
   request answers `500` naming the mistake.
 - **Grouping.** Neither class is `final`, so a route can reach both
-  through one named middleware group instead of listing them — the same
+  through one named middleware group instead of listing them: the same
   extension {doc}`auth` and {doc}`auth-jwt` use, with the group's own
   priority taking the place of declaration order. See {doc}`middleware`'s
   "Middleware groups".
@@ -224,9 +224,9 @@ host-only, so a compromised sibling subdomain cannot overwrite it.
 `__Secure-` enforces `Secure` alone. Keep `SESSION_SAMESITE=Lax` unless
 the application needs `Strict`; `None` requires `SESSION_SECURE`.
 
-A combination a browser would reject — a prefix or `SameSite=None`
+A combination a browser would reject (a prefix or `SameSite=None`
 without `Secure`, an unknown `SameSite` value, or an invalid cookie
-name — fails when the middleware is constructed, before any cookie is
+name) fails when the middleware is constructed, before any cookie is
 sent. For plain-HTTP development, drop the prefix along with `Secure`.
 {doc}`appendix-sessions` explains the prefix rules.
 
@@ -240,7 +240,7 @@ php vendor/bin/kinetis session:gc
 ```
 
 It deletes every expired session from the bound store and prints how
-many were removed. Nothing runs it implicitly — schedule it with
+many were removed. Nothing runs it implicitly: schedule it with
 `#[Schedule(cron: '0 3 * * *', command: 'session:gc')]` from
 {doc}`scheduler`, or with whatever the deployment already uses (cron, a
 Kubernetes CronJob, an EventBridge rule), the same way as any other
@@ -253,8 +253,8 @@ when its TTL lapses, and `session:gc` says so and exits `0`.
 ## Concurrent requests
 
 Stores take no locks. Concurrent requests sharing one session are
-last-write-wins, so keep session data small and low-contention — an
-auth reference, the CSRF token, flash data — rather than a shared
+last-write-wins, so keep session data small and low-contention (an
+auth reference, the CSRF token, flash data) rather than a shared
 workspace. Logout and regeneration are the exception: once either has
 committed, an overlapping request cannot write the old id back.
 
@@ -263,10 +263,10 @@ see {ref}`custom-stores`.
 
 ## See also
 
-- {doc}`appendix-sessions` — expiry, cookie prefixes, id verification,
+- {doc}`appendix-sessions`: expiry, cookie prefixes, id verification,
   the CSRF check lifecycle, terminal writes, and custom stores.
-- {doc}`views` — rendering and escaping view data.
-- {doc}`auth` / {doc}`auth-jwt` — token-based authentication, the
+- {doc}`views`: rendering and escaping view data.
+- {doc}`auth` / {doc}`auth-jwt`: token-based authentication, the
   API-first counterpart to cookie sessions.
-- {doc}`middleware` — how route middleware and middleware groups work.
-- {doc}`telemetry` — a span per session store call.
+- {doc}`middleware`: how route middleware and middleware groups work.
+- {doc}`telemetry`: a span per session store call.

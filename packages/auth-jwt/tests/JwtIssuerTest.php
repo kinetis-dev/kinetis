@@ -29,7 +29,7 @@ final class JwtIssuerTest extends TestCase
     private const string SECRET = 'test-secret-key-do-not-use-in-production';
 
     // Long enough (85 bytes) to satisfy HS256/HS384/HS512's minimum
-    // alike — self::SECRET (40 bytes) only clears HS256's.
+    // alike; self::SECRET (40 bytes) only clears HS256's.
     private const string LONG_SECRET = 'this-is-a-generously-long-test-secret-key-well-over-64-bytes-do-not-use-in-production';
 
     private static function signingKey(): JwtSigningKey
@@ -39,7 +39,7 @@ final class JwtIssuerTest extends TestCase
 
     /**
      * An integer application id becomes the canonical subject string at
-     * issuance — the same conversion RefreshTokenStore::issue() makes,
+     * issuance, the same conversion RefreshTokenStore::issue() makes,
      * so both token kinds name one subject.
      */
     public function test_issues_a_token_with_the_subject_as_a_string_claim(): void
@@ -118,7 +118,7 @@ final class JwtIssuerTest extends TestCase
     public function test_the_largest_safe_ttl_below_the_overflow_boundary_succeeds(): void
     {
         // A generous safety margin below the real boundary (PHP_INT_MAX
-        // - time()) — the exact boundary is sensitive to which second
+        // - time()); the exact boundary is sensitive to which second
         // time() lands on inside issue() versus here; this only needs to
         // prove a very large, still-safe TTL genuinely works, not pin
         // the boundary to the exact second.
@@ -177,7 +177,7 @@ final class JwtIssuerTest extends TestCase
         $token = new JwtIssuer(JwtSigningKey::hmacSecret(self::SECRET, kid: 'key-2026'))->issue('user-42');
 
         // JWT::decode() only writes back into $headers when it's already
-        // non-null going in — a placeholder value, overwritten with the
+        // non-null going in, so a placeholder value, overwritten with the
         // real header on return.
         $headers = new \stdClass();
         JWT::decode($token, new Key(self::SECRET, 'HS256'), $headers);
@@ -289,7 +289,7 @@ final class JwtIssuerTest extends TestCase
 
     /**
      * An associative array serializes via json_encode() as a JSON
-     * object, not the JWT standard's array-of-strings "aud" form — a
+     * object, not the JWT standard's array-of-strings "aud" form. A
      * token issued this way would fail every verifier's audience check,
      * including one configured with an exactly matching value, so this
      * must be rejected at construction rather than silently accepted.
@@ -302,7 +302,7 @@ final class JwtIssuerTest extends TestCase
     }
 
     /**
-     * A sparse numeric array (a gap in the keys) is not a list either —
+     * A sparse numeric array (a gap in the keys) is not a list either:
      * array_is_list() is false for it the same as for an associative
      * array, and json_encode() would still serialize it as a JSON
      * object rather than an array.

@@ -17,7 +17,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Registers app-specific services for every entry point: the app, the
  * queue worker, and the scheduler. The MySQL connection, the queue
- * backend, and the broadcaster need no wiring here — kinetis/persistence,
+ * backend, and the broadcaster need no wiring here: kinetis/persistence,
  * kinetis/queue, and kinetis/broadcasting bind them from
  * DB_CONNECTION/QUEUE_CONNECTION/BROADCAST_DRIVER through their own
  * package bootstraps.

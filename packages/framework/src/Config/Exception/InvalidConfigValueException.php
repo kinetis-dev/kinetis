@@ -30,7 +30,7 @@ final class InvalidConfigValueException extends RuntimeException
     {
         return new self(
             "Config value \"{$key}\" is a syntactically valid number but cannot be represented as a real, "
-            . "finite float without losing all meaning — it either overflows to infinity, or is nonzero but "
+            . "finite float without losing all meaning: it either overflows to infinity, or is nonzero but "
             . "underflows to exactly zero, got \"{$value}\".",
         );
     }

@@ -8,7 +8,7 @@ use Kinetis\AuthJwt\Exception\JwtConfigurationException;
 use Kinetis\AuthJwt\Exception\JwtIssuerException;
 
 /**
- * Stateless by design — no storage, since that is the entire point of a
+ * Stateless by design, with no storage, since that is the entire point of a
  * JWT. Signs claims with a JwtSigningKey, which owns the algorithm and
  * the `kid` header and validated both when it was built. Issuing a token
  * to a user (verifying a password, calling this, returning the result to
@@ -16,7 +16,7 @@ use Kinetis\AuthJwt\Exception\JwtIssuerException;
  * a subject, produce a signed token."
  *
  * $issuer/$audience stamp fixed `iss`/`aud` claims on every token this
- * instance issues — the trusted-configuration side of
+ * instance issues, the trusted-configuration side of
  * JwtAuthenticator's own $expectedIssuer/$acceptedAudiences.
  * Deliberately not settable through $claims: a value an application
  * could override per call would not be trustworthy configuration, the
@@ -36,7 +36,7 @@ final readonly class JwtIssuer
 {
     /**
      * A given array $audience must be list-shaped and every element a
-     * non-empty string — checked below, never declared here as
+     * non-empty string, checked below, never declared here as
      * list<string>, since this constructor's own body is what
      * establishes that guarantee for a caller.
      *
@@ -51,9 +51,9 @@ final readonly class JwtIssuer
     }
 
     /**
-     * $ttlSeconds is null for a token with no `exp` claim at all — a
+     * $ttlSeconds is null for a token with no `exp` claim at all (a
      * genuinely non-expiring token, not a stand-in for "a very long
-     * lifetime" — or a positive number of seconds until expiry. Zero,
+     * lifetime") or a positive number of seconds until expiry. Zero,
      * negative, and a value large enough that `time() + $ttlSeconds`
      * would overflow this platform's integer range are all rejected.
      *

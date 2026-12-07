@@ -16,17 +16,17 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Route middleware only — never register this globally. A public route
+ * Route middleware only; never register this globally. A public route
  * (a health check, /openapi.json, a login endpoint) must stay reachable
  * without a token, and route middleware only wraps
  * Dispatcher::dispatch(), which only ever runs after a successful route
- * match — the same reasoning Kinetis\Auth\BearerAuthMiddleware
+ * match, the same reasoning Kinetis\Auth\BearerAuthMiddleware
  * documents.
  *
  * Transport only: the `Authorization` header, the 401, and publishing
  * the authenticated user on the request. Every cryptographic and claim
  * decision belongs to JwtAuthenticator, which is registered once on
- * AppScope and injected here — so this class is autowired straight from
+ * AppScope and injected here, so this class is autowired straight from
  * the route's own RequestScope, with no subclass supplying
  * configuration.
  *
@@ -38,7 +38,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * will not accept are one answer: 401 with WWW-Authenticate: Bearer,
  * matching Kinetis\Auth\BearerAuthMiddleware's failure shape exactly.
  *
- * Deliberately not final — the same exception to this codebase's
+ * Deliberately not final: the same exception to this codebase's
  * near-universal final convention that
  * Kinetis\Http\Middleware\RateLimitMiddleware documents, and for the
  * same reason: an attribute only attaches to a class by declaring it
@@ -99,11 +99,11 @@ class JwtAuthMiddleware implements MiddlewareInterface, SecurityDescriberInterfa
             return $this->unauthorized();
         }
 
-        // The same JwtUser instance under both ids — a controller that
+        // The same JwtUser instance under both ids. A controller that
         // only needs the identity contract injects CurrentUserInterface,
         // one that needs a specific claim injects the concrete JwtUser.
         // RequestScope resolves exact ids only, so registering under one
-        // alone would leave the other unresolvable — worse, silently
+        // alone would leave the other unresolvable or, worse, silently
         // autowiring a *new*, disconnected JwtUser.
         $this->scope->instance(CurrentUserInterface::class, $user);
         $this->scope->instance(JwtUser::class, $user);

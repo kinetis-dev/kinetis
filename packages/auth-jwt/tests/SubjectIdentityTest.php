@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The documented login / authenticate / refresh / logout flow, run end
- * to end against an ordinary integer application id — the one shape
+ * to end against an ordinary integer application id, the one shape
  * that would break if a subject had more than one representation across
  * this package.
  */

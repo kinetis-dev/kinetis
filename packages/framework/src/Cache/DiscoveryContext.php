@@ -48,7 +48,7 @@ final class DiscoveryContext
     }
 
     /**
-     * Classes under the project's own `autoload.psr-4` roots — see
+     * Classes under the project's own `autoload.psr-4` roots; see
      * {@see NamespaceScanner::classesInProject()}.
      *
      * @param list<string> $paths sub-paths relative to each PSR-4 base

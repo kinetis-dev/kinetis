@@ -53,7 +53,7 @@ final class FileResponseTest extends TestCase
      * The name a user gave the file when uploading it reaches this
      * header, so it is treated as untrusted. Unescaped, the quote and
      * semicolon here would close the quoted-string and append a second
-     * filename parameter — the one the browser would then save under.
+     * filename parameter, the one the browser would then save under.
      */
     public function test_a_filename_cannot_close_the_quoting_and_add_parameters(): void
     {

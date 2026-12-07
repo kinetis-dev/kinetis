@@ -9,9 +9,9 @@ namespace Kinetis\AuthJwt;
  * validated before any of the token reaches Firebase\JWT\JWT::decode().
  *
  * A JOSE header arrives unsigned and shaped however its sender chose.
- * JWT::decode() types `alg` and `kid` only where it uses them — it
+ * JWT::decode() types `alg` and `kid` only where it uses them: it
  * indexes its algorithm table with `$header->alg` and passes
- * `$header->kid` into a `?string` parameter — so either one given as a
+ * `$header->kid` into a `?string` parameter, so either one given as a
  * JSON array or object raises a TypeError from inside the library
  * rather than a decode failure a caller can classify as an
  * authentication failure.
@@ -57,7 +57,7 @@ final class JoseHeader
      * compact JWS this package can verify.
      *
      * $kidRequired states whether the verifying key is selected by
-     * `kid` — true for a JWK Set, where a token with no usable `kid`
+     * `kid`: true for a JWK Set, where a token with no usable `kid`
      * selects nothing. A present `kid` is held to JwtKeyValidator's own
      * kid rule either way, whether or not the configured key would have
      * read it.
@@ -74,7 +74,7 @@ final class JoseHeader
             return null;
         }
 
-        // Every segment, not only the one read below — see Base64Url.
+        // Every segment, not only the one read below; see Base64Url.
         $headerJson = Base64Url::decode($segments[0]);
         $payloadDecodes = Base64Url::decode($segments[1]) !== null;
         $signatureDecodes = Base64Url::decode($segments[2]) !== null;

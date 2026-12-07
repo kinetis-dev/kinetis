@@ -9,7 +9,7 @@ use Kinetis\Testing\Exception\FreePortException;
 /**
  * A TCP port nothing is currently listening on, for a test that spawns
  * its own fixture server. Asks the kernel for one (bind to port 0, read
- * back what it assigned, release it) instead of hard-coding a number —
+ * back what it assigned, release it) instead of hard-coding a number:
  * two suites in one repository picking the same fixed port collide the
  * moment they run in parallel, and only ever do so intermittently.
  *

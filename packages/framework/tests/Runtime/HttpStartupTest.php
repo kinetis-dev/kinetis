@@ -50,7 +50,7 @@ require_once dirname(__DIR__) . '/Http/Fixtures/gc_collect_cycles_spy.php';
  * production boot publishes `.kinetis-cache/compiled.php` into it. The
  * copy carries the fixture's own `composer.json`, so discovery derives
  * the same class names from it and the ordinary autoloader resolves them
- * from the repository — {@see \Kinetis\Cache\NamespaceScanner} only ever
+ * from the repository; {@see \Kinetis\Cache\NamespaceScanner} only ever
  * derives names from a PSR-4 layout, it never includes a class file
  * itself.
  *
@@ -120,7 +120,7 @@ final class HttpStartupTest extends TestCase
         $limits = $started->app->get(FormLimits::class);
 
         // Both defaults come from a Config with neither key set, which
-        // trusts nobody and allows the built-in body ceiling — so these
+        // trusts nobody and allows the built-in body ceiling, so these
         // values can only be the bootstrap's own.
         self::assertTrue($proxies->trusts('10.1.2.3'));
         self::assertSame(4_096, $limits->maxBodyBytes);
@@ -293,7 +293,7 @@ final class HttpStartupTest extends TestCase
         $started = HttpStartup::assemble($this->projectRoot);
 
         // No FrankenPHP function, no RR_MODE, no Lambda runtime API under
-        // a plain CLI process — the boot-and-die adapter is the honest
+        // a plain CLI process; the boot-and-die adapter is the honest
         // answer, and nothing about it was passed in.
         self::assertInstanceOf(FpmAdapter::class, $started->adapter);
     }
@@ -335,7 +335,7 @@ final class HttpStartupTest extends TestCase
 
     /**
      * A loop that throws is the worker ending on that failure, and it
-     * propagates untouched — there is no catch here to convert it into
+     * propagates untouched; there is no catch here to convert it into
      * something else or to report a second, secondary failure over it.
      */
     public function test_a_failing_adapter_loop_propagates_its_own_exception(): void
@@ -369,8 +369,8 @@ final class HttpStartupTest extends TestCase
     }
 
     /**
-     * Assembly fails after the scope exists — a bootstrap.php that
-     * throws — and the scope still gets disposed, so whatever an
+     * Assembly fails after the scope exists (a bootstrap.php that
+     * throws), and the scope still gets disposed, so whatever an
      * earlier package bootstrap already opened is closed. The failure
      * the caller sees is still the bootstrap's own.
      */

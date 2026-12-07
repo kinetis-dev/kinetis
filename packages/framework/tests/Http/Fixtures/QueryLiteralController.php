@@ -9,7 +9,7 @@ use Kinetis\Http\Attributes\Query;
 
 /**
  * A #[Query] value only ever arrives as a raw string, so it is resolved
- * under InputSource::Text — which is what admits OpenAPI's own boolean
+ * under InputSource::Text, which is what admits OpenAPI's own boolean
  * query-serialization convention, the literal spellings "true"/"false",
  * unlike a JSON body's already-decoded boolean.
  */

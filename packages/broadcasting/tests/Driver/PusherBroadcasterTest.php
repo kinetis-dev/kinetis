@@ -17,7 +17,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  * Every expected signature here is computed independently in Python
  * (stdlib `hmac`/`hashlib`, not this class or any PHP code) against the
  * exact algorithm read directly from `pusher/pusher-php-server`'s own
- * `build_auth_query_params()`/`authorizeChannel()` source — a real
+ * `build_auth_query_params()`/`authorizeChannel()` source, a real
  * cross-implementation check, not a self-fulfilling assertion against
  * this class's own output.
  */
@@ -98,7 +98,7 @@ final class PusherBroadcasterTest extends TestCase
         self::assertArrayHasKey('auth_signature', $query);
 
         // The wire body is JSON carrying a *second*, already-encoded JSON
-        // string for `data` — confirmed against make_event()'s own real
+        // string for `data`, confirmed against make_event()'s own real
         // shape, not assumed.
         $body = $captured['options']['body'];
         self::assertIsString($body);
@@ -108,7 +108,7 @@ final class PusherBroadcasterTest extends TestCase
         );
         self::assertSame($query['body_md5'], md5($body));
 
-        // Recomputed independently from the captured timestamp — the one
+        // Recomputed independently from the captured timestamp, the one
         // value this test cannot pin ahead of time, since it's real
         // time(), not injected.
         $params = [
@@ -134,8 +134,8 @@ final class PusherBroadcasterTest extends TestCase
     public static function brokerAcceptedButUngrammaticalChannelProvider(): array
     {
         // Soketi 1.6.1 answers 2xx for a trigger naming any of these,
-        // while the protocol grammar — and so every conforming
-        // subscription path — rejects them.
+        // while the protocol grammar (and so every conforming
+        // subscription path) rejects them.
         return [
             'slash' => ['private-tenant.acme/eu'],
             'space' => ['private-tenant.acme eu'],
@@ -236,8 +236,8 @@ final class PusherBroadcasterTest extends TestCase
 
     /**
      * A channel name using every character the Pusher protocol's own
-     * grammar allows — hyphen, underscore, equals, at, comma, period,
-     * semicolon, plus the optional leading "#" — signs identically to
+     * grammar allows (hyphen, underscore, equals, at, comma, period,
+     * semicolon, plus the optional leading "#") signs identically to
      * any other valid channel name; the boundary characters themselves
      * are not rejected.
      */
@@ -317,7 +317,7 @@ final class PusherBroadcasterTest extends TestCase
 
     /**
      * A `user_id` that passes its own check can still sit alongside a
-     * value elsewhere in the data that `json_encode()` cannot encode —
+     * value elsewhere in the data that `json_encode()` cannot encode:
      * a direct `authorizePresenceChannel()` call must reject this the
      * same as any other malformed presence data, never leaking a raw
      * `JsonException` and never producing a signature.

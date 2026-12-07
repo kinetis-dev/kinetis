@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 /**
  * A {@see ResponseSpec} did not survive the boundary it was sent
- * across — a field missing, a field of the wrong type, a body that
+ * across: a field missing, a field of the wrong type, a body that
  * isn't the base64 it has to be.
  *
  * Thrown rather than defaulted. A spec travels from the test process to

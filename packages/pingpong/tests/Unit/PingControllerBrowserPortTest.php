@@ -11,8 +11,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * PingController::browserPort() in isolation — a plain Config in, an int
- * out — rather than through a full request, which would need a real
+ * PingController::browserPort() in isolation (a plain Config in, an int
+ * out) rather than through a full request, which would need a real
  * database.
  */
 final class PingControllerBrowserPortTest extends TestCase

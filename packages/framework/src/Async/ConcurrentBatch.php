@@ -96,7 +96,7 @@ final class ConcurrentBatch
             $this->suspension->suspend();
         } catch (\Error $e) {
             // Revolt throws into the suspension when the loop runs out
-            // of watchers with the caller still parked — which is what a
+            // of watchers with the caller still parked, which is what a
             // task suspending its Fiber with nothing registered to
             // resume it (a raw Fiber::suspend() with no corresponding
             // EventLoop::onX() watcher) looks like from the outside:
@@ -110,7 +110,7 @@ final class ConcurrentBatch
     }
 
     /**
-     * The results in task order — after rethrowing the first failure (in
+     * The results in task order, after rethrowing the first failure (in
      * task order) if any task failed. Every task has already run to
      * completion by the time this is reachable.
      *

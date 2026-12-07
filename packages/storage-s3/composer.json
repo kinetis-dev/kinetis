@@ -1,6 +1,6 @@
 {
     "name": "kinetis/storage-s3",
-    "description": "S3 (and S3-compatible) file storage for Kinetis, plugging into kinetis/storage's FILESYSTEM_DRIVER=s3 — every S3 call travels on a Revolt-native HTTP transport.",
+    "description": "S3 (and S3-compatible) file storage for Kinetis, plugging into kinetis/storage's FILESYSTEM_DRIVER=s3; every S3 call travels on a Revolt-native HTTP transport.",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -21,8 +21,8 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
-        "phpstan/phpstan": "^2.2.8",
-        "phpunit/phpunit": "^13.3.3",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.1",
         "vimeo/psalm": "^7.29.0"
     },
     "autoload": {

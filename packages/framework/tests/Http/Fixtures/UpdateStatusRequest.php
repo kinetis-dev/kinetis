@@ -9,7 +9,7 @@ use Kinetis\Validation\Constraints\MinLength;
 /**
  * Deliberately uses asymmetric visibility (public private(set)) rather
  * than a plain readonly promoted property, to confirm Hydrator/Dispatcher
- * — which only ever reason about constructor parameters via reflection —
+ * (which only ever reason about constructor parameters via reflection)
  * don't care how the backing property's visibility is declared.
  */
 final class UpdateStatusRequest

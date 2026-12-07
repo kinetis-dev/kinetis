@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-Please report security vulnerabilities privately — **not** as a public
+Please report security vulnerabilities privately, **not** as a public
 GitHub issue.
 
 Go to the [Security tab](https://github.com/kinetis-dev/kinetis/security/advisories/new)
@@ -11,7 +11,7 @@ thread visible only to you and the maintainers, with:
 
 - A description of the vulnerability and its impact
 - Steps to reproduce, or a proof-of-concept
-- The affected package(s) and version(s) — see "Scope" below
+- The affected package(s) and version(s) (see "Scope" below)
 - Whether you're aware of it being exploited in the wild
 
 You'll get an acknowledgment within **3 business days**. We'll keep you
@@ -23,20 +23,20 @@ advisory and release notes unless you'd prefer to stay anonymous.
 Kinetis is a monorepo of independently-versioned packages
 (`kinetis/framework`, `kinetis/persistence`, `kinetis/queue`, and
 others under `kinetis-dev/*` on Packagist). A report against any of
-them is in scope — including `kinetis/skeleton` and `kinetis/pingpong`.
-If you're not sure which package a bug lives in, report it anyway —
+them is in scope, including `kinetis/skeleton` and `kinetis/pingpong`.
+If you're not sure which package a bug lives in, report it anyway:
 we'll route it internally.
 
 ## Supported Versions
 
 Only the **latest released minor** of each package receives security
 fixes. Kinetis is pre-1.0 in spirit even where a package's version
-number has crossed 1.0 — expect the fix to land as a new patch release
+number has crossed 1.0: expect the fix to land as a new patch release
 on the current minor line, not backported indefinitely.
 
 Concretely, for any package: the newest minor line published on
 Packagist is supported, and every minor line below it is not. No version
-number is written here on purpose — packages release often enough that
+number is written here on purpose: packages release often enough that
 one would be wrong within a week, and
 [packagist.org/packages/kinetis/](https://packagist.org/packages/kinetis/)
 always shows what is current.
@@ -55,7 +55,7 @@ report (usually much sooner for anything with a working exploit).
 
 ## What's Out of Scope
 
-- Vulnerabilities in third-party dependencies — report those upstream;
+- Vulnerabilities in third-party dependencies: report those upstream;
   we'll track and update once a fix is available.
 - Findings that require an already-compromised environment or admin
   access to exploit.
@@ -70,7 +70,7 @@ way past the stated threat model.
 - **`kinetis/storage`'s local driver (`AmpFileAdapter`) rejects a
   symlink below `FILESYSTEM_ROOT` with a check-then-use guard, not a
   race-free one.** This is *not* covered by the "already-compromised
-  environment" carve-out above — exploiting the gap between the check
+  environment" carve-out above: exploiting the gap between the check
   and the real operation needs only ordinary, concurrent write access to
   `FILESYSTEM_ROOT` itself (a lower-trust co-tenant process, an unpack
   step sharing the same directory, ...), not a compromised environment

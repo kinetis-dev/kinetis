@@ -9,7 +9,7 @@ use Kinetis\Queue\Job;
 use RuntimeException;
 
 /**
- * Begins a transaction, never closes it, then throws — proving the
+ * Begins a transaction, never closes it, then throws, proving the
  * dispose hook's rollback runs on the failure path too, not only when a
  * job returns normally.
  */

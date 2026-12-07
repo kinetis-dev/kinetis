@@ -9,7 +9,7 @@ use Kinetis\Http\Attributes\Query;
 
 /**
  * A #[Query] parameter typed outside
- * Hydrator::SUPPORTED_BUILTIN_TYPES — a query string carries text only,
+ * Hydrator::SUPPORTED_BUILTIN_TYPES; a query string carries text only,
  * so no request could ever supply PHP's real null. Kept as its own
  * tiny, never-registrable fixture to prove Dispatcher::derivePlan()
  * rejects the declaration.

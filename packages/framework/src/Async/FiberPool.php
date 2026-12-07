@@ -20,8 +20,8 @@ use SplQueue;
  *
  * The pool is deliberately per *PHP thread* (a static on a ZTS build is
  * thread-local, and each FrankenPHP worker thread runs its own event
- * loop), holds only Fibers that are idle — a job that suspends on I/O
- * keeps its Fiber out of the idle list until the job finishes — and
+ * loop), holds only Fibers that are idle (a job that suspends on I/O
+ * keeps its Fiber out of the idle list until the job finishes), and
  * retains at most MAX_IDLE parked residents; beyond that a finishing
  * worker terminates normally and its stack is freed.
  *
@@ -88,7 +88,7 @@ final class FiberPool
                         return;
                     }
 
-                    // @phpstan-ignore assign.propertyType (Fiber::getCurrent() is this very worker — never null here, template types unknowable)
+                    // @phpstan-ignore assign.propertyType (Fiber::getCurrent() is this very worker, never null here, template types unknowable)
                     $this->idle[] = Fiber::getCurrent();
                     Fiber::suspend();
 

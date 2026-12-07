@@ -47,7 +47,7 @@ final class PusherProtocolTest extends TestCase
     }
 
     /**
-     * A `user_id` at exactly the 128-byte limit is still valid — only
+     * A `user_id` at exactly the 128-byte limit is still valid; only
      * strictly over the limit is rejected.
      */
     public function test_a_user_id_at_exactly_the_byte_limit_is_accepted(): void
@@ -89,7 +89,7 @@ final class PusherProtocolTest extends TestCase
     }
 
     /**
-     * A list — `[]` included — has no string keys at all, so it can
+     * A list, `[]` included, has no string keys at all, so it can
      * never carry a `user_id`; the missing-user_id check alone is what
      * rejects list-shaped data, with no separate shape check needed.
      */
@@ -102,7 +102,7 @@ final class PusherProtocolTest extends TestCase
 
     /**
      * Encoded channel data at exactly the 1024-byte limit is still
-     * valid — computed by padding to exactly that size rather than
+     * valid, computed by padding to exactly that size rather than
      * hardcoding a byte count, so the test fails loudly if the padding
      * arithmetic itself is ever wrong.
      */
@@ -130,8 +130,8 @@ final class PusherProtocolTest extends TestCase
     /**
      * A `user_id` that passes its own check can still sit alongside a
      * value elsewhere in the array that `json_encode()` itself cannot
-     * encode — invalid UTF-8 here, a resource and recursive data in the
-     * two tests below — and none of those may escape as a raw
+     * encode (invalid UTF-8 here, a resource and recursive data in the
+     * two tests below), and none of those may escape as a raw
      * `JsonException`; each is reclassified into this class's own
      * exception type instead.
      */

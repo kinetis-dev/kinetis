@@ -17,8 +17,8 @@ use SensitiveParameter;
  * checked against: an HTTP client that resolves `/a/../b` to `/b`, or
  * decodes `/%7Efoo` to `/~foo`, sends a target the signer never saw. The
  * transport underneath this package normalizes both ways, so the target
- * is put into that normal form here — before the origin is checked and
- * before anything is signed — rather than left for the transport to
+ * is put into that normal form here, before the origin is checked and
+ * before anything is signed, rather than left for the transport to
  * change afterwards.
  *
  * The rule, applied to the path and the query string separately:
@@ -28,7 +28,7 @@ use SensitiveParameter;
  *   RFC 3986 calls the two spellings equivalent, so `%7Efoo` and `~foo`
  *   are one target and this picks the shorter one.
  * - Every other percent escape keeps its bytes and takes uppercase hex
- *   digits. `%2F` stays an encoded slash — decoding it would change
+ *   digits. `%2F` stays an encoded slash; decoding it would change
  *   which path segments exist.
  * - A character outside the unreserved set, the sub-delimiters, `:`,
  *   `@` and `/` is percent-encoded. That set is what both this package's
@@ -80,7 +80,7 @@ final class WireTarget
     }
 
     /**
-     * The encoding half of the rule on its own — what a query string
+     * The encoding half of the rule on its own: what a query string
      * needs, and what a configured base path needs before its segments
      * can be read.
      *

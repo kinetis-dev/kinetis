@@ -7,7 +7,7 @@ namespace Kinetis\Broadcasting\Tests\Fixtures;
 use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 
 /**
- * Two methods on one class claiming the identical pattern — a conflict
+ * Two methods on one class claiming the identical pattern, a conflict
  * the class carries on its own, with nothing else registered.
  */
 final class IntraBatchDuplicateChannelAuthorizer

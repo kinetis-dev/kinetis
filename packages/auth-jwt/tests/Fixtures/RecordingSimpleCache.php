@@ -10,7 +10,7 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * Wraps a real InMemorySimpleCache and records every key passed to
- * get() — used to prove JwtAuthMiddleware's strict claim gate rejects a
+ * get(), used to prove JwtAuthMiddleware's strict claim gate rejects a
  * malformed token before either revocation lookup ever reaches the
  * cache, not just that the response happens to come back 401.
  */

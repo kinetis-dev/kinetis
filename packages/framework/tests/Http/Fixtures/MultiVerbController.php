@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\Attributes\Post;
 
 /**
- * One method carrying two distinct RouteAttribute instances — each must
+ * One method carrying two distinct RouteAttribute instances; each must
  * produce its own, independently registered Route sharing the same
  * controller method.
  */

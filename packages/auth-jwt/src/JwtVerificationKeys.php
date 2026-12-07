@@ -14,7 +14,7 @@ use UnexpectedValueException;
  * The keys JwtAuthenticator verifies against, and the one place a
  * verification algorithm and the set of selectable `kid`s are named.
  * Immutable, holds no request state, and validates everything at
- * construction — never on the first request.
+ * construction, never on the first request.
  *
  * hmacSecret() takes the same shared secret JwtSigningKey::hmacSecret()
  * signs with. rsaPublicKey() takes the *public* half of an RSA key pair
@@ -28,7 +28,7 @@ use UnexpectedValueException;
  * deployment holding PEM files publishes the same document through
  * JwkSet.
  *
- * decode() answers null for every unusable token — the caller's whole
+ * decode() answers null for every unusable token; the caller's whole
  * vocabulary for one is a generic 401.
  */
 final readonly class JwtVerificationKeys

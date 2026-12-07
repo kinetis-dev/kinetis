@@ -7,7 +7,7 @@ namespace Kinetis\Broadcasting\Tests\Fixtures;
 use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 
 /**
- * Records every invocation via a plain mutable counter — registered as
+ * Records every invocation via a plain mutable counter, registered as
  * a singleton instance on the container, so a test can assert its
  * authorization method was never called: the concrete proof that a
  * malformed socket_id/channel_name is rejected before any application

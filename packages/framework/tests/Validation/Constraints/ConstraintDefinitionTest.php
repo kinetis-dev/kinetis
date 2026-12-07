@@ -22,8 +22,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What each built-in refuses to be declared as. A rule's constructor
- * arguments now reach a client twice — as a violation's parameters and
- * as a published JSON Schema keyword — so a definition with no truthful
+ * arguments now reach a client twice (as a violation's parameters and
+ * as a published JSON Schema keyword), so a definition with no truthful
  * form in either fails where it is written, not on the request that
  * happens to hit it. #[MinItems]/#[MaxItems]' own bound is in
  * ItemCountTest, and the file rules' own in FileRulesTest.
@@ -172,7 +172,7 @@ final class ConstraintDefinitionTest extends TestCase
 
     /**
      * A pattern PCRE cannot compile is a programmer's declaration
-     * error, and the diagnostic for it is the exception — never the
+     * error, and the diagnostic for it is the exception, never the
      * `preg_match(): Delimiter must not be alphanumeric` warning PHP
      * emits on the way, which in a running application would reach the
      * error log on every request that touched the field. The handler

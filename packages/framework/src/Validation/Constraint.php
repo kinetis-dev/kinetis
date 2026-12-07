@@ -15,7 +15,7 @@ namespace Kinetis\Validation;
  * rule seen from either end:
  *
  * - {@see validate()} answers what a value that broke the rule gets
- *   back — the rule's own stable code, its default-English sentence, and
+ *   back: the rule's own stable code, its default-English sentence, and
  *   the values that sentence was built from.
  * - {@see schema()} answers which JSON Schema 2020-12 keywords state the
  *   same rule to a client generating requests from the published
@@ -24,7 +24,7 @@ namespace Kinetis\Validation;
  *
  * A rule is constructed fresh for each validation or schema operation,
  * from the literal `{class, args}` descriptor a plan stores, and
- * discarded — so it must be pure: no I/O beyond reading the value it is
+ * discarded, so it must be pure: no I/O beyond reading the value it is
  * given (an upload rule may read and rewind the part's in-memory stream),
  * no container, no request, no global or static mutable state, nothing
  * retained between calls.
@@ -45,8 +45,8 @@ interface Constraint
 
     /**
      * The JSON Schema 2020-12 keywords that state this rule, merged into
-     * the schema of whatever the rule guards. A runtime-only rule — one
-     * no keyword expresses — returns `[]` and leaves the schema
+     * the schema of whatever the rule guards. A runtime-only rule (one
+     * no keyword expresses) returns `[]` and leaves the schema
      * untouched.
      *
      * Two rules on the same target must not contribute the same keyword:

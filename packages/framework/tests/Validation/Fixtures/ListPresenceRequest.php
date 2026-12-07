@@ -9,7 +9,7 @@ use Kinetis\Validation\ListOf;
 
 /**
  * A presence union around each element family, so an update DTO can
- * tell a list the client omitted from one it sent empty — and, for the
+ * tell a list the client omitted from one it sent empty and, for the
  * nullable one, from one it explicitly cleared.
  */
 final readonly class ListPresenceRequest

@@ -44,7 +44,7 @@ details.
 
 ## See also
 
-- {doc}`search-engines` — common setup and indexing.
-- {doc}`appendix-search` — configuration, client and transport contracts.
-- {doc}`aws-sigv4` — IAM authentication for Amazon OpenSearch Service.
-- {doc}`telemetry` — tracing search calls.
+- {doc}`search-engines`: common setup and indexing.
+- {doc}`appendix-search`: configuration, client and transport contracts.
+- {doc}`aws-sigv4`: IAM authentication for Amazon OpenSearch Service.
+- {doc}`telemetry`: tracing search calls.

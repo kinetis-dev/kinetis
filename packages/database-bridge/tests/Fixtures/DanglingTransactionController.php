@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Post;
 use Kinetis\Persistence\TransactionGuard;
 
 /**
- * Deliberately begins a transaction and never commits or rolls it back —
+ * Deliberately begins a transaction and never commits or rolls it back,
  * proving the cleanup registered on the request's scope, when the
  * controller resolves its guard, is what actually closes it, not the
  * controller.

@@ -8,8 +8,8 @@ use Kinetis\Authorization\Exception\AuthorizationException;
 use Kinetis\Http\CurrentUserInterface;
 
 /**
- * Wraps a callable authorization check — a Policy method reference
- * (`$this->postPolicy->update(...)`) or a plain closure — normalizing its
+ * Wraps a callable authorization check (a Policy method reference
+ * (`$this->postPolicy->update(...)`) or a plain closure), normalizing its
  * `bool|AuthorizationResponse` result and giving three ways to act on it.
  *
  * Holds no state and resolves nothing itself: it never sees a Policy

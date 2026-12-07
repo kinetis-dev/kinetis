@@ -16,20 +16,20 @@ use ReflectionNamedType;
  * resolving a listener instance only once it actually needs to invoke
  * one.
  *
- * Exact event-class matching only, deliberately — a listener for
+ * Exact event-class matching only, deliberately: a listener for
  * OrderPlaced doesn't also fire for a subclass. Adding interface/parent-
  * class-based matching later is a lookup-strategy change inside this
  * class, not an API change.
  *
  * Each event's own listener list is re-sorted (priority descending, ties
  * broken alphabetically by class then method name) immediately after
- * every register() call that adds to it — cheap, since this only ever
+ * every register() call that adds to it, cheap, since this only ever
  * runs at discovery/registration time against a short list, never on the
  * hot per-dispatch path EventDispatcher::listenersFor() reads from.
  *
  * Each entry also records whether its class implements ShouldQueue
  * (`queued`), computed once here via is_a(), not re-derived from a live
- * instance at dispatch time — EventDispatcher reads this flag to decide
+ * instance at dispatch time; EventDispatcher reads this flag to decide
  * whether to construct the listener at all before ever calling get() on
  * it, so a queued listener's own constructor never runs in the producer
  * process.
@@ -39,29 +39,29 @@ use ReflectionNamedType;
  * re-derived by scanning $listeners. This is the invariant every
  * discovery source (a project's own scan, the framework segment,
  * installed-package roots) relies on instead of keeping its own
- * deduplication bookkeeping — EventListenerDiscovery feeds every source
+ * deduplication bookkeeping; EventListenerDiscovery feeds every source
  * to this class directly now. Registration is also atomic: every
  * attributed method on a class is validated before any of them are
  * appended to $listeners or the class is marked registered, so a class
  * with one invalid #[Listener] method registers none of its methods, not
- * just the ones reflected before the failure — and, since the class is
+ * just the ones reflected before the failure, and, since the class is
  * never marked registered on a failed attempt, retrying register() on
  * the same still-invalid class throws again, every time, rather than
  * silently becoming a no-op.
  *
  * Unlike Router/McpRegistry/CommandRegistry, an instance of this class
  * must be registered via $app->instance(EventListenerRegistry::class, ...)
- * before AppScope::boot() locks bindings — EventDispatcher constructor-
+ * before AppScope::boot() locks bindings: EventDispatcher constructor-
  * injects it and is itself autowired through the container, so it needs
  * an explicit binding to resolve from; the other three are handed
  * directly to whatever dispatches them and never touch AppScope at all.
  */
 final class EventListenerRegistry
 {
-    /** A plain PHP identifier — used for a method name. */
+    /** A plain PHP identifier, used for a method name. */
     private const string IDENTIFIER_PATTERN = '/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*$/';
 
-    /** A backslash-separated sequence of identifiers — used for a class-string. */
+    /** A backslash-separated sequence of identifiers, used for a class-string. */
     private const string CLASS_STRING_PATTERN = '/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(\\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$/';
 
     /** @var array<class-string, list<array{class: class-string, method: string, priority: int, queued: bool}>> */
@@ -83,7 +83,7 @@ final class EventListenerRegistry
         $pending = self::reflectPendingListeners($class);
 
         // Nothing is appended, and $class is not marked registered, until
-        // every attributed method has been validated successfully above —
+        // every attributed method has been validated successfully above;
         // a thrown InvalidListenerException leaves $listeners/
         // $registeredClasses exactly as they were before this call, so a
         // later register() call for the same still-invalid class reaches
@@ -104,7 +104,7 @@ final class EventListenerRegistry
 
     /**
      * Reflects $class for every #[Listener] method and validates each
-     * one's signature — no state is mutated here, so a throw partway
+     * one's signature; no state is mutated here, so a throw partway
      * through leaves register() with nothing to roll back.
      *
      * @param class-string $class
@@ -172,7 +172,7 @@ final class EventListenerRegistry
 
     /**
      * Reconstructs a registry from toArray()'s output with zero
-     * reflection — but never by trusting the given data's runtime shape,
+     * reflection, but never by trusting the given data's runtime shape,
      * since a matching CacheFormat::VERSION doesn't by itself rule out
      * hand-edited or otherwise corrupt content:
      *
@@ -181,12 +181,12 @@ final class EventListenerRegistry
      *   Kinetis\Queue\JobSerializer's own key handling already guards
      *   against elsewhere in this codebase) shaped like a valid
      *   class-string.
-     * - Every event's own value must be a dense list — never a scalar, an
-     *   associative array, or a sparse one — checked explicitly rather
+     * - Every event's own value must be a dense list (never a scalar, an
+     *   associative array, or a sparse one), checked explicitly rather
      *   than left to produce a foreach warning or silently iterate
      *   nothing.
      * - Every entry must have exactly the four required keys (class,
-     *   method, priority, queued) — no fewer, no more — each correctly
+     *   method, priority, queued), no fewer and no more, each correctly
      *   typed, with class/method further constrained to a syntactically
      *   valid class-string/identifier shape.
      * - No two entries for the same event may name the same
@@ -199,7 +199,7 @@ final class EventListenerRegistry
      * Every event's own list is re-sorted here by the identical
      * priority-desc/class/method comparator register() itself uses,
      * rather than trusting whatever order the input happens to already
-     * be in — canonicalizing unconditionally is simpler, and no more
+     * be in; canonicalizing unconditionally is simpler, and no more
      * expensive, than verifying an arbitrary input is already correctly
      * sorted, for the short lists this class ever holds.
      *
@@ -237,7 +237,7 @@ final class EventListenerRegistry
     }
 
     /**
-     * Validates one event class's own entries, in isolation — no
+     * Validates one event class's own entries, in isolation; no
      * EventListenerRegistry state is touched here, so fromArray() is what
      * decides how to apply the result (its own $listeners/$registeredClasses
      * assignments below).

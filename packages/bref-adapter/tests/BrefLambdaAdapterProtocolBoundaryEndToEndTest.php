@@ -19,11 +19,11 @@ use Throwable;
  * server/state directory per test (unlike
  * BrefLambdaAdapterEndToEndTest's single shared one) since they hinge on
  * per-route response timing and event content that a shared counter-file
- * fixture can't isolate across test methods — real per-test setUp()/
+ * fixture can't isolate across test methods: real per-test setUp()/
  * tearDown() instead of setUpBeforeClass()/tearDownAfterClass().
  *
  * - The next-invocation long poll (GET .../invocation/next) must not
- *   inherit the short, finite timeout the response/error POSTs use —
+ *   inherit the short, finite timeout the response/error POSTs use;
  *   AWS's own Runtime API reference says not to set one at all, since the
  *   poll can legitimately stay open for a long time while an execution
  *   environment sits idle.
@@ -90,7 +90,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     }
 
     /**
-     * A real AWS API Gateway HTTP API (payload format 2.0) event shape —
+     * A real AWS API Gateway HTTP API (payload format 2.0) event shape,
      * matching AWS's own documented example structure, not a partial
      * stand-in that happens to carry only the fields this adapter reads.
      * That distinction matters here specifically: an earlier version of
@@ -99,12 +99,12 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * course rather than proving anything about the real payload-v2
      * discriminator.
      *
-     * `headers` is `(object) []`, not a plain `[]` — a real, previously
+     * `headers` is `(object) []`, not a plain `[]`, a real, previously
      * missed fixture bug: json_encode() serializes a plain empty PHP
      * array as a JSON list (`[]`), not the JSON object (`{}`) AWS's own
      * headers shape actually is, so every test built on the earlier
      * version of this fixture was silently exercising the validator
-     * against a malformed collection shape it should have rejected —
+     * against a malformed collection shape it should have rejected;
      * the object cast is what makes the serialized JSON genuinely
      * payload-v2-shaped.
      */
@@ -137,12 +137,12 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     {
         $this->writeEvent($this->minimalEvent());
         // Longer than $responseTimeoutSeconds below, proving the poll
-        // isn't bound by that shorter value — the two constructor
+        // isn't bound by that shorter value; the two constructor
         // parameters are wired to their own call sites, not sharing one
         // value. This only proves the two overrides are independent of
         // each other; it does not, on its own, prove the real shipped
         // default has no timeout at all (an explicit large-but-finite
-        // override would pass this exact assertion too) — see
+        // override would pass this exact assertion too); see
         // test_the_default_long_poll_timeout_survives_past_a_shrunk_default_socket_timeout()
         // below for that.
         $this->delayRoute('next', 0.8);
@@ -152,7 +152,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
         try {
             $adapter->run(static fn (ServerRequestInterface $request): ResponseInterface => new Response(204));
 
-            self::fail('run() should not return normally — the fixture is expected to stop it via the second poll\'s 500.');
+            self::fail('run() should not return normally; the fixture is expected to stop it via the second poll\'s 500.');
         } catch (Throwable) {
             // Expected: same "second /next poll answers 500" mechanism
             // BrefLambdaAdapterEndToEndTest already relies on to end the
@@ -167,7 +167,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * An integration-level wiring smoke test, not proof of the no-timeout
-     * property itself — that distinction matters and is explained here
+     * property itself; that distinction matters and is explained here
      * rather than left implied. Constructing the adapter with no
      * nextInvocationTimeoutSeconds override exercises the real, shipped
      * DEFAULT_NEXT_INVOCATION_TIMEOUT_SECONDS end to end through run()/
@@ -177,8 +177,8 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * merely large finite value (the previous 86_400.0 survives this
      * exact assertion too, confirmed directly): PHP's http wrapper reads
      * an explicit `timeout` context option directly regardless of its
-     * value, finite or not, so *any* explicit override — not just a real
-     * "disable it" sentinel — beats a shrunk default_socket_timeout the
+     * value, finite or not, so *any* explicit override (not just a real
+     * "disable it" sentinel) beats a shrunk default_socket_timeout the
      * identical way. The two tests below are what actually prove -1.0
      * specifically, and that -1.0 specifically means "no timeout at all"
      * rather than merely "a very large one".
@@ -193,7 +193,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
         try {
             $adapter->run(static fn (ServerRequestInterface $request): ResponseInterface => new Response(204));
 
-            self::fail('run() should not return normally — the fixture is expected to stop it via the second poll\'s 500.');
+            self::fail('run() should not return normally; the fixture is expected to stop it via the second poll\'s 500.');
         } catch (Throwable) {
             // Same loop-terminating mechanism as every other test here.
         }
@@ -208,7 +208,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * The exact value under test, checked directly rather than inferred
      * from timing: no behavioral test run in a realistic amount of time
      * can distinguish -1.0 (PHP's real "disable the timeout entirely"
-     * sentinel — see the sibling test below) from a merely large finite
+     * sentinel; see the sibling test below) from a merely large finite
      * value such as the previous 86_400.0, since both survive any delay
      * short enough to fit in a test suite. This is what actually pins the
      * constant to the real sentinel rather than any large-enough number.
@@ -227,12 +227,12 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * a value large enough to be practically unbounded. Reuses this
      * test's own already-running fixture server rather than starting a
      * second one, but calls file_get_contents() directly with a raw
-     * stream context — bypassing BrefLambdaAdapter entirely — since what's
+     * stream context (bypassing BrefLambdaAdapter entirely), since what's
      * under test here is PHP's own runtime behavior for this exact
      * context option value, independent of anything this class does with
      * it. default_socket_timeout is forced down to 1 second first: a
      * genuinely disabled timeout must survive a delay well past that
-     * shrunk ini fallback, which no finite value — however large — could
+     * shrunk ini fallback, which no finite value, however large, could
      * be relied on to do without being coincidentally larger than the
      * delay; -1.0 either ignores the timeout mechanism entirely or it
      * doesn't, and this is what tells the two apart.
@@ -278,7 +278,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
         // times out), but under double it: php -S serves one connection
         // at a time, so the slow /response request keeps the fixture
         // server itself busy for the full delay regardless of when the
-        // client gives up — the postError() call that follows needs the
+        // client gives up; the postError() call that follows needs the
         // server to free up within its own timeout window too, which
         // this margin (a 0.4s post-timeout wait against a 0.6s budget)
         // comfortably allows.
@@ -289,7 +289,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
         try {
             $adapter->run(static fn (ServerRequestInterface $request): ResponseInterface => new Response(204));
 
-            self::fail('run() should not return normally — the fixture is expected to stop it via the second poll\'s 500.');
+            self::fail('run() should not return normally; the fixture is expected to stop it via the second poll\'s 500.');
         } catch (Throwable) {
             // Same loop-terminating mechanism as every other test here.
         }
@@ -300,7 +300,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
         // so the fixture's own file_put_contents() for /response still
         // happens once its artificial delay elapses, regardless of
         // whether the adapter's own request() considered that POST a
-        // timeout — that file's presence proves the server eventually
+        // timeout; that file's presence proves the server eventually
         // finished, not that the client received a response. The real
         // signal that the client-side timeout fired as configured is
         // postError() having run at all.
@@ -325,7 +325,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     /**
      * Runs the adapter for the fixture's one invocation with `error_log`
      * pointed at a file in this test's state directory, and returns what
-     * was written to it — one entry per line, PHP's own leading timestamp
+     * was written to it, one entry per line, PHP's own leading timestamp
      * stripped, since what the adapter controls is the message.
      *
      * @param callable(ServerRequestInterface): ResponseInterface $handler
@@ -357,7 +357,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * Runs the adapter against whatever event.json this test already
      * wrote, asserting the handler is never invoked, the failure is
      * reported to the invocation error endpoint rather than merely
-     * thrown into the void, and the log carries the type alone — the
+     * thrown into the void, and the log carries the type alone: the
      * shared assertions every "this event must be rejected before
      * routing" test in this class needs.
      *
@@ -448,7 +448,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     }
 
     /**
-     * A JSON list, not an object — an API Gateway v2 event is always an
+     * A JSON list, not an object; an API Gateway v2 event is always an
      * object. json_decode(..., associative: true) alone can't tell this
      * apart from a genuine object, since both map to a plain PHP array;
      * this is the exact gap the fix closes.
@@ -464,7 +464,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * The sharpest case: `[]` and `{}` decode to the byte-identical PHP
-     * array `[]` under json_decode(..., associative: true) — an
+     * array `[]` under json_decode(..., associative: true); an
      * is_array() check alone can never distinguish an empty JSON list
      * from an empty JSON object. This is what actually proves the fix
      * examines the real JSON shape rather than merely checking
@@ -482,7 +482,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     /**
      * The other half of the `[]`/`{}` pair: a genuine (if degenerate)
      * JSON object, correctly recognized as an object by the first check
-     * — and then correctly rejected anyway by the required-field checks,
+     * and then correctly rejected anyway by the required-field checks,
      * starting with the missing "version": "2.0" discriminator, since it
      * carries none of the fields a real event does. Proves the two
      * layers (object-shape, then required fields) are independently
@@ -499,12 +499,12 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     }
 
     /**
-     * A realistic API Gateway REST API / ALB (payload format 1.0) event
-     * — a real JSON object, just the wrong one, and (like most real v1
+     * A realistic API Gateway REST API / ALB (payload format 1.0) event:
+     * a real JSON object, just the wrong one, and (like most real v1
      * events) carrying no "version" field at all. Without the version
      * check, this would silently degrade into a plausible-looking
      * GET / via requestFromEvent()'s own fallbacks instead of a clear
-     * error naming the actual problem — payload format 1.0 is
+     * error naming the actual problem: payload format 1.0 is
      * unsupported.
      */
     public function test_a_payload_format_1_event_is_rejected_not_silently_downgraded_to_get_slash(): void
@@ -533,7 +533,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * The exact bypass a shape-only check (checking requestContext.http
      * without checking version) would miss: an event that explicitly
      * declares payload format 1.0 but also carries a fabricated,
-     * v2-looking requestContext.http.method/rawPath — either a
+     * v2-looking requestContext.http.method/rawPath, either a
      * misconfigured caller or a direct, non-API-Gateway Lambda
      * invocation carrying arbitrary JSON. The version discriminator is
      * what catches this; nothing about the nested shape alone can.
@@ -565,11 +565,11 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     {
         // Not validEventWith(): array_replace_recursive() merges an
         // empty-array override into the existing http object rather
-        // than clearing it (both being arrays, it recurses into them —
+        // than clearing it (both being arrays, it recurses into them;
         // an override with zero keys changes nothing), so http has to
         // be overwritten directly to actually end up empty. (object) [],
         // not a plain [], so the serialized JSON is genuinely an empty
-        // *object* ({}) rather than an empty list ([]) — this test is
+        // *object* ({}) rather than an empty list ([]); this test is
         // about a real, if degenerate, http object with no method key,
         // not about http being list-shaped (a separate, already-covered
         // rejection).
@@ -623,7 +623,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     }
 
     /**
-     * rawPath present and a string, but empty — the non-empty check is
+     * rawPath present and a string, but empty; the non-empty check is
      * distinct from the is_string() check the sibling test above proves,
      * and needs its own case: an empty path is a real, well-typed value
      * that a bare is_string() check would let straight through.
@@ -642,8 +642,8 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * (`{"session":"abc"}`) where payload-v2's `cookies` is always a
      * JSON *list* of strings. Every value inside it is a genuine
      * string, so a check that only validated member types (without
-     * checking the collection itself is list-shaped) would accept this
-     * — exactly the gap the associative: false decode closes, since a
+     * checking the collection itself is list-shaped) would accept this:
+     * exactly the gap the associative: false decode closes, since a
      * JSON object decodes to stdClass there rather than a plain array.
      * This case is also lossy in a way worth naming directly: if it were
      * accepted, the object's own key ("session") would be silently
@@ -661,7 +661,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * headers as a JSON *list* (`["a","b"]`) rather than the real
-     * payload-v2 object shape — is_array() alone (on the associative:
+     * payload-v2 object shape; is_array() alone (on the associative:
      * true decode) cannot tell this apart from a valid header object,
      * since both are plain PHP arrays there.
      */
@@ -676,11 +676,11 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * A genuine header object, but with an array-valued entry
-     * (`{"x-test":["a","b"]}`) — payload-v2 never has this shape; a
+     * (`{"x-test":["a","b"]}`); payload-v2 never has this shape; a
      * multi-value header is comma-joined into one string instead (see
      * this class's own top docblock). Distinct from the list-shaped
      * case above: the object/array-at-the-top-level check alone would
-     * pass this, since headers genuinely is an object here — only
+     * pass this, since headers genuinely is an object here; only
      * checking each *value*'s type catches it.
      */
     public function test_an_event_with_an_array_valued_header_is_rejected(): void
@@ -694,7 +694,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * The queryStringParameters equivalent of the array-valued-header
-     * case above — same shape violation, different field.
+     * case above: same shape violation, different field.
      */
     public function test_an_event_with_an_array_valued_query_parameter_is_rejected(): void
     {
@@ -706,7 +706,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
     }
 
     /**
-     * One representative case per optional-field validation path — not
+     * One representative case per optional-field validation path, not
      * every field individually, but each of the three distinct checking
      * mechanisms (a plain scalar/array type via assertOptionalScalar(),
      * the nested sourceIp check, and the cookie-list-of-strings check):
@@ -742,8 +742,8 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
 
     /**
      * The positive counterpart to every rejection test above: a genuine,
-     * complete payload-v2 event — including every optional field this
-     * class validates, correctly typed — must still be accepted and
+     * complete payload-v2 event (including every optional field this
+     * class validates, correctly typed) must still be accepted and
      * reach the handler. The rejection tests alone can't rule out the
      * validation being simply too strict.
      */
@@ -769,7 +769,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
                 return new Response(204);
             });
 
-            self::fail('run() should not return normally — the fixture is expected to stop it via the second poll\'s 500.');
+            self::fail('run() should not return normally; the fixture is expected to stop it via the second poll\'s 500.');
         } catch (Throwable) {
             // Same loop-terminating mechanism as every other test here.
         }
@@ -782,7 +782,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
      * A purely-numeric header name ("123") is a real, RFC 9110-valid
      * header (digits are valid token characters), but json_decode(...,
      * associative: true) coerces a canonical-integer JSON object key
-     * to a PHP int array key — and PSR-7's withHeader() requires a real
+     * to a PHP int array key, and PSR-7's withHeader() requires a real
      * string, throwing InvalidArgumentException on an int even though
      * nothing about the header itself is invalid. End to end, not just
      * at the requestFromEvent() unit level: proves a real invocation
@@ -806,7 +806,7 @@ final class BrefLambdaAdapterProtocolBoundaryEndToEndTest extends TestCase
                 return new Response(204);
             });
 
-            self::fail('run() should not return normally — the fixture is expected to stop it via the second poll\'s 500.');
+            self::fail('run() should not return normally; the fixture is expected to stop it via the second poll\'s 500.');
         } catch (Throwable) {
             // Same loop-terminating mechanism as every other test here.
         }

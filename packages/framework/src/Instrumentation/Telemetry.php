@@ -11,7 +11,7 @@ use Throwable;
 /**
  * The holder every call site actually talks to: delegates each hook to
  * the current backend, {@see NullTelemetry} until something swaps a
- * real one in. Existing as a stable indirection is the point — call
+ * real one in. Existing as a stable indirection is the point: call
  * sites (and package bootstraps that construct services early) hold
  * this object once, and a backend swapped in later is seen by all of
  * them regardless of the order anything was constructed in.
@@ -19,14 +19,14 @@ use Throwable;
  * `global()` is deliberately a per-process singleton (per PHP thread on
  * a ZTS build, matching the one-loop-per-thread model): worker-lifetime
  * infrastructure like {@see \Kinetis\Async\FiberPool}, not request
- * state — the backend reference is configuration set once at boot, and
+ * state; the backend reference is configuration set once at boot, and
  * no request data lives here. It exists because two kinds of call site
  * have no injection point at all: plain functions (`concurrently()`)
  * and the pre-container lifecycle phases entry points measure.
  *
  * This class is also the one place a backend's own failure is contained.
- * Instrumentation is observational — it must never become application
- * behavior — but every call site throughout the framework (`Kernel`,
+ * Instrumentation is observational (it must never become application
+ * behavior), but every call site throughout the framework (`Kernel`,
  * `Dispatcher`, `MiddlewarePipeline`, `ConcurrentBatch`/`concurrently()`,
  * every queue producer, the persistence drivers, events, MCP) calls a
  * hook either inside a `try`/`catch`/`finally` around real work, or
@@ -34,18 +34,18 @@ use Throwable;
  * would let that exception replace the real controller/router/task/job
  * outcome, or run a durable operation's own completion hook twice. Every
  * void/end hook here therefore catches and discards a backend failure;
- * every token-returning start hook returns `null` instead — a harmless
+ * every token-returning start hook returns `null` instead, a harmless
  * sentinel every real backend's own end hook already tolerates the same
  * way `NullTelemetry` does; `jobPushMetadata()` falls back to an empty
  * array. `swap()` is configuration, not a backend call, and is not
  * guarded. A caught failure is reported once, in `reportHookFailure()`,
  * which never calls back into telemetry (that could recurse into the
  * very failure being reported) and never resolves an application logger
- * (which may itself be instrumented, or itself broken) — only a direct
+ * (which may itself be instrumented, or itself broken), only a direct
  * `error_log()` call naming the hook, the backend's class, and the
  * exception's own class. Deliberately never the exception's *message*,
  * and never the hook's own call arguments (SQL text, job metadata, a
- * controller argument, a URL) — any of those can carry sensitive data,
+ * controller argument, a URL); any of those can carry sensitive data,
  * and a backend's exception message is attacker-reachable content in
  * some call paths, not just internal diagnostic text.
  */
@@ -66,7 +66,7 @@ final class Telemetry implements TelemetryInterface
     }
 
     /**
-     * Installs a real backend — what kinetis/telemetry's package
+     * Installs a real backend, what kinetis/telemetry's package
      * bootstrap calls. Every holder of this instance sees it from the
      * next hook on.
      */
@@ -345,7 +345,7 @@ final class Telemetry implements TelemetryInterface
     /**
      * Runs one backend hook call, containing any failure so it can never
      * become application behavior. $fallback is what a token-returning
-     * hook resolves to instead — `null` by default, the sentinel every
+     * hook resolves to instead: `null` by default, the sentinel every
      * end hook already tolerates the same way `NullTelemetry` does;
      * `jobPushMetadata()` passes `[]` instead, matching its own real
      * return type.
@@ -367,7 +367,7 @@ final class Telemetry implements TelemetryInterface
     }
 
     /**
-     * The one place a contained backend failure is actually surfaced —
+     * The one place a contained backend failure is actually surfaced,
      * deliberately not through telemetry itself (which could recurse
      * into the very failure being reported) and not through an
      * application logger resolved from a container (which may itself be
@@ -376,10 +376,10 @@ final class Telemetry implements TelemetryInterface
      * framework-controlled identifiers: the hook name (a literal from
      * this class's own source), the backend's class name, and the caught
      * exception's own class name. Deliberately never the exception's
-     * *message* — a backend's own exception can legitimately embed SQL
+     * *message* (a backend's own exception can legitimately embed SQL
      * text, a job's metadata, a credential, a controller argument, or
      * even attacker-forged log content, none of which this diagnostic is
-     * allowed to carry — and never the hook's own call arguments either,
+     * allowed to carry), and never the hook's own call arguments either,
      * for the identical reason. Wrapped so even this diagnostic can never
      * escape and become a second failure.
      */
@@ -393,7 +393,7 @@ final class Telemetry implements TelemetryInterface
                 $e::class,
             ));
         } catch (Throwable) {
-            // Discarded deliberately — see this method's own docblock.
+            // Discarded deliberately; see this method's own docblock.
         }
     }
 }

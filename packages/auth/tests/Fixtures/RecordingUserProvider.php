@@ -8,7 +8,7 @@ use Kinetis\Auth\UserProviderInterface;
 use Kinetis\Http\CurrentUserInterface;
 
 /**
- * Records every token findByToken() was actually called with — used to
+ * Records every token findByToken() was actually called with, used to
  * prove BearerAuthMiddleware never reaches the provider on a header
  * parse failure, and that it passes the exact accepted credential bytes
  * through unchanged on success.

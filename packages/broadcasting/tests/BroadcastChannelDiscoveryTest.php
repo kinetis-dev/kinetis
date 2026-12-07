@@ -33,14 +33,14 @@ final class BroadcastChannelDiscoveryTest extends TestCase
     {
         // classesUnderFrameworkSegment('Broadcasting') always scans
         // packages/framework/src/Broadcasting (NamespaceScanner's own
-        // frameworkRoot default), regardless of which package calls it —
+        // frameworkRoot default), regardless of which package calls it,
         // so passing the real framework package root as $projectRoot here
         // is the exact overlap scenario (developing Kinetis itself, one
         // root scanned by both passes) every other Discovery class in
         // this project already guards against with a cross-pass $seen
         // dedup. Nothing under Kinetis\Broadcasting carries
         // #[BroadcastChannel] today, so this can only prove "runs without
-        // error, no duplicate-pattern exception" — but it's the exact
+        // error, no duplicate-pattern exception", but it's the exact
         // call that would have thrown one without that dedup.
         $frameworkRoot = dirname(__DIR__, 2) . '/framework';
 

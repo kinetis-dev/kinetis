@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  * The fixture migration's up() sleeps before creating its table, widening
  * the race window, then INSERTs one row into a side table with a fixed
- * primary key — if the lock ever let both processes execute up()
+ * primary key. If the lock ever let both processes execute up()
  * concurrently, the second INSERT collides on that key and throws,
  * a concrete, checkable failure signature distinguishing "the lock
  * worked" from "it happened not to race this run."

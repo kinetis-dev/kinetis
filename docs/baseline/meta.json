@@ -9,7 +9,7 @@
   },
   "agent-workflow.html": {
    "canonical": "https://kinetis.dev/docs/agent-workflow.html",
-   "description": "Operating and routing guidance for an AI coding agent working in a project that uses Kinetis — not a human tutorial. This is the entry point for that agent: start here, then follow the routes below...",
+   "description": "Operating and routing guidance for an AI coding agent working in a project that uses Kinetis, not a human tutorial. This is the entry point for that agent: start here, then follow the routes below ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/agent-workflow.html",
    "title": "Agent Workflow - Kinetis"
@@ -30,14 +30,14 @@
   },
   "appendix-ci.html": {
    "canonical": "https://kinetis.dev/docs/appendix-ci.html",
-   "description": "This project’s CI runs entirely on GitHub Actions — no separate CI service to configure. A reference map of what runs on every push/PR and what it checks, for the CI configuration itself, not the f...",
+   "description": "This project’s CI runs entirely on GitHub Actions: no separate CI service to configure. A reference map of what runs on every push/PR and what it checks, for the CI configuration itself, not the fr...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-ci.html",
    "title": "Appendix: Continuous Integration - Kinetis"
   },
   "appendix-configuration.html": {
    "canonical": "https://kinetis.dev/docs/appendix-configuration.html",
-   "description": "Every key Kinetis and its packages read from the environment, the exact mechanics behind a named connection, and why.env sits outside the AOT cache. For the task-first path —.env loading, typed Con...",
+   "description": "Every key Kinetis and its packages read from the environment, the exact mechanics behind a named connection, and why.env sits outside the AOT cache. For the task-first path (.env loading, typed Con...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-configuration.html",
    "title": "Appendix: Configuration Reference - Kinetis"
@@ -51,7 +51,7 @@
   },
   "appendix-database.html": {
    "canonical": "https://kinetis.dev/docs/appendix-database.html",
-   "description": "The complete contract behind Database: which package owns what, using the packages without Kinetis, and how the drivers, transactions and TransactionGuard behave. The guides — Database, Query Build...",
+   "description": "The complete contract behind Database: which package owns what, using the packages without Kinetis, and how the drivers, transactions and TransactionGuard behave. The guides ( Database, Query Build...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-database.html",
    "title": "Appendix: Databases - Kinetis"
@@ -142,7 +142,7 @@
   },
   "appendix-search.html": {
    "canonical": "https://kinetis.dev/docs/appendix-search.html",
-   "description": "The configuration, client and transport contracts behind Search engines. Start with the guide to install an engine, index a document and search it. Installing both is possible — two named connectio...",
+   "description": "The configuration, client and transport contracts behind Search engines. Start with the guide to install an engine, index a document and search it. Installing both is possible (two named connection...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-search.html",
    "title": "Appendix: Search contracts - Kinetis"
@@ -212,28 +212,28 @@
   },
   "benchmarks.html": {
    "canonical": "https://kinetis.dev/docs/benchmarks.html",
-   "description": "Kinetis wins five of six TechEmpower-style benchmark tests against eight other PHP frameworks — Laravel, Laravel Octane, Symfony, CodeIgniter, Yii2, CakePHP, and Slim on two runtimes — measured on ...",
+   "description": "Kinetis wins five of six TechEmpower-style benchmark tests against eight other PHP frameworks (Laravel, Laravel Octane, Symfony, CodeIgniter, Yii2, CakePHP, and Slim on two runtimes), measured on i...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/benchmarks.html",
    "title": "Benchmarks - Kinetis"
   },
   "bootstrapping.html": {
    "canonical": "https://kinetis.dev/docs/bootstrapping.html",
-   "description": "Most applications never write bootstrap.php. Installing kinetis/database-bridge and configuring a DB_* connection — DB_CONNECTION plus whatever credentials the dialect requires — gets you a databas...",
+   "description": "Most applications never write bootstrap.php. Installing kinetis/database-bridge and configuring a DB_* connection( DB_CONNECTION plus whatever credentials the dialect requires) gets you a database ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/bootstrapping.html",
    "title": "Bootstrapping - Kinetis"
   },
   "broadcasting.html": {
    "canonical": "https://kinetis.dev/docs/broadcasting.html",
-   "description": "Real-time updates through a hub this application publishes to and authorizes subscribers for. Three drivers, selected by BROADCAST_DRIVER: pusher — the Pusher Channels wire protocol, which Soketi, ...",
+   "description": "Real-time updates through a hub this application publishes to and authorizes subscribers for. Three drivers, selected by BROADCAST_DRIVER: pusher: the Pusher Channels wire protocol, which Soketi, L...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/broadcasting.html",
    "title": "Broadcasting - Kinetis"
   },
   "caching.html": {
    "canonical": "https://kinetis.dev/docs/caching.html",
-   "description": "This page owns build-time compilation and nothing else. The runtime key-value cache an application reads and writes — Psr\\SimpleCache\\CacheInterface, Redis-backed — is Redis. Those two pages are th...",
+   "description": "This page owns build-time compilation and nothing else. The runtime key-value cache an application reads and writes( Psr\\SimpleCache\\CacheInterface, Redis-backed) is Redis. Those two pages are the ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/caching.html",
    "title": "Caching & AOT Compilation - Kinetis"
@@ -247,14 +247,14 @@
   },
   "concurrency.html": {
    "canonical": "https://kinetis.dev/docs/concurrency.html",
-   "description": "A request often needs several independent answers — a row, a count, a cached value, an upstream call. concurrently() starts them together and returns every result: concurrently() is declared@templa...",
+   "description": "A request often needs several independent answers: a row, a count, a cached value, an upstream call. concurrently() starts them together and returns every result: concurrently() is declared@templat...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/concurrency.html",
    "title": "Concurrency - Kinetis"
   },
   "config.html": {
    "canonical": "https://kinetis.dev/docs/config.html",
-   "description": "Two independent pieces: loading a.env file into the real process environment, and typed access to whatever’s in it..env loading:.env, at your project root, A missing.env is not an error — loading i...",
+   "description": "Two independent pieces: loading a.env file into the real process environment, and typed access to whatever’s in it..env loading:.env, at your project root, A missing.env is not an error: loading it...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/config.html",
    "title": "Configuration - Kinetis"
@@ -268,14 +268,14 @@
   },
   "core-concepts.html": {
    "canonical": "https://kinetis.dev/docs/core-concepts.html",
-   "description": "Boot-and-die and persistent workers: A boot-and-die runtime — PHP-FPM here — runs one request per script execution, not one per process. An FPM worker process serves many requests in sequence, but ...",
+   "description": "Boot-and-die and persistent workers: A boot-and-die runtime, PHP-FPM here, runs one request per script execution, not one per process. An FPM worker process serves many requests in sequence, but PH...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/core-concepts.html",
    "title": "Core Concepts - Kinetis"
   },
   "events.html": {
    "canonical": "https://kinetis.dev/docs/events.html",
-   "description": "A plain PSR-14 event dispatcher — Psr\\EventDispatcher\\EventDispatcherInterface — with attribute-driven listener registration. Writing an event and a listener: An event is a plain object, no base cl...",
+   "description": "A plain PSR-14 event dispatcher( Psr\\EventDispatcher\\EventDispatcherInterface) with attribute-driven listener registration. Writing an event and a listener: An event is a plain object, no base clas...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/events.html",
    "title": "Events - Kinetis"
@@ -296,21 +296,21 @@
   },
   "logging.html": {
    "canonical": "https://kinetis.dev/docs/logging.html",
-   "description": "Kinetis’s logging is plain PSR-3 — Psr\\Log\\LoggerInterface — not a Kinetis-specific contract. Any PSR-3 logger works: register it once, and everything inside Kinetis that logs uses it automatically...",
+   "description": "Kinetis’s logging is plain PSR-3, Psr\\Log\\LoggerInterface, not a Kinetis-specific contract. Any PSR-3 logger works: register it once, and everything inside Kinetis that logs uses it automatically. ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/logging.html",
    "title": "Logging - Kinetis"
   },
   "mailer.html": {
    "canonical": "https://kinetis.dev/docs/mailer.html",
-   "description": "Mail sending via Symfony\\Component\\Mailer. A single DSN selects the transport — SMTP, or any of Symfony’s own API-based bridges (Sendgrid, Mailgun, Postmark, SES, …). The sender is set on each mess...",
+   "description": "Mail sending via Symfony\\Component\\Mailer. A single DSN selects the transport: SMTP, or any of Symfony’s own API-based bridges (Sendgrid, Mailgun, Postmark, SES, …). The sender is set on each messa...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/mailer.html",
    "title": "Mailer - Kinetis"
   },
   "mcp-docs.html": {
    "canonical": "https://kinetis.dev/docs/mcp-docs.html",
-   "description": "kinetis/mcp-docs owns the catalogue of this documentation and the fetch behind it, and serves every page as an MCP resource — plus a tool that returns a bounded line window of a page and one that f...",
+   "description": "kinetis/mcp-docs owns the catalogue of this documentation and the fetch behind it, and serves every page as an MCP resource (plus a tool that returns a bounded line window of a page and one that fi...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/mcp-docs.html",
    "title": "MCP Documentation Server - Kinetis"
@@ -471,7 +471,7 @@
   },
   "session.html": {
    "canonical": "https://kinetis.dev/docs/session.html",
-   "description": "Cookie-backed sessions and CSRF protection for browser applications — the counterpart to the token-based Authentication and JWT Authentication packages. Appendix: Sessions Reference holds the lifec...",
+   "description": "Cookie-backed sessions and CSRF protection for browser applications: the counterpart to the token-based Authentication and JWT Authentication packages. Appendix: Sessions Reference holds the lifecy...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/session.html",
    "title": "Sessions & CSRF - Kinetis"
@@ -492,14 +492,14 @@
   },
   "telemetry.html": {
    "canonical": "https://kinetis.dev/docs/telemetry.html",
-   "description": "OpenTelemetry tracing for a Kinetis application, exported over OTLP to any tracing backend — Jaeger, Grafana Tempo, Datadog, Honeycomb, or anything else that speaks the protocol. Requests, SQL quer...",
+   "description": "OpenTelemetry tracing for a Kinetis application, exported over OTLP to any tracing backend: Jaeger, Grafana Tempo, Datadog, Honeycomb, or anything else that speaks the protocol. Requests, SQL queri...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/telemetry.html",
    "title": "Telemetry - Kinetis"
   },
   "testing.html": {
    "canonical": "https://kinetis.dev/docs/testing.html",
-   "description": "Kinetis tests an application through the application — the real container, the real discovery, the real middleware pipeline — rather than against a hand-assembled approximation of it. A test that p...",
+   "description": "Kinetis tests an application through the application (the real container, the real discovery, the real middleware pipeline) rather than against a hand-assembled approximation of it. A test that pas...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/testing.html",
    "title": "Testing - Kinetis"

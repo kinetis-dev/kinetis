@@ -9,8 +9,8 @@ use Kinetis\Validation\Violation;
 use Attribute;
 
 /**
- * An application rule with no JSON Schema equivalent — a fixed reject
- * list is not a keyword JSON Schema spells — so it publishes nothing and
+ * An application rule with no JSON Schema equivalent (a fixed reject
+ * list is not a keyword JSON Schema spells), so it publishes nothing and
  * leaves the schema of whatever it guards untouched, exactly as
  * #[NotBlank] and #[Regex] do.
  */

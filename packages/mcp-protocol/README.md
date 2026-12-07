@@ -36,7 +36,7 @@ composer require kinetis/mcp-protocol
 ## What it owns
 
 - **One revision, `2025-06-18`.** `initialize` always selects it,
-  whichever revision the client asks for — the specification's rule is
+  whichever revision the client asks for. The specification's rule is
   that a server answers with a version it supports and the client decides
   whether to continue.
 - **Envelope validation.** One decode and structural-validation path for
@@ -112,8 +112,8 @@ calls anything, so `callTool()` and `readResource()` are only ever reached
 for a name the consumer itself published. Capabilities are advertised from
 the same lists: the server above offers `tools` and not `resources`.
 
-A consumer needing a per-message unit of work — a container scope, a
-transaction — implements `MessageHandler` around the server and passes its
+A consumer needing a per-message unit of work (a container scope, a
+transaction) implements `MessageHandler` around the server and passes its
 own object as the opaque `$context`, which travels to `callTool()` and
 `readResource()` untouched.
 

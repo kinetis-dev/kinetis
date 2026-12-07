@@ -38,4 +38,4 @@ commands; the selected adapter owns the actual cache behavior. See the
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

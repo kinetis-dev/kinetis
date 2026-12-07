@@ -11,7 +11,7 @@ composer require kinetis/auth
 Bearer/opaque-token authentication: a PSR-15 route middleware that
 validates an `Authorization: Bearer <token>` header and registers the
 resolved user on the current request as `CurrentUserInterface`, plus a
-token generator. Storage is entirely up to you — the package has no
+token generator. Storage is entirely up to you: the package has no
 opinion on where tokens live.
 
 ```{code-block} php
@@ -37,7 +37,7 @@ final readonly class OrderController
 
 ## `UserProviderInterface`
 
-The one thing your app implements — resolving a raw token to a user, or
+The one thing your app implements: resolving a raw token to a user, or
 `null` if it doesn't match anything:
 
 The database example below also needs `kinetis/database-bridge` and
@@ -110,7 +110,7 @@ request-neutral, so one instance serves every request a worker handles.
 
 ```{tip}
 Store `hash('sha256', $token)`, not the raw token, and look up by that
-same hash. Don't use `password_hash()`/bcrypt here — a bearer token is
+same hash. Don't use `password_hash()`/bcrypt here: a bearer token is
 already high-entropy random data, not a low-entropy human password, so a
 slow KDF only adds latency to every request's lookup with no security
 benefit.
@@ -119,7 +119,7 @@ benefit.
 ## `BearerAuthMiddleware` is route middleware only
 
 Register it with `#[Middleware(BearerAuthMiddleware::class)]` on the
-controllers or methods that need it — never globally. A health check, a
+controllers or methods that need it, never globally. A health check, a
 login endpoint, or `/openapi.json` needs to stay reachable without a
 token, and route middleware only runs after a route has already matched,
 so there's no way for it to block an unmatched request the way global
@@ -137,9 +137,9 @@ The request must carry exactly one `Authorization` header in the
 `Bearer <token>` form; {ref}`auth-reference-authorization-header` has the
 exact grammar, shared with {doc}`auth-jwt`.
 
-On success it does the same thing a hand-written auth middleware would
-(see {doc}`middleware`'s "Registering a value the controller reads later"
-section) — `$scope->instance(CurrentUserInterface::class, $user)` — so any
+On success it does the same thing a hand-written auth middleware would,
+`$scope->instance(CurrentUserInterface::class, $user)` (see {doc}`middleware`'s
+"Registering a value the controller reads later" section), so any
 controller constructor-injecting `CurrentUserInterface` receives it.
 
 ## The document says which routes it guards
@@ -163,8 +163,8 @@ route it wraps publishes the requirement with nothing further to write:
 
 The name `bearerToken` and the definition are fixed. They describe the
 wire mechanism this middleware enforces, not a deployment's own tokens,
-and a client generated from the document reads the name. A subclass —
-the one that joins a middleware group — publishes the same description.
+and a client generated from the document reads the name. A subclass
+(the one that joins a middleware group) publishes the same description.
 
 `BearerAuthMiddleware` is `readonly`, and PHP requires a class extending
 a readonly class to be declared `readonly` too, so the wrapper is both
@@ -193,7 +193,7 @@ $token = TokenGenerator::generate(); // 64 hex characters, 32 bytes of entropy
 
 A thin wrapper over `random_bytes()`, hex-encoded so the result is safe to
 place directly in an `Authorization` header with no escaping. Generation
-only — issuing a token to a user (verifying a password, calling this,
+only: issuing a token to a user (verifying a password, calling this,
 storing the hash) is your own login endpoint's job. `kinetis/auth` stores
 nothing: a token it never saw a hash of is a token
 `UserProviderInterface` can never resolve.
@@ -213,14 +213,14 @@ interface IssuedTokens
 }
 ```
 
-An implementation writes `hash('sha256', $token)` against that user — the
+An implementation writes `hash('sha256', $token)` against that user: the
 same `token_hash` column `DatabaseUserProvider` reads back, and the same
 digest it computes from the presented token. Storing the digest rather
 than the token means a leaked table hands over nothing usable.
 
 ## Passwords
 
-Kinetis has no password API. Use PHP's own —
+Kinetis has no password API. Use PHP's own:
 `password_hash()`/`password_verify()`/`password_needs_rehash()` with
 `PASSWORD_DEFAULT`, so hashing follows whatever PHP itself currently
 recommends. Verifying credentials is your application's own boundary:
@@ -243,7 +243,7 @@ interface Credentials
 
 `#[\SensitiveParameter]` redacts that argument in a PHP stack trace: a
 backtrace through this frame renders a placeholder rather than the
-submitted password. It reaches nothing else — keeping the password out
+submitted password. It reaches nothing else: keeping the password out
 of what your own application logs stays your code's job.
 
 One `null` covers an unknown email and a wrong password alike; verify
@@ -302,7 +302,7 @@ use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Security\AttemptThrottle;
 use Psr\Http\Message\ResponseInterface;
 
-// The request body — your own DTO, like any other #[Body] parameter.
+// The request body: your own DTO, like any other #[Body] parameter.
 final readonly class LoginRequest
 {
     public function __construct(
@@ -346,7 +346,7 @@ final readonly class LoginController
 ```
 
 `LoginRequest`, `Credentials` and `IssuedTokens` above are your
-application's own — `kinetis/auth` defines none of the three. The DTO
+application's own: `kinetis/auth` defines none of the three. The DTO
 takes whatever constraint attributes any other request body takes; see
 {doc}`routing-validation`.
 
@@ -360,12 +360,12 @@ new AttemptThrottle($cache, maxAttempts: 3, decaySeconds: 600);
 Each failure resets the window to a fresh `decaySeconds` from that
 failure, so repeated attempts keep extending the lockout; `clear()` on a
 successful attempt removes it immediately. Identifiers aren't limited to
-emails — anything failure-prone and identifier-keyed works the same way,
-a 2FA code or an invite redemption included.
+emails: anything failure-prone and identifier-keyed works the same way
+(a 2FA code or an invite redemption included).
 
 Two `AttemptThrottle` instances with the same `maxAttempts`/`decaySeconds`
-guarding two different purposes for the same identifier — a login
-password check and a 2FA code check for the same email, say — share a
+guarding two different purposes for the same identifier (a login
+password check and a 2FA code check for the same email, say) share a
 bucket unless told otherwise: pass a distinct `namespace` to each.
 
 ```{code-block} php
@@ -374,13 +374,13 @@ $twoFactorThrottle = new AttemptThrottle($cache, namespace: '2fa');
 ```
 
 Two throttles that differ in `maxAttempts` or `decaySeconds` already get
-independent buckets with no `namespace` needed — that's the default.
+independent buckets with no `namespace` needed: that's the default.
 `namespace` only exists for the one case those alone can't distinguish.
 
 ```{warning}
 **Changing `maxAttempts`, `decaySeconds`, or `namespace` changes the
 underlying cache key.** Deploying that change resets every identifier's
-lockout state — usually harmless (a clean slate, not a security gap),
+lockout state: usually harmless (a clean slate, not a security gap),
 but worth knowing if you're relying on an active lockout surviving a
 deploy.
 ```
@@ -401,11 +401,11 @@ class exists to stop.
 
 ## See also
 
-- {doc}`middleware` — `CurrentUserInterface`, the global-vs-route
+- {doc}`middleware`: `CurrentUserInterface`, the global-vs-route
   middleware distinction, and `RequestScope` self-injection.
-- {doc}`persistence` and {doc}`query-builder` — the database connection
+- {doc}`persistence` and {doc}`query-builder`: the database connection
   and `Query` behind a database-backed `UserProviderInterface`.
-- {doc}`auth-jwt` — stateless JWT verification instead, with no user
-  storage of your own to implement: the signed claims carry the
+- {doc}`auth-jwt`: stateless JWT verification instead, with no user
+  storage of your own to implement; the signed claims carry the
   identity, and only optional per-token revocation touches a store.
-- {doc}`appendix-authentication` — the accepted `Authorization` header.
+- {doc}`appendix-authentication`: the accepted `Authorization` header.

@@ -31,7 +31,7 @@ final class ClusterCacheIntegrationTest extends TestCase
         $seeds = (string) getenv('REDIS_CLUSTER_SEEDS');
 
         if ($seeds === '') {
-            self::markTestSkipped('REDIS_CLUSTER_SEEDS is not set — real-cluster tests are environment-gated.');
+            self::markTestSkipped('REDIS_CLUSTER_SEEDS is not set; real-cluster tests are environment-gated.');
         }
 
         $cache = RedisSimpleCache::fromConfig(new Config([
@@ -119,7 +119,7 @@ final class ClusterCacheIntegrationTest extends TestCase
         self::assertTrue($this->cache->clear());
 
         foreach ($keys as $key) {
-            self::assertFalse($this->cache->has($key), "{$key} survived clear() — a master was missed");
+            self::assertFalse($this->cache->has($key), "{$key} survived clear(): a master was missed");
         }
 
         self::assertSame('survives', $cluster->executeKeyed($foreign, 'GET', $foreign));

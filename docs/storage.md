@@ -206,7 +206,7 @@ $backups = FilesystemFactory::fromConfig($config, 'backups');
 
 A named connection is never autowired. Register it once in
 `bootstrap.php` and keep it for the application's lifetime rather than
-building one per request — {doc}`appendix-configuration` shows the
+building one per request: {doc}`appendix-configuration` shows the
 registration.
 
 ## Rules that affect application code
@@ -288,10 +288,10 @@ against a real `FILESYSTEM_ROOT`.
 
 ## See also
 
-- {doc}`appendix-storage` — publication, path and symlink contracts, the
+- {doc}`appendix-storage`: publication, path and symlink contracts, the
   per-operation exception table, and S3 failure semantics.
-- {doc}`storage-s3` — the S3 driver.
-- {doc}`routing-validation` — `UploadedFileInterface` binding and the
+- {doc}`storage-s3`: the S3 driver.
+- {doc}`routing-validation`: `UploadedFileInterface` binding and the
   `#[FileSize]`, `#[FileMediaType]` and `#[FileExtension]` rules.
-- {doc}`appendix-configuration` — every `FILESYSTEM_*` key and the
+- {doc}`appendix-configuration`: every `FILESYSTEM_*` key and the
   named-connection convention.

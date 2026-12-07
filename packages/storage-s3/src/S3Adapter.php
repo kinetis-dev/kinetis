@@ -55,8 +55,8 @@ final class S3Adapter extends AsyncAwsS3Adapter
 
     /**
      * A batch counts as confirmed only once S3Client::deleteObjects() has
-     * returned. A delete that failed may still have been applied — its
-     * response can be lost after S3 acted on it — so neither failure
+     * returned. A delete that failed may still have been applied (its
+     * response can be lost after S3 acted on it), so neither failure
      * reason rules out a partial delete.
      */
     #[\Override]

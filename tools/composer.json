@@ -1,6 +1,6 @@
 {
     "name": "kinetis/tools",
-    "description": "Internal monorepo build tooling — not a published package, no autoload of its own; generates and validates every packages/*/composer.json from packages.manifest.json.",
+    "description": "Internal monorepo build tooling, not a published package, no autoload of its own; generates and validates every packages/*/composer.json from packages.manifest.json.",
     "type": "project",
     "license": "MIT",
     "authors": [
@@ -12,8 +12,8 @@
         "php": ">=8.4 <8.6"
     },
     "require-dev": {
-        "phpstan/phpstan": "^2.2.8",
-        "phpunit/phpunit": "^13.3.3",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.1",
         "vimeo/psalm": "^7.29.0"
     },
     "autoload-dev": {

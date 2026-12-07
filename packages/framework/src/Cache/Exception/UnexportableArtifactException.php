@@ -12,7 +12,7 @@ use RuntimeException;
  * renders, and `\SomeClass::__set_state(...)` is a call most classes
  * cannot replay.
  *
- * A defect in what was compiled, never a failure to persist it — which
+ * A defect in what was compiled, never a failure to persist it, which
  * is why this is separate from {@see CacheWriteException}. The runtime's
  * compile-in-memory fallback continues past a persistence failure and
  * never past this: an artifact that cannot be written is a degraded
@@ -31,7 +31,7 @@ final class UnexportableArtifactException extends RuntimeException
         return new self(
             "Cannot compile the AOT cache: an instance of {$class} at \"{$keyPath}\" has no var_export() "
             . 'representation that can be required back. An artifact carries scalars, null, arrays of '
-            . 'those, and enum cases — reduce the value to one of those before compiling it in, the way '
+            . 'those, and enum cases. Reduce the value to one of those before compiling it in, the way '
             . 'a JSON string carries a schema no PHP array could express.',
         );
     }

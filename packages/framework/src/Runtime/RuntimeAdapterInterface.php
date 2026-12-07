@@ -12,14 +12,14 @@ use Psr\Http\Message\ServerRequestInterface;
  * Kernel. Implementations own everything environment-specific: how a
  * request arrives (superglobals, an event payload, a runtime-API poll) and
  * how a response leaves (echo + headers, a return payload, ...). The
- * Kernel itself never sees any of that — it only ever consumes and returns
+ * Kernel itself never sees any of that; it only ever consumes and returns
  * PSR-7.
  */
 interface RuntimeAdapterInterface
 {
     /**
      * The one message a client sees for a request body that could not be
-     * parsed — fixed, and silent about the input, which may be
+     * parsed: fixed, and silent about the input, which may be
      * attacker-controlled. An adapter hands its body on raw and
      * `Kinetis\Http\Middleware\RequestBodyMiddleware` answers a parse
      * failure with a 400 carrying this message, so the answer is the

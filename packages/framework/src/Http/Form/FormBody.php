@@ -9,7 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Turns a request's raw bytes into the two structures PSR-7 hands a
- * handler — `getParsedBody()` and `getUploadedFiles()` — for the two
+ * handler (`getParsedBody()` and `getUploadedFiles()`) for the two
  * media types that arrive parsed rather than raw. Called from
  * {@see \Kinetis\Http\Middleware\RequestBodyMiddleware} and nowhere
  * else, so "what is a form body, and what does this one mean" is
@@ -23,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * no name at all costs a parser everything and appears nowhere in the
  * result.
  *
- * The body stays readable afterwards, rewound and complete — a handler
+ * The body stays readable afterwards, rewound and complete; a handler
  * that wants the raw form bytes as well as the parsed structure gets
  * both.
  */
@@ -51,7 +51,7 @@ final class FormBody
 
     /**
      * The envelope's own parts, built into both structures by the shared
-     * builder. An unnamed part builds neither — it was counted during the
+     * builder. An unnamed part builds neither; it was counted during the
      * scan, which is the only place it can be.
      *
      * @return array{0: array<array-key, mixed>, 1: array<array-key, mixed>}

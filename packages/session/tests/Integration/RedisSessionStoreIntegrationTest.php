@@ -28,7 +28,7 @@ final class RedisSessionStoreIntegrationTest extends TestCase
         $host = \getenv('REDIS_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('REDIS_HOST is not set — real-backend session tests are environment-gated.');
+            self::markTestSkipped('REDIS_HOST is not set; real-backend session tests are environment-gated.');
         }
 
         $cache = RedisSimpleCache::fromConfig(new Config([

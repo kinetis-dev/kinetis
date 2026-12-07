@@ -8,7 +8,7 @@ use Kinetis\Authorization\AuthorizationResponse;
 use Kinetis\Http\CurrentUserInterface;
 
 /**
- * A plain class with plain methods — nothing about it is special to
+ * A plain class with plain methods; nothing about it is special to
  * kinetis/authorization. Constructor-injected into a controller and
  * called directly (`$this->postPolicy->update(...)` as a first-class
  * callable), the same way any other service dependency would be.

@@ -11,7 +11,7 @@ use Attribute;
 /**
  * An application rule that contributes whatever JSON Schema keyword its
  * declaration names. Pointed at a keyword the PHP declaration itself
- * owns — `type` for a scalar, `items` for a #[ListOf] list — it is the
+ * owns (`type` for a scalar, `items` for a #[ListOf] list), it is the
  * declaration JsonSchema has to refuse: the runtime check reads the
  * PHP type, never this, so a rule allowed to restate the shape would
  * publish one the request is not held to.

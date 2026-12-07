@@ -12,7 +12,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Runs the handler and answers with a streamed response of its own — the
+ * Runs the handler and answers with a streamed response of its own, the
  * one replacement shape that is still a StreamableResponseInterface, so a
  * test can separate "the final response streams" from "the final response
  * is the wrapper the Kernel produced". Keeps the response it took

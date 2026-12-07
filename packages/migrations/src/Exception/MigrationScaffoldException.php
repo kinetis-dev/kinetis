@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * MigrationScaffolder could not create the migrations directory or write
- * the new migration file — a real I/O failure (permissions, disk full,
+ * the new migration file: a real I/O failure (permissions, disk full,
  * ...), not something silently swallowed.
  */
 final class MigrationScaffoldException extends RuntimeException

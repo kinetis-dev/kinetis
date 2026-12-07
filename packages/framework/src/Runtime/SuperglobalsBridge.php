@@ -17,7 +17,7 @@ use Throwable;
 
 /**
  * The superglobals-to-PSR-7 conversion and response emission FpmAdapter
- * and FrankenPhpAdapter share — the only two adapters whose environment
+ * and FrankenPhpAdapter share, the only two adapters whose environment
  * is a real PHP SAPI, and therefore the only two whose request arrives as
  * `$_SERVER`/`$_COOKIE`/`$_GET` plus a `php://input` stream.
  *
@@ -27,15 +27,15 @@ use Throwable;
  * reads the body itself before any Kinetis code exists: it populates
  * `$_POST`/`$_FILES` for a POST form, empties `php://input` doing so,
  * silently drops everything past `max_input_vars`, and answers a body
- * over `post_max_size` with an empty `$_POST` and no error at all —
+ * over `post_max_size` with an empty `$_POST` and no error at all:
  * three different ways to hand a handler a form that looks complete and
  * is not. None of them is observable afterwards: a form truncated to its
  * first 1000 fields is indistinguishable from a form that had 1000
  * fields.
  *
  * With the setting off, `php://input` carries the whole body for every
- * method including POST — which the runtime conformance suite asserts
- * against `php -S`, FrankenPHP and nginx + PHP-FPM alike — so this hands
+ * method including POST (which the runtime conformance suite asserts
+ * against `php -S`, FrankenPHP and nginx + PHP-FPM alike), so this hands
  * that stream on unread, as the body of a raw PSR-7 request, and
  * {@see \Kinetis\Http\Middleware\RequestBodyMiddleware} stages, bounds
  * and parses it inside the Kernel. `request_parse_body()` is not called,
@@ -47,7 +47,7 @@ use Throwable;
  * own scheme and client address and so has to be settled while the
  * request is still being built. It is answered with the same fixed `400`
  * a malformed body gets. Anything else raised while the request is being
- * built or handled — a bug, an environment that cannot be read —
+ * built or handled (a bug, an environment that cannot be read)
  * propagates, because it is this worker's failure and not a client's.
  *
  * The one exception is a streamed body's emitter, which runs after the
@@ -58,8 +58,8 @@ final class SuperglobalsBridge
 {
     /**
      * The full request/handle/emit cycle for one request, including the
-     * failures that happen *before* $handler — and so before
-     * Kernel/ExceptionHandlerMiddleware — ever runs. Both adapters call
+     * failures that happen *before* $handler (and so before
+     * Kernel/ExceptionHandlerMiddleware) ever runs. Both adapters call
      * this rather than requestFromGlobals()+emit() directly, so the
      * policy lives in one place instead of being duplicated in each.
      *
@@ -117,8 +117,8 @@ final class SuperglobalsBridge
      * `enable_post_data_reading` is the one setting that decides whether
      * PHP or Kinetis reads the request body, and it is readable directly,
      * so there is nothing to infer. Left at its default, `php://input` is
-     * empty for exactly the requests this class most needs it for — a
-     * POST form — and the body Kinetis would go on to parse is not the
+     * empty for exactly the requests this class most needs it for (a
+     * POST form), and the body Kinetis would go on to parse is not the
      * client's at all. Refused rather than assumed, for the same reason
      * `kinetis/roadrunner-adapter` refuses a worker that cannot tell it
      * whether RoadRunner already parsed the body: a capability that
@@ -147,7 +147,7 @@ final class SuperglobalsBridge
      * on the wire: there is no replacement response to send, and under
      * FrankenPHP an escaping throwable leaves the request callback and
      * terminates the worker, discarding the warm state every subsequent
-     * request on that thread would have used — one client's broken
+     * request on that thread would have used: one client's broken
      * stream taken out on every client after it. Contained, reported to
      * the SAPI error log, and the loop goes on to the next request; the
      * client sees a truncated body, which is the only thing a half-sent
@@ -178,8 +178,8 @@ final class SuperglobalsBridge
             }
         }
 
-        // A StreamableResponseInterface's body is never read via getBody()
-        // — its emitter writes+flushes output directly and incrementally,
+        // A StreamableResponseInterface's body is never read via getBody();
+        // its emitter writes+flushes output directly and incrementally,
         // since FrankenPHP/FPM both run this in a real per-request SAPI
         // context where flush() reaches the client immediately rather than
         // being buffered until the script ends.
@@ -214,7 +214,7 @@ final class SuperglobalsBridge
      *
      * The authority is the `Host` header the client sent. Without this the
      * request carries two answers to "where was I addressed?" that need
-     * not agree — the URI takes its host from `HTTP_HOST` but its port
+     * not agree: the URI takes its host from `HTTP_HOST` but its port
      * from `SERVER_PORT`, so a request to `example.com` served on port
      * 8080 builds `example.com:8080`, and the `Host` header itself arrives
      * twice, once as the client sent it and once as the URI implies it.
@@ -267,7 +267,7 @@ final class SuperglobalsBridge
             }
 
             // withPort() drops a port that is the default for the scheme,
-            // so the scheme has to be settled first — it is, just above.
+            // so the scheme has to be settled first; it is, just above.
             $uri = $uri->withHost($host)->withPort($port);
             $request = $request->withHeader('Host', $declared);
         }

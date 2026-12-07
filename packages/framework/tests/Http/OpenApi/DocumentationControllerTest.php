@@ -20,7 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 /**
  * Every case goes through a real Kernel: the routes are ordinary
  * discovered routes, so anything that only exercised the controller
- * directly would skip the dispatch it depends on — including the
+ * directly would skip the dispatch it depends on, including the
  * OpenApiDocumentProvider the Kernel builds for its own Router.
  *
  * The configured access is applied to each Router before its Kernel is
@@ -39,7 +39,7 @@ final class DocumentationControllerTest extends TestCase
         $app = new AppScope();
         $app->instance(Config::class, new Config($config));
         // boot() detects the environment from the real process
-        // environment, which an array-built Config cannot reach — the
+        // environment, which an array-built Config cannot reach; the
         // same registration TestApplication makes for its own overrides.
         $app->instance(AppEnvironment::class, AppEnvironment::detect($config['APP_ENV'] ?? null));
         $app->boot();

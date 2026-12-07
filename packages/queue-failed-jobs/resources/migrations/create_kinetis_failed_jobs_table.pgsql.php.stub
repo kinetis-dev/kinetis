@@ -7,8 +7,8 @@ use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Migrations\Migration;
 
 // Postgres version. Copy this file into your own migrations/ directory
-// (see kinetis/migrations) — migrations/<name>/ when
-// FAILED_JOBS_DB_CONNECTION_NAME selects a named connection — renaming it
+// (see kinetis/migrations), or migrations/<name>/ when
+// FAILED_JOBS_DB_CONNECTION_NAME selects a named connection, renaming it
 // with a timestamp prefix, e.g.
 // 20260810143000_create_kinetis_failed_jobs_table.php.
 // Required by Kinetis\QueueFailedJobs\SqlFailedJobStore.

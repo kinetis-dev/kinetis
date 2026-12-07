@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class Backend
 {
-    // Never instantiated — every method here is static.
+    // Never instantiated; every method here is static.
     private function __construct() {}
 
     /**
@@ -42,7 +42,7 @@ final class Backend
         $host = getenv("{$prefix}_HOST");
 
         if ($host === false) {
-            TestCase::markTestSkipped("{$prefix}_HOST is not set — real-backend tests are environment-gated.");
+            TestCase::markTestSkipped("{$prefix}_HOST is not set; real-backend tests are environment-gated.");
         }
 
         return [

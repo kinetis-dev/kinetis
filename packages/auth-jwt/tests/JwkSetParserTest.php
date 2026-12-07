@@ -79,7 +79,7 @@ final class JwkSetParserTest extends TestCase
 
     /**
      * Builds a JWK straight from a key's own modulus and exponent,
-     * without JwkSet's publishing rules — the only way to hand the
+     * without JwkSet's publishing rules, the only way to hand the
      * parser a key JwkSet itself refuses to publish, such as an
      * undersized one.
      *

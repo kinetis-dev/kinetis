@@ -24,7 +24,7 @@ final class FailingStream
 {
     public const string SCHEME = 'kinetis-conformance-failing';
 
-    /** Bytes accepted per write() call — the short-write knob. */
+    /** Bytes accepted per write() call: the short-write knob. */
     public static int $chunkSize = PHP_INT_MAX;
 
     /** Accept this many bytes in total, then accept zero forever. */
@@ -32,7 +32,7 @@ final class FailingStream
 
     public static bool $failOnClose = false;
 
-    /** Answer every read with nothing while still reporting more to come — the stalled-read knob. */
+    /** Answer every read with nothing while still reporting more to come: the stalled-read knob. */
     public static bool $stallReads = false;
 
     public static bool $closed = false;

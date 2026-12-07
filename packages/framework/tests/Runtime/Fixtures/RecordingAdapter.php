@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Stands in for a detected runtime adapter: keeps the proxy policy it
- * was handed, and serves the one request it was built with — if any —
+ * was handed, and serves the one request it was built with (if any)
  * through the handler while `run()` is still active, instead of
  * entering a request loop that never returns.
  *

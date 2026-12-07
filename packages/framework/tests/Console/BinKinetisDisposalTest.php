@@ -7,7 +7,7 @@ namespace Kinetis\Tests\Console;
 use PHPUnit\Framework\TestCase;
 
 /**
- * bin/kinetis is a bare script, not a class — the only way to prove its
+ * bin/kinetis is a bare script, not a class; the only way to prove its
  * own disposal-precedence fix for real is to actually run it, the same
  * "verify against the real binary" discipline this project already
  * applies to bin/kinetis elsewhere (see CLAUDE.md's own Milestone 5/
@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
  * Each test builds a throwaway, self-contained consumer project in a
  * real temp directory: its own composer.json (a single App\ PSR-4 root,
  * which is all the project class scan needs to find a
- * command — no real `composer install` required), a bootstrap.php
+ * command, with no real `composer install` required), a bootstrap.php
  * binding a custom logger that writes to a known file (so the
  * subprocess's own log calls are observable as structured entries after
  * it exits, apart from anything it writes to STDERR), a fixture
@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
  * (vendor/autoload.php, vendor/bin/kinetis) that make
  * Kinetis\Runtime\ProjectRoot::detect() resolve the temp directory as
  * the project root exactly the way a real installed consumer's proxy
- * would — see ProjectRoot's own docblock for the mechanism this mirrors.
+ * would; see ProjectRoot's own docblock for the mechanism this mirrors.
  */
 final class BinKinetisDisposalTest extends TestCase
 {
@@ -32,7 +32,7 @@ final class BinKinetisDisposalTest extends TestCase
      * What a retained AMQP client puts in an application-disposal
      * failure: its PHP 8.4 destructor disconnects,
      * re-awaits the connection that already failed, and re-raises it
-     * naming the broker endpoint — credentials and internal host
+     * naming the broker endpoint, credentials and internal host
      * included. The application scope releases its bindings as part of
      * disposal, which is what runs that destructor, so this is a
      * disposal message bin/kinetis really can be handed. None of it may
@@ -57,7 +57,7 @@ final class BinKinetisDisposalTest extends TestCase
         );
 
         // Binds a logger that writes one JSON line per call to a file
-        // named by the DISPOSAL_TEST_LOG_FILE env var — the only way to
+        // named by the DISPOSAL_TEST_LOG_FILE env var, the only way to
         // observe a subprocess's own logging as structured entries after
         // it has exited.
         file_put_contents($this->projectDir . '/bootstrap.php', <<<'PHP'
@@ -79,13 +79,13 @@ final class BinKinetisDisposalTest extends TestCase
                 }
 
                 if (getenv('DISPOSAL_TEST_THROWING_LOGGER') !== false) {
-                    // Every resolution throws — bin/kinetis's own subprocess
+                    // Every resolution throws; bin/kinetis's own subprocess
                     // environment resolves LoggerInterface only from this
                     // one call site's own eventual catch/dispose-failure
                     // logging, with nothing else (no ExceptionHandlerMiddleware,
                     // no request-scope initializer) resolving it first, so a
                     // plain always-throwing factory
-                    // is enough — unlike Kernel's own fixtures, where
+                    // is enough, unlike Kernel's own fixtures, where
                     // Kernel owns HTTP request-scope disposal and an
                     // earlier, unrelated resolution has to succeed first.
                     $app->bind(LoggerInterface::class, static fn (): LoggerInterface => throw new RuntimeException('logger factory failed'), shared: false);
@@ -141,7 +141,7 @@ final class BinKinetisDisposalTest extends TestCase
         );
 
         // Composer's real generated proxy sets these two globals before
-        // including the package's own bin/kinetis — see that script's
+        // including the package's own bin/kinetis; see that script's
         // own top comment and ProjectRoot::detect()'s docblock for why
         // this is what makes __DIR__ resolve to the temp project here
         // instead of the package's own bin/ directory.
@@ -240,8 +240,8 @@ final class BinKinetisDisposalTest extends TestCase
     }
 
     /**
-     * No response has left the process yet — a CLI command has no
-     * partial output the way a streamed HTTP response does — so a
+     * No response has left the process yet (a CLI command has no
+     * partial output the way a streamed HTTP response does), so a
      * successful command followed by a failed disposal legitimately
      * chooses a deterministic non-zero exit code (70, EX_SOFTWARE) per
      * bin/kinetis's own documented reasoning, logged, without fataling
@@ -285,7 +285,7 @@ final class BinKinetisDisposalTest extends TestCase
         $logFile = $this->projectDir . '/log.jsonl';
         $result = $this->runBinKinetis('succeeds-with-failing-disposal', $logFile);
 
-        self::assertSame(70, $result['exitCode'], 'EX_SOFTWARE — the command succeeded but cleanup did not finish cleanly');
+        self::assertSame(70, $result['exitCode'], 'EX_SOFTWARE: the command succeeded but cleanup did not finish cleanly');
         self::assertStringContainsString('SECOND_DISPOSE_CALLBACK_RAN', $result['stdout'], 'a later dispose callback still ran despite an earlier one throwing');
 
         $entries = $this->readLog($logFile);
@@ -297,7 +297,7 @@ final class BinKinetisDisposalTest extends TestCase
     /**
      * The command's own intended exit(1) and primary CommandFailed
      * behavior must be retained even when disposal also fails
-     * afterward — the disposal failure is logged separately, alongside
+     * afterward; the disposal failure is logged separately, alongside
      * the command's own real failure, never replacing it or bypassing
      * the exit code bin/kinetis's own catch block already decided.
      */
@@ -338,11 +338,11 @@ final class BinKinetisDisposalTest extends TestCase
         $logFile = $this->projectDir . '/log.jsonl';
         $result = $this->runBinKinetis('throws-with-failing-disposal', $logFile);
 
-        self::assertSame(1, $result['exitCode'], 'the command\'s own real failure decides exit(1) — a disposal failure on top of it must not change that');
+        self::assertSame(1, $result['exitCode'], 'the command\'s own real failure decides exit(1); a disposal failure on top of it must not change that');
         self::assertStringContainsString('SECOND_DISPOSE_CALLBACK_RAN', $result['stdout'], 'a later dispose callback still ran despite an earlier one throwing');
 
         $entries = $this->readLog($logFile);
-        self::assertCount(2, $entries, 'one entry for the command\'s own real failure, one for the disposal failure — neither replaces the other');
+        self::assertCount(2, $entries, 'one entry for the command\'s own real failure, one for the disposal failure; neither replaces the other');
         self::assertTrue(
             array_any($entries, static fn (array $e): bool => $e['contextMessage'] === 'the command itself failed'),
             'the command\'s own real failure is still logged, not replaced by the disposal failure',
@@ -409,8 +409,8 @@ final class BinKinetisDisposalTest extends TestCase
      * SafeLogger::log($app->get(LoggerInterface::class), ...) is not
      * actually safe on its own: PHP evaluates that get() call before
      * log() is ever entered, so a throwing LoggerInterface binding
-     * escapes uncaught right where the disposal-failure logging happens
-     * — turning a completed, successful command into an uncaught fatal
+     * escapes uncaught right where the disposal-failure logging happens,
+     * turning a completed, successful command into an uncaught fatal
      * (exit 255) instead of the deterministic exit(70) it should still
      * report. This proves it doesn't, even when reporting the failure at
      * all is impossible.
@@ -456,7 +456,7 @@ final class BinKinetisDisposalTest extends TestCase
     /**
      * A `bootstrap: false` command never runs bootstrap.php, so the
      * application's logger is never bound and its failure reaches
-     * AppScope::boot()'s default logger — which, in production too, must
+     * AppScope::boot()'s default logger, which, in production too, must
      * put the failure on STDERR rather than exit 1 with no output.
      */
     public function test_a_failing_bootstrap_free_command_in_production_reports_on_stderr(): void
@@ -494,7 +494,7 @@ final class BinKinetisDisposalTest extends TestCase
 
     /**
      * The application scope outlives the request scope, so it is
-     * disposed after it — and it is disposed at all, which is what
+     * disposed after it, and it is disposed at all, which is what
      * closes a connection pool a package opened once for this process.
      */
     public function test_both_scopes_are_disposed_in_order_after_a_successful_command(): void
@@ -610,7 +610,7 @@ final class BinKinetisDisposalTest extends TestCase
 
     /**
      * The last-resort line reports that the application scope failed to
-     * dispose, after which command, and what class was thrown — enough
+     * dispose, after which command, and what class was thrown, enough
      * to find the failure in the logs the command itself already wrote.
      * It reports the exception's own message nowhere: by this point the
      * scope has released the configured logger, so there is no
@@ -632,7 +632,7 @@ final class BinKinetisDisposalTest extends TestCase
 
     /**
      * One command source, differing only in whether the command itself
-     * completes — the two exit codes above are the same cleanup failure
+     * completes; the two exit codes above are the same cleanup failure
      * measured against a decided and an undecided outcome.
      */
     private function failingAppDisposalCommand(bool $returnsSuccessfully): string

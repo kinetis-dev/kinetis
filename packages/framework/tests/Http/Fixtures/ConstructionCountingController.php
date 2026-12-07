@@ -10,7 +10,7 @@ use Kinetis\Http\Attributes\Post;
 /**
  * A controller whose construction is directly observable, so a test can
  * assert that a request refused before binding completes never reaches
- * the controller — the constructor stands in for whatever application
+ * the controller; the constructor stands in for whatever application
  * side effect a real one, or a registered factory, would carry.
  */
 final class ConstructionCountingController

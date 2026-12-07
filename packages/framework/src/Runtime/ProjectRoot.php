@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Runtime;
 
 /**
- * Finds the consumer application's project root — where bootstrap.php
- * and .kinetis-cache/ live — from either public/index.php (never a Composer
+ * Finds the consumer application's project root (where bootstrap.php
+ * and .kinetis-cache/ live) from either public/index.php (never a Composer
  * bin-proxy target, so always the directory above the caller) or bin/kinetis
  * (which, once installed as a dependency, runs through Composer's generated
  * vendor/bin/kinetis proxy script; that proxy sets $GLOBALS['_composer_bin_dir']
@@ -26,8 +26,8 @@ final readonly class ProjectRoot
 
     /**
      * $composerBinDir is accepted as an optional parameter for the same
-     * testability reason as RuntimeDetector::detect()/AppEnvironment::detect()
-     * — exercising the bin-proxy branch without a real Composer install.
+     * testability reason as RuntimeDetector::detect()/AppEnvironment::detect():
+     * exercising the bin-proxy branch without a real Composer install.
      */
     public static function detect(string $callerDir, ?string $composerBinDir = null): string
     {

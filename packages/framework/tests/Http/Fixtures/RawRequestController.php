@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 final readonly class RawRequestController
 {
     /**
-     * Kept to this exact shape deliberately — {@see \Kinetis\Tests\Http\DispatcherTest}
+     * Kept to this exact shape deliberately; {@see \Kinetis\Tests\Http\DispatcherTest}
      * asserts it byte-for-byte to prove a ServerRequestInterface-typed
      * parameter receives the raw request, a different concern from
      * echo()'s own, below. Query-string/params consistency is exercised
@@ -27,12 +27,12 @@ final readonly class RawRequestController
 
     /**
      * The one echo endpoint {@see \Kinetis\Tests\Testing\TestClientTest}
-     * exercises every TestClient request-building mode through — every
+     * exercises every TestClient request-building mode through: every
      * PSR-7 property a caller might need to observe, so a test can pin
      * exactly what bytes/headers/parsed data actually crossed the wire,
      * not just that a response came back. rawBody is base64-encoded
      * specifically so a binary body round-trips through this JSON
-     * response without json_encode() itself corrupting it — the raw
+     * response without json_encode() itself corrupting it; the raw
      * bytes may not be valid UTF-8 at all.
      */
     #[Post('/raw-request')]

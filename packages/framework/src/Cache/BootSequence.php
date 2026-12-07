@@ -27,18 +27,18 @@ use Kinetis\Runtime\ProjectRoot;
  * and is silently reasserted over afterward instead.
  *
  * Stops short of calling `$app->boot()` itself: `TestApplication` needs
- * one more step — its own `$beforeBoot` callback — to run after the
+ * one more step (its own `$beforeBoot` callback) to run after the
  * bootstrap chain and before the container locks, and folding `boot()`
  * in here would leave no seam for that. Every caller calls `boot()`
- * right after its own final pre-boot seam — immediately for
+ * right after its own final pre-boot seam: immediately for
  * `HttpStartup`/`bin/kinetis`, or after `$beforeBoot` for
  * `TestApplication`.
  *
  * $listenerRegistry, $pluginInstances and $packageBootstraps are
- * already-decided values — discovered live through the entry point's own
+ * already-decided values, discovered live through the entry point's own
  * {@see DiscoveryContext}, or reconstructed exactly once from the
  * compiled artifact or a fresh compile by `resolveHttp()`/`resolveCli()`
- * below — since which of those an entry point uses depends on
+ * below, since which of those an entry point uses depends on
  * `AppEnvironment`/cache-presence logic specific to that entry point, not
  * something this shared step needs to know about. Both shapes are bound
  * identically either way.
@@ -49,9 +49,9 @@ use Kinetis\Runtime\ProjectRoot;
  *
  * `$runBootstrap` exists only for `bin/kinetis`'s `#[Command(bootstrap:
  * false)]` commands. `false` skips `RoutesFile::loadBootstrap()`
- * entirely — the whole package-then-application chain, every installed
+ * entirely (the whole package-then-application chain, every installed
  * package's `PackageBootstrapInterface::register()` as well as the
- * project's own `bootstrap.php`, not just the latter — since a command
+ * project's own `bootstrap.php`, not just the latter), since a command
  * operating only on the project's static shape must not require the
  * configuration any of those registrations might demand (a database
  * connection factory a package binds, say). `PluginDiscovery::
@@ -61,7 +61,7 @@ use Kinetis\Runtime\ProjectRoot;
  * this at its default, `true`, running package bootstraps first and the
  * application's own `bootstrap.php` last.
  *
- * Reconstruction is this class's other half — where every section's own
+ * Reconstruction is this class's other half, where every section's own
  * `fromArray()` contract is applied together: `resolveHttp()`/
  * `resolveCli()` turn a published artifact, or a fresh compile, into
  * the live objects one entry point needs, and `assertReconstructable()`
@@ -107,7 +107,7 @@ final class BootSequence
      *
      * A failure while reconstructing from that fresh compile propagates,
      * as does `$compile` itself failing: there is no artifact left to
-     * blame either on. A failure to *publish* does not — see
+     * blame either on. A failure to *publish* does not; see
      * {@see publish()}.
      *
      * `$compile` is injectable specifically so this whole decision is
@@ -135,7 +135,7 @@ final class BootSequence
     }
 
     /**
-     * The CLI's own equivalent of `resolveHttp()` — a `CommandRegistry`
+     * The CLI's own equivalent of `resolveHttp()`: a `CommandRegistry`
      * out of the `commands` section in place of a `Router` out of
      * `http`, otherwise identical, including the same single compile,
      * the same reconstruct-before-publish order and the same treatment
@@ -163,8 +163,8 @@ final class BootSequence
     /**
      * The entire "is there a usable artifact for this HTTP boot"
      * decision: the published file read whole and reconstructed into the
-     * live objects a boot needs — `Router` and `EventListenerRegistry`
-     * included, not just the raw sections — or null the instant it is
+     * live objects a boot needs (`Router` and `EventListenerRegistry`
+     * included, not just the raw sections), or null the instant it is
      * absent, a stale format, or fails to reconstruct for any reason,
      * structural or otherwise, including a route entry's own malformed
      * shape or a plugin's rejection of its cached data. Never a hybrid
@@ -174,11 +174,11 @@ final class BootSequence
      *
      * The `catch` is scoped narrowly two ways: by what sits inside the
      * `try` (the read and the reconstructions that follow, working
-     * purely from data this call just took off disk — no live discovery,
+     * purely from data this call just took off disk, with no live discovery,
      * no `bootstrap.php` registration), and by exception type
      * (`CacheArtifactExceptionInterface` only). A plugin's own
-     * `fromArray()` throwing anything else — a defect, not a data-shape
-     * rejection — propagates rather than being relabelled "corrupt
+     * `fromArray()` throwing anything else (a defect, not a data-shape
+     * rejection) propagates rather than being relabelled "corrupt
      * cache" and retried as a fresh compile; see
      * `CacheableDiscoveryInterface::fromArray()`'s own contract.
      *
@@ -196,7 +196,7 @@ final class BootSequence
     }
 
     /**
-     * The CLI's own equivalent of `loadHttpFromCache()` — a
+     * The CLI's own equivalent of `loadHttpFromCache()`: a
      * `CommandRegistry` out of the `commands` section in place of a
      * `Router` out of `http`, otherwise identical, including the same
      * narrow classification.
@@ -216,7 +216,7 @@ final class BootSequence
 
     /**
      * Reconstructs everything one artifact can produce, once each: both
-     * entry points' registries — `Router` and `CommandRegistry` — and
+     * entry points' registries (`Router` and `CommandRegistry`) and
      * the sections they share. Exactly the contracts a boot enforces,
      * applied to a whole artifact in one pass, which is what
      * `kinetis build` publishes through: a section whose `compile()`
@@ -224,7 +224,7 @@ final class BootSequence
      * it rather than every worker that later reads it.
      *
      * Once each because `fromArray()` is construction, not a pure
-     * validator — a second call can cost real work, have side effects,
+     * validator: a second call can cost real work, have side effects,
      * or fail where the first succeeded. The objects go nowhere: a build
      * has no boot to hand them to, and what it publishes is the compiled
      * data itself.
@@ -288,8 +288,8 @@ final class BootSequence
     /**
      * Publishes the fallback compile, and keeps serving if it cannot.
      *
-     * A machine that will not take the file — a read-only mount, a full
-     * disk, a directory this process cannot create — has not made the
+     * A machine that will not take the file (a read-only mount, a full
+     * disk, a directory this process cannot create) has not made the
      * compiled value in memory any less correct, and this process
      * already holds it. So the request is served from that value and the
      * failure is reported once, on the boot that hit it, rather than
@@ -298,8 +298,8 @@ final class BootSequence
      * unwritable cache directory visible instead of silent.
      *
      * Only a persistence failure is contained. An
-     * `UnexportableArtifactException` is a defect in what was compiled —
-     * a live object in a plan — and it propagates, since the value this
+     * `UnexportableArtifactException` is a defect in what was compiled
+     * (a live object in a plan), and it propagates, since the value this
      * boot would otherwise carry on with is the wrong one.
      */
     private static function publish(CacheStore $store, CompiledCache $compiled): void

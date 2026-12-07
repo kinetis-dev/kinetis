@@ -1,8 +1,8 @@
 # Caching & AOT Compilation
 
 This page owns build-time compilation and nothing else. The runtime
-key-value cache an application reads and writes —
-`Psr\SimpleCache\CacheInterface`, Redis-backed — is {doc}`redis`. Those
+key-value cache an application reads and writes
+(`Psr\SimpleCache\CacheInterface`, Redis-backed) is {doc}`redis`. Those
 two pages are the whole subject; there is no separate runtime-cache page
 to look for, and the two caches share a word and nothing else.
 
@@ -26,10 +26,10 @@ APP_ENV=development php -S localhost:8080 public/index.php
 ```
 
 Only the exact name `development`, ignoring case, selects `Development`.
-An unset `APP_ENV` and every other name — a deployment's own `staging`
-included — is `Production`. Local development sets `APP_ENV=development`
-explicitly — see `.env.example` at the project root, or {doc}`config` for
-loading it from a `.env` file automatically.
+An unset `APP_ENV` and every other name (a deployment's own `staging`
+included) is `Production`. Local development sets `APP_ENV=development`
+explicitly (see `.env.example` at the project root, or {doc}`config` for
+loading it from a `.env` file automatically).
 
 `Kinetis\Runtime\HttpStartup` reads this once per boot, and `bin/kinetis`
 reads it again for the CLI. Development discovers from source on every
@@ -45,8 +45,8 @@ php vendor/bin/kinetis build
 `kinetis build` compiles from the project's source every time and
 replaces the artifact. The published file is an output of the command,
 never an input to it. Routes, commands, global middleware, event
-listeners and package discovery data are found by namespace — see
-{doc}`cli`.
+listeners and package discovery data are found by namespace (see
+{doc}`cli`).
 
 Before it writes, the command reconstructs the whole artifact through the
 same checks a boot applies. A section that fails them fails the command,
@@ -67,7 +67,7 @@ every deploy that changes routes, commands, listeners, middleware or DTO
 shapes.
 
 **Build it before workers start.** `compiled.php` belongs in the
-immutable artifact or image a deployment ships — built by the CI job or
+immutable artifact or image a deployment ships, built by the CI job or
 the image build, then read by workers that start against it. Nothing has
 to be invalidated in that shape, because no process has seen the path
 before.
@@ -75,7 +75,7 @@ before.
 `kinetis build` runs on the CLI, in its own process, and can clear only
 that process's OPcache. Under `opcache.validate_timestamps=0` it cannot
 make a same-path replacement visible to an FPM pool or a FrankenPHP
-worker that is already serving — those keep the previous file's opcodes
+worker that is already serving: those keep the previous file's opcodes
 no matter how many times the command reports success. If you run `build`
 against a live shared deployment, restart the serving pool or workers
 afterwards; until then the new artifact is not guaranteed active. A
@@ -95,8 +95,8 @@ Once an artifact exists, live discovery never runs again: a new
 controller, command, listener or `#[AsGlobalMiddleware]` class is not
 seen until `kinetis build` runs.
 
-A machine that cannot write the cache directory — a read-only mount, a
-full disk — still serves. Each boot compiles in memory and writes one
+A machine that cannot write the cache directory (a read-only mount, a
+full disk) still serves. Each boot compiles in memory and writes one
 line to the error log naming the artifact it could not publish, so a
 permanently unwritable directory is visible rather than silent.
 
@@ -120,14 +120,14 @@ file format, atomic publication and rejection behavior.
 
 ## See also
 
-- {doc}`cli` — how MCP tools/resources and commands are found by
+- {doc}`cli`: how MCP tools/resources and commands are found by
   namespace, with no registration file for either.
-- {doc}`runtime-adapters` — why the artifact matters most under PHP-FPM,
+- {doc}`runtime-adapters`: why the artifact matters most under PHP-FPM,
   which boots on every request.
-- {doc}`routing-validation` / {doc}`mcp` — the live behavior this
+- {doc}`routing-validation` / {doc}`mcp`: the live behavior this
   precomputes; nothing about how routes, tools or DTOs are declared
   changes.
-- {doc}`redis` — the runtime `Psr\SimpleCache\CacheInterface` cache, as
+- {doc}`redis`: the runtime `Psr\SimpleCache\CacheInterface` cache, as
   above.
-- {doc}`appendix-runtime` — the artifact's format and publication
+- {doc}`appendix-runtime`: the artifact's format and publication
   protocol.

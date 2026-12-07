@@ -73,7 +73,7 @@ final class DefaultCredentialChainTest extends TestCase
 
     /**
      * No provider in the chain may reach AWS on a transport this package
-     * did not supply — one left without it builds a blocking Symfony
+     * did not supply; one left without it builds a blocking Symfony
      * client and assumes its role on the worker thread. Reflection is
      * what can see that: the providers expose no accessor, and making
      * one call resolve would need real AWS environment state.

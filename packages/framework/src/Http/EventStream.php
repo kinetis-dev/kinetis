@@ -69,7 +69,7 @@ final class EventStream
     /**
      * $events is the last reference to the source once the property is
      * cleared, so a generator stopped at a yield is destroyed, running
-     * its `finally` blocks, when this returns — before the lease around
+     * its `finally` blocks, when this returns, before the lease around
      * the emitter releases the request scope.
      */
     private function emit(): void

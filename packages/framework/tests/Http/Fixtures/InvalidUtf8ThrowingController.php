@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * Throws with a message containing a byte sequence that is not valid
- * UTF-8 (a lone 0xC3 followed by a byte that cannot continue it) — for
+ * UTF-8 (a lone 0xC3 followed by a byte that cannot continue it), for
  * proving ExceptionHandlerMiddleware's development 500 body still
  * encodes as valid JSON rather than throwing JsonException from inside
  * its own catch handler.

@@ -18,11 +18,11 @@ use Psr\Http\Client\ClientInterface;
  * the calling Fiber instead of blocking the worker.
  *
  * Both engine packages read the same policy from here under their own
- * configuration prefix — SEARCH_OPENSEARCH or SEARCH_ELASTICSEARCH —
+ * configuration prefix (SEARCH_OPENSEARCH or SEARCH_ELASTICSEARCH),
  * so an origin, a deadline, a response bound, a credential and a TLS
  * decision mean the same thing whichever engine an application runs.
- * Everything above this — endpoint building, serialization, status
- * mapping — stays the engine client's own.
+ * Everything above this (endpoint building, serialization, status
+ * mapping) stays the engine client's own.
  *
  * A host is one root origin and one node: `scheme://host[:port]` and
  * nothing under it. One root origin is this class's own configuration
@@ -61,8 +61,8 @@ final readonly class SearchTransport
      * underscore: `SEARCH_OPENSEARCH` reads SEARCH_OPENSEARCH_HOST,
      * SEARCH_OPENSEARCH_TIMEOUT, and the rest.
      *
-     * $decorator wraps the fully-configured PSR-18 client — origin
-     * policy, deadline, response bound, auth and TLS already applied —
+     * $decorator wraps the fully-configured PSR-18 client (origin
+     * policy, deadline, response bound, auth and TLS already applied)
      * right before an engine's own transport is built around it. It is
      * the seam kinetis/telemetry's TracingSearchTransport uses, so a
      * decorator never has to duplicate this class's config reading. It

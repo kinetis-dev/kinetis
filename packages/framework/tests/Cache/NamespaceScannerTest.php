@@ -131,7 +131,7 @@ final class NamespaceScannerTest extends TestCase
     {
         // Discovery walks whole directories, so an abstract base or an
         // enum under a scanned namespace has to be skipped rather than
-        // fail the application — AttributeScope::reflect() is what fails
+        // fail the application; AttributeScope::reflect() is what fails
         // loudly when one is registered by name instead.
         $classes = new DiscoveryContext(__DIR__ . '/Fixtures')->projectClasses();
 
@@ -144,7 +144,7 @@ final class NamespaceScannerTest extends TestCase
     public function test_a_raw_hash_bracket_byte_outside_any_attribute_does_not_make_a_class_discoverable(): void
     {
         // RawMarkerNoAttribute contains the literal "#[" bytes in a
-        // comment and a string, with no real attribute anywhere — the
+        // comment and a string, with no real attribute anywhere; the
         // byte-level pre-filter must not treat that as proof of one.
         $classes = new DiscoveryContext(__DIR__ . '/Fixtures')->projectClasses();
 

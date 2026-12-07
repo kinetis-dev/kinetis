@@ -17,14 +17,14 @@ use Throwable;
  *
  * A request body arrives as a stream that may be read only once, may
  * report no size, and may be longer than it said it was. The only way to
- * hold every one of those to a byte ceiling is to read it — so this
+ * hold every one of those to a byte ceiling is to read it, so this
  * reads it here, in front of the handler, counting as it goes, and hands
  * on a stream that is seekable, sized, and known to be complete.
  *
  * **Why not a wrapper that counts while the handler reads.** A stream
  * that enforces its cap by throwing can only throw where the caller
- * looks: `read()` and `getContents()` can, and `__toString()` cannot —
- * `Stringable` forbids it — so a string cast has to answer something,
+ * looks: `read()` and `getContents()` can, and `__toString()` cannot
+ * (`Stringable` forbids it), so a string cast has to answer something,
  * and the only things it can answer are a lie or an empty string. An
  * empty string is the dangerous one: a handler, or any vendor middleware
  * between here and it, that casts the body reads an oversized request as
@@ -39,9 +39,9 @@ use Throwable;
  * no temporary file storage, and the byte ceiling below is what bounds
  * what that stream holds.
  *
- * A body past the ceiling is a {@see BodyTooLargeException} — the
+ * A body past the ceiling is a {@see BodyTooLargeException}, the
  * client's, answered with a `413`. A temporary stream that will not open,
- * a read that stalls, a write that stops short — those are this worker's,
+ * a read that stalls, a write that stops short: those are this worker's,
  * and are a {@see FormStagingException}: the same request would succeed
  * on a healthy worker. The distinction is the whole reason both exist.
  */
@@ -51,8 +51,8 @@ final class StagedRequestBody
     private const int CHUNK_BYTES = 65_536;
 
     /**
-     * Reads $body to its end, or to one byte past $maxBytes — whichever
-     * comes first — and answers with a rewound, seekable stream holding
+     * Reads $body to its end, or to one byte past $maxBytes (whichever
+     * comes first) and answers with a rewound, seekable stream holding
      * exactly what was accepted.
      *
      * The read stops the moment the running total passes the ceiling, so
@@ -63,7 +63,7 @@ final class StagedRequestBody
      *
      * @param ?Closure(): (resource|false) $openStream a seam for tests,
      *     which need a temporary stream that short-writes, refuses to
-     *     write, or fails to close on demand — none of which
+     *     write, or fails to close on demand, none of which
      *     `php://memory` can be made to do
      */
     public static function stage(StreamInterface $body, FormLimits $limits, ?int $declaredBytes, ?Closure $openStream = null): StreamInterface
@@ -104,7 +104,7 @@ final class StagedRequestBody
     {
         if ($body->isSeekable()) {
             // A body already read by something upstream would otherwise
-            // stage as its own remainder — a shorter body that looks
+            // stage as its own remainder: a shorter body that looks
             // genuine.
             $body->rewind();
         }
@@ -112,7 +112,7 @@ final class StagedRequestBody
         $total = 0;
 
         // `eof()` answers about the stream as it stands, and a read moves
-        // it on — so the answer is a value with a moment attached, taken
+        // it on, so the answer is a value with a moment attached, taken
         // fresh after every read rather than asked for twice as if it
         // could not have changed in between.
         $atEnd = $body->eof();
@@ -127,7 +127,7 @@ final class StagedRequestBody
                 // hit it, so an empty body reports "not at the end" until
                 // something tries. The state after that read is what
                 // separates it from a stream that has stopped yielding
-                // while still claiming to have more — which will never
+                // while still claiming to have more, which will never
                 // yield anything, and would spin here forever instead of
                 // failing.
                 if ($atEnd) {

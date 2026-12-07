@@ -23,7 +23,7 @@ use InvalidArgumentException;
  * read-modify-write that something else wrote in between.
  *
  * {@see self::externalOrEqual()} admits a write at the version already
- * stored, which is what makes a duplicate delivery harmless — and what
+ * stored, which is what makes a duplicate delivery harmless, and what
  * requires the document to be a deterministic function of that version,
  * since an equal version overwrites what is there.
  *

@@ -11,7 +11,7 @@ namespace Kinetis\Testing\Runtime;
  * the few facts the environment decides on the adapter's behalf.
  *
  * Those facts are declared here rather than chosen by the test so every
- * behavior is asserted on every adapter — a driver says what its
+ * behavior is asserted on every adapter; a driver says what its
  * environment does, and the suite checks the adapter honors it. Nothing
  * is skipped.
  */
@@ -26,7 +26,7 @@ interface RuntimeAdapterDriver
 
     /**
      * The client address this environment reports to the handler as
-     * `REMOTE_ADDR` — a real socket's peer for a SAPI, whatever the
+     * `REMOTE_ADDR`: a real socket's peer for a SAPI, whatever the
      * driver injects as `sourceIp` for Lambda. The test can't choose it,
      * so the driver states it.
      */
@@ -42,7 +42,7 @@ interface RuntimeAdapterDriver
 
     /**
      * The URI scheme this environment serves over when the request
-     * carries no forwarded scheme of its own — `http` for a SAPI or a
+     * carries no forwarded scheme of its own: `http` for a SAPI or a
      * worker behind a plain listener, `https` for an API Gateway
      * integration that has no plaintext mode at all. What a forwarded
      * scheme does to it is asserted separately, against
@@ -61,7 +61,7 @@ interface RuntimeAdapterDriver
 
     /**
      * Whether this environment treats the peer the driver connects from
-     * as a trusted edge — one whose `X-Forwarded-Proto` may decide the
+     * as a trusted edge, one whose `X-Forwarded-Proto` may decide the
      * request's scheme.
      *
      * Both answers are asserted. A driver that says yes has to deliver a
@@ -81,7 +81,7 @@ interface RuntimeAdapterDriver
      * Gateway integration cannot, because it terminates TLS itself and
      * has no plaintext listener for such a request to have arrived on.
      *
-     * Both answers are asserted, on the one input that separates them —
+     * Both answers are asserted, on the one input that separates them:
      * an `X-Forwarded-Proto` naming `http`. An environment that can
      * serve plaintext settles that header under the trust rule
      * {@see trustsTheConnectingClient()} states. One that cannot has

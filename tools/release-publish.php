@@ -10,8 +10,8 @@ declare(strict_types=1);
  *
  * For each candidate, in order:
  *
- *   1. Write its release-mode composer.json — real ^X.Y.Z sibling
- *      constraints, no repositories key — and drop its composer.lock,
+ *   1. Write its release-mode composer.json (real ^X.Y.Z sibling
+ *      constraints, no repositories key) and drop its composer.lock,
  *      then commit both in this runner's own disposable checkout. The
  *      splitter reads committed git objects, not the working tree, so
  *      release metadata that is not in a commit is not in the split.
@@ -28,7 +28,7 @@ declare(strict_types=1);
  * main both already resolve to this round's split commit is finished and
  * is skipped. A repository missing either ref, or carrying a main that
  * points elsewhere, is written by a single `git push --atomic` that
- * moves main and creates the tag together — so a rerun after an
+ * moves main and creates the tag together, so a rerun after an
  * interrupted round completes it rather than leaving main behind its own
  * tag. A tag that already exists at a different commit is a hard
  * failure: two different contents cannot both be that version, and
@@ -40,7 +40,7 @@ declare(strict_types=1);
  * so a monorepo tag never names a release its split repository lacks,
  * and it runs for a skipped repository too: a rerun of the same source
  * finishes a round that stopped between the two pushes. Its tag is held
- * to the same rule — present at the source commit is done, absent is
+ * to the same rule: present at the source commit is done, absent is
  * pushed, anywhere else is a hard failure.
  *
  * Three things make a rerun safe, and each one is load-bearing:
@@ -68,7 +68,7 @@ declare(strict_types=1);
  * environment before any child starts, and is passed explicitly to the
  * pushes alone, so the generator, the commits, the splitter and the
  * unauthenticated remote reads never hold it. It is never put in a URL,
- * an argument, a config value, or a generated file — git copies all four
+ * an argument, a config value, or a generated file: git copies all four
  * into its own output.
  */
 
@@ -160,7 +160,7 @@ function monorepoMainSha(string $root): string
  *
  * A workflow run started by hand replays whatever commit it was queued
  * for. Publishing it after main moved on would push older package
- * content over a split repository's main, so the round stops here —
+ * content over a split repository's main, so the round stops here,
  * before the first split repository is written, and with nothing to
  * repair afterwards.
  *
@@ -175,7 +175,7 @@ function requireCurrentSource(SourceCommit $source, callable $readMain): void
     if ($current !== $source->sha) {
         throw new PublicationFailure(
             "The monorepo's main is {$current}, and this run releases {$source->sha}. That content is no longer "
-            . 'current, so nothing is published — the run for main as it stands now is the one that publishes it.',
+            . 'current, so nothing is published: the run for main as it stands now is the one that publishes it.',
         );
     }
 }
@@ -193,7 +193,7 @@ function publicationAction(string $key, string $version, string $splitCommit, Pu
     if ($refs->tag !== null && $refs->tag !== $splitCommit) {
         throw new PublicationFailure(
             "kinetis-dev/{$key} already publishes v{$version} as {$refs->tag}, and this round splits it as "
-            . "{$splitCommit}. A published version is never rewritten — release the change as a new version, or "
+            . "{$splitCommit}. A published version is never rewritten: release the change as a new version, or "
             . "remove that tag by hand if it was written in error.",
         );
     }
@@ -300,8 +300,8 @@ function splitCommit(string $root, string $key): string
  * returns the environment that points git at it, and takes the
  * credential out of this process's environment on the way.
  *
- * Everything else this script runs — the generator, git add, git commit,
- * the splitter, the remote reads — inherits this process's environment.
+ * Everything else this script runs (the generator, git add, git commit,
+ * the splitter, the remote reads) inherits this process's environment.
  * The credential leaves it here, before the first of them starts, and
  * exists from then on only in the returned environment, which is passed
  * to the pushes and to nothing else. The helper file names the two
@@ -316,7 +316,7 @@ function credentialHelper(string $directory): array
 
     if (!is_string($token) || $token === '') {
         throw new PublicationFailure(
-            DEPLOY_CREDENTIAL_VARIABLE . ' is not set — the publishing step is the only place it exists.',
+            DEPLOY_CREDENTIAL_VARIABLE . ' is not set: the publishing step is the only place it exists.',
         );
     }
 
@@ -371,7 +371,7 @@ function credentialHelper(string $directory): array
  * derived, so this round is entitled to replace the main it looked at,
  * and entitled to nothing else. A main that moved between the read and
  * the push fails the push, and --atomic means the tag does not land
- * without it. The tag itself is never forced — an existing tag at
+ * without it. The tag itself is never forced: an existing tag at
  * another commit is a decision for a person, and publicationAction()
  * has already refused the round by then.
  *
@@ -436,7 +436,7 @@ function remoteTagCommit(string $root, string $url, string $tag): ?string
 
 /**
  * Makes the monorepo carry <key>/v<version> at the source commit this
- * release was split from — never at the synthetic release commit HEAD
+ * release was split from, never at the synthetic release commit HEAD
  * has moved to, which exists only in this runner.
  *
  * Runs after the split repository is published, and again when that
@@ -470,7 +470,7 @@ function ensureMonorepoTag(
     if ($existing !== null) {
         throw new PublicationFailure(
             "kinetis-dev/kinetis already tags {$tag} at {$existing}, and this round released it from "
-            . "{$source->sha}. A release tag is never moved — remove it by hand if it was written in error.",
+            . "{$source->sha}. A release tag is never moved: remove it by hand if it was written in error.",
         );
     }
 

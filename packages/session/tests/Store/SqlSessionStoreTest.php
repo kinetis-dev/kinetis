@@ -25,7 +25,7 @@ final class SqlSessionStoreTest extends TestCase
     /**
      * The shared expiry boundary, in the SQL text read() and gc() issue:
      * `expires_at > now` for a live read, `expires_at <= now` for gc()'s
-     * deletion — the same boundary FileSessionStore applies in PHP.
+     * deletion, the same boundary FileSessionStore applies in PHP.
      */
     public function test_read_uses_a_strictly_greater_than_expiry_boundary(): void
     {
@@ -52,7 +52,7 @@ final class SqlSessionStoreTest extends TestCase
      * `Y-m-d H:i:s` UTC literal with no timezone marker of any kind (no
      * 'Z', no offset, no ISO-8601 'T'), which is what makes it safe
      * against a timezone-naive column. A tolerant clock-bracketed
-     * window rather than exact equality — create() reads the clock
+     * window rather than exact equality; create() reads the clock
      * itself; string comparison is valid because `Y-m-d H:i:s` sorts
      * chronologically.
      */

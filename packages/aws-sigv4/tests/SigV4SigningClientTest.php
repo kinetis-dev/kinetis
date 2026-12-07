@@ -179,7 +179,7 @@ final class SigV4SigningClientTest extends TestCase
     }
 
     /**
-     * PSR-7 permits a stream that cannot be seeked at all — a chunked
+     * PSR-7 permits a stream that cannot be seeked at all: a chunked
      * request body, or a pipe. It is read where it stands, like every
      * other body, and both signing and sending still work.
      */

@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Get;
 
 /**
  * The mixed literal/placeholder route is declared, and therefore
- * reflected, before the fully literal route it would otherwise shadow —
+ * reflected, before the fully literal route it would otherwise shadow,
  * proving a fully literal segment beats a mixed one regardless of
  * declaration order, the same way PlaceholderBeforeStaticController
  * proves it for a pure placeholder.

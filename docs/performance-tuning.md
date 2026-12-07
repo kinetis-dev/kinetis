@@ -8,7 +8,7 @@ numbers to read before turning anything. Database-side tuning itself
 belongs to your database's documentation; what's here is the
 interaction surface. The figures quoted come from load testing a
 FrankenPHP worker on an 8-vCPU application host against a dedicated
-MySQL 8.4 host with sub-millisecond round trips — the connection-budget
+MySQL 8.4 host with sub-millisecond round trips: the connection-budget
 formula below applies identically to RoadRunner's worker *processes*,
 but the specific tuning ratios (thread/process count relative to
 vCPUs, connections per worker) haven't been separately measured there
@@ -23,8 +23,8 @@ which runtimes and clients overlap at all.
 ## The connection budget
 
 Under a persistent worker (FrankenPHP or RoadRunner), every worker
-builds its own connection pool — a thread under FrankenPHP, a separate
-process under RoadRunner — so the deployment's ceiling is a product,
+builds its own connection pool (a thread under FrankenPHP, a separate
+process under RoadRunner), so the deployment's ceiling is a product,
 not a single number:
 
 ```{code-block} text
@@ -52,21 +52,21 @@ Two subtler ceilings sit below `max_connections`:
 - **mysqli's poll limit.** The native MySQL driver waits on queries
   via `mysqli_poll()`, which is built on the C `select()` call inside
   ext-mysqlnd and cannot track file descriptors *numbered* above
-  1024. This is separate from — and not fixed by — the Revolt
+  1024. This is separate from, and not fixed by, the Revolt
   event-loop driver extensions described in {doc}`runtime-adapters`;
   it binds on the process-wide fd table, which under FrankenPHP also
   holds the Go server's own client sockets. What decides whether a
   connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
   client socket the server already holds, so even a within-budget pool
-  can land past the ceiling mid-burst — the failure arrives as
+  can land past the ceiling mid-burst; the failure arrives as
   `mysqli_poll()` warnings and failed queries under concurrency, never
   at low load. Warm the pool at worker boot instead
-  (`DB_WARM_CONNECTIONS`, or `warmConnections` in `$poolOptions` — see
+  (`DB_WARM_CONNECTIONS`, or `warmConnections` in `$poolOptions`; see
   {doc}`persistence`): connections opened before traffic exists claim
   low numbers and keep them for the process's lifetime. Keep the total
   mysqli connections in one process under ~1000 so a fully warmed pool
-  fits below the ceiling at all — `worker threads × maxConnections`
+  fits below the ceiling at all: `worker threads × maxConnections`
   under FrankenPHP, where several threads share one process's fd table;
   just `maxConnections` under RoadRunner, where each worker is its own
   process with its own fd table.
@@ -74,7 +74,7 @@ Two subtler ceilings sit below `max_connections`:
   prepared statements per connection (see {doc}`persistence`), and
   MySQL caps server-side statements globally via
   `max_prepared_stmt_count` (default 16,382). The relevant product is
-  `connections × distinct statements per connection` — generous
+  `connections × distinct statements per connection`: generous
   headroom at the budgets above, worth knowing about at very wide
   ones.
 
@@ -90,14 +90,14 @@ framework. Three numbers, all cheap to get during a load test, answer
 "who saturates first":
 
 1. **Application CPU** (`top` on the app host). If it's pegged, more
-   threads won't help — the work itself needs to get cheaper.
+   threads won't help: the work itself needs to get cheaper.
 2. **Database CPU** (`top` on the DB host). If *it's* pegged while
    the app idles, no application-side knob will move throughput; see
    the write-heavy section below.
 3. **In-flight database work** (`SHOW GLOBAL STATUS LIKE
    'Threads_running'` on MySQL, `SELECT count(*) FROM
    pg_stat_activity WHERE state = 'active'` on Postgres). Tens of
-   *running* — not merely connected — threads on a modest DB host
+   *running* (not merely connected) threads on a modest DB host
    means the database is queueing your queries internally; sending
    more concurrency adds latency, not throughput.
 
@@ -108,20 +108,20 @@ regularly contradicts.
 ## Tuning by workload shape
 
 **Read-heavy fan-out** (many independent `SELECT`s per request via
-`concurrently()`): this shape rewards width on both axes — threads at
-2–3× vCPUs, and a pool wide enough that a typical request's fan-out
+`concurrently()`): this shape rewards width on both axes, with threads
+at 2 to 3× vCPUs and a pool wide enough that a typical request's fan-out
 doesn't queue inside it. A 20-query route keeps gaining from pool
 width all the way to 20 connections per thread; reads scale until one
 of the two CPUs is genuinely full.
 
 **Write-heavy** (per-row `UPDATE`/`INSERT` fan-outs): the opposite.
-The database's write path — row locks, index maintenance, the redo
-log and its group commit — saturates long before either CPU count
+The database's write path (row locks, index maintenance, the redo
+log and its group commit) saturates long before either CPU count
 suggests. Past roughly 8 connections per thread, additional write
 concurrency *reduces* total throughput while the DB host runs at ~95%
 CPU. Capping how many writes each individual request has in flight
-does not help — contention tracks **total** in-flight writes across
-all requests, not any one request's share — so the levers for
+does not help (contention tracks **total** in-flight writes across
+all requests, not any one request's share), so the levers for
 DB-bound write throughput are on the database side: hardware, schema,
 batching semantics, and the durability trade-offs of parameters like
 `innodb_flush_log_at_trx_commit` or Postgres's `synchronous_commit`,
@@ -130,7 +130,7 @@ speed.
 
 **Mixed** (most real applications): budget for the write ceiling,
 spend the remainder on read width. The 20 × 12 working point above
-comes from exactly this compromise — read fan-out routes want 20
+comes from exactly this compromise: read fan-out routes want 20
 connections, write routes want 8, and 12 holds both within a few
 percent of their individual bests. When one route class truly
 dominates your traffic, bias toward its optimum; the numbers are
@@ -142,7 +142,7 @@ writes" is noise.
 - **`DB_DRIVER`.** The `auto` split (native under worker mode, PDO
   under FPM) is itself a measured optimum. Under a worker, a 20-query
   fan-out completes in about 1.7 ms of wall time on the native driver
-  against 3.7 ms on PDO — the queries genuinely overlap, which is the
+  against 3.7 ms on PDO: the queries genuinely overlap, which is the
   whole point of the driver. Under FPM the pool lives for one request,
   so it is built and discarded on every request, which is expensive: for
   the same 20 queries, `DB_MAX_CONNECTIONS` of 1, 4, 8 and 20 costs
@@ -152,7 +152,7 @@ writes" is noise.
   it opens.
 - **The mysqli poll window.** The native MySQL driver's 1 ms poll
   quantum looks like an obvious latency suspect against a
-  sub-millisecond database; it isn't — measured throughput is
+  sub-millisecond database, but it isn't: measured throughput is
   insensitive to it.
 - **Event-loop driver extensions.** `ext-event`/`ext-uv` exist for
   the fd-numbering ceiling ({doc}`runtime-adapters`), not throughput;
@@ -160,11 +160,11 @@ writes" is noise.
 
 ## See also
 
-- {doc}`runtime-adapters` — worker-thread sizing and the event-loop
+- {doc}`runtime-adapters`: worker-thread sizing and the event-loop
   fd ceiling this page's budget interacts with.
-- {doc}`persistence` — the drivers, `maxConnections`, and the
+- {doc}`persistence`: the drivers, `maxConnections`, and the
   prepared-statement cache.
-- {doc}`concurrency` — what `concurrently()` does and when its tasks
+- {doc}`concurrency`: what `concurrently()` does and when its tasks
   overlap.
-- {doc}`appendix-runtime` — what each database and network client waits
+- {doc}`appendix-runtime`: what each database and network client waits
   on inside a task.

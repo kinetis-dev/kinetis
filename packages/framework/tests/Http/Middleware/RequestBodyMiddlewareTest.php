@@ -27,7 +27,7 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * What settling the ceiling first buys, and what a counting stream
  * wrapper cannot give, is that every way of reading the accepted body
- * returns the same bytes — the `(string)` cast included, which such a
+ * returns the same bytes, the `(string)` cast included, which such a
  * wrapper has to answer with an empty string.
  */
 final class RequestBodyMiddlewareTest extends TestCase
@@ -62,7 +62,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * A body exactly on the ceiling is accepted and one byte over is
-     * not — the two cases a `>` and a `>=` disagree about, and the only
+     * not: the two cases a `>` and a `>=` disagree about, and the only
      * pair that pins which one this is.
      */
     public function test_the_ceiling_itself_is_accepted_and_one_byte_over_is_not(): void
@@ -132,7 +132,7 @@ final class RequestBodyMiddlewareTest extends TestCase
     /**
      * The failure a counting stream wrapper cannot prevent. `Stringable`
      * forbids `__toString()` from throwing, so a wrapper has to answer a
-     * cast with an empty string once its cap is crossed — and a handler,
+     * cast with an empty string once its cap is crossed, and a handler,
      * or any vendor middleware between the wrapper and it, reads that as
      * an absent optional body and carries on. Settling the ceiling in
      * front of the handler is what makes the case unreachable: the
@@ -158,7 +158,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * Every way of reading the accepted body agrees, and each one can be
-     * used after the others — the staged stream is seekable, so nothing
+     * used after the others; the staged stream is seekable, so nothing
      * downstream has to know whether something already read it.
      */
     public function test_read_get_contents_and_a_string_cast_all_return_the_identical_accepted_body(): void
@@ -198,7 +198,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * A body that arrives on a pipe reports no size, cannot be rewound,
-     * and can be read once — the ordinary shape of a real request body
+     * and can be read once, the ordinary shape of a real request body
      * under a SAPI. It has to stage exactly like any other.
      */
     public function test_a_non_seekable_incremental_body_is_staged_whole(): void
@@ -243,7 +243,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * A temporary stream that stops accepting bytes is this worker's
-     * failure, not the client's — so it is neither a `413` nor a `400`,
+     * failure, not the client's, so it is neither a `413` nor a `400`,
      * and the handle is closed on the way out rather than leaked.
      */
     public function test_a_staging_write_failure_is_an_infrastructure_failure_and_still_closes_the_handle(): void
@@ -273,7 +273,7 @@ final class RequestBodyMiddlewareTest extends TestCase
      * The two things an empty read can mean, and the pair that keeps them
      * apart. A stream reports "not at the end" until a read has hit the
      * end, so an empty body's first read comes back empty from a stream
-     * that then says it is done — and stages as the empty body it is. A
+     * that then says it is done, and stages as the empty body it is. A
      * stream that comes back empty and still says there is more will
      * never yield anything, so it is refused rather than read forever.
      */
@@ -324,7 +324,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * A body past 2 MiB, under a ceiling that admits it, stages whole
-     * and in memory — so accepting a request of any size the operator
+     * and in memory, so accepting a request of any size the operator
      * allows carries no dependency on temporary file storage.
      */
     public function test_a_body_past_two_mebibytes_stages_whole_in_memory(): void
@@ -425,7 +425,7 @@ final class RequestBodyMiddlewareTest extends TestCase
 
     /**
      * A multipart body the parser cannot read is the fixed `400` every
-     * runtime answers with — never the parser's own text, which is
+     * runtime answers with, never the parser's own text, which is
      * assembled from the input that failed.
      */
     public function test_an_unparseable_multipart_body_is_the_fixed_400(): void
@@ -476,7 +476,7 @@ final class RequestBodyMiddlewareTest extends TestCase
     }
 
     /**
-     * A body that is not a form is staged and handed on untouched — no
+     * A body that is not a form is staged and handed on untouched, with no
      * parsed body invented for it, and every byte still there.
      */
     public function test_a_raw_body_is_staged_without_being_parsed(): void
@@ -512,7 +512,7 @@ final class RequestBodyMiddlewareTest extends TestCase
         $response = $kernel->handle(new ServerRequest('POST', '/nonexistent', headers: ['Content-Length' => '1001']));
 
         // 413 rather than the 404 an unregistered route would otherwise
-        // produce — proving this runs before routing, with no explicit
+        // produce, proving this runs before routing, with no explicit
         // registration needed.
         self::assertSame(413, $response->getStatusCode());
     }

@@ -12,7 +12,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * Turns a validation failure into the response this application wants
  * for it. {@see Middleware\ExceptionHandlerMiddleware} resolves one
  * implementation and calls it for every `ValidationException` that
- * reaches the terminal boundary, whatever raised it — a #[Body] DTO
+ * reaches the terminal boundary, whatever raised it: a #[Body] DTO
  * field, a #[Query]/path value, a route middleware, or an application
  * service that validated something hydration cannot see.
  *
@@ -23,8 +23,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * different status; nothing else has to change, since the middleware
  * autowires whatever is bound.
  *
- * Every status is allowed — a 422 document, a 303 back to the form, and
- * a deliberately re-rendered 200 page are all application policy — so
+ * Every status is allowed (a 422 document, a 303 back to the form, and
+ * a deliberately re-rendered 200 page are all application policy), so
  * this contract states no range beyond the `ResponseInterface` the
  * return type already guarantees.
  *

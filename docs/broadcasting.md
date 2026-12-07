@@ -12,18 +12,18 @@ Real-time updates through a hub this application publishes to and
 authorizes subscribers for. Three drivers, selected by
 `BROADCAST_DRIVER`:
 
-- **`pusher`** — the Pusher Channels wire protocol, which Soketi,
+- **`pusher`**: the Pusher Channels wire protocol, which Soketi,
   [Laravel Reverb](https://reverb.laravel.com/), and Pusher's own hosted
   service implement identically; only the host, port, and TLS setting
   differ between them. Clients: pusher-js or Laravel Echo.
-- **`mercure`** — a [Mercure](https://mercure.rocks/) hub, standalone
+- **`mercure`**: a [Mercure](https://mercure.rocks/) hub, standalone
   (`dunglas/mercure` 1.1) or the one FrankenPHP embeds. Client: Laravel
   Echo 2's Mercure connector.
-- **`centrifugo`** — a [Centrifugo](https://centrifugal.dev/) v6 server.
+- **`centrifugo`**: a [Centrifugo](https://centrifugal.dev/) v6 server.
   Client: centrifuge-js.
 
 Nothing here runs a WebSocket or event-stream server, and nothing tracks
-presence — Kinetis stays an HTTP framework, and connections and members
+presence: Kinetis stays an HTTP framework, and connections and members
 live in the hub. This package handles the two things an HTTP process
 does in a broadcasting setup: publishing an event to the hub, and
 answering the request a client makes before it may receive a private or
@@ -34,7 +34,7 @@ rather than blocking the worker while the hub accepts the event.
 ## Sending an event
 
 Two shapes, both reaching `Kinetis\Broadcasting\BroadcasterInterface`
-underneath — a controller or a `#[Listener]` method constructor-injects
+underneath. A controller or a `#[Listener]` method constructor-injects
 `Kinetis\Broadcasting\Broadcaster`:
 
 ```{code-block} php
@@ -55,7 +55,7 @@ final readonly class TrackShipment
 }
 ```
 
-Or describe an event once and broadcast it by value — implement
+Or describe an event once and broadcast it by value, by implementing
 `Kinetis\Broadcasting\ShouldBroadcast` on the DTO your own code
 already dispatches:
 
@@ -94,8 +94,8 @@ per channel `broadcastOn()` names, with `broadcastAs()`'s event name and
 `broadcastWith()`'s payload.
 
 `ShouldBroadcast` is not wired into `Kinetis\Events\EventDispatcher`
-automatically — unlike `Kinetis\Events\ShouldQueue` (checked per
-listener, inside a dispatch loop already built for it), whether an event
+automatically, unlike `Kinetis\Events\ShouldQueue` (checked per
+listener, inside a dispatch loop already built for it): whether an event
 broadcasts is a per-event concern with no natural hook in that loop.
 Call `Broadcaster::event()` explicitly, typically from inside the
 `#[Listener]` method that would otherwise dispatch a queued job for the
@@ -105,8 +105,8 @@ same event.
 ### What a publish outcome means
 
 Each driver sends one request per channel. `broadcast()` returns once
-the hub answered `2xx` — for Centrifugo, a `2xx` whose body carries no
-`error` — meaning the event was accepted for fan-out. It is not a
+the hub answered `2xx` (for Centrifugo, a `2xx` whose body carries no
+`error`), meaning the event was accepted for fan-out. It is not a
 delivery receipt: nothing here waits for, or hears about, a subscriber.
 
 | Driver | Request | What subscribers receive |
@@ -133,7 +133,7 @@ one wire attempt and never repeats it, so re-sending the same event
 after either failure can fan it out twice.
 
 A channel name outside the channel-name grammar (below) raises before
-anything reaches the wire —
+anything reaches the wire:
 `Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException`
 from the Pusher and Mercure drivers, `BroadcastingException` from the
 Centrifugo driver, which also refuses `#`. A hub can accept names no
@@ -149,12 +149,12 @@ call and the channels after it are never attempted.
 ## Authorizing private and presence channels
 
 A client receiving a `private-*` or `presence-*` channel first asks
-`POST /broadcasting/auth` — every supported client library does this
+`POST /broadcasting/auth`: every supported client library does this
 without being told to. Installing this package is the entire
 registration: the route is discovered the same way any
 `Kinetis\Http\Routing\RouteDiscovery`-found controller is, and every
-`#[BroadcastChannel]` method is itself part of the AOT cache — see
-{doc}`caching`. What the request and answer look like depends on the
+`#[BroadcastChannel]` method is itself part of the AOT cache (see
+{doc}`caching`). What the request and answer look like depends on the
 driver (see "The auth request each client sends", below); the
 authorizers are the same for every driver.
 
@@ -178,20 +178,20 @@ final class OrderChannels
 ```
 
 `{orderId}` matches one whole channel-name segment and never crosses a
-`.` — the pattern names the channel **without** its
+`.`: the pattern names the channel **without** its
 `private-`/`presence-` prefix, since the prefix only selects which kind
 of grant gets built, not which pattern applies. Applications use these
 Kinetis names everywhere, with every driver: `orders.{orderId}` in the
 attribute and `private-orders.42` when publishing. A method's
 parameters must be: an optional leading
 `CurrentUserInterface`, then exactly one `string` parameter per
-placeholder, named to match, in order — a mismatch throws
+placeholder, named to match, in order (a mismatch throws
 `InvalidChannelAuthorizerException` at registration, not the first time
-a client happens to hit it.
+a client happens to hit it).
 
 Returning `true` authorizes a **private** channel; anything else
 refuses it. Returning an `array` authorizes a **presence** channel, and
-the array becomes that member's presence data — every other member sees
+the array becomes that member's presence data. Every other member sees
 it, so it's the right place for a display name or avatar, not sensitive
 data:
 
@@ -204,7 +204,7 @@ public function authorizeTeam(CurrentUserInterface $user, string $teamId): array
 ```
 
 Presence data **requires** a non-empty string `user_id` (at most 128
-bytes) — `user_info` and anything else are optional — and the whole
+bytes); `user_info` and anything else are optional, and the whole
 array must encode to at most 1024 bytes of JSON. The rule is the Pusher
 protocol's, applied to every driver so each one receives a member
 identity. A result missing this, or exceeding either limit, is never
@@ -218,8 +218,8 @@ with no authorizer registered for it is refused.
 
 The leading `CurrentUserInterface` parameter decides whether the channel
 requires an identity. Declaring it means the request must carry a
-`CurrentUserInterface` on its scope — published by middleware in the
-`broadcasting` group, below — and a request without one is refused
+`CurrentUserInterface` on its scope (published by middleware in the
+`broadcasting` group, below), and a request without one is refused
 before the method runs. Omitting it
 means the method authorizes from its own context, so an authorizer can
 admit an anonymous request, or one identified by something
@@ -235,8 +235,8 @@ it does in a controller.
 ### The auth request each client sends
 
 The body is bounded by `RequestBodyMiddleware` (see {doc}`middleware`)
-before the endpoint runs, so an oversized request — with or without an
-honest `Content-Length` — gets a `413` before the endpoint sees
+before the endpoint runs, so an oversized request (with or without an
+honest `Content-Length`) gets a `413` before the endpoint sees
 anything. Under `BROADCAST_DRIVER=null` the endpoint answers `404`.
 
 **Pusher.** One channel per request, as
@@ -281,7 +281,7 @@ member list, with the member's presence data as their payload; denied
 channels appear nowhere in the token. The cookie is `HttpOnly`,
 `Secure`, `SameSite=Lax`, `Path=/`, host-only (no `Domain`), and expires
 with the token. Each answer replaces the previous cookie, so each
-request must name every channel the page still wants — which is what
+request must name every channel the page still wants, which is what
 Echo sends, again at 80% of `expires_in`.
 
 ```{code-block} js
@@ -310,9 +310,9 @@ receives `{"token": "..."}`: a subscription token whose `sub` is the
 request's user id (`""` when anonymous), whose `channel` is that
 channel, and, for a presence channel, whose `info` is the presence
 data. A refusal or a channel with no authorizer is `403`, an authorizer
-needing an identity the request lacks is `401`, and any other body —
-not JSON, a public channel, a name outside the grammar or carrying
-`#` — is `422`.
+needing an identity the request lacks is `401`, and any other body
+(not JSON, a public channel, a name outside the grammar or carrying
+`#`) is `422`.
 
 `POST /broadcasting/connection-token` returns `{"token": "..."}`, the
 connection token, whose `sub` is the request's user id or `""`. It sits
@@ -369,18 +369,18 @@ which `BroadcastAuthController` references with
 {doc}`middleware`); `POST /broadcasting/auth` and
 `POST /broadcasting/connection-token` both carry it. It is route
 middleware, resolved from each request's own scope, so authentication
-attached here runs on these routes and nowhere else — which is what
+attached here runs on these routes and nowhere else, which is what
 lets `kinetis/auth` and `kinetis/auth-jwt` stay route-only. Two layers,
 in the order they run:
 
 1. **`Origin` validation, always on.** `BroadcastOriginMiddleware` is
    this package's permanent member of the group, at priority `100`. A
    request passes it three ways: carrying no `Origin` header at all (any
-   non-browser client — a server-side test, curl, a native app),
+   non-browser client, such as a server-side test, curl or a native app),
    carrying the request's own `scheme://authority` (a page this same
    application serves, which needs no configuration), or carrying an
-   exact match from `BROADCAST_ALLOWED_ORIGINS` — a comma-separated
-   list, empty by default, for a front end served from a different host
+   exact match from `BROADCAST_ALLOWED_ORIGINS` (a comma-separated
+   list, empty by default) for a front end served from a different host
    than the endpoint. Any other origin is `403`, settled before the rest
    of the group and the controller run.
 
@@ -395,23 +395,23 @@ in the order they run:
    already carry. `https://app.example` and `http://app.example`, or
    `app.example` and `app.example:8080`, are different origins. Behind a
    TLS-terminating proxy, the scheme half of that comparison is the one
-   `TRUSTED_PROXIES` decides (see {doc}`config`) — a deployment that
+   `TRUSTED_PROXIES` decides (see {doc}`config`): a deployment that
    does not name its edge sees `http` where the browser sends `https`,
    and has to list the origin explicitly.
 
    ```{note}
    **This setting admits the origin at this route only; it is not a CORS
    policy.** A browser posting here from another origin also has to be
-   admitted by the application's global `CorsMiddleware` — that origin
+   admitted by the application's global `CorsMiddleware` (that origin
    on its allow list, with `allowCredentials` and the `Authorization`
-   header configured for whatever the client sends — or the browser
+   header configured for whatever the client sends), or the browser
    discards the response before the page ever reads it. Listing an
    origin here and nowhere else is not enough. See {doc}`middleware`.
    ```
 
 2. **Your own authentication, via `#[AsMiddlewareGroup('broadcasting')]`.**
    Declare membership on the middleware class and it joins the
-   endpoint's pipeline at the attribute's default priority `50` — after
+   endpoint's pipeline at the attribute's default priority `50`, after
    the origin check at `100`. Because the group resolves from the
    request's scope, a thin subclass is the whole integration, and the
    `CurrentUserInterface` it publishes is what an authorizer declaring
@@ -425,7 +425,7 @@ in the order they run:
    final readonly class BroadcastAuthMiddleware extends BearerAuthMiddleware {}
    ```
 
-   `kinetis/auth-jwt`'s middleware takes the same shape — its keys live
+   `kinetis/auth-jwt`'s middleware takes the same shape. Its keys live
    on the `JwtAuthenticator` registered at boot, so the subclass is
    empty here too; see {doc}`auth-jwt`:
 
@@ -440,13 +440,13 @@ in the order they run:
 An application whose channel authorizers are all anonymous adds nothing:
 the group already exists wherever this package is installed, and a
 request carrying no identity reaches an authorizer that declares no
-`CurrentUserInterface`. There is no identity guard on this endpoint —
+`CurrentUserInterface`. There is no identity guard on this endpoint:
 what a channel requires is whatever its own authorizer checks.
 
 ### Pattern grammar and conflicts
 
 A pattern is dot-separated segments. Each segment is either one literal
-or exactly one whole `{name}` placeholder — `orders`, `{orderId}`,
+or exactly one whole `{name}` placeholder: `orders`, `{orderId}`,
 `orders.{orderId}.items`. A placeholder sharing its segment with literal
 text (`order-{id}`), two placeholders in one segment (`{a}-{b}`), a
 stray brace, an empty segment, and a placeholder name used twice in one
@@ -461,11 +461,11 @@ throws `InvalidChannelAuthorizerException` (or the classified
 cache-artifact exception when hydrating a compiled cache), whichever
 order the two arrive in. So each of these pairs is rejected:
 
-- `orders.admin` and `orders.{orderId}` — the literal segment satisfies
+- `orders.admin` and `orders.{orderId}`: the literal segment satisfies
   the placeholder.
-- `orders.{orderId}` and `orders.{id}` — the same template under a
+- `orders.{orderId}` and `orders.{id}`: the same template under a
   different placeholder name.
-- `orders.{orderId}` and `{scope}.admin` — they cross at
+- `orders.{orderId}` and `{scope}.admin`: they cross at
   `orders.admin`.
 
 Patterns that no channel name can share coexist. `orders.{orderId}` and
@@ -490,16 +490,16 @@ public function authorizeOrder(CurrentUserInterface $user, string $orderId): boo
 ```
 
 The alternative is to give the two cases channel names that cannot
-collide — `orders.{orderId}` and `orders-admin.{view}` — which the same
+collide (`orders.{orderId}` and `orders-admin.{view}`), which the same
 rule then keeps apart on its own.
 
 ## Configuring
 
-`BROADCAST_DRIVER` defaults to `null` — `Kinetis\Broadcasting\NullBroadcaster`,
+`BROADCAST_DRIVER` defaults to `null`: `Kinetis\Broadcasting\NullBroadcaster`,
 a silent no-op, the same "sensible default nobody has to opt into"
 pattern `CacheInterface` → `NullSimpleCache` already establishes; both
 broadcasting routes answer `404` under it. `pusher`, `mercure` and
-`centrifugo` each require their own keys below — validated and the
+`centrifugo` each require their own keys below, validated and the
 driver built at worker boot, not lazily, so a misconfiguration fails
 before the first request rather than on whichever one happens to
 broadcast first. One driver is active per application. Every driver key
@@ -537,8 +537,8 @@ BROADCAST_ALLOWED_ORIGINS=https://app.example
 required. `BROADCAST_HOST` defaults to `api.pusherapp.com`, with port
 `443` and TLS on. There is no cluster selector: a Pusher account outside
 the default cluster reaches its own hostname only when `BROADCAST_HOST`
-is set to it explicitly — `api-eu.pusher.com` for the `eu` cluster, and
-so on for the cluster the account's dashboard names.
+is set to it explicitly, such as `api-eu.pusher.com` for the `eu` cluster,
+and likewise for whichever cluster the account's dashboard names.
 
 ### Mercure
 
@@ -594,14 +594,14 @@ mercure {
 - **Two audiences.** The hub checks each token's `aud` against the URL
   the request reached: the publisher token against
   `BROADCAST_MERCURE_URL`, the cookie against the public URL the browser
-  opened. Set `BROADCAST_MERCURE_PUBLIC_URL` when the two differ — an
-  internal service name for publishing, the public host for browsers —
+  opened. Set `BROADCAST_MERCURE_PUBLIC_URL` when the two differ (an
+  internal service name for publishing, the public host for browsers),
   or pin one value on the hub with `resource_identifier
   https://app.example/.well-known/mercure` (in
   `MERCURE_EXTRA_DIRECTIVES` or the `mercure` block) and set both keys
   to it.
 - **Same host.** The cookie is host-only, so the browser sends it to the
-  hub only when the hub is served from the application's own host —
+  hub only when the hub is served from the application's own host:
   FrankenPHP's embedded hub, or the hub proxied under
   `/.well-known/mercure` on the same host. There is no `Domain` option.
 - **Plain HTTP.** A `__Secure-` cookie is stored only over HTTPS (and on

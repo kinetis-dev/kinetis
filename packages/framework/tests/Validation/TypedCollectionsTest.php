@@ -556,7 +556,7 @@ final class TypedCollectionsTest extends TestCase
 
     /**
      * The marker is what an omission produces, never what an input may
-     * send — including for a list, whose own type would otherwise say
+     * send, including for a list, whose own type would otherwise say
      * nothing about it.
      */
     public function test_a_presence_list_never_publishes_or_accepts_the_marker(): void
@@ -682,9 +682,9 @@ final class TypedCollectionsTest extends TestCase
     }
 
     /**
-     * The two schema entry points — a #[Body] DTO's own class, and a
+     * The two schema entry points (a #[Body] DTO's own class, and a
      * method parameter typed as that DTO, which is how an MCP tool
-     * declares one — describe the identical field identically.
+     * declares one) describe the identical field identically.
      */
     public function test_both_schema_entry_points_describe_one_list_the_same_way(): void
     {
@@ -764,7 +764,7 @@ final class TypedCollectionsTest extends TestCase
 
     /**
      * The status gate comes before the rule. A file that did not arrive
-     * has nothing a rule could describe, and its stream throws — which
+     * has nothing a rule could describe, and its stream throws, which
      * is what the double here proves nothing reached for.
      */
     public function test_a_failed_element_reports_its_status_and_nothing_else(): void
@@ -805,7 +805,7 @@ final class TypedCollectionsTest extends TestCase
 
     /**
      * The same list, reached through a plan that was compiled, written
-     * to a real artifact with var_export(), and required back — the
+     * to a real artifact with var_export(), and required back, the
      * path a production request actually takes.
      */
     public function test_an_upload_list_survives_a_real_cache_write_and_reload(): void

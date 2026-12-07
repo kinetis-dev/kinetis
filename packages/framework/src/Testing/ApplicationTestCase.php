@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  *     }
  *
  * The work happens in {@see TestApplication}, which has no PHPUnit
- * dependency — this class is the wiring, so a suite that wants a
+ * dependency; this class is the wiring, so a suite that wants a
  * different lifecycle (one application shared across a whole test class,
  * a different runner) can use that directly instead of inheriting.
  *
@@ -50,13 +50,13 @@ abstract class ApplicationTestCase extends TestCase
     protected AppScope $app;
 
     /**
-     * The directory holding the application's composer.json — what
+     * The directory holding the application's composer.json, what
      * discovery scans and where bootstrap.php is looked for.
      */
     abstract protected function projectRoot(): string;
 
     /**
-     * Configuration applied over the real environment and .env — a test
+     * Configuration applied over the real environment and .env: a test
      * database name, a queue pointed at a fake, anything the suite needs
      * to differ from a development run.
      *
@@ -69,7 +69,7 @@ abstract class ApplicationTestCase extends TestCase
 
     /**
      * Registrations applied after the application's own bootstrap.php
-     * and before the container locks — where a test replaces something
+     * and before the container locks, where a test replaces something
      * the application should not reach from a test run:
      *
      *     protected function registerTestDoubles(AppScope $app, Config $config): void
@@ -93,7 +93,7 @@ abstract class ApplicationTestCase extends TestCase
 
     /**
      * PHPUnit runs after-hooks even when a before-hook failed, so this
-     * can be reached with the typed property never assigned —
+     * can be reached with the typed property never assigned;
      * isset() is what keeps a boot failure reported as itself rather
      * than as an uninitialized-property Error raised during teardown.
      *

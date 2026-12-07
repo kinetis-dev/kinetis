@@ -25,7 +25,7 @@ use Psr\Http\Message\StreamInterface;
  *         ->assertJsonPath('order.sku', 'A1');
  *
  * Failures report the response's own status and body rather than only
- * the mismatched value — when a route 500s, the useful information is
+ * the mismatched value: when a route 500s, the useful information is
  * the error body, not "expected 201, got 500".
  */
 final class TestResponse implements ResponseInterface
@@ -89,7 +89,7 @@ final class TestResponse implements ResponseInterface
     }
 
     /**
-     * The whole decoded body, compared exactly — key order included, since
+     * The whole decoded body, compared exactly, key order included, since
      * a JSON API's response shape is part of its contract.
      *
      * @param array<array-key, mixed> $expected
@@ -102,7 +102,7 @@ final class TestResponse implements ResponseInterface
     }
 
     /**
-     * One value at a dot-delimited path — `order.items.0.sku` — so a test
+     * One value at a dot-delimited path (`order.items.0.sku`), so a test
      * can pin what it cares about without restating the rest of the
      * document.
      */
@@ -130,7 +130,7 @@ final class TestResponse implements ResponseInterface
     /**
      * A validation failure reports every violation at once (see
      * Kinetis\Validation\Hydrator), so this asserts the 422 and the
-     * violated path together — the pair a test actually cares about.
+     * violated path together, the pair a test actually cares about.
      *
      * The path is variadic and matched whole:
      * `assertValidationError('items', 0, 'quantity')` passes only for a
@@ -139,13 +139,13 @@ final class TestResponse implements ResponseInterface
      * contains a dot, and would lose the string/int distinction between
      * a member name and a list index.
      *
-     * No arguments asserts the root path — the empty segment list a
+     * No arguments asserts the root path, the empty segment list a
      * violation addressing the payload as a whole carries, which a
      * DTO-level rule produces. Whole-path matching is what keeps that
      * unambiguous: the root matches only a violation with no segments,
      * never one under a named field.
      *
-     * Reads the default renderer's document — see
+     * Reads the default renderer's document; see
      * Kinetis\Http\ProblemDetailsValidationExceptionRenderer. An
      * application that binds its own
      * Kinetis\Http\ValidationExceptionRendererInterface asserts against

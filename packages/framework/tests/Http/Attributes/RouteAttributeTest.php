@@ -17,13 +17,13 @@ use ReflectionClass;
 /**
  * Every verb, through the one interface Router matches on. Router uses
  * `ReflectionAttribute::IS_INSTANCEOF` against RouteAttribute, so a verb
- * whose class stops implementing it — or reports the wrong method name —
+ * whose class stops implementing it (or reports the wrong method name)
  * silently stops routing rather than failing loudly.
  */
 final class RouteAttributeTest extends TestCase
 {
     /**
-     * Every verb defaults to 200, including POST — a route that creates
+     * Every verb defaults to 200, including POST; a route that creates
      * something declares `status: 201` itself rather than the attribute
      * guessing at intent.
      *

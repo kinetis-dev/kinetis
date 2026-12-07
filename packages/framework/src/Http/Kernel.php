@@ -32,11 +32,11 @@ use Throwable;
 
 /**
  * The runtime-agnostic core every Kinetis\Runtime adapter drives. Consumes
- * and returns pure PSR-7 — it never touches a superglobal, an environment
+ * and returns pure PSR-7; it never touches a superglobal, an environment
  * variable, or a runtime-specific function.
  *
  * Owns the per-request lifecycle: a fresh RequestScope is created before
- * routing/dispatch and disposed once the response is settled — before
+ * routing/dispatch and disposed once the response is settled, before
  * `handle()` returns for an ordinary buffered response, and for a
  * StreamableResponseInterface on whichever settlement reaches its lease
  * first, see `deferDisposal()` and `settlePendingStream()`.
@@ -54,7 +54,7 @@ use Throwable;
  * so every initializer packages registered through
  * AppScope::onRequestScopeCreated() has run on it.
  *
- * `$isPersistent` — set from the driving RuntimeAdapterInterface — gates
+ * `$isPersistent` (set from the driving RuntimeAdapterInterface) gates
  * the `gc_collect_cycles()` call that follows every request-scope
  * disposal, forcing cleanup of circular references (including Fibers)
  * between requests in a persistent worker; skipped under a boot-and-die
@@ -63,7 +63,7 @@ use Throwable;
  * response's disposal happens after `handle()` has returned, so the flag
  * travels with its {@see StreamScopeLease}.
  *
- * `$clientConnection` — also from the driving adapter — is bound into
+ * `$clientConnection` (also from the driving adapter) is bound into
  * every RequestScope as {@see ClientConnectionInterface}. The default
  * never reports a departure, which is what a test or a hand-built Kernel
  * gets.
@@ -73,7 +73,7 @@ use Throwable;
  * own `AppScope::middleware()` registrations and
  * `$discoveredGlobalMiddleware` (`#[AsGlobalMiddleware]` classes, sorted
  * by priority, minus anything already in `$app`'s explicit list),
- * terminating at `dispatchCore()` — routing and dispatch. A matched
+ * terminating at `dispatchCore()`: routing and dispatch. A matched
  * route additionally runs its own `#[Middleware]` pipeline (class-level
  * then method-level) around `Dispatcher::dispatch()`, resolved from the
  * request's own RequestScope rather than `AppScope`. `#[AsOpenApiMiddleware]`
@@ -81,15 +81,15 @@ use Throwable;
  * DocumentationController references like any other route middleware.
  *
  * `$httpCache` is the optional, production-only AOT cache (see
- * `Kinetis\Cache`) — null by default, meaning every request behaves
+ * `Kinetis\Cache`), null by default, meaning every request behaves
  * exactly as it always has, with live reflection throughout.
  *
  * `$pendingStream` is the one piece of mutable state on this class: the
  * lease for the streamed response this Kernel handed back most recently,
- * held only until that stream is settled — emitted, abandoned, displaced
+ * held only until that stream is settled: emitted, abandoned, displaced
  * from the response leaving the global pipeline, or found still pending
- * by the next request. A Kernel belongs to one worker thread —
- * `bootstrap.php` runs per thread — so this is per-thread state, not
+ * by the next request. A Kernel belongs to one worker thread
+ * (`bootstrap.php` runs per thread), so this is per-thread state, not
  * shared.
  */
 final class Kernel
@@ -113,12 +113,12 @@ final class Kernel
         private readonly array $discoveredGlobalMiddleware = [],
         /** @var list<class-string> */
         private readonly array $discoveredOpenApiMiddleware = [],
-        /** @var array<string, list<class-string>> #[AsMiddlewareGroup]-declared groups, each already priority-sorted — see GlobalMiddlewareDiscovery::discoverAll()'s `groups` bucket. */
+        /** @var array<string, list<class-string>> #[AsMiddlewareGroup]-declared groups, each already priority-sorted; see GlobalMiddlewareDiscovery::discoverAll()'s `groups` bucket. */
         private readonly array $middlewareGroups = [],
     ) {
         // The built-in `openapi` group: what discovery found, plus this
         // application's own AppScope::openApiMiddleware() registrations,
-        // which discovery cannot see. Always defined even when empty —
+        // which discovery cannot see. Always defined even when empty:
         // DocumentationController references it unconditionally.
         $this->groups = [
             ...$this->middlewareGroups,
@@ -130,14 +130,14 @@ final class Kernel
 
         $this->assertMiddlewareGroupsExist();
 
-        // Resolved from AppScope, not RequestScope — global middleware
+        // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
         // exists.
         $order = GlobalMiddlewareOrder::resolve($this->app->middlewares(), $this->discoveredGlobalMiddleware);
 
         // Built here, from this Kernel's own Router, so the document can
         // only ever describe the route table this process dispatches
-        // against — a deployment brings a new Kernel and with it a new
+        // against; a deployment brings a new Kernel and with it a new
         // provider, which is the whole invalidation story. A scope that
         // was never booted has no AppEnvironment to consult; Production
         // is the side AppEnvironment itself lands an unrecognized name on.
@@ -196,7 +196,7 @@ final class Kernel
      * Global middleware takes delivery of whatever `dispatchCore()`
      * produced and is under no obligation to hand it back: it can answer
      * with a buffered response, with a stream of its own, or with an
-     * exception — $final is null for the last of those. In every one of
+     * exception; $final is null for the last of those. In every one of
      * them the wrapper has left the response chain and nothing
      * downstream will ever emit or abandon it, so its scope is released
      * here, while the request that opened it is still on the stack. A
@@ -220,7 +220,7 @@ final class Kernel
     /**
      * Every `@name` group reference across every registered route is
      * checked once here, at construction, rather than when a request
-     * happens to hit the route carrying it — a typo'd group name stops
+     * happens to hit the route carrying it: a typo'd group name stops
      * the worker from starting instead of turning into a 500 for whoever
      * hits that one endpoint first.
      */
@@ -252,7 +252,7 @@ final class Kernel
 
         // Kinetis\Http\OpenApi\DocumentationController is discovered and
         // dispatched like any other controller, so what it needs has to
-        // be resolvable — and neither can come from AppScope: the Router
+        // be resolvable, and neither can come from AppScope: the Router
         // is built after boot() has locked it, and the document provider
         // is tied to that same Router. Registering them here keeps every
         // entry point unchanged.
@@ -265,7 +265,7 @@ final class Kernel
         try {
             $response = $this->matchAndDispatch($scope, $request);
         } catch (Throwable $e) {
-            // A route/controller failure is already the outcome — see
+            // A route/controller failure is already the outcome; see
             // disposeScope()'s own docblock for why a cleanup failure
             // must never replace it.
             $this->disposeScope($scope, $request, $e);
@@ -280,7 +280,7 @@ final class Kernel
         }
 
         // The handler succeeded, but $response has not left this process
-        // yet — disposeScope() may still legitimately turn this into the
+        // yet; disposeScope() may still legitimately turn this into the
         // generic 500 every other uncaught exception produces, see its
         // own docblock.
         $this->disposeScope($scope, $request, null);
@@ -295,11 +295,11 @@ final class Kernel
      *
      * A streamed body is written after `handle()` has returned, by an
      * adapter, against code that resolves from this request's own
-     * container — so disposing before returning would tear the scope out
+     * container, so disposing before returning would tear the scope out
      * from under the emitter. Ownership of the release sits in one
      * {@see StreamScopeLease}, which the wrapper holds and every `with*`
      * clone of it carries, so a header or status edit after dispatch
-     * hands on a response that still owns the scope — and one this class
+     * hands on a response that still owns the scope, and one this class
      * still recognizes as its own when the pipeline returns.
      *
      * Status, headers, protocol version and reason phrase all come from
@@ -335,7 +335,7 @@ final class Kernel
      * RequestScope from a finished request, which is exactly what must
      * not reach the next one in a persistent worker. Kernel is the only
      * owner that knows the next request has started, so it releases at
-     * the top of `handle()` — ahead of the global pipeline, which can
+     * the top of `handle()`, ahead of the global pipeline, which can
      * answer a request outright (a CORS preflight, a rejected body, a
      * rate limit) without ever reaching `dispatchCore()`. The warning
      * names the request whose scope was carried this far.
@@ -377,7 +377,7 @@ final class Kernel
                 throw $e;
             }
 
-            // A known nullsafe.neverNull false positive — $this->httpCache
+            // A known nullsafe.neverNull false positive: $this->httpCache
             // is nullable here.
             // @phpstan-ignore-next-line nullsafe.neverNull
             $httpBindingPlans = $this->httpCache?->httpBindingPlans ?? [];
@@ -412,28 +412,28 @@ final class Kernel
     /**
      * Disposes $scope without letting a cleanup failure silently replace
      * or suppress the real outcome dispatchCore() already has in hand.
-     * A successful streamed response never reaches here — its scope
+     * A successful streamed response never reaches here; its scope
      * outlives dispatch, see deferDisposal().
      *
      * $primaryFailure is the route/controller Throwable already
      * propagating, or null on the success path. PHP's own `finally`
      * semantics would otherwise let a Throwable raised while disposing
-     * silently replace whichever one is currently in flight — exactly
+     * silently replace whichever one is currently in flight, exactly
      * the defect this method exists to close: a declared
      * HttpStatusExceptionInterface's real status, or a generic failure's
      * real diagnostic, must never become a misleading "cleanup failed"
      * 500 instead.
      *
      * - $primaryFailure !== null: dispose()'s own failure is logged here,
-     *   separately, through AppScope's own LoggerInterface — $scope is
+     *   separately, through AppScope's own LoggerInterface ($scope is
      *   already disposed by the time SafeLogger's own catch could run,
-     *   so it can no longer resolve one safely — and then discarded.
+     *   so it can no longer resolve one safely), and then discarded.
      *   $primaryFailure itself is left completely untouched for the
      *   caller to rethrow.
      * - $primaryFailure === null: nothing has gone out to the client yet,
      *   so it's safe (and correct, since something in cleanup is
      *   genuinely broken) to let dispose()'s own failure propagate
-     *   normally — it reaches ExceptionHandlerMiddleware exactly like
+     *   normally: it reaches ExceptionHandlerMiddleware exactly like
      *   any other uncaught exception, logged exactly once there, never
      *   here too.
      */
@@ -451,7 +451,7 @@ final class Kernel
                 // would evaluate that get() call before log() is ever
                 // entered, so a throwing LoggerInterface binding/factory
                 // would escape uncaught right here and replace
-                // $primaryFailure anyway — exactly the defect this method
+                // $primaryFailure anyway, exactly the defect this method
                 // exists to close, just moved one level up. Passing the
                 // resolution itself as a callable keeps it inside the
                 // same containment as the logger's own log() call.

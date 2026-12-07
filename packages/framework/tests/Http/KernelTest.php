@@ -201,7 +201,7 @@ final class KernelTest extends TestCase
         self::assertSame(405, $response->getStatusCode());
         $allowed = array_map('trim', explode(',', $response->getHeaderLine('Allow')));
         // Deterministic and deduplicated regardless of registration
-        // order — see Route::compareForMatching()'s own content-based
+        // order; see Route::compareForMatching()'s own content-based
         // tiebreak.
         self::assertSame(['GET', 'POST'], $allowed);
     }
@@ -252,7 +252,7 @@ final class KernelTest extends TestCase
      * The page loads Swagger UI from a CDN, so an application-wide
      * `script-src 'self'` would block it. It carries its own policy
      * instead, and the nonce in that policy has to be the nonce on the
-     * inline script that starts the viewer — a mismatch is a page that
+     * inline script that starts the viewer; a mismatch is a page that
      * silently does nothing.
      */
     public function test_the_docs_page_carries_a_policy_matching_its_own_inline_script(): void
@@ -310,8 +310,8 @@ final class KernelTest extends TestCase
     }
 
     /**
-     * The nonce reaches the controller through the whole pipeline — the
-     * outermost middleware sets it before the request scope exists — and
+     * The nonce reaches the controller through the whole pipeline (the
+     * outermost middleware sets it before the request scope exists), and
      * the markup it writes matches the header the response is sent with.
      */
     public function test_a_controller_writes_the_csp_nonce_its_response_is_sent_with(): void
@@ -484,7 +484,7 @@ final class KernelTest extends TestCase
 
     /**
      * The answer is about one request, so the application scope cannot
-     * supply it — neither directly nor to a service it owns.
+     * supply it, neither directly nor to a service it owns.
      */
     public function test_the_client_connection_is_not_resolvable_from_the_application_scope(): void
     {
@@ -564,7 +564,7 @@ final class KernelTest extends TestCase
     }
 
     /**
-     * Telemetry::global() is a real per-process singleton — any test
+     * Telemetry::global() is a real per-process singleton; any test
      * that swaps in a custom backend must restore a clean one afterward,
      * or a later, unrelated test would silently observe it.
      */
@@ -640,7 +640,7 @@ final class KernelTest extends TestCase
         $router->register(UserController::class);
 
         // The exact same class both explicitly registered and reported as
-        // discovered — GlobalMiddlewareDiscovery would produce this if the
+        // discovered; GlobalMiddlewareDiscovery would produce this if the
         // class also happened to carry #[AsGlobalMiddleware]. Discovery
         // must never add a second copy of a class already explicit.
         $kernel = new Kernel($app, $router, discoveredGlobalMiddleware: [GlobalMiddleware::class]);
@@ -678,7 +678,7 @@ final class KernelTest extends TestCase
         (new Kernel($app, $router))->handle(new ServerRequest('GET', '/middleware-test/short-circuit'));
 
         // #[Middleware(ClassLevelMiddleware::class)] is on the controller,
-        // so it still runs here too — only MethodLevelMiddleware (attached
+        // so it still runs here too; only MethodLevelMiddleware (attached
         // to a different method) must be absent.
         self::assertSame([ClassLevelMiddleware::class], RecordingMiddleware::$log);
     }
@@ -835,7 +835,7 @@ final class KernelTest extends TestCase
         $router->register(UnknownMiddlewareGroupController::class);
 
         // Thrown at construction, not on the request that happens to hit
-        // the offending route — the whole point of validating up front.
+        // the offending route, the whole point of validating up front.
         $this->expectException(UnknownMiddlewareGroupException::class);
 
         new Kernel($app, $router, middlewareGroups: $this->middlewareGroups());
@@ -867,7 +867,7 @@ final class KernelTest extends TestCase
         $router = new Router();
         $router->register(MiddlewareTestController::class);
 
-        // No middlewareGroups argument — plain class-string references
+        // No middlewareGroups argument; plain class-string references
         // are unaffected by the feature existing.
         $response = (new Kernel($app, $router))->handle(new ServerRequest('GET', '/middleware-test'));
 
@@ -905,7 +905,7 @@ final class KernelTest extends TestCase
      * The explicit counterpart to the discovered case above.
      * AppScope::openApiMiddleware() registrations are invisible to
      * discovery, so Kernel folds them into the same `openapi` group the
-     * controller references — without that, an explicitly registered
+     * controller references; without that, an explicitly registered
      * class would silently never run.
      */
     public function test_explicitly_registered_openapi_middleware_runs_on_the_documentation_routes(): void
@@ -931,7 +931,7 @@ final class KernelTest extends TestCase
     }
 
     /**
-     * A real, successful request survives a failing telemetry backend —
+     * A real, successful request survives a failing telemetry backend:
      * Telemetry itself (see Kernel::dispatchCore()'s routeMatchStarted()/
      * routeMatchEnded() calls, and Dispatcher's own) contains every
      * backend failure, so the real response comes through unaffected.
@@ -953,7 +953,7 @@ final class KernelTest extends TestCase
 
     /**
      * A controller's own exception must survive too, not be replaced by
-     * the telemetry backend's own failure — Dispatcher's
+     * the telemetry backend's own failure; Dispatcher's
      * controllerInvoked()/controllerReturned() pair is exactly the call
      * site this hazard threatens: controllerReturned($token, $e) runs
      * inside the catch block, immediately before `throw $e;`.
@@ -986,7 +986,7 @@ final class KernelTest extends TestCase
      * middleware unit alone: a controller's own exception must still
      * become the promised generic production 500 even when the
      * consumer-registered LoggerInterface itself throws while
-     * ExceptionHandlerMiddleware tries to log it — see SafeLogger.
+     * ExceptionHandlerMiddleware tries to log it; see SafeLogger.
      */
     public function test_a_controllers_own_exception_still_becomes_a_production_500_when_the_logger_itself_throws(): void
     {
@@ -1037,7 +1037,7 @@ final class KernelTest extends TestCase
      * A real exception message that is not valid UTF-8 must still
      * produce a parseable development 500 body, not an uncaught
      * JsonException from inside ExceptionHandlerMiddleware's own catch
-     * handler — the real end-to-end path, not ErrorResponse in
+     * handler, the real end-to-end path, not ErrorResponse in
      * isolation.
      */
     public function test_a_development_500_for_an_invalid_utf8_message_is_valid_json(): void
@@ -1058,8 +1058,8 @@ final class KernelTest extends TestCase
         $decoded = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
         self::assertSame(RuntimeException::class, $decoded['exception']);
-        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE
-        // — see ErrorResponseTest's own identical assertion for why this
+        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE;
+        // see ErrorResponseTest's own identical assertion for why this
         // is the precise string, not an approximate one.
         self::assertSame("bad: \u{FFFD}( end", $decoded['message']);
     }
@@ -1068,7 +1068,7 @@ final class KernelTest extends TestCase
      * The real Kernel/ExceptionHandlerMiddleware boundary, not the
      * middleware unit alone: a real HttpStatusExceptionInterface
      * implementation whose own httpStatus() throws must still become
-     * the generic 500 rather than escaping Kernel::handle() entirely —
+     * the generic 500 rather than escaping Kernel::handle() entirely,
      * the exact defect a naive pair of sibling catch clauses would
      * reintroduce. Uses real application/fixture code implementing the
      * interface, not a weakened stand-in.
@@ -1092,7 +1092,7 @@ final class KernelTest extends TestCase
 
     /**
      * A route/controller failure already in flight must never be replaced
-     * by a disposal failure on top of it — see Kernel::disposeScope()'s
+     * by a disposal failure on top of it; see Kernel::disposeScope()'s
      * own docblock. A declared HttpStatusExceptionInterface's real status
      * and message must survive intact; the disposal failure is logged
      * separately, and RequestScope::dispose()'s own "every callback
@@ -1123,14 +1123,14 @@ final class KernelTest extends TestCase
         self::assertTrue(DisposalRecorder::$scope->isDisposed());
 
         $errors = array_values(array_filter($logger->records, static fn (array $r): bool => $r['level'] === 'error'));
-        self::assertCount(1, $errors, 'a well-formed HttpStatusExceptionInterface is never logged as a framework failure — only the disposal failure is');
+        self::assertCount(1, $errors, 'a well-formed HttpStatusExceptionInterface is never logged as a framework failure; only the disposal failure is');
         self::assertSame('dispose callback failed', $errors[0]['context']['message']);
     }
 
     /**
      * A generic controller failure already in flight must remain the
      * exception ExceptionHandlerMiddleware reports, even when disposal
-     * also fails — the disposal failure is logged separately, alongside
+     * also fails; the disposal failure is logged separately, alongside
      * the controller's own real failure, never replacing it.
      */
     public function test_a_generic_controller_failure_is_still_reported_even_when_disposal_also_fails(): void
@@ -1158,7 +1158,7 @@ final class KernelTest extends TestCase
         self::assertTrue(DisposalRecorder::$scope->isDisposed());
 
         $errors = array_values(array_filter($logger->records, static fn (array $r): bool => $r['level'] === 'error'));
-        self::assertCount(2, $errors, 'one entry for the controller\'s own real failure, one for the disposal failure — neither replaces the other');
+        self::assertCount(2, $errors, 'one entry for the controller\'s own real failure, one for the disposal failure; neither replaces the other');
         self::assertTrue(
             array_any($errors, static fn (array $r): bool => ($r['context']['message'] ?? null) === 'the controller itself failed'),
             'the controller\'s own real failure is still logged, not replaced by the disposal failure',
@@ -1171,7 +1171,7 @@ final class KernelTest extends TestCase
 
     /**
      * No response has left the process yet at the point a successful
-     * handler's own disposal fails — this may legitimately become the
+     * handler's own disposal fails; this may legitimately become the
      * ordinary generic 500, but must be logged exactly once (not twice,
      * once here and once by ExceptionHandlerMiddleware) and must not
      * leak any production detail about the disposal failure itself.
@@ -1210,10 +1210,10 @@ final class KernelTest extends TestCase
      * not actually safe on its own: PHP evaluates that get() call before
      * log() is ever entered, so a throwing LoggerInterface binding
      * escapes uncaught, right where disposeScope()'s own resolution
-     * happens — replacing whatever it was trying to report on. This
+     * happens, replacing whatever it was trying to report on. This
      * proves it doesn't: ExceptionHandlerMiddleware's own construction-
      * time resolution succeeds (the fixture logger's first call), and
-     * the later resolution disposeScope() makes throws instead — the
+     * the later resolution disposeScope() makes throws instead; the
      * declared status must still survive that second failure.
      */
     public function test_a_declared_http_status_is_retained_even_when_the_logger_itself_cannot_be_resolved(): void

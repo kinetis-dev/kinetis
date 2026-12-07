@@ -9,8 +9,8 @@ use OpenSSLAsymmetricKey;
 use OpenSSLCertificate;
 
 /**
- * The one place this package's cryptographic rules live — the supported
- * algorithms, the key-material requirements, and what may name a key —
+ * The one place this package's cryptographic rules live (the supported
+ * algorithms, the key-material requirements, and what may name a key),
  * shared by JwtSigningKey, JwtVerificationKeys, JwkSet, JwkSetParser and
  * JoseHeader so they cannot drift apart.
  *
@@ -22,7 +22,7 @@ use OpenSSLCertificate;
  * representation for any of them.
  *
  * An HMAC secret must be at least as long, in bytes, as the algorithm's
- * own digest output — RFC 7518 §3.2's stated minimum. An RSA key must
+ * own digest output, RFC 7518 §3.2's stated minimum. An RSA key must
  * parse as an RSA key of at least RSA_MINIMUM_BITS.
  *
  * Each assertion checks the algorithm itself, so calling one alone
@@ -51,9 +51,9 @@ final class JwtKeyValidator
     /**
      * The one rule for what may name a key here: a non-blank string of
      * at most MAXIMUM_KID_LENGTH bytes that is valid UTF-8. Every side
-     * of a rotation holds to it — a signing key stamping a `kid`
+     * of a rotation holds to it (a signing key stamping a `kid`
      * header, JwkSet publishing one, JwkSetParser and
-     * JwtVerificationKeys selecting against one — so no side can name a
+     * JwtVerificationKeys selecting against one), so no side can name a
      * key another would refuse.
      *
      * UTF-8 is part of it because a kid travels as JSON both ways:

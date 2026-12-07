@@ -66,7 +66,7 @@ final readonly class OrderController
 
 Every request resolves the same registered client. Under a persistent
 worker that client is the worker's connection pool, and the bridge
-closes that exact client when the application scope is disposed — the
+closes that exact client when the application scope is disposed: the
 worker shutting down, the command finishing, the test ending. A link
 your own `bootstrap.php` binds instead is yours: the bridge holds the
 one it built, so replacing the binding never leaves the bridge closing
@@ -297,11 +297,11 @@ connection, see {ref}`database-reference-registration`.
 
 ## See also
 
-- {doc}`appendix-database` — the full driver, transaction and
+- {doc}`appendix-database`: the full driver, transaction and
   `TransactionGuard` contract.
-- {doc}`query-builder` and {doc}`orm` — querying on the injected link.
-- {doc}`migrations` — schema changes over the same `DB_*` keys.
-- {doc}`concurrency` — `concurrently()`, and the blocking calls to
+- {doc}`query-builder` and {doc}`orm`: querying on the injected link.
+- {doc}`migrations`: schema changes over the same `DB_*` keys.
+- {doc}`concurrency`: `concurrently()`, and the blocking calls to
   replace in a persistent worker.
-- {doc}`telemetry` — a span per query and per transaction from the
+- {doc}`telemetry`: a span per query and per transaction from the
   clients the bridge builds.

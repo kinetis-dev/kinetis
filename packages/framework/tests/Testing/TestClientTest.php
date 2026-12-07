@@ -101,7 +101,7 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71: an array $body handed to post()/put()/patch()/request()
-     * is always JSON — an explicit Content-Type that isn't JSON-shaped
+     * is always JSON: an explicit Content-Type that isn't JSON-shaped
      * would otherwise silently disagree with the bytes actually sent.
      */
     public function test_request_rejects_an_array_body_with_an_incompatible_content_type(): void
@@ -143,12 +143,12 @@ final class TestClientTest extends TestCase
         self::assertSame(
             'name=Alon&role=admin',
             \base64_decode($decoded['rawBodyBase64'], strict: true),
-            'the raw bytes sent must be exactly what http_build_query() produces — no JSON involved.',
+            'the raw bytes sent must be exactly what http_build_query() produces, with no JSON involved.',
         );
         self::assertSame(
             ['name' => 'Alon', 'role' => 'admin'],
             $decoded['parsedBody'],
-            'getParsedBody() must return the form data — unlike the JSON shorthand, which leaves it null.',
+            'getParsedBody() must return the form data, unlike the JSON shorthand, which leaves it null.',
         );
     }
 
@@ -189,7 +189,7 @@ final class TestClientTest extends TestCase
     }
 
     /**
-     * The base64 round trip is what actually proves this — a body with
+     * The base64 round trip is what actually proves this: a body with
      * real non-UTF-8 bytes would corrupt json_encode() itself if this
      * class (or the fixture) ever embedded it directly as a JSON string.
      */
@@ -203,7 +203,7 @@ final class TestClientTest extends TestCase
     }
 
     /**
-     * The direct escape hatch — this class never guesses a multipart
+     * The direct escape hatch; this class never guesses a multipart
      * boundary from a plain array; the caller writes the wire body it
      * wants and hands it straight to send(), where the Kernel's own
      * RequestBodyMiddleware reads the fields and the upload out of those
@@ -231,8 +231,8 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71: getQueryParams() must agree with the URI's own query
-     * string component — the same relationship a real incoming request
-     * has — rather than being set independently of it. Sent alongside a
+     * string component (the same relationship a real incoming request
+     * has) rather than being set independently of it. Sent alongside a
      * real JSON body via request() directly (post()'s own shorthand
      * doesn't forward $query), so both are proven from the one request.
      */
@@ -252,7 +252,7 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71 FEEDBACK: HTTP header names are case-insensitive (RFC
-     * 7230) — a lowercase "content-type" key must be recognized exactly
+     * 7230): a lowercase "content-type" key must be recognized exactly
      * like "Content-Type", both for the JSON shorthand's own default
      * and for form()'s override validation.
      */
@@ -283,7 +283,7 @@ final class TestClientTest extends TestCase
 
     /**
      * A "; charset=..." parameter must never cause a legitimate
-     * Content-Type to be rejected — only the bare media type before the
+     * Content-Type to be rejected; only the bare media type before the
      * ";" is what request()/form() actually validate.
      */
     public function test_a_json_content_type_with_a_charset_parameter_is_accepted(): void
@@ -299,7 +299,7 @@ final class TestClientTest extends TestCase
 
     /**
      * form() must validate its own Content-Type override the same way
-     * request() already validates its own — otherwise a caller could
+     * request() already validates its own; otherwise a caller could
      * declare a JSON (or any other non-form) Content-Type while form()
      * still sends http_build_query() bytes and a form-parsed body,
      * recreating the exact contradictory-request bug this issue exists
@@ -331,7 +331,7 @@ final class TestClientTest extends TestCase
 
     /**
      * Two differently-cased keys naming the same header with two
-     * *different* values describe a genuinely contradictory request —
+     * *different* values describe a genuinely contradictory request;
      * this must never be silently resolved by picking one of them.
      */
     public function test_request_rejects_conflicting_duplicate_content_type_headers(): void
@@ -348,15 +348,15 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71 FEEDBACK 2: two differently-cased keys with the *same*
-     * value are a harmless redundancy, not a contradiction — must not
+     * value are a harmless redundancy, not a contradiction, and must not
      * throw. But "not throw" alone isn't proof: Nyholm's own header
      * storage treats two differently-cased keys as one *repeated*
      * header and combines their values into a single comma-joined
      * field, so leaving both in the array handed to it would still
      * corrupt the outgoing Content-Type into "application/json,
      * application/json" even though validation passed cleanly. The
-     * fixture's own echo of the *observed* header — not just the
-     * status code — is what actually proves the array was collapsed to
+     * fixture's own echo of the *observed* header (not just the
+     * status code) is what actually proves the array was collapsed to
      * one entry before the request was built.
      */
     public function test_request_tolerates_redundant_duplicate_content_type_headers_with_the_same_value(): void
@@ -372,7 +372,7 @@ final class TestClientTest extends TestCase
 
     /**
      * The identical canonicalization must hold for form mode too, not
-     * just the JSON shorthand — form() runs its own, separate call into
+     * just the JSON shorthand: form() runs its own, separate call into
      * the same helper.
      */
     public function test_form_tolerates_redundant_duplicate_content_type_headers_with_the_same_value(): void
@@ -391,7 +391,7 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71 FEEDBACK 2: the duplicate/conflict check must not be
-     * bypassable merely because the JSON body array is empty — a
+     * bypassable merely because the JSON body array is empty: a
      * bodyless get()/delete() (or request() with no body at all) still
      * routes through request(), which must still canonicalize/reject
      * Content-Type headers rather than skipping the check entirely
@@ -421,7 +421,7 @@ final class TestClientTest extends TestCase
 
     /**
      * KINETIS-71 FEEDBACK: postForm()'s parsedBody must reflect what
-     * actually parsing the emitted http_build_query() bytes produces —
+     * actually parsing the emitted http_build_query() bytes produces,
      * not the caller's own original $form array. http_build_query()
      * loses information no wire-format body can carry: every scalar
      * becomes a string, and a null value is omitted entirely.
@@ -443,7 +443,7 @@ final class TestClientTest extends TestCase
         self::assertSame(
             ['active' => '1', 'count' => '5', 'tags' => ['a', 'b']],
             $decoded['parsedBody'],
-            'every scalar becomes a string and the null-valued key is omitted entirely — '
+            'every scalar becomes a string and the null-valued key is omitted entirely, '
                 . 'exactly what a real request arrives with, not the original typed array.',
         );
     }
@@ -461,7 +461,7 @@ final class TestClientTest extends TestCase
      * KINETIS-71 FEEDBACK: a query merged onto a URI that already
      * carries both an existing query string and a #fragment must land
      * *before* the fragment, and the fragment itself must survive
-     * untouched — raw string concatenation would instead append the
+     * untouched; raw string concatenation would instead append the
      * new query text after the fragment, corrupting it and leaving the
      * real query empty.
      */
@@ -480,9 +480,9 @@ final class TestClientTest extends TestCase
     }
 
     /**
-     * Cookies must arrive in both places a request carries them — the
+     * Cookies must arrive in both places a request carries them: the
      * `Cookie` header verbatim, and `getCookieParams()` parsed out of
-     * that same header — which is what every runtime adapter delivers.
+     * that same header, which is what every runtime adapter delivers.
      * A consumer reading only cookieParams (kinetis/session's
      * SessionMiddleware) is otherwise unreachable from a test.
      */
@@ -506,7 +506,7 @@ final class TestClientTest extends TestCase
 
     /**
      * HTTP header names carry no case meaning (RFC 7230), so the Cookie
-     * header is read under whatever spelling the caller used — the rule
+     * header is read under whatever spelling the caller used: the rule
      * Content-Type already follows here.
      */
     public function test_a_cookie_header_is_read_under_any_letter_case(): void

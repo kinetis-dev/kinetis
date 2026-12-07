@@ -17,7 +17,7 @@ use SensitiveParameter;
 /**
  * The credentials a `SigV4SigningClient` signs with when the caller
  * passes no provider of its own: AsyncAws's five providers, in
- * AsyncAws's order — environment (including the STS assume-role
+ * AsyncAws's order: environment (including the STS assume-role
  * `AWS_ROLE_ARN` selects), web identity, the shared credentials and
  * config files, ECS or EKS pod identity, then IMDS.
  *
@@ -33,7 +33,7 @@ use SensitiveParameter;
  * of the client. Nothing else is remembered. A provider answering null,
  * or answering with credentials that are already expired, is passed
  * over and the same call continues down the chain, and a call that
- * reaches the end without an answer caches nothing — a transient ECS,
+ * reaches the end without an answer caches nothing, so a transient ECS,
  * IMDS or token-file failure costs one lookup rather than the worker's
  * remaining lifetime.
  *

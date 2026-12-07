@@ -22,7 +22,7 @@ use Closure;
  *
  * The emitter writes body bytes only. Status, headers, protocol version
  * and reason phrase are read from the response and already sent by the
- * time it is invoked, so it cannot influence them — and a middleware
+ * time it is invoked, so it cannot influence them, and a middleware
  * clone that changes any of them carries the same emitter, and the same
  * release, forward.
  */

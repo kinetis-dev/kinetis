@@ -8,7 +8,7 @@ use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 use Kinetis\Http\CurrentUserInterface;
 
 /**
- * Returns presence data with no `user_id` at all — a real application
+ * Returns presence data with no `user_id` at all, a real application
  * authorizer bug, standing in for whatever a real one might return
  * incorrectly.
  */

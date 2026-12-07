@@ -13,12 +13,12 @@ namespace Kinetis\Validation;
  * and PHP's own default machinery has no spelling for one:
  * `?string $bio = null` binds `null` for both. Declaring
  * `string|null|Absent $bio = Absent::Value` gives each answer its own
- * value — the field is `Absent::Value` when the member was omitted,
+ * value: the field is `Absent::Value` when the member was omitted,
  * `null` when it was sent as `null`, and the string when one was sent.
  *
  * {@see Hydrator} accepts this enum in exactly two union forms on a DTO
- * constructor parameter — `T|Absent` and `T|null|Absent`, in either case
- * defaulted to exactly `Absent::Value` — and nowhere else. It is not a
+ * constructor parameter (`T|Absent` and `T|null|Absent`, in either case
+ * defaulted to exactly `Absent::Value`) and nowhere else. It is not a
  * transport-method parameter feature: a controller's `#[Query]`/path
  * parameter and an MCP tool method parameter still reject every union.
  *

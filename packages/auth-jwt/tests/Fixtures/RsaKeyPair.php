@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\AuthJwt\Tests\Fixtures;
 
 /**
- * A real, valid RSA key pair generated solely for this test suite — not
+ * A real, valid RSA key pair generated solely for this test suite, not
  * a real credential.
  */
 final class RsaKeyPair

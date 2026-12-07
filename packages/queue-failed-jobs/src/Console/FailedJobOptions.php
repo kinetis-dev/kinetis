@@ -18,7 +18,7 @@ use Kinetis\Queue\QueueContract;
  */
 final class FailedJobOptions
 {
-    // Never instantiated — every method here is static.
+    // Never instantiated; every method here is static.
     private function __construct() {}
 
     /**

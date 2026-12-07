@@ -1,6 +1,6 @@
 {
     "name": "kinetis/bref-adapter",
-    "description": "AWS Lambda (Bref) runtime adapter for Kinetis — polls the Lambda Runtime API and converts API Gateway v2 payloads to/from PSR-7.",
+    "description": "AWS Lambda (Bref) runtime adapter for Kinetis: it polls the Lambda Runtime API and converts API Gateway v2 payloads to/from PSR-7.",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -16,8 +16,8 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
-        "phpstan/phpstan": "^2.2.8",
-        "phpunit/phpunit": "^13.3.3",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.1",
         "vimeo/psalm": "^7.29.0"
     },
     "autoload": {

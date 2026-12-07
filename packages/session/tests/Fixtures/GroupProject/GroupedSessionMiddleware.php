@@ -11,7 +11,7 @@ use Kinetis\Session\Middleware\SessionMiddleware;
  * The one supported reason SessionMiddleware is not final: an attribute
  * attaches to a class only by being declared on one, so joining a
  * middleware group needs a class to carry #[AsMiddlewareGroup]. Priority
- * 60 outranks CsrfMiddleware's own default, 50 — Session has to run more
+ * 60 outranks CsrfMiddleware's own default, 50; Session has to run more
  * outer than Csrf, since Csrf reads the Session this class registers.
  * Nothing else is added.
  */

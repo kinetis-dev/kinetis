@@ -12,7 +12,7 @@ use Attribute;
  * A string carrying something other than whitespace.
  *
  * Runtime-only: no JSON Schema keyword carries trim-aware blank-string
- * semantics — `minLength: 1` rejects `""` but admits `"   "` — so
+ * semantics (`minLength: 1` rejects `""` but admits `"   "`), so
  * publishing one would state a rule the request is not checked against.
  */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]

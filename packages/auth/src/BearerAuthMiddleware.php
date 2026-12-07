@@ -16,28 +16,28 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Route middleware only — never register this globally. A public route (a
+ * Route middleware only; never register this globally. A public route (a
  * health check, /openapi.json, a login endpoint) must stay reachable
  * without a token, and route middleware only wraps Dispatcher::dispatch(),
- * which only ever runs after a successful route match — the mirror image
+ * which only ever runs after a successful route match, the mirror image
  * of why Kinetis\Http\Middleware\CorsMiddleware must instead run globally,
  * before routing.
  *
  * Resolved fresh per request from the route's own RequestScope (see
- * Kinetis\Http\Attributes\Middleware), so — unlike
+ * Kinetis\Http\Attributes\Middleware), so, unlike
  * Kinetis\Http\Middleware\RateLimitMiddleware, which must stay safe as a
- * worker-lifetime singleton — this class has no such constraint.
+ * worker-lifetime singleton, this class has no such constraint.
  * Constructor-injecting RequestScope directly is exactly the pattern
  * AppScope::createRequestScope()'s self-injection exists for.
  *
  * On success, registers the resolved user on the current RequestScope as
- * CurrentUserInterface — a controller (or any other package) depends on
+ * CurrentUserInterface. A controller (or any other package) depends on
  * that interface, never on UserProviderInterface or this middleware's
  * concrete implementation of it.
  *
  * The `Authorization` header itself is parsed by
  * Kinetis\Http\Auth\AuthorizationToken68Parser with the `Bearer`
- * scheme — the exact accepted wire grammar (case-insensitive scheme,
+ * scheme. The exact accepted wire grammar (case-insensitive scheme,
  * one-or-more-SP separator, the token68/b64token credential alphabet)
  * is documented there once and shared with
  * Kinetis\AuthJwt\JwtAuthMiddleware, rather than duplicated and risking

@@ -10,7 +10,7 @@ namespace Kinetis\Console;
  * runner binds one on the request scope it creates for each command.
  *
  * Request-neutral: two stream handles and one colour decision per
- * stream. It never closes either stream — the process, or the test that
+ * stream. It never closes either stream; the process, or the test that
  * opened them, owns that.
  *
  * Colour is applied only when the caller passes a {@see Color} and only
@@ -82,7 +82,7 @@ final readonly class Output
     }
 
     /**
-     * Writes one line to stderr — usage errors, failures, anything that
+     * Writes one line to stderr: usage errors, failures, anything that
      * is not the command's result.
      */
     public function error(string $text, ?Color $color = null): void

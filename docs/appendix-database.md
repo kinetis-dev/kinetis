@@ -2,8 +2,8 @@
 
 The complete contract behind {doc}`persistence`: which package owns what,
 using the packages without Kinetis, and how the drivers, transactions and
-`TransactionGuard` behave. The guides — {doc}`persistence`,
-{doc}`query-builder` and {doc}`orm` — cover everyday use, and
+`TransactionGuard` behave. The guides ({doc}`persistence`,
+{doc}`query-builder` and {doc}`orm`) cover everyday use, and
 {doc}`appendix-packages` lists each package's classes.
 
 (database-reference-packages)=
@@ -113,8 +113,8 @@ override.
 ## Registering connections in `bootstrap.php`
 
 A registration in `bootstrap.php` wins over the bridge's default
-binding, and the link it registers is the application's to close — see
-[The default link's lifetime](#the-default-links-lifetime). Register the
+binding, and the link it registers is the application's to close (see
+[The default link's lifetime](#the-default-links-lifetime)). Register the
 default connection to set pool options in code, which win over
 `DB_MAX_CONNECTIONS` and `DB_WARM_CONNECTIONS`, and a named connection
 under an id of its own:
@@ -188,7 +188,7 @@ $db = SqlConnectionFactory::create(new ConnectionDefinition(
 ```
 
 The definition rejects an unknown dialect or driver, a port outside
-1–65535 and a negative warm count, and `ConnectionOptions` validates its
+1 to 65535 and a negative warm count, and `ConnectionOptions` validates its
 own fields, each with an `InvalidArgumentException` at construction.
 Build one client per connection and keep it for the process's lifetime:
 the native clients are connection pools. `close()` takes a client out of
@@ -259,13 +259,13 @@ through it: a statement dispatched (`queryDispatched()`, with `mysql` or
 (`queryServerStarted()`, again when a pooled driver retries on a fresh
 connection), and reaped (`queryReaped()`, with the failure when there is
 one); a transaction started, and ended (`transactionEnded()`, with
-`commit`, `rollback` or `unknown` — see
+`commit`, `rollback` or `unknown`; see
 {ref}`database-reference-transactions`). A started moment returns an
 opaque token that its ended moment receives.
 
 A transaction reports the three query moments for each statement run
 through it, against the SQL the caller wrote rather than the text a
-driver put on the wire, and reports them around the driver call alone —
+driver put on the wire, and reports them around the driver call alone,
 so a statement its pre-flight refuses reports none of them, and one the
 server answered is reaped before the transaction settles or hands its
 connection back. `queryServerStarted()` follows `queryDispatched()`
@@ -275,11 +275,11 @@ a transaction sends are not query moments at all: the started/ended pair
 is what reports the transaction's boundary.
 
 Every moment runs inline, on the Fiber issuing the statement, inside the
-driver's own call. An implementation must be synchronous — it never
-suspends the Fiber — bounded in time, and free of blocking I/O; anything
+driver's own call. An implementation must be synchronous (it never
+suspends the Fiber), bounded in time, and free of blocking I/O; anything
 it exports goes to separately owned, bounded infrastructure it hands the
 data to. A client keeps its instrumentation for the client's whole
-lifetime — the process's, under a persistent worker — so an
+lifetime (the process's, under a persistent worker), so an
 implementation holds no mutable request or unit-of-work state.
 `queryDispatched()` receives the complete SQL text. Bound parameter
 values are never passed, but the text can carry literals and is
@@ -296,7 +296,7 @@ clients report through Kinetis telemetry ({doc}`telemetry`).
 (database-reference-statements)=
 ## Statements and arguments
 
-Every driver returns fully-buffered results — part of the `SqlResult`
+Every driver returns fully-buffered results, part of the `SqlResult`
 contract, so a caller stops iterating whenever it likes and nothing is
 left to drain. Parameterized calls go through `execute()`: real
 server-side binding on PostgreSQL (`pg_send_query_params`) and PDO, and
@@ -308,13 +308,13 @@ One call carries one statement. SQL producing more than one result set
 throws `Exception\QueryException` rather than returning the first:
 draining the rest would block the event loop on the async drivers, and
 an unread result set left on a pooled connection fails whatever borrows
-it next. The connection survives either way — `mysqli` discards its own
+it next. The connection survives either way: `mysqli` discards its own
 for the pool to replace, and the others drain what is left. PDO
 PostgreSQL is the one case the rule cannot reach: libpq runs a
 semicolon-separated string as a single command and reports only its last
 result. Issue one `query()`/`execute()` per statement.
 
-A later result set can carry the server's own error rather than rows —
+A later result set can carry the server's own error rather than rows:
 what a stored procedure raising `SIGNAL` after a `SELECT` produces. It
 reaches the caller as `Exception\QueryException` like any other server
 error, and the span records the failure it is: nothing is built, and
@@ -324,14 +324,14 @@ nothing reported, until every result set has been read.
 connection into a streaming mode the driver has no protocol for, and the
 server holds it there waiting for data that is never coming. The
 connection is taken out of service and replaced by the pool, and the
-caller gets an `Exception\ConnectionException` — the exchange was lost,
+caller gets an `Exception\ConnectionException`: the exchange was lost,
 which is a different thing from a statement the server refused. Use a
-server-side `COPY` — one that reads or writes a file the server itself
-can reach — or ordinary statements.
+server-side `COPY` (one that reads or writes a file the server itself
+can reach), or ordinary statements.
 
 ### The pre-flight
 
-Every parameterized call passes one pre-flight first — before the driver
+Every parameterized call passes one pre-flight first, before the driver
 opens an instrumentation span, asks its pool for a connection, opens one,
 sets that connection's charset and collation, or prepares a statement.
 Keying, count and value kind are all settled there, so an argument list
@@ -358,7 +358,7 @@ holds what was last bound to it, so a short argument list without the
 check would silently execute against the previous call's leftover value
 in the position it omitted.
 
-Those arguments are a **list** — keys `0..n-1`, in the order the
+Those arguments are a **list**: keys `0..n-1`, in the order the
 placeholders appear. An associative or sparse array is rejected rather
 than reindexed: `pdo` binds by iteration order while `native` indexes by
 position, so the two would read `['b' => 2, 'a' => 1]` as two different
@@ -367,8 +367,8 @@ argument list the call site never wrote, which is the mistake worth
 seeing.
 
 Each argument is one of five kinds: `null`, `bool`, `int`, a **finite**
-`float`, or `string`. Anything else — an array, a resource, an object,
-`INF`, `NAN` — throws `Exception\QueryException` naming the position and
+`float`, or `string`. Anything else (an array, a resource, an object,
+`INF`, `NAN`) throws `Exception\QueryException` naming the position and
 the type, with the whole list read before a single value is encoded or
 bound, so a refused call leaves no position bound. PostgreSQL adds one
 rule of its own: a string holding a NUL byte is refused, since libpq
@@ -383,7 +383,7 @@ than the driver's.
 ### Placeholders
 
 Which `?` is a placeholder is decided by one dialect-aware scan of the
-SQL text, shared by every driver — the native drivers substitute each
+SQL text, shared by every driver: the native drivers substitute each
 one they find, the PDO drivers count them for the argument check above.
 That scan is `execute()`'s: `query()` takes complete SQL and Kinetis
 reads none of it. The scan recognizes `'...'`/`"..."`/`` `...` ``
@@ -391,11 +391,11 @@ quoting, `--`/`#`/`/* */` comments, and PostgreSQL's
 `$$...$$`/`$tag$...$tag$` dollar-quoted strings, so a `?` inside any of
 those is data, never a slot. PostgreSQL's own jsonb
 containment/existence operators (`?`, `?|`, `?&`) are lexically
-identical to a placeholder at the position they appear — write
+identical to a placeholder at the position they appear: write
 `??`, `??|`, `??&` in an `execute()` string to mean the literal operator
 rather than a bind slot. The doubling is that scanner's escape rather
 than SQL, and the scan is what removes it again. `query()` runs no scan,
-so nothing removes a doubling there — and PDO runs a placeholder parser
+so nothing removes a doubling there, and PDO runs a placeholder parser
 of its own over whatever string it is handed. A literal `?` operator
 belongs in an `execute()` call, where the rule holds on every driver.
 A `$` that continues the identifier to its left opens nothing: `col$tag$`
@@ -407,14 +407,14 @@ PostgreSQL's own unquoted-identifier bytes, non-ASCII included, so
 
 Two comment rules match real MySQL rather than a generic reading of the
 syntax. `--` only opens a comment against MySQL when the second dash is
-followed by whitespace, a control character, or the end of the string —
+followed by whitespace, a control character, or the end of the string:
 `5--?` is `5 - - ?`, not a comment (PostgreSQL has no such condition; a
 bare `--` always opens one there). MySQL/MariaDB's *executable* comments
 (`/*! ... */`, `/*M! ... */`) are scanned as ordinary comments: their
 text is copied through verbatim for the connected server to interpret on
 its own, and a `?` inside one is data rather than a bind slot. A query
-meaning one to be bound fails loudly — on the argument count, or on the
-server that executes the comment — rather than binding something
+meaning one to be bound fails loudly (on the argument count, or on the
+server that executes the comment) rather than binding something
 silently. Write the bound value outside the comment.
 
 (database-reference-pools)=
@@ -494,7 +494,7 @@ A pooled connection the server closes (an idle socket past
 one query. Writing to a socket whose peer is already gone is buffered
 locally rather than failing, so the first query on a newly-dead
 connection dispatches successfully and only discovers the death while
-reading the result — surfacing as an `Exception\ConnectionException`
+reading the result, surfacing as an `Exception\ConnectionException`
 where the client reports the session gone, and an
 `Exception\QueryException` where the server answered. Either way the
 caller has to handle it. Retrying it automatically is not an option: at
@@ -509,10 +509,10 @@ connection.
 ### PDO sessions
 
 A PDO client holds one connection at a time and opens it lazily. A
-session it can carry no more work on — abandoned by a transaction, ended
+session it can carry no more work on, abandoned by a transaction, ended
 by a terminal MySQL lock failure (1205/1213), left in a result state
 that could not be cleared, or failed by a statement or
-`beginTransaction()` on the client itself — goes back to the server, and
+`beginTransaction()` on the client itself, goes back to the server, and
 the next call opens a fresh one. PDO reports a session the server
 terminated and an ordinary statement error the same way, so every such
 failure gives the session up. The failure still reaches the caller as
@@ -522,19 +522,19 @@ of the result and keeps the session. `close()` is the separate, final ending: it
 client itself out of service, and every later call throws
 `Exception\ConnectionException`. The two differ wherever a process
 outlives one session, which under `auto` is every process that is not a
-persistent worker — a `queue:work` CLI worker included.
+persistent worker: a `queue:work` CLI worker included.
 
 (database-reference-single-session)=
 ### Single-session clients
 
-`SqlConnectionFactory::singleSession()` — and
-`ConnectionFactory::singleSession()` over a connection's `DB_*` keys —
+`SqlConnectionFactory::singleSession()` (and
+`ConnectionFactory::singleSession()` over a connection's `DB_*` keys)
 builds the other policy: a PDO client, whatever the definition's driver
 says, pinned to the session it opens, closing rather than reconnecting if
 that session is discarded. A failed statement or `beginTransaction()`
 does not discard it: the client keeps its session and the caller gets
 the failure. It is for work that lives in the session
-itself — a session-scoped advisory lock, a temporary table — where a
+itself (a session-scoped advisory lock, a temporary table) where a
 replacement is a different session holding none of it, and running on
 one quietly would be worse than stopping. `kinetis/migrations`' commands
 run each connection's migrations on one, closed before the next
@@ -544,7 +544,7 @@ connection's opens (see {doc}`migrations`).
 ### Prepared statements on PDO
 
 The PDO drivers run with *native* (non-emulated) prepares, where every
-`prepare()` is its own server round trip — so `execute()` memoizes
+`prepare()` is its own server round trip, so `execute()` memoizes
 prepared statements per SQL string for the connection's lifetime. A loop
 issuing the same parameterized statement N times costs N+1 round trips
 instead of 2N. The cache holds at most 256 statements (workloads that
@@ -561,7 +561,7 @@ prepared statements are scoped to a database connection, which is why
 
 **MySQL.** mysqli cannot expose its socket to the event loop, so while
 its queries are in flight the client polls with a short (1 ms) blocking
-window per loop turn — indistinguishable from a blocking wait when the
+window per loop turn: indistinguishable from a blocking wait when the
 request's only outstanding work is the database, and at worst a 1 ms
 delay per turn for anything else scheduled concurrently. Opening a
 connection blocks outright: mysqli has no async connect primitive, so a
@@ -582,7 +582,7 @@ watched for writability would fill both socket buffers and stop.
 Disposal ends the connection's transport rather than draining it, which
 is why this driver needs `ext-sockets`: closing a libpq connection the
 ordinary way reads every outstanding result first, and a statement still
-running — or a `COPY` the server is waiting on input for — would be a
+running (or a `COPY` the server is waiting on input for) would be a
 wait the whole loop pays.
 
 One thing stays synchronous: libpq resolves the host name itself, inside
@@ -600,14 +600,14 @@ configuration never means something different on another runtime:
 | canonical key | native mysqli | PDO mysql | native pgsql | PDO pgsql |
 |---|---|---|---|---|
 | `DB_CHARSET` | `set_charset()` | DSN `charset=` | `client_encoding` | `client_encoding` |
-| `DB_COLLATION` | `SET NAMES ... COLLATE` | `SET NAMES ... COLLATE` | — | — |
+| `DB_COLLATION` | `SET NAMES ... COLLATE` | `SET NAMES ... COLLATE` | Rejected | Rejected |
 | `DB_SSLMODE` | `MYSQLI_CLIENT_SSL` + verify flag | `Pdo\Mysql::ATTR_SSL_*` | `sslmode` | `sslmode` |
 | `DB_SSL_CA` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_CA` | `sslrootcert` | `sslrootcert` |
 | `DB_SSL_CERT` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_CERT` | `sslcert` | `sslcert` |
 | `DB_SSL_KEY` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_KEY` | `sslkey` | `sslkey` |
 | `DB_CONNECT_TIMEOUT` | `MYSQLI_OPT_CONNECT_TIMEOUT` | `PDO::ATTR_TIMEOUT` | `connect_timeout` | `connect_timeout` |
-| `DB_APP_NAME` | — | — | `application_name` | `application_name` |
-| `DB_COMPRESSION` | `MYSQLI_CLIENT_COMPRESS` | `Pdo\Mysql::ATTR_COMPRESS` | — | — |
+| `DB_APP_NAME` | Rejected | Rejected | `application_name` | `application_name` |
+| `DB_COMPRESSION` | `MYSQLI_CLIENT_COMPRESS` | `Pdo\Mysql::ATTR_COMPRESS` | Rejected | Rejected |
 
 A TLS connection that verifies the server, with a client certificate for
 servers that authenticate the client too:
@@ -651,7 +651,7 @@ The MySQL PDO driver sets `Pdo\Mysql::ATTR_*`, not the equivalent
 underlying values, without the deprecation notice.
 
 The PDO drivers refuse a `;` or a NUL byte in any value they put in a
-DSN — host, database, and the PostgreSQL options. PDO's DSN grammar has
+DSN: host, database, and the PostgreSQL options. PDO's DSN grammar has
 no quoting for either: pdo_mysql splits its DSN on `;`, pdo_pgsql turns
 every `;` into a space for libpq, and a NUL ends the C string, so such a
 value would be read as further connection parameters.
@@ -673,7 +673,7 @@ client-level call while it is open is refused rather than served, on
 every driver.
 
 A PDO client holds one connection, so the transaction owns the client
-for as long as it runs — `query()`, `execute()` and a second
+for as long as it runs: `query()`, `execute()` and a second
 `beginTransaction()` on the client throw `Exception\TransactionException`
 until it ends. An async client pools connections, so the refusal is
 scoped to the Fiber holding the transaction: another Fiber keeps its own
@@ -695,17 +695,17 @@ what is left on it is a transaction of unknown outcome.
 
 The span's outcome attribute says only what the server confirmed:
 `commit` for a `COMMIT` it acknowledged, `rollback` for a `ROLLBACK` it
-acknowledged, and `unknown` for everything else — a lost connection, a
+acknowledged, and `unknown` for everything else (a lost connection, a
 discarded connection, a finish nothing answered, a transaction the
-server ended on its own. A transaction that never sent either statement
+server ended on its own). A transaction that never sent either statement
 is `unknown` too: the work is discarded with the session, which is not
 the same as a rollback the server reported.
 
 `isActive()` stays true until the connection has been handed back and
 the span closed, which is a moment later than the last statement being
 accepted: while a `COMMIT` is on the wire the transaction refuses further
-statements but still owns its connection. That window is what `close()` —
-and so `TransactionGuard` at the end of a unit of work — has to be able
+statements but still owns its connection. That window is what `close()`
+(and so `TransactionGuard` at the end of a unit of work) has to be able
 to reach. Closing there takes the connection out from under the finish,
 the owning Fiber comes back with an `Exception\ConnectionException`, and
 the outcome is recorded once, as `unknown`.
@@ -724,10 +724,10 @@ complete contract.
 A transaction can end where the server is while the object still
 believes it is open, and the statements that follow would then run in
 autocommit. Each driver settles it from what it can see locally, without
-a probe round trip, after every statement — succeeded or failed — and
+a probe round trip, after every statement, succeeded or failed, and
 before the next one:
 
-- **PostgreSQL, both drivers** — libpq tracks the transaction status the
+- **PostgreSQL, both drivers**: libpq tracks the transaction status the
   server sent with its last message, so an implicitly ended transaction
   is visible directly. A failed statement aborts the whole transaction
   there rather than ending it: the server answers a later `COMMIT` with a
@@ -735,23 +735,23 @@ before the next one:
   throws `Exception\TransactionAbortedException`, with the first failed
   statement's `QueryException` as `getPrevious()`, rather than reporting a
   commit that did not happen.
-- **PDO MySQL** — `PDO::inTransaction()` reads the same status flag,
+- **PDO MySQL**: `PDO::inTransaction()` reads the same status flag,
   which is what makes MySQL's implicit commit on DDL (see
   {doc}`migrations`) visible.
-- **Native mysqli** — mysqli exposes no transaction-status accessor, so
+- **Native mysqli**: mysqli exposes no transaction-status accessor, so
   an implicit commit cannot be seen at all: keep DDL and raw `COMMIT`,
   `ROLLBACK` and `SAVEPOINT` statements out of a transaction on this
   driver.
 
 Where a driver can see it, `isActive()` both reports the transaction gone
-and settles it — connection handed back, nothing left to close.
+and settles it: connection handed back, nothing left to close.
 
 ### MySQL lock failures
 
 Both MySQL drivers add one rule the status flag is not allowed to
 decide. A deadlock (error 1213) is always resolved by rolling the losing
 transaction back whole. A lock-wait timeout (1205) rolls back only the
-statement — unless `innodb_rollback_on_timeout` is on, where it rolls
+statement, unless `innodb_rollback_on_timeout` is on, where it rolls
 back the whole transaction too, and nothing in the error says which
 setting is live. Both therefore end the transaction, discard its
 connection rather than handing it to the next caller, and record the
@@ -772,15 +772,15 @@ try {
 
 ### Closing from another Fiber
 
-`close()` is the lifecycle escape hatch — what `TransactionGuard` runs at
-the end of a unit of work — and is callable from any Fiber. On the owning
+`close()` is the lifecycle escape hatch (what `TransactionGuard` runs at
+the end of a unit of work) and is callable from any Fiber. On the owning
 Fiber it is an ordinary rollback. From another it ends the transaction
 and takes the connection out of service rather than sending a `ROLLBACK`
 down one the owner may be using: the pool replaces it, and the server
 rolls the work back with the session. A statement still in flight when
 that happens is settled where it stands, with an
 `Exception\ConnectionException` saying the connection went before the
-server acknowledged anything — the statement may well have run. Closing
+server acknowledged anything: the statement may well have run. Closing
 a PDO client does the same to the transaction holding it, since both run
 on the client's one connection.
 
@@ -798,12 +798,12 @@ Nothing goes on the wire there. That cleanup runs in a destructor, which
 cannot suspend and so cannot wait for an answer; a `ROLLBACK` dispatched
 with nobody to read the reply would sit on a connection about to serve
 someone else. The server rolls the work back as the session goes, which
-is not a `ROLLBACK` it acknowledged — and the span says so rather than
+is not a `ROLLBACK` it acknowledged, and the span says so rather than
 claiming one.
 
 What that costs is the connection: an async client's pool opens a
 replacement, and a PDO client, holding one at a time, opens a fresh one
-on its next call. `TransactionGuard::transaction()` costs neither — it
+on its next call. `TransactionGuard::transaction()` costs neither: it
 ends the transaction on every path out of the work, so the connection
 goes back to the pool with the outcome the server confirmed. Use the
 guard; the discard is a safety net for a connection, not a way to end a
@@ -813,10 +813,10 @@ transaction.
 ## `TransactionGuard`
 
 Connection pooling is the drivers' own job. What no driver can know about
-is where a unit of work — a request, a job, a command — ends: if
+is where a unit of work (a request, a job, a command) ends: if
 application code begins a transaction and something throws before it is
 explicitly committed or rolled back, nothing commits or rolls it back,
-and it holds its connection — and the locks on it — for as long as
+and it holds its connection, and the locks on it, for as long as
 anything still references it.
 
 `Kinetis\Persistence\TransactionGuard` is the safety net for exactly
@@ -828,13 +828,13 @@ transaction begun through the guard's own `beginTransaction()`, held open
 across calls, that never reached `commit()` or `rollback()`.
 
 When it does find something to close, it logs a warning through the
-guard's logger (see {doc}`logging`) — a genuine anomaly signal, since it
+guard's logger (see {doc}`logging`): a genuine anomaly signal, since it
 means a transaction was left open somewhere it should not have been.
 
 What it finds is what it started: `$guard->beginTransaction($link)` and
 `transaction()`, the two calls that put a transaction on its tracked
 list. One begun straight off the link is not tracked here or anywhere
-else, and ends by being dropped — connection discarded, outcome
+else, and ends by being dropped: connection discarded, outcome
 `unknown`. Route a transaction held open across several calls through
 the guard, and disposal rolls it back on the wire and hands the
 connection back instead.
@@ -846,15 +846,15 @@ implement the same `Contract\SqlLink`/`SqlTransaction` abstraction, so
 ### What happens when cleanup itself fails
 
 Inspecting a transaction (`isActive()`) or closing one (`close()`) is
-itself a network call to a driver — it can fail, and this class is
+itself a network call to a driver: it can fail, and this class is
 designed around that possibility rather than assuming it away.
 
 **`rollbackDangling()` is best-effort across the complete tracked set,
 not fail-fast.** One transaction's `isActive()` or `close()` throwing
-never prevents the rest from being attempted — a cleanup fault on one
+never prevents the rest from being attempted: a cleanup fault on one
 connection must not leak transactions and locks on every other tracked
 one. Tracking is cleared up front, before any transaction is touched, so
-a transaction this call already attempted — successfully or not — is
+a transaction this call already attempted, successfully or not, is
 never retried by a later call. Each failure is logged individually
 (`error`, not `warning`), and the first of them is rethrown once every
 tracked transaction has been attempted. Under the bridge it propagates
@@ -870,18 +870,18 @@ its connection instead of putting a concurrent `ROLLBACK` on it.
 **`transaction()` never lets a rollback failure erase the failure that
 triggered cleanup.** If your callback (or `commit()`) throws, and the
 resulting rollback attempt *also* throws, the rollback failure is logged
-and the original exception — the one your code actually threw — is what
+and the original exception (the one your code actually threw) is what
 propagates, unchanged. The transaction is untracked either way, whether
 the rollback attempt succeeded or failed: `transaction()` only ever makes
 one cleanup attempt of its own, and leaving a failed one tracked would
 defer a second attempt to `rollbackDangling()` at the end of the unit of
-work — from a `finally` block, where a second failure there would
+work, from a `finally` block, where a second failure there would
 silently replace the exception already propagating from `transaction()`,
 undoing the same guarantee one level up.
 
 **None of this depends on the logger being healthy.**
 `Psr\Log\LoggerInterface` gives no no-throw guarantee, and a failing log
-handler — a broken remote sink, a full disk — is a real production
+handler (a broken remote sink, a full disk) is a real production
 scenario. Every log call this class makes is wrapped so an exception from
 the logger itself is discarded: it can never be misclassified as a
 rollback failure, never prevent a later tracked transaction from being
@@ -920,8 +920,8 @@ strings.
 
 ## See also
 
-- {doc}`persistence` — connecting, transactions and driver selection in
+- {doc}`persistence`: connecting, transactions and driver selection in
   an application.
-- {doc}`appendix-query-builder` — the query builder's complete contract.
-- {doc}`container` — request-scope initializers and disposal.
-- {doc}`logging` — the logger `rollbackDangling()` reports through.
+- {doc}`appendix-query-builder`: the query builder's complete contract.
+- {doc}`container`: request-scope initializers and disposal.
+- {doc}`logging`: the logger `rollbackDangling()` reports through.

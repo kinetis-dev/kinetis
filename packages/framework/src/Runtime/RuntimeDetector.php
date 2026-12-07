@@ -20,7 +20,7 @@ use Kinetis\Runtime\Exception\RuntimeUnavailableException;
  * The Lambda and RoadRunner branches are class_exists()-gated rather than
  * a direct reference to a concrete adapter, because BrefLambdaAdapter and
  * RoadRunnerAdapter each live in their own separate satellite package, not
- * core — referencing a class name string here is always safe even when
+ * core; referencing a class name string here is always safe even when
  * that package isn't installed, since PHP resolves a ::class expression to
  * its literal string at compile time without triggering autoloading; only
  * class_exists() or actual instantiation does.
@@ -38,13 +38,13 @@ final class RuntimeDetector
      * adapters and RoadRunner's. Required, and first: those adapters
      * decide a request's scheme and client address before the Kernel or
      * its container exist, so they cannot resolve that policy and must
-     * not invent one — a proxy policy an adapter guessed at is a proxy
+     * not invent one: a proxy policy an adapter guessed at is a proxy
      * policy the application never configured.
      *
      * BrefLambdaAdapter takes the Runtime API endpoint instead and no
      * policy at all: an invocation has no connecting peer to weigh, and
      * the event API Gateway built is the edge itself. The request body
-     * needs no argument here either — an adapter hands it on raw, and
+     * needs no argument here either: an adapter hands it on raw, and
      * the Kernel's own RequestBodyMiddleware bounds and parses it under
      * the FormLimits bound in the container.
      */
@@ -63,7 +63,7 @@ final class RuntimeDetector
         }
 
         // RR_MODE has several real values (temporal, jobs, grpc, tcp,
-        // centrifuge, ...) — this adapter only ever speaks the http one.
+        // centrifuge, ...); this adapter only ever speaks the http one.
         if ($roadRunnerMode === 'http') {
             if (!class_exists(self::ROADRUNNER_ADAPTER_CLASS)) {
                 throw RuntimeUnavailableException::missingAdapterPackage('RoadRunnerAdapter', 'kinetis/roadrunner-adapter');
@@ -73,7 +73,7 @@ final class RuntimeDetector
 
             /**
              * @var RuntimeAdapterInterface
-             * @psalm-suppress UndefinedClass Deliberate — this class lives
+             * @psalm-suppress UndefinedClass Deliberate: this class lives
              *     in the separate, optional kinetis/roadrunner-adapter
              *     package, never a dependency of core itself (see this
              *     file's own class-level docblock). The class_exists()
@@ -92,7 +92,7 @@ final class RuntimeDetector
 
             /**
              * @var RuntimeAdapterInterface
-             * @psalm-suppress UndefinedClass Deliberate — this class lives
+             * @psalm-suppress UndefinedClass Deliberate: this class lives
              *     in the separate, optional kinetis/bref-adapter package,
              *     never a dependency of core itself (see this file's own
              *     class-level docblock). The class_exists() check just

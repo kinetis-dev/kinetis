@@ -35,7 +35,7 @@ final class Router
     private array $routes = [];
 
     /**
-     * Maintained by both `register()` and `fromArray()` — a compiled
+     * Maintained by both `register()` and `fromArray()`; a compiled
      * artifact is expected to have already passed `register()`'s own
      * conflict check when it was built, but `fromArray()` re-checks
      * anyway rather than trusting that a hand-edited or otherwise
@@ -50,13 +50,13 @@ final class Router
     /**
      * A class already registered is a safe no-op on a second call *only
      * when the second call's `$globalMiddleware` context is identical to
-     * the one its already-committed routes were actually built under* —
+     * the one its already-committed routes were actually built under*,
      * the invariant every discovery source relies on instead of keeping
      * its own deduplication bookkeeping (see `RouteDiscovery`, which used
      * to carry an external `$seen` set purely to avoid this, the same
      * problem `EventListenerRegistry` already solved for `#[Listener]`).
      * `Router` is public API, so a caller passing a genuinely different
-     * context on a repeat call — a real mistake, not a duplicate scan —
+     * context on a repeat call (a real mistake, not a duplicate scan)
      * must not be told its second registration silently "worked" while
      * the routes actually in the router still reflect the first,
      * different context; see `register()`'s own doc comment for how the
@@ -68,8 +68,8 @@ final class Router
      * controller was originally registered under (that composition is
      * already baked into the stored `pathTemplate` by the time it's
      * serialized), so there is no signature to recover, and a `null`
-     * entry can never equal a live call's own signature — always a real
-     * string, even for an empty list — deliberately, so a live
+     * entry can never equal a live call's own signature (always a real
+     * string, even for an empty list), deliberately, so a live
      * `register()` call for a class that came from a compiled artifact
      * is always rejected rather than silently trusted against a context
      * that genuinely cannot be verified.
@@ -80,13 +80,13 @@ final class Router
 
     /**
      * Reflects every public method the controller itself declares for a
-     * RouteAttribute (Get, Post, ...) and registers a matching Route —
+     * RouteAttribute (Get, Post, ...) and registers a matching Route:
      * every RouteAttribute a method carries, not just the first: a
      * method may legally declare more than one (`#[Get]` plus
      * `#[Head]`, say), each producing its own route sharing the same
      * middleware/prefix/controller method. Two attributes producing the
-     * exact same {httpMethod, path} — including two of the identical
-     * type declared twice — collide via the same conflict check below.
+     * exact same {httpMethod, path} (including two of the identical
+     * type declared twice) collide via the same conflict check below.
      * Methods without any RouteAttribute are ignored, so a controller
      * can freely mix routed actions with plain helper methods.
      *
@@ -94,26 +94,26 @@ final class Router
      * reflected, instantiated, and conflict-checked into local state
      * first (against both already-committed routes and every other
      * candidate this same call has staged so far, since two methods on
-     * one controller can conflict with each other too) — nothing is
+     * one controller can conflict with each other too); nothing is
      * committed to `$routes`/`$routesByConflictKey` until the whole
      * controller succeeds. A later method's bad path or prefix,
      * or any conflict, therefore leaves *zero* of this controller's
-     * routes installed, not just the ones reflected before the failure
-     * — the same all-or-nothing discipline `EventListenerRegistry::
+     * routes installed, not just the ones reflected before the failure,
+     * the same all-or-nothing discipline `EventListenerRegistry::
      * register()` already applies to `#[Listener]`. Retrying the same
      * still-invalid class throws again, every time, rather than
-     * silently becoming a no-op — it's never marked registered on a
+     * silently becoming a no-op; it's never marked registered on a
      * failed attempt.
      *
      * A repeat call for an already-registered `$controllerClass` is only
      * a safe no-op when its `$globalMiddleware` context is identical to
-     * the one already recorded for that class — compared as a canonical,
+     * the one already recorded for that class, compared as a canonical,
      * order-preserving signature (`implode("\0", $globalMiddleware)`; a
      * middleware class-string or `@name` group reference can never
      * itself contain a NUL byte, so this can't collide two genuinely
      * different lists). A different context throws
      * `Exception\ConflictingRegistrationContextException` instead of
-     * silently no-opping — `Router` is public API, and a caller passing
+     * silently no-opping: `Router` is public API, and a caller passing
      * a different global-middleware list on a second call is a real
      * mistake, not the harmless overlap this idempotency exists for; the
      * routes already in the router still reflect the *first* context
@@ -128,19 +128,19 @@ final class Router
      * registered: its #[Get] belongs to the parent while the child's own
      * attributes would go unread. See Kinetis\Reflection\AttributeScope.
      *
-     * A path or #[RoutePrefix] that isn't rooted is rejected too — see
+     * A path or #[RoutePrefix] that isn't rooted is rejected too; see
      * Exception\InvalidRoutePathException.
      *
      * $globalMiddleware is the project's own already-sorted, outermost-first
      * #[AsGlobalMiddleware] list (GlobalMiddlewareDiscovery::discoverAll()
-     * or the compiled HttpCache's own copy of it) — every route on this
+     * or the compiled HttpCache's own copy of it): every route on this
      * controller sits behind whatever prefix those classes declare, ahead
      * of anything declared here. A route's final path composes, outer to
      * inner: the global-middleware chain, then this controller's own
      * route-level #[Middleware(...)] chain (class-level before
      * method-level, matching their execution order exactly), then this
      * controller's own #[RoutePrefix], then the route's own declared path.
-     * A `@group` middleware reference never contributes here — group
+     * A `@group` middleware reference never contributes here; group
      * membership isn't resolved until Kernel construction, well after
      * routing, so RoutePrefix::declaredOn() simply never finds a real class
      * behind one (see its own doc comment).
@@ -176,13 +176,13 @@ final class Router
 
     /**
      * Reflects $controllerClass for every RouteAttribute-carrying method,
-     * validating and building each candidate Route — no Router state is
+     * validating and building each candidate Route; no Router state is
      * mutated here, so register() is what decides how to apply the result,
      * and a throw partway through leaves nothing to roll back.
      *
      * A conflict is checked against both $this->routesByConflictKey
      * (already-committed routes) and this batch's own pending routes so
-     * far — two methods on the same controller claiming the same
+     * far: two methods on the same controller claiming the same
      * {httpMethod, path} conflict with each other too, not only with an
      * already-registered class.
      *
@@ -211,7 +211,7 @@ final class Router
             }
 
             // After the attribute check, so a controller may inherit plain
-            // helper methods — only an inherited *routed* method is an error.
+            // helper methods; only an inherited *routed* method is an error.
             AttributeScope::assertDeclares($method, $controllerClass);
 
             $methodMiddleware = self::middlewareClassesFor($method);
@@ -222,7 +222,7 @@ final class Router
                 $declaredPath = $routeAttribute->path();
 
                 // Route paths are absolute, so anything not rooted is a typo
-                // rather than a shorthand — the empty string included, which
+                // rather than a shorthand, the empty string included, which
                 // normalizes to "/" and would quietly claim the root route.
                 if (!str_starts_with($declaredPath, '/')) {
                     throw InvalidRoutePathException::forRoute($controllerClass, $method->getName(), $declaredPath);
@@ -246,7 +246,7 @@ final class Router
                 );
 
                 // Dispatcher::derivePlan() is otherwise only ever called
-                // lazily, on this route's first real dispatch — so a
+                // lazily, on this route's first real dispatch, so a
                 // route whose own parameter bindings can never succeed
                 // (see Kinetis\Http\Exception\UnresolvableParameterException)
                 // needs its own guarantee here too, at the one boundary
@@ -254,7 +254,7 @@ final class Router
                 // shape. Called for validation only, its result
                 // discarded: live discovery reaches it directly, and
                 // Kinetis\Cache\Compiler's AOT build reaches it too,
-                // since that is how it discovers routes to compile — so
+                // since that is how it discovers routes to compile, so
                 // a route failing this check can never make it into a
                 // compiled artifact either, without Router::fromArray()
                 // needing a live ReflectionMethod to re-check with.
@@ -262,7 +262,7 @@ final class Router
 
                 // Matching is first-match-wins, so a second route claiming
                 // exactly the same requests (see Route::conflictKey()) would
-                // silently never run — rejected here instead, the same
+                // silently never run, rejected here instead, the same
                 // fail-fast-at-registration discipline CommandRegistry applies
                 // to a duplicate command name. Routes that merely overlap
                 // (`/users/{id}` vs. `/users/self`) stay legal; Route::
@@ -285,7 +285,7 @@ final class Router
 
     /**
      * A canonical, order-preserving signature for a `$globalMiddleware`
-     * list — see `register()`'s own doc comment for why this, rather
+     * list; see `register()`'s own doc comment for why this, rather
      * than `true`, is what gets recorded per registered class.
      *
      * @param list<class-string> $globalMiddleware
@@ -321,7 +321,7 @@ final class Router
 
     /**
      * Class-level #[Middleware] runs outermost (applies to every route on
-     * the controller); method-level appends, closer to the controller —
+     * the controller); method-level appends, closer to the controller,
      * both discovered here rather than adding a second reflection pass,
      * since register() already walks the class and each routed method
      * once each.
@@ -370,7 +370,7 @@ final class Router
     }
 
     /**
-     * Dumps every registered route's constructor scalars — not the compiled
+     * Dumps every registered route's constructor scalars, not the compiled
      * regex/paramNames, since Route's own constructor cheaply recomputes
      * those regardless of provenance. Used by Kinetis\Cache\Compiler to
      * produce a var_export()-able artifact with no live objects in it.
@@ -394,7 +394,7 @@ final class Router
     }
 
     /**
-     * Reconstructs a Router from toArray()'s output with zero reflection —
+     * Reconstructs a Router from toArray()'s output with zero reflection:
      * the compiled-cache load path's counterpart to register(). Validates
      * every entry's own field shape independently of whatever the
      * caller already checked (HttpCache::fromArray() already validates
@@ -402,7 +402,7 @@ final class Router
      * but this method has no way to know it was), and reclassifies any
      * other failure Route's own constructor raises while reconstructing
      * one (an unrooted path, most commonly) as the same artifact-failure
-     * type — Route's constructor throwing InvalidRoutePathException for
+     * type: Route's constructor throwing InvalidRoutePathException for
      * a genuinely bad path declared in source code is a real application
      * bug; the identical throw while replaying data read back from a
      * cache file means the file itself is what's bad.
@@ -450,7 +450,7 @@ final class Router
                 // reflect (and so autoload) every cached route's
                 // controller class unconditionally, undoing the exact
                 // performance property this whole compiled-cache path
-                // exists for — only the controller actually dispatched to
+                // exists for: only the controller actually dispatched to
                 // is ever supposed to be touched. BootSequenceCacheTest's
                 // own fixtures rely on this directly, using placeholder
                 // controller classes that don't exist as real classes at
@@ -465,7 +465,7 @@ final class Router
                 // register() itself.
                 //
                 // The same conflict check register() applies at
-                // registration time — a compiled artifact carrying two
+                // registration time; a compiled artifact carrying two
                 // routes claiming exactly the same requests bypasses
                 // that live invariant otherwise, silently reintroducing
                 // the first-match-wins ambiguity register() exists to
@@ -483,7 +483,7 @@ final class Router
                 // carries no record of the $globalMiddleware context its
                 // controller was originally registered under, so there is
                 // nothing to compare a later live register() call
-                // against — see $registrationContexts's own doc comment.
+                // against; see $registrationContexts's own doc comment.
                 // As far as the serialized data permits: a controller
                 // contributing zero routes was never distinguishable
                 // from one never registered at all, in either path.

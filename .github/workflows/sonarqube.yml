@@ -22,15 +22,15 @@ on:
 # run outright; on main nothing is cancelled, but stacked pushes queue
 # as at most one pending run instead of piling their whole job matrix
 # behind each other's. release.yml groups on a constant instead of this
-# per-ref pair, and never cancels — see that file for why a publication
-# needs both.
+# per-ref pair, and never cancels (see that file for why a publication
+# needs both).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # The cache above removes almost every download; this covers what is
-  # left — a cold cache, or a lock file that just changed. The job's own
+  # left: a cold cache, or a lock file that just changed. The job's own
   # ephemeral token lifts the anonymous codeload.github.com rate limit
   # that a run hit while fetching php-fig/log. No secret to provision.
   COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     # The databases exist for one reason: persistence's env-gated
     # tests/Integration suite must run *under pcov here* so the native
-    # drivers' real-backend exercise counts as measured coverage —
+    # drivers' real-backend exercise counts as measured coverage;
     # without them those tests skip and the driver code reads as
     # uncovered.
     services:
@@ -131,13 +131,13 @@ jobs:
         # One image for every package below. infection.yml can install
         # pcov per package because it is a matrix and each package gets
         # its own runner; this job walks all twenty in sequence, so
-        # building the toolchain once and reusing it is what matters here
-        # — not retrying against pecl.php.net specifically, since pcov is
+        # building the toolchain once and reusing it is what matters here,
+        # not retrying against pecl.php.net specifically, since pcov is
         # now installed via PIE (see infection.yml's own comment on the
         # identical switch for the full reasoning: PECL's own channel is
-        # a real, recurring source of "No releases available" failures —
+        # a real, recurring source of "No releases available" failures, and
         # this file's own previous retry-after-channel-update line was
-        # already working around that exact failure — and PIE resolves
+        # already working around that exact failure; PIE resolves
         # pcov via Packagist/GitHub releases instead).
         #
         # The database drivers are baked in rather than added per package:
@@ -192,9 +192,9 @@ jobs:
             if [ "$pkg" = "redis" ]; then NETWORK="kinetis-redis"; fi
             if [ "$pkg" = "cache-redis" ]; then NETWORK="kinetis-redis"; REDIS_ENV=(-e REDIS_HOST=kinetis-redis); fi
             # roadrunner-adapter's ext-sockets requirement compiles under
-            # Alpine fine but isn't worth it here — see ci.yml's matrix
+            # Alpine fine but isn't worth it here (see ci.yml's matrix
             # for the full reasoning; nothing this coverage run actually
-            # loads it.
+            # loads it).
             COMPOSER_FLAGS=()
             if [ "$pkg" = "roadrunner-adapter" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-sockets); fi
             # The composer image has no ext-intl; the coverage image does.
@@ -226,7 +226,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: SonarQube Cloud quality gate
-        # Fails the build if the gate fails — the scan step above only
+        # Fails the build if the gate fails: the scan step above only
         # ever uploads results; nothing checked the outcome before this.
         # Reads the scan step's own report-task.txt (the scanner writes
         # it to .scannerwork/ by default, which this action already knows

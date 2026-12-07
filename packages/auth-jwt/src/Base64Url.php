@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\AuthJwt;
 
 /**
- * RFC 4648 §5 base64url without padding — the encoding RFC 7515 §2 and
+ * RFC 4648 §5 base64url without padding, the encoding RFC 7515 §2 and
  * RFC 7518 §6.3.1 use for every JWS segment and every RSA integer in a
  * JWK.
  *

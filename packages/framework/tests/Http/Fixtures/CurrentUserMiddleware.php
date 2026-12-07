@@ -14,7 +14,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Stands in for a real auth middleware: resolves a user (a fixed value
  * here) and registers it on the current RequestScope, via constructor
- * injection of the scope itself — proving AppScope::createRequestScope()'s
+ * injection of the scope itself, proving AppScope::createRequestScope()'s
  * self-registration actually lets a request-scoped class reach the real,
  * current scope rather than a disconnected new one.
  */

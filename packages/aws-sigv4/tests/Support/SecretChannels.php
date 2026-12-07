@@ -13,13 +13,13 @@ use Throwable;
  * The channels are the ones a caller reaches without meaning to: the
  * message and the messages of everything in the `previous` chain, the
  * `(string)` cast, the stack trace as a string and as a dumped array
- * (arguments included, which needs `zend.exception_ignore_args=0` — see
+ * (arguments included, which needs `zend.exception_ignore_args=0`; see
  * phpunit.xml), the shape a PSR-3 logger records an exception in, and
  * `serialize()`.
  *
  * The dumped-argument channel is narrowed to frames inside the package's
  * own source. A frame above it is the caller's own call, holding
- * whatever the caller passed — a test's frames included; what the
+ * whatever the caller passed, a test's frames included; what the
  * package answers for is the arguments its own frames carry.
  */
 final class SecretChannels

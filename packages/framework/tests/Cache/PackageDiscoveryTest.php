@@ -32,8 +32,8 @@ final class PackageDiscoveryTest extends TestCase
 
     public function test_a_prefix_outside_the_packages_own_psr4_map_is_skipped(): void
     {
-        // acme/bad-prefix declares "Totally\Unrelated\Namespace\" — no
-        // root of its own matches, so it contributes nothing (and the
+        // acme/bad-prefix declares "Totally\Unrelated\Namespace\", and no
+        // root of its own matches it, so it contributes nothing (and the
         // acme/plain package with no extra.kinetis is invisible).
         $prefixes = array_column(new PackageDiscovery(self::FIXTURE_ROOT)->scanRoots(), 'prefix');
 
@@ -82,7 +82,7 @@ final class PackageDiscoveryTest extends TestCase
 
     public function test_a_discovery_class_not_implementing_the_interface_is_skipped(): void
     {
-        // acme/bad-discovery declares AcmeMarker, a plain value object —
+        // acme/bad-discovery declares AcmeMarker, a plain value object;
         // it doesn't implement CacheableDiscoveryInterface, so it
         // contributes nothing rather than crashing every request.
         $discovery = new PackageDiscovery(self::FIXTURE_ROOT);
@@ -98,7 +98,7 @@ final class PackageDiscoveryTest extends TestCase
     {
         // acme/missing-discovery declares a class no autoloader can find,
         // a distinct mistake from acme/bad-discovery's real-but-wrong
-        // class — the two must not collapse into one diagnostic.
+        // class; the two must not collapse into one diagnostic.
         $discovery = new PackageDiscovery(self::FIXTURE_ROOT);
 
         self::assertSame([AcmeCacheableDiscovery::class], $discovery->discoveryClasses());

@@ -8,7 +8,7 @@ use Kinetis\Migrations\Exception\MigrationIntegrityException;
 
 /**
  * One discovered migration file. $name is the filename without its `.php`
- * extension (e.g. "20260810143000_create_orders_table") — the timestamp
+ * extension (e.g. "20260810143000_create_orders_table"). The timestamp
  * prefix every filename carries is what makes discover()'s plain lexical
  * sort() also a chronological one, and $name doubles as the identifier
  * MigrationRepositoryInterface tracks applied migrations by.
@@ -37,7 +37,7 @@ final readonly class MigrationFile
 
     /**
      * SHA-256 of the file, recorded in the ledger when the migration is
-     * applied and compared against it by every later command — the SQL a
+     * applied and compared against it by every later command: the SQL a
      * database ran is the SQL in this file, or the command stops.
      *
      * @throws MigrationIntegrityException
@@ -57,7 +57,7 @@ final readonly class MigrationFile
     }
 
     /**
-     * Sorted ascending by filename, not by filesystem creation order —
+     * Sorted ascending by filename, not by filesystem creation order,
      * empty (not an error) when $migrationsPath doesn't exist yet, which
      * is the normal state before the first `migrate make` has ever run.
      *

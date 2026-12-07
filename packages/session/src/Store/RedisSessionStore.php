@@ -9,7 +9,7 @@ use Kinetis\Session\Support\SessionExpiry;
 use Kinetis\SimpleCache\RedisSimpleCache;
 
 /**
- * Sessions in Redis, over the cache the container already holds — single
+ * Sessions in Redis, over the cache the container already holds, single
  * node and Redis Cluster alike, TLS included, since that class routes
  * every key. The concrete class rather than PSR-16, because update()
  * must be conditional: `RedisSimpleCache::replace()` is a `SET ... XX`

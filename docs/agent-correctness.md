@@ -9,7 +9,7 @@ myst:
 
 Review guidance for an AI coding agent: a checklist to run over a change
 before calling it done. Each item names what to look for and routes to
-the page that holds its actual contract, rather than restating it — read
+the page that holds its actual contract, rather than restating it: read
 the linked page before deciding. A human reviewer runs the same review
 by reading those same linked pages.
 
@@ -17,35 +17,35 @@ by reading those same linked pages.
 
 These hold regardless of adapter, driver, or use case.
 
-- **Request state leakage.** Nothing read from a request — its body,
-  headers, identity, or an object built from them — is written to an
+- **Request state leakage.** Nothing read from a request (its body,
+  headers, identity, or an object built from them) is written to an
   `AppScope`-bound service, a static property, or a resident Fiber, and
   nothing from one request is read back on a later one. {doc}`container`,
   {doc}`core-concepts`.
-- **Application-scope capture.** A request-scoped object — a
+- **Application-scope capture.** A request-scoped object (a
   `TransactionGuard`, an `EntityManager`, a `Session`, a
-  `CurrentUserInterface` — is never bound in `AppScope` or held
+  `CurrentUserInterface`) is never bound in `AppScope` or held
   somewhere that outlives the request it was resolved for. The default
   async database link/pool and other concurrency-safe application
   clients are `AppScope` services by design; this rule targets objects
   whose own contract ties them to one request, not every service a
   request happens to use. {doc}`container`.
 - **Cross-request or cross-Fiber resources.** A request- or
-  transaction-owned resource — a `TransactionGuard`, an `EntityManager`,
-  a borrowed transaction, a session, an identity — opened for one
+  transaction-owned resource (a `TransactionGuard`, an `EntityManager`,
+  a borrowed transaction, a session, an identity) opened for one
   request or Fiber is not handed to another; a resident Fiber holding
   one across messages is the same leak as a static. This does not reach
   a client or pool whose own contract supports concurrent sharing, such
   as the default database link. {doc}`container`, {doc}`concurrency`.
-- **Blocking I/O.** A call inside a Fiber-concurrent path — a database
-  query, an HTTP request, a filesystem read — goes through a driver that
+- **Blocking I/O.** A call inside a Fiber-concurrent path (a database
+  query, an HTTP request, a filesystem read) goes through a driver that
   suspends rather than blocks, or is flagged and audited as the
   exception to that rule. {doc}`concurrency`.
 - **Process and SAPI globals.** Application code reads the request from
   the PSR-7 request it is given and answers through the response it
   returns: no `exit` or `die`, no request superglobal, and no
   `header()`, `setcookie()`, native `session_*()` or
-  `connection_aborted()` call — a departed client is asked of
+  `connection_aborted()` call. A departed client is asked of
   `ClientConnectionInterface` ({ref}`runtime-client-connection`).
   {ref}`process-globals`.
 - **Deadlines, cancellation, and backpressure.** An outbound call has an
@@ -55,8 +55,8 @@ These hold regardless of adapter, driver, or use case.
   external API pages or streams rather than loading an unbounded result
   into memory. {doc}`query-builder`, {doc}`revolt-http-client`.
 - **Retries, idempotency, and unknown delivery.** A write whose outcome
-  is unknown — a dropped connection, a failed `COMMIT`, a `Transport` or
-  `Timeout` HTTP failure — is looked up rather than blindly resent, and a
+  is unknown (a dropped connection, a failed `COMMIT`, a `Transport` or
+  `Timeout` HTTP failure) is looked up rather than blindly resent, and a
   handler that can run more than once, which includes every queue job,
   has no duplicate effect. Exhausting `maxAttempts` is a terminal outcome,
   not eventual delivery; when correctness depends on completion, the design
@@ -94,17 +94,17 @@ These hold regardless of adapter, driver, or use case.
   resource, a command, an event listener, or a validation plan needs
   `kinetis build` before a production deploy whenever `.kinetis-cache/`
   is shipped with the release or image, or persists across production
-  boots — whether pre-warmed or lazily compiled and published on an
+  boots, whether pre-warmed or lazily compiled and published on an
   earlier boot. Do not rely on lazy compilation to refresh an existing
   valid artifact: while a structurally valid artifact remains, production
   loads it without comparing it against current source. {doc}`caching`.
 - **Validation, authorization, CSRF, concurrency control, and
   transactions.** Every mutating boundary validates its input,
   authorizes the actor, checks CSRF where a browser session is involved,
-  settles a race with an explicit integrity mechanism — a unique
+  settles a race with an explicit integrity mechanism (a unique
   constraint, an atomic conditional write, or an appropriate lock or
-  isolation policy inside the transaction, never a transaction by itself
-  — rather than a read-then-write check, and commits related writes as
+  isolation policy inside the transaction, never a transaction by itself)
+  rather than a read-then-write check, and commits related writes as
   one unit. {doc}`routing-validation`, {doc}`authorization`,
   {doc}`session`, {doc}`persistence`.
 - **Documentation drift.** A guide, README, `.env.example`, or example
@@ -124,21 +124,21 @@ specific choice in the project.
 - **Redelivery and visibility-timeout behavior** differ by queue
   backend: Redis and SQL reserve atomically, SQS is best-effort, and
   RabbitMQ redelivers on connection drop. {doc}`queue`.
-- **Request-lifecycle and boot timing** differ by runtime adapter —
+- **Request-lifecycle and boot timing** differ by runtime adapter:
   FrankenPHP, PHP-FPM, RoadRunner, or Lambda. {doc}`runtime-adapters`,
   {doc}`appendix-runtime`.
 - **Whether concurrency actually overlaps** depends on the driver and
-  the workload, not on using `concurrently()` alone — a blocking call
+  the workload, not on using `concurrently()` alone: a blocking call
   inside it still blocks the worker. {doc}`concurrency`.
-- **Broadcast delivery to a subscriber** depends on the chosen broker —
+- **Broadcast delivery to a subscriber** depends on the chosen broker:
   Soketi, Reverb, or Pusher; this framework's own contract ends at
   whether the trigger request reached it. {doc}`broadcasting`.
 
 ## Working habits that keep the checklist honest
 
 - **A passing verification is not a ready application.**
-  `orbitron_verify` answers one question — whether the project's
-  Composer layout is the narrow one Orbitron supports — and a layout
+  `orbitron_verify` answers one question: whether the project's
+  Composer layout is the narrow one Orbitron supports. A layout
   pass says nothing about request isolation, non-blocking I/O, route
   uniqueness or any behavior. The same holds for `phpstan.neon`'s
   `NoStaticPropertiesRule`, `NoBlockingIoRule` and
@@ -170,7 +170,7 @@ specific choice in the project.
   are converted. Use a runtime-conformance driver or one bounded request
   through the real adapter for that claim. {doc}`appendix-testing`.
 - **Prove overlap where overlap is the requirement.** `concurrently()`
-  running without error is not evidence that anything overlapped — a
+  running without error is not evidence that anything overlapped: a
   blocking call inside it still serializes the whole loop. Prove a wait
   yields with `Kinetis\Testing\LoopLiveness::turnedDuring()`. Prove
   backend overlap with observable simultaneous backend state or a causal
@@ -183,7 +183,7 @@ specific choice in the project.
   against a shared database, broker or object store interleave their
   writes and produce failures that name the code under test but belong
   to the schedule. Serialize the runs, or give each one state nothing
-  else reaches — {ref}`testing-serialized-shared-state`.
+  else reaches: {ref}`testing-serialized-shared-state`.
 - **Tell a mistyped command from a wrong document.** A command that
   fails is first a claim about what you typed. Re-read the invocation
   against the page before concluding the page is wrong, and change
@@ -196,7 +196,7 @@ specific choice in the project.
   middleware, sorted by path and then method. It settles "did my
   `#[RoutePrefix]` apply", "is this path already taken" and "what wraps
   my controller" without reading a single class. Those rows are a sorted
-  listing, not a matching order — which route wins a request is
+  listing, not a matching order; which route wins a request is
   {doc}`routing-validation`'s own rule. {doc}`cli`.
 - **Read the application's structure rather than guessing it.**
   `APP_ENV=development vendor/bin/kinetis app:inspect` prints the
@@ -206,7 +206,7 @@ specific choice in the project.
 - **At a material milestone, re-read the top-level framing.** When a
   feature lands, a dependency is added, or a route or contract changes,
   scan the project's own `README.md` and the package READMEs the change
-  touched for application-specific claims it made demonstrably false — a
+  touched for application-specific claims it made demonstrably false: a
   capability described as absent that now exists, a count, a list, a
   setup step. Preserve reusable framework and tooling setup reference
   unless the change invalidated it. This is a correctness pass, not
@@ -215,5 +215,5 @@ specific choice in the project.
 
 ## See also
 
-- {doc}`agent-workflow` — the workflow this checklist closes.
-- {doc}`application-recipes` — routing recipes for common tasks.
+- {doc}`agent-workflow`: the workflow this checklist closes.
+- {doc}`application-recipes`: routing recipes for common tasks.

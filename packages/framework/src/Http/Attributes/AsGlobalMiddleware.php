@@ -8,14 +8,14 @@ use Attribute;
 use InvalidArgumentException;
 
 /**
- * Declares a PSR-15 middleware class as global — found by
+ * Declares a PSR-15 middleware class as global, found by
  * Kinetis\Http\Middleware\GlobalMiddlewareDiscovery and appended to
  * Kernel's pipeline automatically, with no AppScope::middleware() call
  * needed. Deliberately a distinct attribute from #[Middleware]: that one
  * lives on a *controller*, referencing another class by name; this one
  * lives on the middleware class itself, the opposite direction.
  *
- * $priority breaks ties among multiple discovered classes — higher runs
+ * $priority breaks ties among multiple discovered classes; higher runs
  * more outer (closer to the framework's own unconditional
  * ExceptionHandlerMiddleware). Bounded to 0-100, defaulting to 50. Two
  * classes sharing a priority are ordered alphabetically by their own

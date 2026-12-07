@@ -36,7 +36,7 @@ use function Kinetis\Async\concurrently;
  * The prefix carries no `{}` hash tag, so keys still spread across
  * cluster slots.
  *
- * Not constructed unless Redis is configured — see fromConfig().
+ * Not constructed unless Redis is configured; see fromConfig().
  * `AppScope::boot()` binds `NullSimpleCache` otherwise. Construction
  * opens no connection, so a configured but momentarily unreachable
  * server fails at the first cache call rather than at boot.
@@ -85,7 +85,7 @@ final class RedisSimpleCache implements
 
     /**
      * Builds a configured instance, or null when Redis is not configured
-     * at all — the case `AppScope::boot()` falls back to
+     * at all, the case `AppScope::boot()` falls back to
      * `NullSimpleCache` for.
      *
      * `REDIS_CLUSTER=true` selects the cluster client and requires
@@ -167,7 +167,7 @@ final class RedisSimpleCache implements
 
     /**
      * GET and DEL in one script, the same shape increment()'s INCR+EXPIRE
-     * already uses — so a value two callers both try to consume is
+     * already uses, so a value two callers both try to consume is
      * returned to at most one of them, never both.
      */
     #[\Override]
@@ -214,7 +214,7 @@ final class RedisSimpleCache implements
      *
      * Not part of PSR-16, which has no conditional write at all. It
      * exists for a caller that must not recreate a record another
-     * process removed — `kinetis/session`'s terminal update rule.
+     * process removed: `kinetis/session`'s terminal update rule.
      */
     public function replace(string $key, mixed $value, int $ttlSeconds): bool
     {

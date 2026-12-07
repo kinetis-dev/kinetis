@@ -28,7 +28,7 @@ have in common. Install one of those; this package comes with it.
 
 - **The transport.** One origin, one deadline, one response-size bound,
   no redirect, no retry, `identity` encoding, Basic auth and TLS
-  verification — over
+  verification, over
   [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client)'s
   Revolt-native HTTP client, so a search suspends the calling Fiber
   instead of blocking the worker. Read from `SEARCH_OPENSEARCH_*` or
@@ -39,8 +39,8 @@ have in common. Install one of those; this package comes with it.
   an implementation beside its own real, unwrapped client, which is still
   there for everything else. Those implementations extend
   `AbstractSearchClient`, which holds the half of a call that is the same
-  on either engine — the parameters, and the rule that a `404` answering
-  `get()` or `delete()` is an absence — so an adapter is its engine's
+  on either engine (the parameters, and the rule that a `404` answering
+  `get()` or `delete()` is an absence), so an adapter is its engine's
   dispatch and failure mapping and nothing more.
 
 ```php
@@ -104,10 +104,10 @@ Every key is spelled with the engine's own prefix. Full reference:
 |---|---|---|
 | `SEARCH_..._HOST` | *(required)* | One `http(s)://host[:port]` origin. |
 | `SEARCH_..._PLAINTEXT` | `false` | Accept an `http` origin. |
-| `SEARCH_..._TIMEOUT` | `30` | Seconds per request — idle and total. Must be positive. |
+| `SEARCH_..._TIMEOUT` | `30` | Seconds per request, idle and total. Must be positive. |
 | `SEARCH_..._MAX_RESPONSE_BYTES` | `8388608` | Largest response body accepted. Must be positive. |
-| `SEARCH_..._USERNAME` | — | Basic-auth user. |
-| `SEARCH_..._PASSWORD` | — | Basic-auth password. |
+| `SEARCH_..._USERNAME` | none | Basic-auth user. |
+| `SEARCH_..._PASSWORD` | none | Basic-auth password. |
 | `SEARCH_..._VERIFY_PEER` | `true` | Verify the server certificate. |
 
 ## Failures
@@ -136,4 +136,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -12,10 +12,10 @@ use Kinetis\Cache\Exception\CacheArtifactExceptionInterface;
  * listens for, already sorted by priority, each entry also recording
  * whether its class implements ShouldQueue. Like CommandCache, there
  * are no binding/hydration plans to carry here at all: EventDispatcher::
- * dispatch() does zero reflection — it either resolves a listener's
+ * dispatch() does zero reflection: it either resolves a listener's
  * class through the container and calls the named method directly, or,
  * for a queued one, routes through ListenerInvokerInterface by
- * class-string without resolving anything itself — so the listener list
+ * class-string without resolving anything itself, so the listener list
  * itself, queued flag included, is the entire artifact.
  */
 final readonly class EventCache
@@ -38,7 +38,7 @@ final readonly class EventCache
     }
 
     /**
-     * Validates only that `listeners` is present and an array — its own
+     * Validates only that `listeners` is present and an array; its own
      * deep per-event/per-entry shape is `EventListenerRegistry::
      * fromArray()`'s job, run separately once this DTO's `listeners`
      * property is handed to it; duplicating that same validation here

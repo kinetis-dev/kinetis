@@ -10,7 +10,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Sets a header on whatever the handler returned — the ordinary
+ * Sets a header on whatever the handler returned, the ordinary
  * post-handler shape CorsMiddleware and SecurityHeadersMiddleware use,
  * which for a streamed response means a clone of the wrapper Kernel
  * returned.

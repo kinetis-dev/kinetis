@@ -49,7 +49,7 @@ final class MediaTypeTest extends TestCase
     /**
      * Two Content-Type headers reach getHeaderLine() as one comma-joined
      * value, which names no single media type and so is classified as
-     * none — never as the first of the two.
+     * none, never as the first of the two.
      */
     public function test_a_comma_joined_pair_of_content_types_names_no_media_type(): void
     {
@@ -73,7 +73,7 @@ final class MediaTypeTest extends TestCase
 
     /**
      * The suffix needs a subtype in front of it and a top-level type of
-     * `application`, so the shapes below name something else — including
+     * `application`, so the shapes below name something else, including
      * the comma-joined pair two Content-Type headers arrive as, and a
      * longer subtype that merely starts with `json`.
      */

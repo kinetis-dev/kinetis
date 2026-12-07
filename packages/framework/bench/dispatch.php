@@ -23,13 +23,13 @@ $router->register(UserController::class);
 
 $liveKernel = new Kernel($app, $router);
 
-// Same warm, built-once-then-reused shape as $liveKernel above — the
+// Same warm, built-once-then-reused shape as $liveKernel above: the
 // persistent-worker steady state, where boot only ever happens once
 // regardless of caching. The comparison this half is actually testing:
 // does skipping Dispatcher's/Hydrator's *per-dispatch* reflection (which
 // happens on every single request even in a persistent worker, unlike
 // Router::register()'s boot-time-only cost) measurably help once
-// everything's already warm — not a cold-start question at all. See
+// everything's already warm, not a cold-start question at all. See
 // bench/cold_start.php for the separate FPM-boot-and-die comparison.
 $compiled = (new Compiler())->compile($router);
 $compiledKernel = new Kernel($app, $router, httpCache: $compiled->http);

@@ -9,7 +9,7 @@ use RuntimeException;
 use Stringable;
 
 /**
- * Every call throws — proving a terminal/fallback boundary
+ * Every call throws, proving a terminal/fallback boundary
  * (ExceptionHandlerMiddleware's catch-all, DocumentationController's
  * cache-failure recovery) keeps producing its guaranteed response even
  * when the logger it reports through is itself broken. Records the call

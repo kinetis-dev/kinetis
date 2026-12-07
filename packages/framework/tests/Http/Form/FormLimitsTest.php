@@ -68,7 +68,7 @@ final class FormLimitsTest extends TestCase
     /**
      * The declared length is checked as well as the real one, so an
      * honestly-labeled oversized body is refused before anything spends
-     * time on it — and a body that lies about being small still meets
+     * time on it, and a body that lies about being small still meets
      * the check above.
      */
     public function test_a_body_declaring_more_than_the_ceiling_is_refused_before_it_is_read(): void
@@ -193,7 +193,7 @@ final class FormLimitsTest extends TestCase
     }
 
     /**
-     * A name whose brackets do not close builds no nesting at all —
+     * A name whose brackets do not close builds no nesting at all:
      * `parse_str()` registers it as one flat key, and it is measured as
      * the one level it becomes rather than the many it looks like.
      */
@@ -207,7 +207,7 @@ final class FormLimitsTest extends TestCase
     /**
      * Every refusal names a ceiling and a number. Nothing from the
      * request appears in one, which is what makes these messages safe to
-     * return to the client verbatim — unlike a parse failure's, which
+     * return to the client verbatim, unlike a parse failure's, which
      * never is.
      */
     public function test_no_refusal_message_can_carry_anything_from_the_request(): void

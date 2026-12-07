@@ -17,7 +17,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Speaks the Pusher Channels REST/auth protocol — the wire format Soketi,
+ * Speaks the Pusher Channels REST/auth protocol, the wire format Soketi,
  * Laravel Reverb, and Pusher's own hosted service all implement
  * identically, so this one driver covers all three; only the host/port/
  * TLS configuration differs between them. Built on `kinetis/revolt-http-client`'s
@@ -29,7 +29,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * not reconstructed from documentation: every parameter (`auth_key`,
  * `auth_timestamp`, `auth_version`, and, for a trigger request,
  * `body_md5`) is lexically sorted before being joined into
- * `"{method}\n{path}\n{key}={value}&..."` — unescaped, no URL-encoding —
+ * `"{method}\n{path}\n{key}={value}&..."` (unescaped, no URL-encoding)
  * and HMAC-SHA256'd (hex output) with the app secret. Channel
  * authorization signs `"{socketId}:{channelName}"` (private) or
  * `"{socketId}:{channelName}:{channelDataJson}"` (presence) the same way.
@@ -84,14 +84,14 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
      * fan-out, never proof that a subscriber received the event.
      *
      * One wire attempt, not repeated here. A `Timeout` or `Transport`
-     * failure leaves the outcome unknown — the broker may have accepted
-     * the trigger before its answer was lost — so a caller that sends
+     * failure leaves the outcome unknown (the broker may have accepted
+     * the trigger before its answer was lost), so a caller that sends
      * the event again can fan it out twice.
      *
      * @param array<string, mixed> $payload
      * @throws \Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException
      *     when $channel doesn't match the Pusher protocol's own
-     *     grammar — raised before anything is encoded or sent.
+     *     grammar, raised before anything is encoded or sent.
      * @throws \Kinetis\RevoltHttpClient\Exception\HttpRequestException
      *     when an attempted request does not produce a 2xx response;
      *     {@link https://kinetis.dev/docs/revolt-http-client.html}'s
@@ -103,14 +103,14 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
     public function broadcast(string $channel, string $event, array $payload): void
     {
         // A broker can answer 2xx for channel names the protocol's own
-        // grammar rejects — a healthy-looking publish to a channel no
+        // grammar rejects: a healthy-looking publish to a channel no
         // conforming subscription could ever be authorized for. The
         // trigger boundary is held to the same rule the signing
         // methods enforce.
         PusherProtocol::assertValidChannelName($channel);
 
         // The wire format encodes `data` as a JSON string nested inside
-        // the outer JSON body, not a raw nested object — confirmed
+        // the outer JSON body, not a raw nested object, confirmed
         // against the real SDK's make_event(), which always
         // json_encode()s the payload separately before it ever reaches
         // the outer json_encode() call.
@@ -121,7 +121,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
 
         $path = "/apps/{$this->appId}/events";
 
-        // md5() here is the Pusher REST API's own body_md5 parameter — a
+        // md5() here is the Pusher REST API's own body_md5 parameter, a
         // body-integrity checksum every trigger request carries, not a
         // security control; the actual request authentication is the
         // HMAC-SHA256 signature sign() computes below. Every Pusher-
@@ -152,9 +152,9 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
     {
         // RequestBodyMiddleware is the one place a body becomes fields:
         // it bounds the bytes and, for the form media types alone,
-        // publishes them as getParsedBody(). Anything it did not parse —
-        // no body at all, form-looking bytes under an unrelated content
-        // type — reaches here with nothing to read and meets the
+        // publishes them as getParsedBody(). Anything it did not parse
+        // (no body at all, form-looking bytes under an unrelated content
+        // type) reaches here with nothing to read and meets the
         // required-fields 422 below.
         $parsed = $request->getParsedBody();
         $data = is_array($parsed) ? $parsed : [];
@@ -166,9 +166,9 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
             return ErrorResponse::create(422, 'socket_id and channel_name are required.');
         }
 
-        // Checked before anything else touches $socketId/$channelName —
+        // Checked before anything else touches $socketId/$channelName,
         // including which authorizer (if any) is registered for the
-        // channel — so a malformed request never causes an application
+        // channel, so a malformed request never causes an application
         // authorizer to run at all, not merely never causes its result
         // to be trusted.
         if (!PusherProtocol::isValidSocketId($socketId) || !PusherProtocol::isValidChannelName($channelName)) {
@@ -198,7 +198,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
      *
      * @throws \Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException
      *     when $socketId or $channelName doesn't match the Pusher
-     *     protocol's own grammar — checked here too, not only by
+     *     protocol's own grammar, checked here too, not only by
      *     `authorizeChannels()`, so a direct call to this method
      *     can never sign a value no conforming Pusher/Soketi/Reverb
      *     endpoint could ever accept.
@@ -214,7 +214,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
     /**
      * The presence-channel subscription response, signed over the
      * socket id, channel name, and $channelData's own canonical
-     * encoding — {@see PusherProtocol::assertValidPresenceData()}
+     * encoding. {@see PusherProtocol::assertValidPresenceData()}
      * computes that encoding and is what's actually signed over, so the
      * returned `channel_data` is always the exact bytes the signature
      * covers, never a caller's own separately re-encoded copy that
@@ -225,7 +225,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
      * @throws \Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException
      *     when $socketId or $channelName doesn't match the Pusher
      *     protocol's own grammar, or $channelData isn't a valid presence
-     *     identity — see `authorizeChannel()`'s own docblock for why
+     *     identity; see `authorizeChannel()`'s own docblock for why
      *     this is checked here too, not only by `authorizeChannels()`.
      */
     public function authorizePresenceChannel(string $socketId, string $channelName, array $channelData): array
@@ -254,7 +254,7 @@ final readonly class PusherBroadcaster implements BroadcasterInterface, ChannelA
 
     /**
      * @param array<string, string> $extraParams query params beyond the
-     *     three every request signs — `body_md5` for a trigger request,
+     *     three every request signs: `body_md5` for a trigger request,
      *     none for anything else this driver builds
      */
     private function signedQuery(string $method, string $path, array $extraParams): string

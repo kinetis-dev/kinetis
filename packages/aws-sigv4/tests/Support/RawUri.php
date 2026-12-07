@@ -11,7 +11,7 @@ use Psr\Http\Message\UriInterface;
  *
  * PSR-7 requires no normalization, and implementations differ: Nyholm
  * percent-encodes a backslash, drops a control character, and rejects a
- * port outside 1–65535 at construction, so a target carrying any of
+ * port outside 1 to 65535 at construction, so a target carrying any of
  * those never reaches the origin check through it. This one carries them
  * through, which is what lets a test exercise the check itself rather
  * than the PSR-7 implementation in front of it.

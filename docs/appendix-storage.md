@@ -3,15 +3,15 @@
 The contracts behind {doc}`storage` and {doc}`storage-s3`: how the local
 driver runs, how a write is published, the path and symlink rules, the
 exception each operation reports, S3's failure and credential
-semantics, and the S3 browser upload policy. For the task-first path — configuration, injection, uploads
-and the rules application code acts on — see {doc}`storage`.
+semantics, and the S3 browser upload policy. For the task-first path (configuration, injection, uploads
+and the rules application code acts on) see {doc}`storage`.
 
 ## The local driver
 
 `FilesystemFactory` builds each local filesystem on
 `Amp\File\createDefaultDriver()`. With `ext-uv` or `ext-eio` loaded that
-is an OS-native driver. Without either — the default for a stock PHP
-image — it is a pool of up to eight worker *processes*, and every
+is an OS-native driver. Without either (the default for a stock PHP
+image) it is a pool of up to eight worker *processes*, and every
 filesystem call is an IPC round trip to one of them. Both extensions are
 listed in the package's `suggest`.
 
@@ -40,7 +40,7 @@ it registers nothing until `FILESYSTEM_DRIVER` is set.
 
 Two options decide a directory's mode, and they are not
 interchangeable. `createDirectory()` reads `visibility` first and falls
-back to `directory_visibility` — a call naming one directory means that
+back to `directory_visibility`: a call naming one directory means that
 directory, whichever key it reached for. A parent directory built on the
 way to a file by `write()`, `copy()` or `move()` reads only
 `directory_visibility`: a `visibility` on a write names the file, and a
@@ -85,7 +85,7 @@ destination path. Each one:
 4. writes the whole body and closes the file;
 5. reads the closed file's length back and checks it against the number
    of bytes written to it;
-6. applies the mode the file will carry once published — an explicit
+6. applies the mode the file will carry once published: an explicit
    visibility first; for a `copy()` retaining visibility, the source's;
    otherwise the mode of the file being replaced, if there is one;
 7. renames it over the destination;
@@ -101,8 +101,8 @@ destination exactly as it was.
 A failure reported *by* step 7 carries the same
 `UnableToWriteFile`/`UnableToCopyFile` type as one from any earlier
 step, and not the same outcome. The adapter reports what the rename
-call answered, and a lost answer — a worker-pool acknowledgement that
-never arrives — is not a rename that did not happen, so the destination
+call answered, and a lost answer (a worker-pool acknowledgement that
+never arrives) is not a rename that did not happen, so the destination
 may hold either file. Only a failure raised before step 7 is definite,
 and there the destination is untouched.
 
@@ -114,7 +114,7 @@ serializing ownership of it is an arrangement above this adapter.
 The `0700` directory in step 2 is what makes the new file private from
 creation: `Amp\File` has no mode argument on opening a file, and the
 umask is process-global and cannot be changed safely from a worker
-thread. It excludes other Unix users and nothing more — a process
+thread. It excludes other Unix users and nothing more: a process
 running under the same UID can enter the staging directory. Isolating
 writers from each other needs separate UIDs.
 
@@ -128,7 +128,7 @@ length: a destination is never published short.
 
 Cleanup of the staged file and its directory is attempted on every
 failure and never allowed to mask the failure being reported, which is
-also its limit — a failed cleanup leaves the staged file inside its
+also its limit: a failed cleanup leaves the staged file inside its
 `0700` directory, and a cleanup that fails after a committed rename
 leaves an empty one. Directories created in step 1 are never rolled
 back: another call writing nearby may already be using them.
@@ -148,7 +148,7 @@ two files' bytes into one destination. It is not a snapshot of the
 file's contents: a writer modifying that same file in place while the
 copy runs is read as it goes.
 
-A copy that retains the source's visibility — the default — reads the
+A copy that retains the source's visibility, the default, reads the
 mode it will publish at off the source pathname before it opens that
 handle. Like the symlink checks below, that is a reading and not a
 lock: a writer replacing the source in between publishes the new file's
@@ -167,7 +167,7 @@ the adapter:
   not remove one, reports published objects and nothing else.
 - A path whose segment carries it, at any depth, is refused with
   `Kinetis\Storage\Exception\ReservedPathDetected` before any
-  filesystem call is made — every operation, on both operands of a
+  filesystem call is made: every operation, on both operands of a
   `move()` or a `copy()`, through the same admission as the path rules
   below.
 - `deleteDirectory()` walks and removes them. `rmdir(2)` refuses a
@@ -185,7 +185,7 @@ back as a `php://temp` resource, buffered in full before the caller
 gets anything. `php://temp` keeps up to 2 MiB in memory and spills the
 rest to a temporary file, so memory and disk cost the object's own size
 and the spill blocks the thread for as long as that disk takes. A
-failure there — a full or unwritable spill disk above all — is this
+failure there (a full or unwritable spill disk above all) is this
 operation's own `UnableToReadFile`, including where an application
 error handler converts the underlying warning into a throw of its own,
 and the temporary resource is closed rather than left open.
@@ -196,7 +196,7 @@ functions on the calling thread, writes that chunk to the staged file
 through the driver, and repeats. A read from a memory resource returns
 immediately; one from a socket suspends the Fiber until it is readable;
 one from a regular file, or from a temporary file that has spilled,
-goes to disk and blocks the thread until the disk answers — a
+goes to disk and blocks the thread until the disk answers: a
 resource's non-blocking mode governs sockets and pipes and does not
 make disk I/O asynchronous. The non-blocking mode
 `Amp\ByteStream\ReadableResourceStream` sets on the resource to install
@@ -227,7 +227,7 @@ consumer streams a stored object straight to a response.
 When `AmpFileAdapter` is used directly, every path it receives becomes
 a location only after it has been admitted. Both operands of a `move()`
 or a `copy()` are admitted on their own terms. A refused path costs no
-filesystem call at all — nothing is stat'ed, opened, created or removed:
+filesystem call at all, so nothing is stat'ed, opened, created or removed:
 
 - a `..` segment anywhere throws
   `League\Flysystem\PathTraversalDetected`. `../etc/passwd` and
@@ -244,13 +244,13 @@ filesystem call at all — nothing is stat'ed, opened, created or removed:
 `.` segments and repeated, leading or trailing separators name nothing
 of their own and are dropped, so `a//b/` and `a/./b` both name `a/b`.
 A path left with no segment at all names the root itself, and asking
-about that is legitimate — `listContents('')`, `directoryExists('')` and
+about that is legitimate: `listContents('')`, `directoryExists('')` and
 `fileExists('')` all answer for `FILESYSTEM_ROOT`, in every spelling
 (`''`, `.`, `/`, `//`, `/./`).
 
 Publishing *to* the root is not legitimate. `write()`, `writeStream()`
 and the destination of a `move()` or a `copy()` refuse every spelling of
-it — the root holds no file to publish over, and staging one there would
+it: the root holds no file to publish over, and staging one there would
 build the private staging directory in the root's own *parent*, outside
 the tree. Each reports it as the failure its own interface declares
 (`UnableToWriteFile`, `UnableToMoveFile`, `UnableToCopyFile`) with the
@@ -275,7 +275,7 @@ component is checked, one at a time, from directly under the root down
 to the target, with a check that inspects the component itself and never
 follows it. Listing and recursive deletion apply the same check to every
 entry they discover, which is also what stops a symlink cycle. The
-configured root itself is not walked — it is operator configuration, and
+configured root itself is not walked: it is operator configuration, and
 a root that is a symlink is the operator's choice.
 
 ```{code-block} php
@@ -290,7 +290,7 @@ try {
 
 `fileExists()`/`directoryExists()` answer `false` rather than throwing:
 they already report "no" for anything else that isn't really there. A
-path refused by the confinement rules above still throws there — a
+path refused by the confinement rules above still throws there: a
 traversal is a rejected request, not an answer of "no".
 
 Which exception a symlink found *while listing* arrives as depends on
@@ -317,9 +317,9 @@ Under the worker-pool driver each component check is one round trip, so
 `deleteDirectory()` walks the whole subtree first and only then deletes
 anything, so a symlink found anywhere in the tree throws before a single
 entry has been removed. That covers the symlink policy specifically. A
-failure partway through the deletion itself is not made atomic by it —
-nothing short of a real filesystem transaction could undo what already
-succeeded — so a caller catching a `FilesystemException` here, as
+failure partway through the deletion itself is not made atomic by it
+(nothing short of a real filesystem transaction could undo what already
+succeeded), so a caller catching a `FilesystemException` here, as
 opposed to a `SymbolicLinkEncountered`, should expect the tree to be
 partially deleted.
 
@@ -328,7 +328,7 @@ partially deleted.
 Confinement, the root-destination check, the symlink check and every
 filesystem call an operation makes run inside one boundary, so a driver
 failure at any stage arrives as the type `FilesystemOperator` declares
-for that operation — including one raised while a listing is already
+for that operation, including one raised while a listing is already
 being iterated:
 
 | Operation | Failure |
@@ -349,13 +349,13 @@ being iterated:
 A policy outcome is not a driver failure, and keeps its own type rather
 than being relabeled as one of the above:
 
-- `PathTraversalDetected` and `CorruptedPathDetected` — the path was
+- `PathTraversalDetected` and `CorruptedPathDetected`: the path was
   refused before anything was touched.
-- `SymbolicLinkEncountered` — a path component, or an entry found while
+- `SymbolicLinkEncountered`: a path component, or an entry found while
   walking, is a symlink.
-- `Kinetis\Storage\Exception\ReservedPathDetected` — a segment of the
+- `Kinetis\Storage\Exception\ReservedPathDetected`: a segment of the
   path names a staging directory the adapter publishes through.
-- `InvalidVisibilityProvided` — `visibility` or `directory_visibility`
+- `InvalidVisibilityProvided`: `visibility` or `directory_visibility`
   was not one of the two values the converter accepts.
 
 All of them implement `League\Flysystem\FilesystemException`, so a
@@ -390,7 +390,7 @@ see. The adapter reads that as "no such file", so an absence check is
 trustworthy only where the credentials hold `s3:ListBucket` on the
 bucket alongside `s3:GetObject`.
 
-`FILESYSTEM_S3_TIMEOUT` bounds each S3 request on its own — connect,
+`FILESYSTEM_S3_TIMEOUT` bounds each S3 request on its own: connect,
 idle and total transfer alike. It is not one deadline across a Flysystem
 operation that issues several requests. A request is one wire attempt:
 no retry, and no redirect followed, since following one would replay a
@@ -439,9 +439,9 @@ on each refresh.
 
 Resolved credentials are held for reuse while they remain unexpired.
 Nothing else is: a round that resolved nothing usable leaves no record of
-having failed, so the next call runs every provider again — an instance
+having failed, so the next call runs every provider again (an instance
 role, a container credential endpoint or a token file can appear after
-a worker has started.
+a worker has started).
 
 (appendix-storage-s3-post-policy)=
 ## S3 browser upload policy
@@ -511,8 +511,8 @@ virtual-hosted or path-style by the same rule, and ends in `/`.
 
 ## See also
 
-- {doc}`storage` — the task-first guide.
-- {doc}`storage-s3` — S3 configuration and browser uploads.
-- {doc}`appendix-configuration` — every `FILESYSTEM_*` key.
-- {doc}`appendix-packages` — `Kinetis\Storage` and `Kinetis\StorageS3`
+- {doc}`storage`: the task-first guide.
+- {doc}`storage-s3`: S3 configuration and browser uploads.
+- {doc}`appendix-configuration`: every `FILESYSTEM_*` key.
+- {doc}`appendix-packages`: `Kinetis\Storage` and `Kinetis\StorageS3`
   in the package map.

@@ -94,13 +94,13 @@
         {
             "path": "migrations.md",
             "title": "Migrations",
-            "description": "kinetis/migrations: a thin database migration runner — raw SQL up()/down(), no schema-diffing",
+            "description": "kinetis/migrations: a thin database migration runner (raw SQL up()/down(), no schema-diffing)",
             "package": "kinetis/migrations"
         },
         {
             "path": "queue.md",
             "title": "Queue",
-            "description": "kinetis/queue: a backend-agnostic background job queue — every backend lives in its own separate package",
+            "description": "kinetis/queue: a backend-agnostic background job queue; every backend lives in its own separate package",
             "package": "kinetis/queue"
         },
         {
@@ -244,7 +244,7 @@
         {
             "path": "revolt-http-client.md",
             "title": "HTTP Client",
-            "description": "kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()) — usable standalone, no Kinetis required",
+            "description": "kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()), usable standalone with no Kinetis required",
             "package": "kinetis/revolt-http-client"
         },
         {
@@ -280,7 +280,7 @@
         {
             "path": "neuron.md",
             "title": "Neuron AI",
-            "description": "kinetis/neuron: run Neuron AI providers over kinetis/revolt-http-client — non-blocking, origin-pinned and bounded — with the request scoping and worker exclusions they need",
+            "description": "kinetis/neuron: run Neuron AI providers over kinetis/revolt-http-client (non-blocking, origin-pinned and bounded) with the request scoping and worker exclusions they need",
             "package": "kinetis/neuron"
         },
         {
@@ -298,7 +298,7 @@
         {
             "path": "orbitron.md",
             "title": "Orbitron",
-            "description": "kinetis/orbitron: a development-only construction harness — what it is, the skeleton quick start, and where the full command and MCP contract lives",
+            "description": "kinetis/orbitron: a development-only construction harness (what it is, the skeleton quick start, and where the full command and MCP contract lives)",
             "package": "kinetis/orbitron"
         },
         {
@@ -310,7 +310,7 @@
         {
             "path": "application-recipes.md",
             "title": "Application Recipes",
-            "description": "Routing recipes for common application tasks: the right pages, lifecycle/I-O boundary, security checks and verification for each, and coordinating work across processes — pacing a host, unique jobs and per-type concurrency",
+            "description": "Routing recipes for common application tasks: the right pages, lifecycle/I-O boundary, security checks and verification for each, and coordinating work across processes (pacing a host, unique jobs and per-type concurrency)",
             "package": "kinetis/framework"
         },
         {

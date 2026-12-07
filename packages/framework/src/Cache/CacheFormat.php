@@ -11,7 +11,7 @@ namespace Kinetis\Cache;
  * {@see CompiledCache::toArray()} stamps it into
  * `.kinetis-cache/compiled.php` and {@see CacheStore::load()} refuses
  * any file carrying a different one, so a build reads an artifact it
- * fully understands or compiles a fresh one — never a file whose fields
+ * fully understands or compiles a fresh one, never a file whose fields
  * it has to guess at.
  *
  * **Bump this whenever the persisted shape changes**: a field added,
@@ -25,7 +25,7 @@ namespace Kinetis\Cache;
  *
  * It says nothing about whether the artifact matches the project's
  * current source. Keeping a published artifact in step with the code it
- * was compiled from is the deployment build's job — see
+ * was compiled from is the deployment build's job; see
  * {@link https://kinetis.dev/docs/caching.html}.
  */
 final class CacheFormat

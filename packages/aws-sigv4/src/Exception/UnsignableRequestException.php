@@ -9,8 +9,8 @@ use SensitiveParameter;
 
 /**
  * `SigV4SigningClient` could not prepare and sign an on-origin request.
- * One fixed message per category — credentials unavailable, credential
- * provider failure, body capture failure, signing failure — so a caller
+ * One fixed message per category (credentials unavailable, credential
+ * provider failure, body capture failure, signing failure), so a caller
  * can tell the four apart without any of them carrying a value.
  *
  * See {@see ClientFailureException} for the message and cause rules

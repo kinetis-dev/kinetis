@@ -10,7 +10,7 @@ use Kinetis\Persistence\Contract\SqlResult;
 use Traversable;
 
 /**
- * A single scripted SqlResult — an optional row (returned once by
+ * A single scripted SqlResult: an optional row (returned once by
  * fetchRow(), then exhausted, matching the real "next unconsumed row"
  * contract) and an independently-settable row count, since a real
  * UPDATE/INSERT's affected-row count and a SELECT's returned row are

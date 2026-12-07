@@ -453,7 +453,7 @@ final class RealBackendTest extends TestCase
 
     /**
      * Each of the session's locking reads locks the row it selects. What it
-     * loads — an author through #[BelongsTo], posts through #[HasMany] — is
+     * loads (an author through #[BelongsTo], posts through #[HasMany]) is
      * selected without a lock, so a second client's NOWAIT lock on those rows
      * succeeds.
      *
@@ -1477,7 +1477,7 @@ final class RealBackendTest extends TestCase
         $host = getenv("{$prefix}_HOST");
 
         if ($host === false) {
-            self::markTestSkipped("{$prefix}_HOST is not set — real-backend tests are environment-gated.");
+            self::markTestSkipped("{$prefix}_HOST is not set; real-backend tests are environment-gated.");
         }
 
         $extension = match ([$dialect, $driver]) {

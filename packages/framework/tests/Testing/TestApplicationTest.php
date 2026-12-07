@@ -12,7 +12,7 @@ use RuntimeException;
 
 /**
  * Proves live plugin discovery and binding are wired into
- * TestApplication::boot() — a real, skeleton-equivalent boot, not just
+ * TestApplication::boot(): a real, skeleton-equivalent boot, not just
  * PluginDiscovery's own unit tests, which never go through boot() at all.
  */
 final class TestApplicationTest extends TestCase
@@ -28,7 +28,7 @@ final class TestApplicationTest extends TestCase
 
         self::assertInstanceOf(AcmeCacheableDiscovery::class, $instance);
         // This fixture root has no bootstrap.php at all, so nothing could
-        // have touched the binding after discovery — the value proves
+        // have touched the binding after discovery; the value proves
         // the live discovery binding itself ran, not just that *something*
         // is bound under this id.
         self::assertSame('from-compile:' . self::PLAIN_DISCOVERY_ROOT, $instance->source);
@@ -36,7 +36,7 @@ final class TestApplicationTest extends TestCase
 
     /**
      * The fixture at OVERRIDING_BOOTSTRAP_ROOT's own bootstrap.php
-     * re-registers AcmeCacheableDiscovery — this only proves anything if
+     * re-registers AcmeCacheableDiscovery; this only proves anything if
      * the discovered instance was bound *before* the bootstrap chain, so it
      * was already there to be overwritten rather than asserted again
      * afterward.
@@ -90,7 +90,7 @@ final class TestApplicationTest extends TestCase
 
     /**
      * The scope exists before the step that fails, so what an earlier
-     * registration already opened is closed — and the failure the test
+     * registration already opened is closed, and the failure the test
      * is shown is still the one that actually broke the boot.
      */
     public function test_a_boot_failure_disposes_the_scope_it_had_already_created(): void

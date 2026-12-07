@@ -12,7 +12,7 @@ use RuntimeException;
  * allows. Always answered with a `413`, on every adapter.
  *
  * Every message names a limit and its configured ceiling and nothing
- * else — no field name, no value, no byte from the request — so unlike
+ * else (no field name, no value, no byte from the request), so unlike
  * {@see \Kinetis\Runtime\RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE}'s
  * fixed text this one is safe to return to the client verbatim, the
  * same policy {@see \Kinetis\Http\Middleware\Exception\BodyTooLargeException}
@@ -54,8 +54,8 @@ final class FormLimitExceededException extends RuntimeException
      * This runtime is configured below the contract: a form this
      * framework accepts names more variables, or nests them deeper, than
      * the local `max_input_vars`/`max_input_nesting_level` will register.
-     * `parse_str()` answers that by dropping what it would not take —
-     * silently, for a name nested too deep — so the form is refused
+     * `parse_str()` answers that by dropping what it would not take,
+     * silently, for a name nested too deep, so the form is refused
      * before it is parsed. A form missing exactly the fields an attacker
      * chose to push past the limit is more dangerous than no form at
      * all.

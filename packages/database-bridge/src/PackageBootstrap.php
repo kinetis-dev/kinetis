@@ -24,8 +24,8 @@ use Psr\Log\LoggerInterface;
  * Declared via extra.kinetis and run by the framework ahead of the
  * application's own bootstrap.php.
  *
- * Every RequestScope — an HTTP request, a job, an MCP message, a command
- * — gets a lazy TransactionGuard binding. The guard is built the first
+ * Every RequestScope (an HTTP request, a job, an MCP message, a command)
+ * gets a lazy TransactionGuard binding. The guard is built the first
  * time that unit of work resolves it, and its rollbackDangling() is
  * registered on that same scope's disposal then; a unit that never
  * resolves it constructs none.
@@ -36,7 +36,7 @@ use Psr\Log\LoggerInterface;
  * uncached alias that resolves the dialect contract on every lookup, so
  * application code constructor-injects either type with no bootstrap
  * code of its own and both return the same link. Without DB_CONNECTION
- * no connection is built and no link contract is bound — "no database"
+ * no connection is built and no link contract is bound: "no database"
  * is a configuration, not an error. The application's bootstrap.php runs
  * after this and wins on a shared binding, keeping ownership of the
  * link it binds: a replaced dialect binding is what SqlLink then
@@ -65,7 +65,7 @@ final class PackageBootstrap implements PackageBootstrapInterface
             $contract = $link instanceof MysqlLink ? MysqlLink::class : PostgresLink::class;
 
             // This package opened it, so this package closes it when the
-            // worker ends — registered ahead of the binding so a later
+            // worker ends, registered ahead of the binding so a later
             // bootstrap or boot failure still closes it, and holding this
             // exact object so an application binding its own link owns that
             // one.
@@ -101,8 +101,8 @@ final class PackageBootstrap implements PackageBootstrapInterface
 
     /**
      * One OrmFactoryRegistry per worker, built on first use from the
-     * OrmMetadata bound when it is resolved — the framework's compiled
-     * instance or an application's replacement — over a link for the
+     * OrmMetadata bound when it is resolved (the framework's compiled
+     * instance or an application's replacement) over a link for the
      * default connection when DB_CONNECTION is set and for every
      * connection an entity names. The default link is whatever is bound
      * under $contract then; a named one is resolved by link(). Each

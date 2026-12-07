@@ -18,8 +18,8 @@ use Kinetis\Runtime\AppEnvironment;
  * Kernel, a new Router and a new provider, so there is nothing to clear
  * and no shared state a previous application could leave behind.
  *
- * Production memoizes for this provider's lifetime — the route table
- * cannot change under it — and development generates every time, so a
+ * Production memoizes for this provider's lifetime (the route table
+ * cannot change under it), and development generates every time, so a
  * route or DTO edited a moment ago is described on the next request that
  * the reload behavior of the environment allows.
  *

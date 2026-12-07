@@ -12,7 +12,7 @@ use RuntimeException;
  * destroys the object, and PHP surfaces the destructor's exception from
  * that assignment.
  *
- * Not a contrived shape — the AMQP client `kinetis/queue-rabbitmq`
+ * Not a contrived shape: the AMQP client `kinetis/queue-rabbitmq`
  * installs disconnects from its own PHP 8.4 destructor and re-raises a
  * failed connection, endpoint included, from there.
  */

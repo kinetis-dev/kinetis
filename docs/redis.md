@@ -109,7 +109,7 @@ REDIS_TLS_CA_FILE=/etc/ssl/certs/redis-ca.crt
 
 `REDIS_TLS_CA_FILE` points at a CA certificate to verify the server
 against; omit it to use the system's default trust store.
-`REDIS_TLS_VERIFY_PEER=false` skips verification entirely — useful
+`REDIS_TLS_VERIFY_PEER=false` skips verification entirely: useful
 against a self-signed certificate in development, not in production.
 
 ## Redis Cluster
@@ -163,9 +163,9 @@ client to pace requests to a third-party host.
 
 ## See also
 
-- {doc}`appendix-redis` — the transport, its failure and budget contract,
+- {doc}`appendix-redis`: the transport, its failure and budget contract,
   cluster routing, and the cache's commands.
-- {doc}`queue-redis` — the queue over the same transport.
-- {doc}`config` — every `REDIS_*` key and the named-connection
+- {doc}`queue-redis`: the queue over the same transport.
+- {doc}`config`: every `REDIS_*` key and the named-connection
   convention.
-- {doc}`telemetry` — a span per cache operation.
+- {doc}`telemetry`: a span per cache operation.

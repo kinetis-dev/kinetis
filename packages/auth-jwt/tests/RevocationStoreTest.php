@@ -18,7 +18,7 @@ final class RevocationStoreTest extends TestCase
 {
     /**
      * A conforming PSR-16 cache may report a failed write by returning
-     * false rather than throwing — this must never be silently accepted
+     * false rather than throwing; this must never be silently accepted
      * as a successful revocation, per revoke()'s own docblock.
      */
     public function test_revoke_throws_when_the_cache_write_fails(): void
@@ -35,7 +35,7 @@ final class RevocationStoreTest extends TestCase
     }
 
     /**
-     * revokeToken() is the ergonomic wrapper real callers use — proving
+     * revokeToken() is the ergonomic wrapper real callers use; proving
      * the propagation here, not just through revoke() directly, closes
      * the actual real-world call path.
      */
@@ -174,7 +174,7 @@ final class RevocationStoreTest extends TestCase
         $user = new JwtUser((object) ['sub' => 'user-42', 'jti' => 'the-jti', 'exp' => time() - 10]);
 
         // Must not throw, even though revoke() itself would reject the
-        // resulting non-positive TTL — the already-expired case is
+        // resulting non-positive TTL; the already-expired case is
         // handled before revoke() is ever called.
         $store->revokeToken($user);
 

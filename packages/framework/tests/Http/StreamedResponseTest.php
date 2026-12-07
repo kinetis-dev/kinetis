@@ -17,7 +17,7 @@ use RuntimeException;
 
 /**
  * A response whose body is written incrementally by a closure rather than
- * read from a stream — how MCP progress notifications reach the client
+ * read from a stream, which is how MCP progress notifications reach the client
  * while a tool is still running.
  *
  * It composes a plain response rather than extending one, so every PSR-7
@@ -129,7 +129,7 @@ final class StreamedResponseTest extends TestCase
 
     /**
      * Part of the body is on the wire by the time an emitter fails, so
-     * its own failure is the outcome — the release still happens under
+     * its own failure is the outcome; the release still happens under
      * it, and adds nothing of its own.
      */
     public function test_an_emitter_failure_still_releases_the_lease_and_stays_primary(): void
@@ -168,8 +168,8 @@ final class StreamedResponseTest extends TestCase
     }
 
     /**
-     * How the Kernel tells a clone of the wrapper it built — which still
-     * owns the request scope, and which an adapter will settle — from a
+     * How the Kernel tells a clone of the wrapper it built (which still
+     * owns the request scope, and which an adapter will settle) from a
      * response a middleware put in its place.
      */
     public function test_the_response_and_its_clones_carry_the_lease_they_were_built_with(): void
@@ -184,8 +184,8 @@ final class StreamedResponseTest extends TestCase
     }
 
     /**
-     * A response holding nothing — a controller's own stream, whose
-     * scope belongs to the Kernel wrapper composing it — has nothing to
+     * A response holding nothing (a controller's own stream, whose
+     * scope belongs to the Kernel wrapper composing it) has nothing to
      * release, and abandoning it is not an error.
      */
     public function test_abandoning_a_response_that_holds_nothing_does_nothing(): void
@@ -271,7 +271,7 @@ final class StreamedResponseTest extends TestCase
 
     /**
      * getBody() exists to satisfy the interface. It is never what carries
-     * the payload — the emitter is — so it stays empty.
+     * the payload (the emitter is), so it stays empty.
      */
     public function test_the_body_is_not_where_the_payload_lives(): void
     {

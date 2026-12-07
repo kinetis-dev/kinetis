@@ -8,8 +8,8 @@ use Kinetis\Container\RequestScope;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * A static handoff recording, in order, what each streamed request did —
- * dispatch, emission, disposal — plus the RequestScope each one ran on
+ * A static handoff recording, in order, what each streamed request did
+ * (dispatch, emission, disposal), plus the RequestScope each one ran on
  * and how many collection cycles the Kernel had forced by the time
  * disposal happened. Enough for a test to assert that disposal follows
  * emission, that collection follows disposal, and that a released scope
@@ -34,8 +34,8 @@ final class StreamProbe
 
     /**
      * A Kernel holds a reference to itself through its own global
-     * pipeline, so a previous test's Kernel — and the pending lease on
-     * it — survives until a collection cycle runs. Forcing one here
+     * pipeline, so a previous test's Kernel (and the pending lease on
+     * it) survives until a collection cycle runs. Forcing one here
      * means a destructor from an earlier request records into that
      * request's log, never into the one being set up.
      */
@@ -51,7 +51,7 @@ final class StreamProbe
     }
 
     /**
-     * The gc_collect_cycles() spy's own counter — see
+     * The gc_collect_cycles() spy's own counter; see
      * Fixtures/gc_collect_cycles_spy.php.
      */
     public static function collections(): int

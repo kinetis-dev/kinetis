@@ -14,7 +14,7 @@ namespace Kinetis\Http\Form;
  * knowable. `a=1` repeated a thousand times is a thousand pairs on the
  * wire and one leaf afterwards; a name nested past this runtime's
  * `max_input_nesting_level` is one pair on the wire and nothing at all
- * afterwards. A count taken from the parsed result sees neither — which
+ * afterwards. A count taken from the parsed result sees neither, which
  * is exactly the shape that lets a body sail past a limit checked on the
  * output while a field the application needed is quietly missing. A body
  * over any ceiling is refused with a `413`; nothing is ever handed back
@@ -68,7 +68,7 @@ final class UrlEncodedForm
     /**
      * Separators, not pairs a parser would keep: `a=1&&b=2` is three
      * separated runs and two fields, and this counts three. Over-counting
-     * is the safe direction — the number bounds work, and a body cannot
+     * is the safe direction: the number bounds work, and a body cannot
      * hide pairs from it.
      */
     private static function countPairs(string $body): int

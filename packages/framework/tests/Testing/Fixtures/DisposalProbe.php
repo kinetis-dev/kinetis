@@ -16,7 +16,7 @@ use RuntimeException;
  * happened after it.
  *
  * With $failBoot set, the before-hook throws where a real suite's test
- * double registration would — leaving the typed $application property
+ * double registration would, leaving the typed $application property
  * never assigned, which is the state PHPUnit then runs the after-hook
  * in.
  */

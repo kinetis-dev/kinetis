@@ -9,11 +9,11 @@ use InvalidArgumentException;
 
 /**
  * Declares a PSR-15 middleware class as scoped to Kernel's `/openapi.json`
- * and `/openapi` endpoints specifically — one attribute shared by both,
+ * and `/openapi` endpoints specifically, one attribute shared by both,
  * since they're the same "expose the API's own shape" concern, not two
  * independently protectable surfaces. Found by the same project-wide scan
  * Kinetis\Http\Middleware\GlobalMiddlewareDiscovery already performs for
- * #[AsGlobalMiddleware], bucketed separately — global middleware already
+ * #[AsGlobalMiddleware], bucketed separately; global middleware already
  * wraps these endpoints as part of every request; this exists for
  * protecting them specifically without touching unrelated traffic.
  *

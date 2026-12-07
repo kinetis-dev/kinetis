@@ -36,8 +36,8 @@ final class StrictJson
      *
      * $maximumDepth is a nesting limit json_decode() itself refuses
      * below 1, so the bound is stated on the parameter and every caller
-     * is held to it — this class's own callers each pass a fixed
-     * constant — rather than re-checked here against input no sender
+     * is held to it (this class's own callers each pass a fixed
+     * constant) rather than re-checked here against input no sender
      * reaches.
      *
      * @param int<1, max> $maximumDepth
@@ -79,7 +79,7 @@ final class StrictJson
      *
      * Only the innermost container is ever updated, and its frame is
      * taken off the stack and pushed back whole rather than written
-     * into by offset — so every frame carries all three members, and
+     * into by offset, so every frame carries all three members, and
      * popping one is itself what says the stack was not already empty.
      */
     private static function hasRepeatedMember(#[\SensitiveParameter] string $json): bool

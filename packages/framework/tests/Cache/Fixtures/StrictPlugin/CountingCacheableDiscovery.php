@@ -9,7 +9,7 @@ use Kinetis\Cache\DiscoveryContext;
 
 /**
  * A CacheableDiscoveryInterface implementation whose fromArray() counts
- * how many times it has constructed an instance — the same
+ * how many times it has constructed an instance, the same
  * "constructed exactly once" proof technique
  * ConstructionCountingQueueableListener already establishes for
  * queued listeners, applied here to prove BootSequence's cache-or-

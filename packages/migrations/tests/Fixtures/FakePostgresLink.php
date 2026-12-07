@@ -11,7 +11,7 @@ use Kinetis\Persistence\Driver\BufferedSqlResult;
 use LogicException;
 
 /**
- * The Postgres counterpart to {@see FakeMysqlLink} — recognizes
+ * The Postgres counterpart to {@see FakeMysqlLink}. It recognizes
  * MigrationRunner's pg_try_advisory_lock/pg_advisory_unlock calls
  * specifically, exercising its poll-loop/timeout path without a live
  * database. $acquiresAfterAttempts lets a test control exactly how many
@@ -29,7 +29,7 @@ final class FakePostgresLink implements PostgresLink
     public bool $releaseShouldFail = false;
 
     /**
-     * Every query() call's own SQL, verbatim, in order — str_contains()
+     * Every query() call's own SQL, verbatim, in order. str_contains()
      * alone (what this fake's own dispatch already uses) can't tell a
      * correct "pg_try_advisory_lock(870124, 1)" call apart from one with
      * a wrong or dropped namespace or key, so a test asserting real
@@ -39,7 +39,7 @@ final class FakePostgresLink implements PostgresLink
      */
     public array $calls = [];
 
-    /** Returned as the acquired flag's own value once a poll succeeds — an int by default, but overridable to prove a (int) cast actually matters. */
+    /** Returned as the acquired flag's own value once a poll succeeds: an int by default, but overridable to prove a (int) cast actually matters. */
     public mixed $acquiredValue = 1;
 
     public function __construct(

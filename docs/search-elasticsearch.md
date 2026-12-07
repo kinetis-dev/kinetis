@@ -69,6 +69,6 @@ connection; use {doc}`bootstrapping` to register another.
 
 ## See also
 
-- {doc}`search-engines` — common setup and indexing.
-- {doc}`appendix-search` — configuration, client and transport contracts.
-- {doc}`telemetry` — tracing search calls.
+- {doc}`search-engines`: common setup and indexing.
+- {doc}`appendix-search`: configuration, client and transport contracts.
+- {doc}`telemetry`: tracing search calls.

@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\AsMiddlewareGroup;
 use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
 
 /**
- * Belongs to two groups at once, with a different priority in each —
+ * Belongs to two groups at once, with a different priority in each:
  * priority 50 (the default) in 'auth' where it's the only member, and 90
  * in 'admin' where it must run ahead of GroupedAdminMiddleware.
  */

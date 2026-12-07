@@ -10,7 +10,7 @@ use Kinetis\Cache\Exception\CacheArtifactExceptionInterface;
 /**
  * Every installed package's own `CacheableDiscoveryInterface`-declared
  * data, keyed by the class that produced it (see
- * {@see PackageDiscovery::discoveryClasses()}) — one shared file for
+ * {@see PackageDiscovery::discoveryClasses()}), one shared file for
  * every participating package, not one file each: this is typically a
  * handful of small, per-package entries, not the kind of bulk data
  * `HttpCache`'s own three-way split exists to keep a plain request from
@@ -36,7 +36,7 @@ final readonly class PluginCache
     }
 
     /**
-     * Validates only that `data` is present and an array — each
+     * Validates only that `data` is present and an array; each
      * plugin's own entry is only ever validated by that plugin's own
      * `CacheableDiscoveryInterface::fromArray()`, called separately by
      * `PluginDiscovery::reconstruct()`.

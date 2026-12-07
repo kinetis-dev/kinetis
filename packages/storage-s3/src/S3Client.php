@@ -111,8 +111,8 @@ final class S3Client extends AsyncAwsS3Client
 
     /**
      * The region this client's requests are signed for. It differs from
-     * the configured region for AsyncAws's pseudo-regions — `fips-*`
-     * and `s3-external-1` sign as the region they name — and equals it
+     * the configured region for AsyncAws's pseudo-regions (`fips-*`
+     * and `s3-external-1` sign as the region they name) and equals it
      * whenever an endpoint is configured, the same choice the vendor's
      * signer makes.
      */

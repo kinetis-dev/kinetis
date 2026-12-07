@@ -37,7 +37,7 @@ final class AuthorizationToken68ParserTest extends TestCase
 
     /**
      * The full accepted/rejected grammar matrix, run against
-     * parseValue() directly under two different expected schemes —
+     * parseValue() directly under two different expected schemes:
      * everything except the "how many Authorization header lines does
      * the request carry" structural check, which needs a real request
      * and is covered separately below.
@@ -66,7 +66,7 @@ final class AuthorizationToken68ParserTest extends TestCase
         $lower = strtolower($scheme);
         $upper = strtoupper($scheme);
 
-        // Scheme casing — case-insensitive per RFC 9110.
+        // Scheme casing: case-insensitive per RFC 9110.
         yield 'lowercase wire scheme' => [$scheme, "{$lower} token", 'token'];
         yield 'uppercase wire scheme' => [$scheme, "{$upper} token", 'token'];
         yield 'lowercase expected scheme' => [$lower, "{$scheme} token", 'token'];
@@ -84,8 +84,8 @@ final class AuthorizationToken68ParserTest extends TestCase
         yield 'empty token' => [$scheme, "{$scheme} ", null];
         yield 'scheme with no token' => [$scheme, $scheme, null];
 
-        // Realistic credential shapes — base64url (JWT-style, dot-
-        // separated), plain base64, and an opaque (non-base64) token —
+        // Realistic credential shapes (base64url (JWT-style, dot-
+        // separated), plain base64, and an opaque (non-base64) token)
         // all draw from the same accepted token68 alphabet, and all
         // come back as the exact bytes that followed the separator.
         yield 'JWT-shaped base64url token' => [
@@ -103,7 +103,7 @@ final class AuthorizationToken68ParserTest extends TestCase
 
         // Padding: legal only as a trailing run; anywhere else is
         // rejected. No stricter base64-validity (length%4, max two `=`)
-        // is imposed — RFC 6750's b64token grammar doesn't require it,
+        // is imposed; RFC 6750's b64token grammar doesn't require it,
         // and an opaque token has no reason to satisfy it at all.
         yield 'no padding' => [$scheme, "{$scheme} YWJj", 'YWJj'];
         yield 'single trailing padding char' => [$scheme, "{$scheme} YQ=", 'YQ='];
@@ -116,7 +116,7 @@ final class AuthorizationToken68ParserTest extends TestCase
         yield 'leading whitespace before scheme' => [$scheme, " {$scheme} token", null];
         yield 'embedded whitespace within credential' => [$scheme, "{$scheme} to ken", null];
 
-        // Comma — both a bare comma inside the credential and the
+        // Comma: both a bare comma inside the credential and the
         // auth-param form RFC 9110 allows generically but RFC 6750
         // doesn't permit for a token68 credential.
         yield 'comma inside credential' => [$scheme, "{$scheme} abc,def", null];
@@ -131,13 +131,13 @@ final class AuthorizationToken68ParserTest extends TestCase
 
         // A trailing "\n" is a real edge case worth its own coverage:
         // PCRE's $ matches immediately before a single trailing newline
-        // at the end of the subject, not only at the true end — a
+        // at the end of the subject, not only at the true end, so a
         // pattern anchored with $ (rather than \z, which this class
         // uses) would silently accept this and drop the newline from
         // the returned credential rather than rejecting the input
         // outright. CRLF, a bare CR, NUL, and an embedded line break are
         // all covered too, even though none of them are affected by
-        // that specific PCRE quirk — proving each is independently
+        // that specific PCRE quirk, proving each is independently
         // rejected, not just assumed to be.
         yield 'trailing LF' => [$scheme, "{$scheme} token\n", null];
         yield 'trailing CRLF' => [$scheme, "{$scheme} token\r\n", null];
@@ -256,7 +256,7 @@ final class AuthorizationToken68ParserTest extends TestCase
     }
 
     /**
-     * Two separate Authorization header lines are ambiguous —
+     * Two separate Authorization header lines are ambiguous:
      * PSR-7's getHeaderLine() would comma-join them into one string that
      * looks like (but isn't) a single value; parse() reads the raw
      * header array instead and rejects anything but exactly one line.
@@ -273,7 +273,7 @@ final class AuthorizationToken68ParserTest extends TestCase
     public function test_parse_returns_null_for_two_identical_duplicate_header_lines(): void
     {
         // Even identical duplicate lines are still two
-        // distinct header fields, not one — RFC 9110 defines
+        // distinct header fields, not one; RFC 9110 defines
         // Authorization as a single credentials value, not a
         // combinable list the way e.g. Accept is.
         $request = new ServerRequest('GET', '/', headers: ['Authorization' => 'Bearer token']);
@@ -284,7 +284,7 @@ final class AuthorizationToken68ParserTest extends TestCase
 
     /**
      * A misconfigured scheme is the only way this class raises at all,
-     * and it raises with the request still in parse()'s own frame —
+     * and it raises with the request still in parse()'s own frame,
      * where the `Authorization` header a backtrace would render is.
      */
     public function test_a_configuration_failure_hides_the_request_it_was_handed(): void
@@ -303,7 +303,7 @@ final class AuthorizationToken68ParserTest extends TestCase
 
     /**
      * The same failure reached through the other entry point, where the
-     * header value itself — not a request wrapping it — is the argument
+     * header value itself (not a request wrapping it) is the argument
      * on the frame. parse() throws before it ever calls parseValue(),
      * so this is the only way that frame carries one.
      */
@@ -320,7 +320,7 @@ final class AuthorizationToken68ParserTest extends TestCase
     /**
      * Asserts that $frame is on the stack with an argument replaced,
      * that the credential appears in none of this class's own frames,
-     * and that the configured scheme still does — it is the caller's own
+     * and that the configured scheme still does: it is the caller's own
      * configuration and the only thing that names the failure, so
      * redacting it would be a loss, not a protection.
      */

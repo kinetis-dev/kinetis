@@ -10,7 +10,7 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * set() and delete() always report failure (return false, per PSR-16's
- * own "false if there was an error" contract) without throwing — the
+ * own "false if there was an error" contract) without throwing: the
  * exact shape a conforming-but-struggling cache backend can produce,
  * which RevocationStore/RefreshTokenStore must not silently accept as
  * success. Every other method is a harmless stand-in; none of the

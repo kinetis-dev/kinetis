@@ -22,7 +22,7 @@ use RuntimeException;
 /**
  * The whole flow through a real Kernel: middleware discovery of the
  * Session on the request scope, the cookie round trip across requests,
- * and CSRF enforcement — not middleware units in isolation.
+ * and CSRF enforcement, not middleware units in isolation.
  */
 final class SessionKernelTest extends TestCase
 {
@@ -31,7 +31,7 @@ final class SessionKernelTest extends TestCase
     /**
      * Only the flash-aging-on-success kernel regression uses this
      * directly, to seed a real token and pending flash data together
-     * under one known id with no earlier HTTP request in between — an
+     * under one known id with no earlier HTTP request in between; an
      * intervening request touching the session (fetching a token via
      * `/token`, say) would itself run load() and age the flash before
      * the actual scenario under test ever got to run.
@@ -77,9 +77,9 @@ final class SessionKernelTest extends TestCase
     }
 
     /**
-     * KINETIS-67: mutating an already-established session — no
+     * KINETIS-67: mutating an already-established session (no
      * regenerate()/destroy() involved, the ordinary and by far most
-     * common case — must still refresh the Set-Cookie, with the same id
+     * common case) must still refresh the Set-Cookie, with the same id
      * but a full, fresh Max-Age. SESSION_LIFETIME is counted from *this*
      * write; without a refreshed cookie, the browser's own Max-Age would
      * keep counting down from whenever the cookie was first issued while
@@ -98,7 +98,7 @@ final class SessionKernelTest extends TestCase
         self::assertStringContainsString(
             "kinetis_session={$id}",
             $setCookie,
-            'a mutation is not a regeneration — the id itself must be unchanged.',
+            'a mutation is not a regeneration; the id itself must be unchanged.',
         );
         self::assertStringContainsString(
             'Max-Age=7200',
@@ -107,7 +107,7 @@ final class SessionKernelTest extends TestCase
         );
 
         // The read-only counterpart, using the just-refreshed cookie:
-        // still sends no cookie at all — preserved exactly as before.
+        // still sends no cookie at all, preserved exactly as before.
         $refreshedCookie = self::cookieFrom($setCookie);
         $third = $this->client->get('/recall', [], ['Cookie' => $refreshedCookie]);
         $third->assertOk()->assertJsonPath('remembered', 'light');
@@ -116,7 +116,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * KINETIS-67's own explicit requirement: a store write that fails
-     * must never let the response carry a refreshed cookie — the
+     * must never let the response carry a refreshed cookie; the
      * exception propagates uncaught (the same "must remain visible to
      * the outer exception boundary" discipline KINETIS-65 already
      * established), reaching ExceptionHandlerMiddleware's own 500
@@ -146,7 +146,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * Calling id() on a brand-new, no-cookie session is an explicit
-     * request for a stable identity, not a read-only access — unlike
+     * request for a stable identity, not a read-only access, unlike
      * get()/has() on the same fresh session (which stay lazy, no store
      * round trip, no cookie), the id handed back here must actually be
      * persisted and sent to the client, or it dies at request end and
@@ -189,7 +189,7 @@ final class SessionKernelTest extends TestCase
      * session-fixation primitive: an attacker plants a chosen id in a
      * victim's browser and waits for the framework to write real state
      * under it. The store never even holding this id must be enough to
-     * reject it — attacking with a real, previously-issued id from a
+     * reject it; attacking with a real, previously-issued id from a
      * different session is exactly test_regenerate_rotates_the_cookie_
      * and_the_old_id_dead_ends()'s own scenario, covered separately.
      */
@@ -244,7 +244,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * KINETIS-70: a wrong header token, with no cookie sent at all, must
-     * reject and persist nothing — before this fix, checking the wrong
+     * reject and persist nothing; before this fix, checking the wrong
      * token against a session that doesn't exist yet was itself what
      * allocated and persisted one, letting an attacker force one session
      * record per request without ever fetching a form. No Set-Cookie is
@@ -262,7 +262,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * KINETIS-70: the well-formed-but-nonexistent-cookie variant of the
-     * same attack — a cookie the store has never heard of is exactly
+     * same attack: a cookie the store has never heard of is exactly
      * what load()'s own rotation branch handles, and before this fix
      * that rotation was itself enough to persist a fresh, empty session
      * regardless of what the token check found.
@@ -305,8 +305,8 @@ final class SessionKernelTest extends TestCase
 
     /**
      * "Valid tokens still pass" through the form-field path specifically
-     * — the header path's own equivalent is
-     * test_csrf_accepts_the_sessions_own_token_via_header() above.
+     * (the header path's own equivalent is
+     * test_csrf_accepts_the_sessions_own_token_via_header() above.)
      */
     public function test_csrf_accepts_a_valid_token_via_form_field(): void
     {
@@ -321,7 +321,7 @@ final class SessionKernelTest extends TestCase
     }
 
     /**
-     * KINETIS-70: the other direction the fix has to hold — a mismatch
+     * KINETIS-70: the other direction the fix has to hold: a mismatch
      * against a genuinely existing session must reject the request
      * without touching that session at all. Proven by reading the real
      * data back afterward through the same cookie, not just by checking
@@ -335,7 +335,7 @@ final class SessionKernelTest extends TestCase
         $seeded = $this->client->get('/token', [], ['Cookie' => $cookie]);
         // Generating the token for the first time on an already-existing
         // session is itself a write (KINETIS-67), so the cookie may
-        // refresh here — the id itself does not change, but the latest
+        // refresh here; the id itself does not change, but the latest
         // cookie value is what a real browser would actually hold.
         $latestSetCookie = $seeded->getHeaderLine('Set-Cookie');
         $cookie = $latestSetCookie !== '' ? self::cookieFrom($latestSetCookie) : $cookie;
@@ -352,12 +352,12 @@ final class SessionKernelTest extends TestCase
      * KINETIS-70 FEEDBACK: the sharper version of the test directly
      * above. verifyCsrfToken() reaches into the same session data
      * load() would, and load() marks a session dirty whenever pending
-     * flash data is found — entirely independent of CSRF, a real,
+     * flash data is found, entirely independent of CSRF, a real,
      * pre-existing design for the ordinary case (reading is itself
      * what ages a flash value). Checking a wrong token must not ride
      * along on that: the flash generation /flash-set/{value} wrote
      * must still be readable, completely unaged, on the very next
-     * legitimate request — proving the rejected POST scheduled no
+     * legitimate request, proving the rejected POST scheduled no
      * write at all, not merely that it avoided creating a new session.
      */
     public function test_csrf_rejects_a_wrong_header_token_and_does_not_age_pending_flash_data(): void
@@ -391,7 +391,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * KINETIS-70 FEEDBACK 2: the counterpart to the two tests directly
-     * above — a *successful* verification must itself age pending flash
+     * above: a *successful* verification must itself age pending flash
      * data, even through a guarded handler
      * (SessionFixtureController::guarded()) that never touches Session
      * at all beyond what CsrfMiddleware itself does. Seeded directly in
@@ -415,8 +415,8 @@ final class SessionKernelTest extends TestCase
 
     /**
      * CsrfMiddleware declared without SessionMiddleware ahead of it on
-     * the same route — a declaration-order mistake, not an attacker
-     * probing without a token — must fail with the clean, explanatory
+     * the same route (a declaration-order mistake, not an attacker
+     * probing without a token) must fail with the clean, explanatory
      * 500 this middleware documents, not an uncaught NotFoundException
      * surfacing from deep inside Session's own constructor trying (and
      * failing) to autowire SessionStoreInterface.
@@ -488,7 +488,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * KINETIS-64: an exception thrown after regenerate() must never reach
-     * SessionMiddleware's own commit()/cookie code — it unwinds straight
+     * SessionMiddleware's own commit()/cookie code; it unwinds straight
      * to ExceptionHandlerMiddleware instead. The original, pre-request
      * session must therefore still be exactly as it was: no Set-Cookie
      * sent (the browser's existing cookie is still correct), and its data
@@ -509,7 +509,7 @@ final class SessionKernelTest extends TestCase
     /**
      * The same proof for destroy(): the store deletion and the cookie
      * expiry both happen inside commit(), which a thrown exception never
-     * reaches — so the original session must still be fully intact.
+     * reaches, so the original session must still be fully intact.
      */
     public function test_an_exception_after_destroy_leaves_the_original_session_and_cookie_untouched(): void
     {
@@ -531,7 +531,7 @@ final class SessionKernelTest extends TestCase
         $app = new AppScope();
         $app->instance(Config::class, new Config($config));
         // AppScope::boot() detects the environment from the real process
-        // environment, which an array-built Config cannot reach — so an
+        // environment, which an array-built Config cannot reach, so an
         // APP_ENV given here is registered directly, the same as
         // TestApplication does for its own overrides.
         $app->instance(AppEnvironment::class, AppEnvironment::detect($config['APP_ENV'] ?? null));
@@ -544,7 +544,7 @@ final class SessionKernelTest extends TestCase
     }
 
     /**
-     * Like clientWith(), but with a caller-supplied store — for a test
+     * Like clientWith(), but with a caller-supplied store, for a test
      * that needs a store configured to fail on a specific operation
      * (RecordingSessionStore's own $throwOnWrite/$throwOnDestroy),
      * rather than the always-succeeding real one every other test here
@@ -588,7 +588,7 @@ final class SessionKernelTest extends TestCase
 
     /**
      * A browser rejects a `__Host-` cookie that is not Secure, or is
-     * scoped by Path or Domain — so the assertion that matters is on the
+     * scoped by Path or Domain, so the assertion that matters is on the
      * header as sent, not on the name alone.
      */
     public function test_a_host_prefixed_cookie_is_sent_with_the_attributes_the_prefix_requires(): void

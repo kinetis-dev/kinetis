@@ -6,7 +6,7 @@ namespace Kinetis\Migrations\Events;
 
 /**
  * Dispatched by Console\RollbackCommand when MigrationRunner::rollback()
- * actually rolls one back — never fired when there was nothing to roll
+ * actually rolls one back; never fired when there was nothing to roll
  * back. $connection names the connection whose database it ran on.
  */
 final readonly class MigrationRolledBack

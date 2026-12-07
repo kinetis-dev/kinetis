@@ -21,7 +21,7 @@ final class RuntimeUnavailableException extends RuntimeException
     /**
      * The SAPI is running, but not configured the way a Kinetis adapter
      * requires. A deployment problem rather than a client error, so it
-     * propagates as a server failure instead of becoming a response —
+     * propagates as a server failure instead of becoming a response,
      * and it is detected rather than assumed, because a setting whose
      * absence silently changes what a handler receives is worse than one
      * that fails loudly.

@@ -12,11 +12,11 @@ use UnexpectedValueException;
  * Wraps a verified JWT's decoded claims. id() reads the standard `sub`
  * (subject) claim; claim()/claims() expose everything else the token
  * carries (roles, email, ...) without this package needing to know their
- * shape ahead of time — the same "presence is the signal, contents are
+ * shape ahead of time, in the same "presence is the signal, contents are
  * the app's business" spirit CurrentUserInterface itself documents.
  *
  * id() narrows CurrentUserInterface's own `string|int` to the non-empty
- * string a subject always is here (see JwtIssuer) — the same identity
+ * string a subject always is here (see JwtIssuer), the same identity
  * RefreshTokenStore::redeem() hands back, so one application id names
  * one user across the access token and the refresh token alike.
  * JwtAuthenticator rejects a token whose `sub` is anything else, so a

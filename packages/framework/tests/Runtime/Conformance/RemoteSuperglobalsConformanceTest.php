@@ -9,7 +9,7 @@ use Kinetis\Testing\Runtime\RuntimeAdapterDriver;
 
 /**
  * The shared conformance suite against a real SAPI someone else started
- * — a FrankenPHP worker, or PHP-FPM behind nginx — serving
+ * (a FrankenPHP worker, or PHP-FPM behind nginx), serving
  * Fixtures/index.php. The integration workflow starts each one in a
  * container and points this class at it; with nothing pointed at, the
  * whole class skips, the same environment-gating the persistence
@@ -32,7 +32,7 @@ final class RemoteSuperglobalsConformanceTest extends RuntimeAdapterConformanceT
         $stateDir = getenv('KINETIS_CONFORMANCE_STATE_DIR');
 
         if (!is_string($host) || $host === '' || !is_string($stateDir) || $stateDir === '') {
-            self::markTestSkipped('KINETIS_CONFORMANCE_HOST/KINETIS_CONFORMANCE_STATE_DIR not set — no real SAPI to run against.');
+            self::markTestSkipped('KINETIS_CONFORMANCE_HOST/KINETIS_CONFORMANCE_STATE_DIR not set; no real SAPI to run against.');
         }
 
         $clientIp = getenv('KINETIS_CONFORMANCE_CLIENT_IP');

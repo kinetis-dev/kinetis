@@ -30,9 +30,9 @@ use Throwable;
  * backtrace renders them. `#[\SensitiveParameter]` puts a
  * SensitiveParameterValue in the frame instead.
  *
- * One representative failure per credential this package passes — key
+ * One representative failure per credential this package passes (key
  * material, issued claims, the request a bearer token arrived in, the
- * extracted token bytes themselves, a refresh token, a revocation id —
+ * extracted token bytes themselves, a refresh token, a revocation id)
  * against the public entry path that carries it. Frames owned by
  * firebase/php-jwt, PSR-7 and the application are outside this
  * package's reach and are not asserted on.
@@ -115,7 +115,7 @@ final class TraceSecrecyTest extends TestCase
     /**
      * The token leaves the request at the parser and travels on as bare
      * bytes, so the service it reaches carries it as an ordinary
-     * argument — redacted there too. A revocation lookup that throws is
+     * argument, redacted there too. A revocation lookup that throws is
      * the failure that raises while authenticate() is still on the
      * stack, which is what makes its frame observable at all.
      */

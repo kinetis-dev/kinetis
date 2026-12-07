@@ -22,7 +22,7 @@ final class JwtConfigurationException extends RuntimeException
 {
     public static function unsupportedAlgorithm(string $algorithm, string $supported): self
     {
-        return new self("Algorithm \"{$algorithm}\" is not supported here — must be one of: {$supported}.");
+        return new self("Algorithm \"{$algorithm}\" is not supported here; it must be one of: {$supported}.");
     }
 
     public static function unusableKeyMaterial(string $detail): self

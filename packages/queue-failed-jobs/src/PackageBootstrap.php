@@ -18,7 +18,7 @@ use Psr\Container\ContainerInterface;
  * FailedJobRecorderInterface bound and hands it to the worker.
  *
  * SqlFailedJobStore is a lazy application-scoped factory over its own
- * link to the database connection FAILED_JOBS_DB_CONNECTION_NAME names —
+ * link to the database connection FAILED_JOBS_DB_CONNECTION_NAME names:
  * `DB_*` for `default`, which an unset or blank name selects, and
  * `DB_{NAME}_*` for any other. The name is checked against the
  * connection-name grammar before the link is built, and the link's

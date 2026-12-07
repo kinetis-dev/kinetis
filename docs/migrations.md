@@ -87,7 +87,7 @@ The commands read the same `DB_*` keys as the application
 overrides instead (see [Testing a command](testing.md#testing-a-command)):
 
 ```{code-block} text
-DB_CONNECTION=mysql   # or "pgsql" — no default
+DB_CONNECTION=mysql   # or "pgsql": no default
 DB_HOST=127.0.0.1
 DB_NAME=app
 DB_USER=app
@@ -122,7 +122,7 @@ wrong database with no warning at all.
 per migration it actually runs, in the order they ran;
 `migrate:rollback` dispatches `Events\MigrationRolledBack` when it undoes
 one. Each carries the migration's `name` and the `connection` it ran on.
-Both are ordinary events — write a `#[Listener]` for whichever one you
+Both are ordinary events: write a `#[Listener]` for whichever one you
 need (a deploy notification, for one). See {doc}`events` for the full
 catalog.
 
@@ -316,7 +316,7 @@ Move it back, and write a new migration in the other directory for the
 change that belongs there.
 
 `migrate:rollback` undoes the migration with the highest
-`application_order` — the one this database applied most recently, which
+`application_order`: the one this database applied most recently, which
 is not always the one whose name sorts last. A migration merged from
 another branch and applied after a later-timestamped one is the first to
 come back off, and a migration rolled back and applied again is the
@@ -324,7 +324,7 @@ newest one from then on.
 
 ## Transactions are not automatic
 
-A migration's `up()`/`down()` runs exactly as written — the runner never
+A migration's `up()`/`down()` runs exactly as written: the runner never
 wraps it in a transaction. PostgreSQL supports transactional DDL; MySQL's
 DDL statements auto-commit regardless of any surrounding transaction, so
 a runner-imposed transaction would be real atomicity on one backend and a
@@ -371,7 +371,7 @@ often meaning another `migrate` or `migrate:rollback` is still running
 elsewhere; retry once it finishes.
 
 The lock belongs to the database session, so it releases on its own when
-the connection holding it closes — gracefully or not — with nothing to
+the connection holding it closes, gracefully or not, with nothing to
 clean up if a process is killed mid-migration. That is why the commands
 connect through `ConnectionFactory::singleSession()`, over PDO whatever
 `DB_DRIVER` says. If that session is lost mid-run, a migration
@@ -382,9 +382,9 @@ client.
 
 ## See also
 
-- {doc}`query-builder` — querying the tables these migrations create, on
+- {doc}`query-builder`: querying the tables these migrations create, on
   the same MySQL/PostgreSQL connections.
-- {doc}`persistence` — the `DB_*` connection the `migrate*` commands
+- {doc}`persistence`: the `DB_*` connection the `migrate*` commands
   read.
-- {doc}`config` — the `.env`/environment convention and named
+- {doc}`config`: the `.env`/environment convention and named
   connections.

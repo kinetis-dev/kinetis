@@ -13,10 +13,10 @@ use Throwable;
  * the persistence, queue, MCP and Neuron packages) report as they happen, for a
  * telemetry backend to turn into spans, timings, or nothing at all.
  *
- * Hooks come in started/ended pairs joined by an opaque `mixed` token —
+ * Hooks come in started/ended pairs joined by an opaque `mixed` token:
  * whatever the started call returns is handed back to the ended call,
  * and no caller ever inspects it. `taskStarted()` is additionally handed
- * its batch's token — the one place a token travels between pairs,
+ * its batch's token, the one place a token travels between pairs,
  * because a task runs on a Fiber of its own and its enclosing batch has
  * to be named rather than read from there. `phase()` is the one
  * exception to the pairing: the earliest lifecycle phases run before any
@@ -25,7 +25,7 @@ use Throwable;
  *
  * Implemented by {@see Telemetry}, the holder every call site talks to,
  * by {@see NullTelemetry}, the backend it delegates to until a real one
- * is installed, and by kinetis/telemetry's OTel-backed backend — and,
+ * is installed, and by kinetis/telemetry's OTel-backed backend, and,
  * outside this repository's own test fixtures, by nothing else. It is
  * internal to the framework and not a consumer extension point: the
  * hook set is a minor-release surface, and a third-party implementation
@@ -36,8 +36,8 @@ use Throwable;
 interface TelemetryInterface
 {
     /**
-     * A lifecycle phase measured before a backend existed — discovery,
-     * bootstrap, cache load — reported after the fact with real
+     * A lifecycle phase measured before a backend existed (discovery,
+     * bootstrap, cache load) reported after the fact with real
      * timestamps (microtime(true) values).
      */
     public function phase(string $name, float $startedAt, float $endedAt): void;
@@ -74,7 +74,7 @@ interface TelemetryInterface
 
     /**
      * A query handed to a driver. `queryServerStarted()` marks the
-     * moment it actually went to the server — the gap in between is
+     * moment it actually went to the server; the gap in between is
      * time spent waiting for a free connection.
      */
     public function queryDispatched(string $system, string $sql): mixed;
@@ -88,7 +88,7 @@ interface TelemetryInterface
     /**
      * $outcome is 'commit' for a COMMIT the server acknowledged,
      * 'rollback' for a ROLLBACK it acknowledged, and 'unknown' for
-     * everything else — a lost or discarded connection, a finish the
+     * everything else: a lost or discarded connection, a finish the
      * server never answered, a transaction ended without sending one,
      * and one the server ended on its own.
      */
@@ -144,7 +144,7 @@ interface TelemetryInterface
 
     /**
      * Opaque string metadata for the backend to store alongside the job
-     * being pushed — the propagation channel that lets a consumer span
+     * being pushed, the propagation channel that lets a consumer span
      * on a worker, seconds later and in another process, join the
      * producer's trace. A backend stores whatever this returns verbatim
      * and hands it back through jobStarted()'s $metadata; nothing in the

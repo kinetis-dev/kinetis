@@ -15,7 +15,7 @@ permissions:
 # The group is a constant rather than the usual workflow-and-ref pair
 # every other workflow here uses: two pushes to main are two runs of this
 # one workflow on the same ref, so a per-ref group would still let them
-# publish side by side — and the older round finishing its push last is
+# publish side by side, and the older round finishing its push last is
 # how a split repository ends up with main behind its own tag.
 # cancel-in-progress: false is the other half of it: a publication killed
 # between two repositories leaves exactly the partial state this workflow
@@ -27,7 +27,7 @@ permissions:
 # looks for versions that are not fully published as well as for versions
 # that changed in this push, and the manifest states one version per
 # package. A version that was superseded before its own run started is
-# gone from the manifest and is not published later — the predecessor
+# gone from the manifest and is not published later: the predecessor
 # check in the plan fails that round rather than tagging over the gap.
 concurrency:
   group: kinetis-release-publication
@@ -64,9 +64,9 @@ jobs:
 
       - name: Compute this round's release plan
         id: plan
-        # pipefail so a plan that fails — a malformed manifest, a base
-        # commit git can't read, a split repository that can't be reached
-        # — takes the step down with it. Without it, tee's own success is
+        # pipefail so a plan that fails (a malformed manifest, a base
+        # commit git can't read, a split repository that can't be reached)
+        # takes the step down with it. Without it, tee's own success is
         # the pipeline's exit status and the failure reaches jq as an
         # empty file.
         env:
@@ -79,9 +79,9 @@ jobs:
 
       - name: Nothing to release
         if: steps.plan.outputs.count == '0'
-        run: echo "Every current version is already published — nothing to release."
+        run: echo "Every current version is already published; nothing to release."
 
-      - name: Fail — a candidate can't be published as it stands
+      - name: Fail (a candidate can't be published as it stands)
         # Either a sibling requirement doesn't resolve (two packages
         # bumped together whose constraints don't line up), or a
         # version doesn't follow what its split repository publishes.

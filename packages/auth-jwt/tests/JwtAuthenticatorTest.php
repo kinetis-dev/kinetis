@@ -37,7 +37,7 @@ final class JwtAuthenticatorTest extends TestCase
     private const string SECRET = 'test-secret-key-do-not-use-in-production';
 
     // Long enough (85 bytes) to satisfy HS256/HS384/HS512's minimum
-    // alike — self::SECRET (40 bytes) only clears HS256's.
+    // alike; self::SECRET (40 bytes) only clears HS256's.
     private const string LONG_SECRET = 'this-is-a-generously-long-test-secret-key-well-over-64-bytes-do-not-use-in-production';
 
     /**
@@ -102,7 +102,7 @@ final class JwtAuthenticatorTest extends TestCase
     }
 
     /**
-     * A subject is one canonical non-empty string across this package —
+     * A subject is one canonical non-empty string across this package,
      * the form JwtIssuer writes and RefreshTokenStore stores. A token
      * whose `sub` is a JSON number or an empty string names no user this
      * package can act on, so it never authenticates at all.
@@ -183,14 +183,14 @@ final class JwtAuthenticatorTest extends TestCase
      */
     public static function malformedJtiClaims(): iterable
     {
-        yield 'missing jti' => [null]; // null here means "omit the claim entirely" — see the test body.
+        yield 'missing jti' => [null]; // null here means "omit the claim entirely"; see the test body.
         yield 'empty jti' => [''];
         yield 'non-string jti' => [12345];
     }
 
     /**
      * A revocation store is configured but the token carries no jti the
-     * denylist could ever name — rejected outright rather than
+     * denylist could ever name, rejected outright rather than
      * authenticated with the one check it makes silently skipped. Every
      * case here is a real, validly-signed token: the rejection is this
      * class's own, not a signature or decode failure.
@@ -213,7 +213,7 @@ final class JwtAuthenticatorTest extends TestCase
 
     /**
      * The jti gate must reject a malformed token before the revocation
-     * lookup ever runs — proven against a cache that records every get()
+     * lookup ever runs, proven against a cache that records every get()
      * call, not just inferred from the null.
      */
     public function test_a_malformed_jti_never_reaches_the_revocation_lookup(): void
@@ -228,7 +228,7 @@ final class JwtAuthenticatorTest extends TestCase
 
     public function test_a_valid_token_authenticates_when_no_revocation_store_is_configured(): void
     {
-        // The default — revocationStore is optional and null by default,
+        // The default: revocationStore is optional and null by default,
         // matching every other test above that never mentions it.
         $token = new JwtIssuer(self::signingKey())->issue('user-42');
 
@@ -249,7 +249,7 @@ final class JwtAuthenticatorTest extends TestCase
     public function test_rs256_rejects_a_token_that_was_never_signed_with_the_private_key(): void
     {
         $authenticator = new JwtAuthenticator(JwtVerificationKeys::rsaPublicKey(RsaKeyPair::PUBLIC_KEY));
-        // Signed with an HS256 secret, not the RSA private key — the
+        // Signed with an HS256 secret, not the RSA private key; the
         // authenticator only ever tries to verify as RS256 against the
         // configured public key, so this must fail, not silently
         // "succeed" under a different algorithm.
@@ -420,7 +420,7 @@ final class JwtAuthenticatorTest extends TestCase
 
     /**
      * Key rotation succeeding (a token validly signed under a recognized
-     * kid) must not bypass the issuer check — the two are independent
+     * kid) must not bypass the issuer check; the two are independent
      * gates.
      */
     public function test_a_key_set_still_enforces_issuer_after_verifying_under_the_matching_kid(): void
@@ -479,7 +479,7 @@ final class JwtAuthenticatorTest extends TestCase
     }
 
     /**
-     * $acceptedAudiences is documented as list<string> — an associative
+     * $acceptedAudiences is documented as list<string>; an associative
      * array doesn't match that shape, even though in_array()/
      * array_intersect() would happen to still work on it at runtime.
      */
@@ -511,7 +511,7 @@ final class JwtAuthenticatorTest extends TestCase
     /**
      * Every audience shape JwtIssuer will actually construct and emit
      * must authenticate successfully against a verifier configured with
-     * a matching accepted audience — a round-trip invariant across the
+     * a matching accepted audience, a round-trip invariant across the
      * whole accepted shape space, not just one example of each.
      *
      * @param string|array<int, string> $issuedAudience
@@ -703,7 +703,7 @@ final class JwtAuthenticatorTest extends TestCase
 
     /**
      * Header shapes JWT::decode() reaches by a path that raises a raw
-     * TypeError rather than a decode failure — see JoseHeader.
+     * TypeError rather than a decode failure; see JoseHeader.
      *
      * @return array<string, array{array<string, mixed>}>
      */
@@ -792,7 +792,7 @@ final class JwtAuthenticatorTest extends TestCase
 
     /**
      * Rewrites a base64url string into a second spelling of the same
-     * bytes — see Base64Url.
+     * bytes; see Base64Url.
      */
     private static function withUnusedBitsSet(string $base64Url): string
     {

@@ -68,7 +68,7 @@ final readonly class SecuredController
 
     /**
      * Documented as needing no credential while TokenAuthMiddleware
-     * still wraps it — the attribute publishes, it does not admit.
+     * still wraps it: the attribute publishes, it does not admit.
      */
     #[Get('/secured/anonymous')]
     #[Middleware(TokenAuthMiddleware::class)]

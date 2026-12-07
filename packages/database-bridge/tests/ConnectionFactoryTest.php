@@ -39,7 +39,7 @@ final class ConnectionFactoryTest extends TestCase
     public function test_auto_driver_selects_native_under_road_runner(): void
     {
         // RR_MODE=http is the same signal RuntimeDetector::detect() uses
-        // to pick RoadRunnerAdapter — 'auto' must treat it as a
+        // to pick RoadRunnerAdapter; 'auto' must treat it as a
         // persistent runtime exactly like a real FrankenPHP worker.
         $original = getenv('RR_MODE');
         putenv('RR_MODE=http');
@@ -190,7 +190,7 @@ final class ConnectionFactoryTest extends TestCase
         ]);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The database driver must be "auto", "native", or "pdo", got "odbc" — from the $driver argument or DB_DRIVER.');
+        $this->expectExceptionMessage('The database driver must be "auto", "native", or "pdo", got "odbc" (from the $driver argument or DB_DRIVER).');
         ConnectionFactory::fromConfig($config);
     }
 
@@ -213,7 +213,7 @@ final class ConnectionFactoryTest extends TestCase
     /**
      * singleSession() is that override plus a session policy: PDO on
      * either dialect, and closed rather than reconnected if it loses the
-     * session — which is what the migrate:* commands' session-scoped
+     * session, which is what the migrate:* commands' session-scoped
      * advisory lock needs. A DB_DRIVER value is not even read.
      */
     public function test_single_session_builds_a_pinned_pdo_client_whatever_db_driver_says(): void

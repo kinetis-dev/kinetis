@@ -13,23 +13,23 @@ namespace Kinetis\Validation;
  * `unwrap()` discards that distinction again, recursively, for a value
  * that already passed the check and is about to be handed to
  * application code (a `mixed`-typed field, or any array/iterable
- * field's own nested contents) — which must never see a `JsonObject`
+ * field's own nested contents), which must never see a `JsonObject`
  * wrapper leak into it, only the plain nested arrays/scalars it always
  * received before this class existed.
  */
 final class JsonTree
 {
-    // Never instantiated — every method here is static.
+    // Never instantiated; every method here is static.
     private function __construct() {}
 
     /**
      * $node is whatever `json_decode($json, associative: false)`
-     * produced (or a value already shaped that way) — a `stdClass` for
+     * produced (or a value already shaped that way): a `stdClass` for
      * each JSON object, a plain PHP array for each JSON array, and a
      * scalar/null everywhere else. Every `stdClass` becomes a
      * `JsonObject` wrapping its own recursively-converted properties;
      * every plain array (only ever a genuine JSON array once decoded
-     * this way — `json_decode()`'s own array-mode always produces
+     * this way: `json_decode()`'s own array-mode always produces
      * sequential 0,1,2,... keys for one) is walked the same way,
      * element by element; anything else passes through unchanged.
      */

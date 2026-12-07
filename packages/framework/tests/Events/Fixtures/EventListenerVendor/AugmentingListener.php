@@ -8,7 +8,7 @@ use Kinetis\Events\Listener;
 use Kinetis\Tests\Events\Fixtures\Recorder;
 
 /**
- * Never discovered — the Augmenting fixture's own bootstrap.php resolves
+ * Never discovered; the Augmenting fixture's own bootstrap.php resolves
  * the already-bound EventListenerRegistry and registers this explicitly,
  * proving bootstrap code can augment the discovered set rather than only
  * replace it wholesale.

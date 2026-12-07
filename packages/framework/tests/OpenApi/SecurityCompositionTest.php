@@ -70,7 +70,7 @@ final class SecurityCompositionTest extends TestCase
         };
 
         // (x or y) and (x or y): four products, three distinct
-        // requirements — "x and y" is produced twice, in either order.
+        // requirements: "x and y" is produced twice, in either order.
         self::assertSame(
             [['x' => []], ['x' => [], 'y' => []], ['y' => []]],
             new SecurityComposition()->compose([$provider::class, $provider::class]),

@@ -241,7 +241,7 @@ final class HttpCacheTest extends TestCase
     /**
      * The two fields the presence union and DTO-level rules added. An
      * artifact written before either existed carries neither, which is
-     * exactly the stale shape a format bump exists to keep out — and a
+     * exactly the stale shape a format bump exists to keep out, and a
      * missing field must be refused rather than read as `false`/`[]` on
      * a production request.
      */
@@ -277,7 +277,7 @@ final class HttpCacheTest extends TestCase
 
     /**
      * The recursive case: a malformed *nested* plan, one level deep,
-     * must be caught too — not just the top-level shape.
+     * must be caught too, not just the top-level shape.
      */
     public function test_from_array_rejects_a_malformed_nested_hydration_plan(): void
     {

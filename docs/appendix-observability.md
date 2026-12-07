@@ -21,12 +21,12 @@ batch when:
 - a span ends at least five seconds after the first span in the current
   batch;
 - the tracer provider shuts down, which the package registers as a
-  shutdown function — request end under PHP-FPM, worker exit under a
+  shutdown function: request end under PHP-FPM, worker exit under a
   persistent worker;
 - in a console process, the idle flush timer fires.
 
-The SDK processor has no timer of its own. In a console process — the
-CLI SAPI outside a RoadRunner or Lambda worker — `TracerFactory` wraps it in `IdleFlushSpanProcessor`, which arms one
+The SDK processor has no timer of its own. In a console process (the
+CLI SAPI outside a RoadRunner or Lambda worker), `TracerFactory` wraps it in `IdleFlushSpanProcessor`, which arms one
 unreferenced Revolt timer when a sampled span ends and none is pending.
 Five seconds later the timer calls the processor's `forceFlush()` on
 the loop's callback Fiber, under the root context. HTTP workers and
@@ -35,7 +35,7 @@ the process waits for a request. {doc}`telemetry` lists where the idle
 flush applies.
 
 A full or overdue batch exports inside the `end()` call that triggers
-it, so the request ending that span waits for the export — under a bound
+it, so the request ending that span waits for the export, under a bound
 the package owns.
 `TracerFactory` builds the Amp client with `timeout` and `max_duration`
 both at 10.0 seconds and creates the transport with `maxRetries: 0`.
@@ -43,15 +43,15 @@ both at 10.0 seconds and creates the transport with `maxRetries: 0`.
 The Amp adapter applies `timeout` to the TCP connect and the TLS
 handshake and `max_duration` to the transfer. The bound is therefore up
 to ten seconds to reach the collector plus up to ten seconds to exchange
-the batch — two deadlines, not one strict ten-second total. Both are
+the batch: two deadlines, not one strict ten-second total. Both are
 needed: Amp reads a transfer timeout of 0 as no timeout, so without
 `max_duration` a collector that accepts a request and never answers it
 holds the exporting request open until the SAPI's own execution limit
 ends it, or indefinitely on the CLI.
 
 `maxRetries: 0` makes one export one wire attempt, so OpenTelemetry's
-retry loop — whose delay between attempts is a blocking
-`time_nanosleep()` — is never entered. Every failure is terminal on the
+retry loop (whose delay between attempts is a blocking
+`time_nanosleep()`) is never entered. Every failure is terminal on the
 first attempt: the exporter logs it and the batch is dropped. A POST
 that timed out may already have been stored by the collector, so its
 outcome is unknown and resending it could duplicate the spans. Spans
@@ -82,7 +82,7 @@ detachable by the other, whatever order they suspend and resume in.
 
 Parentage across a Fiber boundary is therefore explicit rather than
 ambient. `concurrently()` hands each task hook the token its batch hook
-returned, and the task span parents to the batch span that token names —
+returned, and the task span parents to the batch span that token names,
 which is what keeps a task, and everything nested inside it, under the
 request span the batch itself hangs from. A task that reaches no batch
 span roots its own trace instead of joining a sibling's.
@@ -93,8 +93,8 @@ trace root) as its parent, and a worker's job span names the job's
 propagated context, or the trace root for a job carrying none.
 
 A resident Fiber runs later tasks and later requests, so a scope must be
-detached before the task that opened it returns — see
-{ref}`runtime-reference-fibers`.
+detached before the task that opened it returns (see
+{ref}`runtime-reference-fibers`).
 
 ## Span lifecycles
 
@@ -102,8 +102,8 @@ detached before the task that opened it returns — see
 
 The framework's request hook pair opens the span in `Kernel::handle()`,
 around the complete global middleware pipeline, and the span is active
-while the request runs, which is what parents every other span under it
-— each global middleware, the framework's fixed ones included. It
+while the request runs, which is what parents every other span under it:
+each global middleware, the framework's fixed ones included. It
 extracts an incoming `traceparent` against the root context rather than
 whatever the Fiber carries. The span ends when the response leaves the
 pipeline, with its status or the escaping failure: a streamed body's
@@ -113,8 +113,8 @@ route template surfaces on the `route.match` child span as `http.route`.
 ### Query and transaction spans
 
 Query spans are never activated. They read whichever span is active on
-their own Fiber as their parent — the request span, or the task span
-when the query runs inside a `concurrently()` task — and end
+their own Fiber as their parent (the request span, or the task span
+when the query runs inside a `concurrently()` task) and end
 immediately, so overlapping queries never interleave that Fiber's scope
 stack.
 
@@ -126,9 +126,9 @@ parameters, so nothing downstream of it can export a parameter value.
 
 A transaction span records `db.transaction.outcome` from what the server
 confirmed: `commit` for an acknowledged `COMMIT`, `rollback` for an
-acknowledged `ROLLBACK`, and `unknown` for everything else — a lost or
+acknowledged `ROLLBACK`, and `unknown` for everything else (a lost or
 discarded connection, a finish nothing answered, a transaction the
-server ended on its own.
+server ended on its own).
 
 ### Queue spans
 
@@ -148,19 +148,19 @@ it.
 
 A settlement the backend rejects as stale (see {doc}`queue`'s "When a
 settlement is lost") still closes the span, carrying the attempted
-outcome and the lost delivery as the recorded failure — an unclosed span
+outcome and the lost delivery as the recorded failure: an unclosed span
 would be worse than one whose recorded exception is the lost delivery
 rather than a job failure.
 
 A worker killed without graceful shutdown (see {doc}`queue` on
-`ext-pcntl`) loses whatever span batch it had not yet exported — the
+`ext-pcntl`) loses whatever span batch it had not yet exported: the
 flush runs on shutdown, and a hard kill never reaches it.
 
 ### Outgoing HTTP spans
 
 Requests through the Revolt transport return immediately and complete
-later, so a `TracingHttpClient` span ends when the response is consumed —
-its content read, decoded, cancelled, failed, or destroyed — rather than
+later, so a `TracingHttpClient` span ends when the response is consumed
+(its content read, decoded, cancelled, failed, or destroyed) rather than
 when `request()` returns or a status code is read.
 
 `Http::withRetries()` retries above the transport, so each attempt
@@ -192,15 +192,15 @@ Both engines answer a path-based REST API (`POST /orders/_search`,
 the action its path performs (`POST _search`, `GET _doc`) rather than
 from the request body's query DSL. Both halves come from a fixed
 vocabulary: a path segment names a span only when it is one of the
-engines' own actions, and a path that names none — or one this package
-does not list — produces `request` as the action (`GET request`). The
+engines' own actions, and a path that names none (or one this package
+does not list) produces `request` as the action (`GET request`). The
 rest of such a path is index names, aliases and document ids, which say
 which records a call touched rather than what it did, so the path travels
 only as `kinetis.search.path_fingerprint`.
 
 `kinetis/search`'s adapter reads the status, headers and body before it
 returns, so unlike the outgoing-HTTP decorator there is no deferred span
-lifecycle — the span starts and ends around one call, and a failure part
+lifecycle: the span starts and ends around one call, and a failure part
 way through a response body falls inside it.
 
 ## Framework hooks
@@ -209,40 +209,40 @@ The decorators wrap boundaries from outside; the hooks report from inside
 the framework, which is where the request-pipeline, query and queue spans
 come from. Core, the SQL clients `kinetis/database-bridge` builds, the
 queue packages and `kinetis/neuron` report named moments through
-`Kinetis\Instrumentation\TelemetryInterface` — a no-op until this
+`Kinetis\Instrumentation\TelemetryInterface`: a no-op until this
 package's bootstrap swaps in its OpenTelemetry backend:
 
-- **Boot phases** — `bootstrap.env`, `bootstrap.services`, and, on a
+- **Boot phases**: `bootstrap.env`, `bootstrap.services`, and, on a
   development boot, `bootstrap.discovery`: measured by
   `Kinetis\Runtime\HttpStartup` with plain timestamps and reported once a
   backend exists. Under boot-and-die runtimes these appear per request;
   under a worker, once per boot.
-- **The request pipeline** — a span per middleware layer, `route.match`
+- **The request pipeline**: a span per middleware layer, `route.match`
   carrying the matched template as `http.route`, hydration per DTO,
   `Controller::method`, and `response.encode`: the time between a request
   span and its query spans is attributed to these rather than left as an
   unnamed gap.
-- **Queries and transactions** — reported from inside the drivers of the
+- **Queries and transactions**: reported from inside the drivers of the
   clients `kinetis/database-bridge` builds.
-- **`concurrently()`** — a span for the batch and one per task, so
+- **`concurrently()`**: a span for the batch and one per task, so
   overlap is visible even for tasks that aren't queries or HTTP calls.
   The batch hook hands its own token to each task hook, which is what
   parents a task to its batch across the Fiber boundary.
-- **Events and listeners, MCP tool calls and resource reads** — each a
+- **Events and listeners, MCP tool calls and resource reads**: each a
   named span pair.
-- **Queue push and worker jobs** — the producer and consumer spans,
+- **Queue push and worker jobs**: the producer and consumer spans,
   carrying the trace context that joins them.
-- **Model inference** — a span per provider call of a Neuron agent
+- **Model inference**: a span per provider call of a Neuron agent
   `kinetis/neuron` observes ({ref}`telemetry-inference`).
 
-The interface is not a consumer extension point — an application reads
+The interface is not a consumer extension point: an application reads
 this data from its tracing backend rather than implementing it;
 `TelemetryInterface`'s own docblock states why.
 
 ### A failing backend never changes what the application does
 
-`Kinetis\Instrumentation\Telemetry` — the holder every hook call site
-calls — is a no-throw boundary. Every call into the installed backend is
+`Kinetis\Instrumentation\Telemetry` (the holder every hook call site
+calls) is a no-throw boundary. Every call into the installed backend is
 caught: a void hook (an end hook, `phase()`) completes normally on a
 backend failure instead of propagating it; a token-returning start hook
 (`routeMatchStarted()`, `queryDispatched()`, `jobPushStarted()`, and the
@@ -251,17 +251,17 @@ already tolerates when nothing started; `jobPushMetadata()` falls back to
 an empty carrier. `swap()` itself is plain configuration, not a backend
 call, and is never guarded.
 
-A hook call sits inside real control flow, not beside it —
+A hook call sits inside real control flow, not beside it:
 `Kernel`/`Dispatcher` call an end hook from inside a `catch`,
 `concurrently()`'s batch and task hooks wrap a pooled task, and a queue
 producer's `push()` calls its ending hook right after a durable send has
 already succeeded. An unguarded backend failure in any of those positions
 would replace the real controller exception, corrupt `concurrently()`'s
-completion bookkeeping, or make a producer report a job as failed — and
-therefore worth retrying — after it has already been sent once.
+completion bookkeeping, or make a producer report a job as failed (and
+therefore worth retrying) after it has already been sent once.
 
 A contained failure is reported once, to `error_log()`, naming only the
-hook, the backend's class, and the exception's class — never the
+hook, the backend's class, and the exception's class, never the
 exception's message and never the hook's call arguments. A backend's
 exception message is not framework-controlled content: it can carry SQL
 text, a job's metadata, a credential, or a controller argument the
@@ -289,7 +289,7 @@ guessable. What the fingerprint guarantees is that the value is absent
 from the trace.
 
 Every span name, and every attribute that says what an operation did,
-comes from a closed vocabulary for a second reason — a name assembled
+comes from a closed vocabulary for a second reason: a name assembled
 from caller-supplied text is both an export of that text and an unbounded
 number of distinct names for a backend to group. A statement opening
 outside the SQL keyword list is named `SQL`, a method outside the HTTP
@@ -298,8 +298,8 @@ and a search path naming no known action is `request`.
 
 `url.scheme`, `server.address` and `server.port` are the one exported
 shape that is open-ended rather than drawn from a vocabulary. They name
-which service a call was addressed to — a deployment's own topology
-decides those — while everything the call said to that service stays
+which service a call was addressed to (a deployment's own topology
+decides those), while everything the call said to that service stays
 behind, so what they add to a backend's grouping is the number of hosts
 an application talks to.
 
@@ -316,9 +316,9 @@ trace id on that log line.
 
 ## See also
 
-- {doc}`telemetry` — configuration, the spans an application gets, and
+- {doc}`telemetry`: configuration, the spans an application gets, and
   what never reaches a span.
-- {doc}`appendix-runtime` — Fiber reuse and the scheduling these scope
+- {doc}`appendix-runtime`: Fiber reuse and the scheduling these scope
   rules follow.
-- {doc}`appendix-search` — the transport decorator seam search spans use.
-- {doc}`appendix-queue` — how each backend stores job metadata.
+- {doc}`appendix-search`: the transport decorator seam search spans use.
+- {doc}`appendix-queue`: how each backend stores job metadata.

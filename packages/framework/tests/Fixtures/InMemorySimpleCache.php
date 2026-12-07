@@ -11,7 +11,7 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * Array-backed Psr\SimpleCache\CacheInterface with real TTL expiry
- * tracking (checked on read, not swept proactively) — fast, network-free
+ * tracking (checked on read, not swept proactively): fast, network-free
  * stand-in for RedisSimpleCache in tests that need an actually-storing
  * cache, not NullSimpleCache's permanent miss.
  */
@@ -64,7 +64,7 @@ final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterfac
 
     /**
      * The stored expiry, for a test that cares whether something was
-     * written with a TTL at all — null means "kept until deleted".
+     * written with a TTL at all; null means "kept until deleted".
      */
     public function expiresAt(string $key): ?int
     {
@@ -73,7 +73,7 @@ final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterfac
 
     /**
      * Every real key ever stored, for a test that cares what a class
-     * actually sent to the cache — e.g. that a hashed key never leaks
+     * actually sent to the cache, e.g. that a hashed key never leaks
      * raw caller-supplied text or a PSR-16-reserved character.
      *
      * @return list<string>

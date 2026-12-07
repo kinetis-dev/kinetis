@@ -37,8 +37,8 @@ final class SecurityHeadersMiddlewareTest extends TestCase
     }
 
     /**
-     * Each of the three severs something the web allows by default —
-     * opener access, cross-origin embedding, un-opted-in subresources —
+     * Each of the three severs something the web allows by default
+     * (opener access, cross-origin embedding, un-opted-in subresources),
      * so each is sent only on request, and verbatim.
      */
     public function test_the_cross_origin_policies_are_sent_when_configured(): void

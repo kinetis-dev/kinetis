@@ -176,8 +176,8 @@ final class Ticket
   over a column the database fills: a MySQL/MariaDB `AUTO_INCREMENT` or a
   PostgreSQL identity column. The property holds null until the entity's
   insert commits. The INSERT leaves the column out, and the key the
-  database reports — through `RETURNING` on PostgreSQL, as the insert id
-  on the MySQL family — must be an int within PHP's range.
+  database reports (through `RETURNING` on PostgreSQL, as the insert id
+  on the MySQL family) must be an int within PHP's range.
 - An identifier does not change while a manager holds its entity:
   `flush()` refuses one that did.
 
@@ -483,8 +483,8 @@ Every entity query selects all mapped columns. Loading a row:
 2. returns the object already held for the identifier, untouched;
 3. otherwise allocates the entity with
    `ReflectionClass::newInstanceWithoutConstructor()`, writes each
-   column-mapped property but a `#[BelongsTo]` directly — no constructor,
-   setter, hook or magic method runs — and only then registers it, with a
+   column-mapped property but a `#[BelongsTo]` directly (no constructor,
+   setter, hook or magic method runs), and only then registers it, with a
    snapshot of the converted values, a `#[BelongsTo]`'s foreign key
    included. Every relationship, of either side, stays uninitialized.
 
@@ -504,7 +504,7 @@ Every entity query selects all mapped columns. Loading a row:
 | `?T` | also `null` |
 
 A mapped-value message names the class, property, table and column, and
-describes the value by its type only — never by its potentially secret
+describes the value by its type only, never by its potentially secret
 contents.
 
 ## Repositories and queries
@@ -536,7 +536,7 @@ spelling and the database returns the stored identifier.
 `findBy()` joins equality predicates on properties. `query()` returns an
 `EntityQuery` with:
 
-- `where(string $property, string $operator, mixed $value)` — the
+- `where(string $property, string $operator, mixed $value)`: the
   operators and null handling of `Kinetis\QueryBuilder\Query::where()`:
   a null value compiles `=` to `IS NULL` and `!=`/`<>` to `IS NOT NULL`;
 - `whereIn(string $property, array $values)`;
@@ -547,11 +547,11 @@ spelling and the database returns the stored identifier.
 - `with(string ...$relations)`, the relationships `get()`, `first()`,
   `paginate()` and `cursorPaginate()` load (see "Relationships");
 - `get()`, `first()`, `exists()`, `count()`;
-- `paginate(int $perPage, int $page = 1)` — a
+- `paginate(int $perPage, int $page = 1)`: a
   `Kinetis\QueryBuilder\Paginator` whose `data` holds managed entities;
   it requires an `orderBy()`;
-- `cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id')`
-  — a `Kinetis\QueryBuilder\CursorPaginator` over the column the property
+- `cursorPaginate(int $perPage, string|object|null $cursor, string $property = 'id')`:
+  a `Kinetis\QueryBuilder\CursorPaginator` over the column the property
   maps to, which must be unique and increasing; a timestamp or date
   cursor is admitted as "Timestamps" or "Dates" describes, and a cursor
   on a converted property as "Value objects" does. An object cursor on
@@ -676,7 +676,7 @@ $authors->data[0]->profile?->bio;
 `$cursor` the cursor of the page the client asked for.
 
 - **Owning side.** `#[BelongsTo]` marks a property typed with one entity
-  class — nullable or not, `self` included — mapped in the same
+  class (nullable or not, `self` included) mapped in the same
   `MetadataRegistry`. The property maps one foreign-key column: the
   property name in snake case followed by `_id`, unless `column` names
   it, under the rules of any column name. The column holds the target's
@@ -689,7 +689,7 @@ $authors->data[0]->profile?->bio;
   entity. `mappedBy` names a `#[BelongsTo]` property of the target whose
   target is exactly the declaring class, and that property's column is
   the one the relationship reads; there is no join-column option. A
-  `#[HasOne]` property is typed with one entity class, its target —
+  `#[HasOne]` property is typed with one entity class, its target,
   nullable or not, `self` included. A `#[HasMany]` property is typed
   exactly `array`, not nullable, and `target` names its element class,
   `self::class` included; PHP cannot declare an element type, so a
@@ -775,7 +775,7 @@ An inverse relationship:
    ascending, on the manager's link. There is no join, and a level
    without identifiers sends nothing.
 3. Every row loads under "Loading", so a held target is returned as it
-   is, and joins the entity its foreign-key value in that row names — not
+   is, and joins the entity its foreign-key value in that row names, not
    the one a held target's snapshot or its unflushed `#[BelongsTo]`
    property names. A target scheduled for removal still loads until its
    DELETE commits.
@@ -795,8 +795,8 @@ never overwritten by a load, and no load compares it with the database.
 A flush reconciles an *owned* relationship, and only one this manager
 loaded itself (see "Aggregates"). What an initialized relationship holds
 joins the next level and must be an entity of its target class that this
-manager manages — for a `#[HasMany]`, every value of the array, whatever its
-keys — or null where the type allows it. Anything else throws
+manager manages (for a `#[HasMany]`, every value of the array, whatever its
+keys) or null where the type allows it. Anything else throws
 `InvalidEntityStateException` before that level's statements, on the last
 segment of a path too.
 
@@ -853,7 +853,7 @@ with `builder()`.
   and never advances an owner's version, while an owning `#[ManyToMany]`
   collection advances a versioned owner's. To move a comment
   to another post, set its `post` property to that post. What an *owned*
-  relationship adds — which rows a flush discovers, deletes or moves — is
+  relationship adds (which rows a flush discovers, deletes or moves) is
   under "Aggregates"; a relationship that is not owned writes nothing,
   cascades nothing and persists nothing, and a new entity may leave one
   uninitialized.
@@ -956,7 +956,7 @@ by a flush whose COMMIT returned.
 
 For a relationship the manager loaded, `flush()` compares the membership
 it loaded with the one the property holds now. Every decision reads the
-child's *foreign key* — its `#[BelongsTo]` property, or, where that
+child's *foreign key*: its `#[BelongsTo]` property, or, where that
 property was never loaded, the value in its snapshot:
 
 | The child | Its final foreign key | What the flush does |
@@ -1025,8 +1025,8 @@ CASCADE` outside this contract.
 - the DELETE of a row runs before the DELETE of a row its foreign key
   names;
 - an INSERT or UPDATE whose final foreign key names a row the same flush
-  removes — one it deletes, or one whose insert an aggregate removal
-  cancelled — is refused before SQL, and so is a join row naming one;
+  removes (one it deletes, or one whose insert an aggregate removal
+  cancelled) is refused before SQL, and so is a join row naming one;
 - the INSERT of a join row runs after the rows at both of its ends, and
   the DELETE of one runs before the DELETE of its owning entity;
 - an owner whose changed join membership advances its version writes that
@@ -1105,9 +1105,9 @@ CREATE TABLE course_student (
 );
 ```
 
-- **Owning side.** `target`, `table`, `joinColumn` — the column holding
-  this entity's identifier — and `inverseJoinColumn` — the column holding
-  a target's. It is the only side that writes the table.
+- **Owning side.** `target`, `table`, `joinColumn` (the column holding
+  this entity's identifier), and `inverseJoinColumn` (the column holding
+  a target's). It is the only side that writes the table.
 - **Inverse side.** `target` and `mappedBy`, the owning `#[ManyToMany]`
   property of that target, and none of the other three: the owning
   property names the table, and this side reads it with its two columns
@@ -1190,7 +1190,7 @@ $entities->flush(); // DELETE the pair that left, INSERT the pair that joined
   managed owner's collection the manager never loaded is refused, naming
   the relationship to load: what the join table holds behind it is
   unknown, and reading it would be I/O no property access performs. A new
-  owner's collection needs no load — it is the complete membership to
+  owner's collection needs no load: it is the complete membership to
   insert.
 - **Targets are never cascaded.** Every target must already be managed or
   awaiting insert in the same flush; anything else is refused with
@@ -1206,7 +1206,7 @@ $entities->flush(); // DELETE the pair that left, INSERT the pair that joined
   flush advances its version once: through the UPDATE its changed columns
   already send, or through one that writes the version column alone. Two
   writers replacing one owner's membership therefore conflict instead of
-  merging — the second throws `OptimisticLockException` and writes none
+  merging: the second throws `OptimisticLockException` and writes none
   of its links (see "Optimistic locking"). A new owner's INSERT carries
   its initial version and needs no UPDATE, a removed owner's DELETE
   carries the lock, and an owner without `#[Version]` writes join rows
@@ -1232,8 +1232,8 @@ $entities->flush(); // DELETE the pair that left, INSERT the pair that joined
   and an unacknowledged COMMIT leave it as it was, so the whole flush
   can be sent again.
 
-A link that carries data of its own — a grade, a position, a
-`deleted_at` — is not a join row but an entity: map an `Enrollment` class
+A link that carries data of its own (a grade, a position, a
+`deleted_at`) is not a join row but an entity: map an `Enrollment` class
 with a surrogate identifier and two `#[BelongsTo]` properties, and it
 persists, orders and removes under "Aggregates" like any other row.
 
@@ -1261,8 +1261,8 @@ For one manager, an object is in one of these states:
 | Managed | true | an UPDATE of its changed columns, and its next version when a versioned entity's columns or owning join membership changed |
 | Scheduled for deletion | true | a DELETE |
 
-- **`persist($entity)`** validates an object the manager does not hold —
-  new, or detached from this or another manager — and schedules its
+- **`persist($entity)`** validates an object the manager does not hold
+  (new, or detached from this or another manager) and schedules its
   insert. Its class must be an entity in the factory's metadata, every
   property mapping a column initialized and admitted by the table under
   "Loading" (a non-finite float is not), every `#[BelongsTo]` target an
@@ -1284,8 +1284,8 @@ For one manager, an object is in one of these states:
   owned relationship this manager never loaded (see "Aggregates").
 - **Changes.** A managed entity has a snapshot: the values it was loaded
   or last flushed with. Each `flush()` compares every property mapping a
-  column with it as a database value — a backed enum as its backing
-  value, a `#[BelongsTo]` as its foreign key — so a value changed and changed back
+  column with it as a database value (a backed enum as its backing
+  value, a `#[BelongsTo]` as its foreign key), so a value changed and changed back
   writes nothing. Loading the row again never
   refreshes the snapshot.
 - **Ownership.** A manager sees only its own objects. It refuses a second
@@ -1365,7 +1365,7 @@ session fails the session instead: see "When a session fails".
 | Failure | Afterwards | Pending work | Throws |
 |---|---|---|---|
 | Validation, or `beginTransaction()` | open | kept | that exception |
-| Anything before COMMIT, with the rollback returning | open, unless `close()` ran | kept | that exception, unwrapped: `OptimisticLockException`, or a driver `SqlException` as the driver threw it — a `QueryException`, a `ConnectionException`, or a `TransactionException` from a transaction the server already ended |
+| Anything before COMMIT, with the rollback returning | open, unless `close()` ran | kept | that exception, unwrapped: `OptimisticLockException`, or a driver `SqlException` as the driver threw it: a `QueryException`, a `ConnectionException`, or a `TransactionException` from a transaction the server already ended |
 | Anything before COMMIT, with the rollback throwing | closed | abandoned | `RollbackFailedException`: `getPrevious()` is the first failure, `$rollbackFailure` the rollback's |
 | COMMIT | closed | abandoned | `UnknownFlushOutcomeException`: `getPrevious()` is the COMMIT failure |
 
@@ -1391,8 +1391,8 @@ changed. Establish what the database holds before doing the work again;
 replaying it as if it had failed can apply it twice.
 
 `close()` is accepted while `flush()` runs, from any Fiber. It detaches
-everything, then closes the flush's transaction — from another Fiber by
-discarding its connection rather than sending ROLLBACK — and the flush
+everything, then closes the flush's transaction (from another Fiber by
+discarding its connection rather than sending ROLLBACK), and the flush
 fails by the table above: before COMMIT with the driver's failure or
 `ClosedEntityManagerException`, once COMMIT was sent with
 `UnknownFlushOutcomeException`. A COMMIT that still returns changes
@@ -1432,7 +1432,7 @@ try {
 ```
 
 - **Mapping.** Only `#[Version]` opts in, on at most one property per
-  entity, typed `int` — not nullable, not an enum — and not the
+  entity, typed `int` (not nullable, not an enum) and not the
   identifier. `MappingException` refuses anything else when the metadata
   is built.
 - **Column.** The version column must hold every version the application
@@ -2064,8 +2064,8 @@ that needs only the manager declares one parameter.
   no snapshot or version the manager holds, so the flush can overwrite it
   or conflict with it, and keeping the two consistent is the caller's
   responsibility.
-- **ORM failures.** A failure an entity query terminal throws — including
-  a refusal the query builder raises before sending SQL — or `flush()`
+- **ORM failures.** A failure an entity query terminal throws (including
+  a refusal the query builder raises before sending SQL) or `flush()`
   throws fails the session. If the callback catches it, every later ORM
   call is refused with `InvalidEntityStateException`, whose `getPrevious()`
   is that failure, and the session rolls back instead of committing and
@@ -2095,8 +2095,8 @@ that needs only the manager declares one parameter.
   `PostgresTransaction` with `InvalidArgumentException`.
 - **Fiber ownership.** The bound manager works only in the Fiber that
   called `transaction()`. `close()` is accepted from any Fiber and ends
-  the session's transaction — from that Fiber by rolling it back, from
-  another by discarding its connection — so nothing of it commits.
+  the session's transaction (from that Fiber by rolling it back, from
+  another by discarding its connection), so nothing of it commits.
 
 ### When a session fails
 
@@ -2144,7 +2144,7 @@ callback: the flush's transaction needs a second connection, and waiting
 for a row lock the first transaction holds blocks the Fiber on itself.
 Its reads are refused there with
 `Kinetis\Persistence\Exception\TransactionException` rather than run
-outside the transaction — by a native client for the Fiber holding the
+outside the transaction: by a native client for the Fiber holding the
 transaction, by a PDO client for every Fiber. Use the session's manager
 instead.
 
@@ -2230,4 +2230,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

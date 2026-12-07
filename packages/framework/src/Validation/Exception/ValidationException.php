@@ -13,8 +13,8 @@ use RuntimeException;
  * request body field, a #[Query]/path value, an MCP tool argument, or
  * an application service that validated something hydration cannot see.
  *
- * It carries an ordered, non-empty list of {@see Violation} — the order
- * fields were checked in — and nothing about how any transport should
+ * It carries an ordered, non-empty list of {@see Violation} (the order
+ * fields were checked in) and nothing about how any transport should
  * present them. HTTP rendering belongs to
  * `Kinetis\Http\ValidationExceptionRendererInterface`, which the
  * terminal `Kinetis\Http\Middleware\ExceptionHandlerMiddleware` resolves;
@@ -67,14 +67,14 @@ final class ValidationException extends RuntimeException
 
     /**
      * Messages grouped under a dotted `field`/`field.nested`/`field.index`
-     * key, in the order they were raised — a convenience for a custom
+     * key, in the order they were raised, a convenience for a custom
      * renderer painting an HTML form, where one flat message list per
      * field name is exactly what the markup needs.
      *
      * Not the wire shape: the default HTTP renderer and MCP both
-     * serialize `$violations` directly. It is lossy by construction —
+     * serialize `$violations` directly. It is lossy by construction:
      * codes, parameters, and the boundary between a dot inside a member
-     * name and a path separator do not survive it — so a renderer
+     * name and a path separator do not survive it, so a renderer
      * needing any of those reads `$violations` instead.
      *
      * A violation addressing the payload as a whole has no segments and

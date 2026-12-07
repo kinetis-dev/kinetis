@@ -14,8 +14,8 @@ use InvalidArgumentException;
  * Schema's own `enum`.
  *
  * The set is checked at construction rather than trusted, because it
- * leaves this class twice — as the `enum` of a generated document and
- * as the `choices` parameter of a violation — and both destinations are
+ * leaves this class twice (as the `enum` of a generated document and
+ * as the `choices` parameter of a violation), and both destinations are
  * JSON. An empty set admits no value at all and is not a valid `enum`;
  * a non-scalar member has no JSON spelling `enum` could carry and no
  * `in_array()` identity a wire value could match; a non-finite float is

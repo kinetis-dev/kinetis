@@ -86,7 +86,7 @@ final readonly class MaintenanceController
 ```
 
 Any class anywhere under one of your own PSR-4 roots is picked up
-automatically — `App\Console\...`, `App\Domain\Orders\...`, wherever you
+automatically: `App\Console\...`, `App\Domain\Orders\...`, wherever you
 keep it. Those are your project's production `autoload.psr-4` roots in
 `composer.json`; `autoload-dev.psr-4` (typically your `tests/` mapping)
 is never scanned, so a command class living only there is not
@@ -100,8 +100,8 @@ discovery never sees it. There's nothing to register.
 
 Abstract classes, interfaces, traits and enums are skipped: none of them
 can be instantiated as a command, controller, tool or listener. And an
-attribute is only read from the class it is written on — see
-[Where attributes are read from](#where-attributes-are-read-from) below.
+attribute is only read from the class it is written on (see
+[Where attributes are read from](#where-attributes-are-read-from) below).
 
 Run a command by name:
 
@@ -111,7 +111,7 @@ vendor/bin/kinetis app:send-report ops@example.com --dry-run
 ```
 
 A command method takes either no parameters, or exactly one parameter
-typed `CommandArguments` — everything else it needs (a database pool, a
+typed `CommandArguments`: everything else it needs (a database pool, a
 mailer, ...) is constructor-injected, exactly like a controller.
 `CommandArguments` splits whatever followed the command's own name into
 positional values (`get(0)`, `get(1)`, ...) and `--key=value`/bare
@@ -120,7 +120,7 @@ positional values (`get(0)`, `get(1)`, ...) and `--key=value`/bare
 Command output goes through the injected `Kinetis\Console\Output`; see
 [Writing output](#writing-output).
 
-A command's own return value becomes the process's exit code — an `int`
+A command's own return value becomes the process's exit code: an `int`
 is used directly; `void`/`null` means success (`0`). This is the actual
 signal your scheduler reads to decide whether to alert or retry, so a
 command that can fail should say so with a non-zero return rather than
@@ -128,12 +128,12 @@ only logging the problem. An uncaught exception is caught once, logged
 through whatever `Psr\Log\LoggerInterface` you've registered (see
 {doc}`logging`), dispatches `Kinetis\Console\Events\CommandFailed` (see
 {doc}`events`), and also produces exit code `1`. A failure while
-dispatching `CommandFailed` — resolving the dispatcher or running a
-listener — is logged the same way and changes neither the exit code nor
+dispatching `CommandFailed` (resolving the dispatcher or running a
+listener) is logged the same way and changes neither the exit code nor
 the disposal below.
 
 That exit code is retained even when the disposal that follows the
-command fails — the command's own `RequestScope` first, then the
+command fails: the command's own `RequestScope` first, then the
 application scope. See {doc}`container`'s own general explanation of why
 a `finally`-based dispose is unsafe here. `bin/kinetis` disposes both
 outside any `finally` that could still replace an already-decided exit
@@ -148,14 +148,14 @@ explicitly:
 - **The command completed successfully with exit code `0`, and only
   disposal then fails.** There is nothing else signaling a problem, but a
   plain `0` would now be misleading, so `bin/kinetis` reports exit code
-  `70` — `EX_SOFTWARE` from BSD `sysexits.h` ("an internal software error
+  `70`: `EX_SOFTWARE` from BSD `sysexits.h` ("an internal software error
   has been detected"), distinct from the `1` a genuine command failure
   produces. Either way, `bin/kinetis` never fatals uncaught outside the
   command boundary over a cleanup failure alone.
 
 Both rules apply to the application scope's disposal too, which runs
 after the request scope's and closes whatever a package opened once for
-this process — the database link `kinetis/database-bridge` built, say.
+this process (the database link `kinetis/database-bridge` built, say).
 Its failure is written to STDERR rather than logged: the scope is
 already disposed by then, so resolving a logger from it would itself be
 refused.
@@ -164,12 +164,12 @@ That last-resort line is fixed text naming the command and the class of
 what was thrown, never the throwable's own message:
 
 ```{code-block} text
-Application disposal failed after command "queue:work" finished: RuntimeException. Its message is withheld — the application logger is released by disposal, so this last-resort line has no redaction policy to route it through.
+Application disposal failed after command "queue:work" finished: RuntimeException. Its message is withheld: the application logger is released by disposal, so this last-resort line has no redaction policy to route it through.
 ```
 
 Disposing the scope releases the services it retained, which runs their
 destructors, and a destructor's message is whatever that service put in
-it — a connection error naming a broker URI with its credentials, for
+it: a connection error naming a broker URI with its credentials, for
 one. Every earlier path reports a disposal failure through the
 configured `LoggerInterface`, which owns the redaction and transport
 that message needs; this one has no logger left, so it names what failed
@@ -177,7 +177,7 @@ and leaves the detail to what the service logged while it was still
 alive. The class plus the command is what locates it there.
 
 MCP tools and resources (see {doc}`mcp`) and HTTP routes (see
-{doc}`routing-validation`) work the same way — discovered anywhere under
+{doc}`routing-validation`) work the same way, discovered anywhere under
 your own PSR-4 roots, with no directory convention required.
 
 ## Writing output
@@ -222,13 +222,13 @@ final readonly class ReportCommand
 | Method | Stream | Behaviour |
 | --- | --- | --- |
 | `line(string $text = '', ?Color $color = null)` | stdout | Writes the text and a newline. |
-| `write(string $text)` | stdout | Writes exactly these bytes — no newline, never coloured. For a document another program parses, such as JSON. |
+| `write(string $text)` | stdout | Writes exactly these bytes: no newline, never coloured. For a document another program parses, such as JSON. |
 | `error(string $text, ?Color $color = null)` | stderr | Writes the text and a newline. Not coloured unless you pass a colour. |
 | `table(array $headers, array $rows)` | stdout | A header row, a dashed rule, then the rows; each column space-padded to its widest cell (counted in UTF-8 characters), columns separated by two spaces, no borders. Headers are strings; a cell is a `string`, `int`, `float`, or `null` for an empty cell. |
 
 Stdout carries the command's result: what a script pipes into another
-program or a file. Stderr carries everything else — usage errors,
-warnings, failures — so a caller redirecting stdout still sees them, and
+program or a file. Stderr carries everything else (usage errors,
+warnings, failures), so a caller redirecting stdout still sees them, and
 a document on stdout is never interleaved with a diagnostic. A command
 that rejects its arguments writes the reason with `error()` and returns
 a non-zero exit code.
@@ -255,8 +255,8 @@ streams, see [Testing a command](testing.md#testing-a-command).
 
 A command's `int` return is the only thing Kinetis carries out of a
 command; there is no signal, cancellation or shutdown abstraction behind
-it. A command that runs long enough for a deploy to reach it — a
-backfill, a drain, a poll loop — owns that itself. `queue:work` is the
+it. A command that runs long enough for a deploy to reach it (a
+backfill, a drain, a poll loop) owns that itself. `queue:work` is the
 one Kinetis ships, and [Deploys and restarts](queue.md#deploys-and-restarts)
 is where the stop signal a supervisor actually sends and the grace
 period it allows are settled; both apply to a command you write.
@@ -266,15 +266,15 @@ A command that promises graceful `SIGTERM`/`SIGINT` handling:
 - **Requires `ext-pcntl`.** It is CLI-only and the official PHP images do
   not load it. Without it the process cannot observe a signal at all, and
   the supervisor's kill lands wherever the command happens to be.
-- **Installs its own handlers** — `pcntl_async_signals(true)`, then one
+- **Installs its own handlers**: `pcntl_async_signals(true)`, then one
   `pcntl_signal()` per signal it accepts.
 - **Sets one flag in the handler and does nothing else.** The flag belongs
-  to this invocation — a local variable the handler captures by reference,
-  or a property of a per-invocation object — never a static or a global.
+  to this invocation (a local variable the handler captures by reference,
+  or a property of a per-invocation object), never a static or a global.
   I/O, transaction work, logging or disposal inside a handler runs at an
   arbitrary point inside whatever was already executing.
-- **Reads that flag only at checkpoints it chooses** — between items,
-  between batches, after a unit of work has settled — and nowhere else.
+- **Reads that flag only at checkpoints it chooses**: between items,
+  between batches, after a unit of work has settled, and nowhere else.
   Under the skeleton's strict PHPStan level, both documented forms are
   flow-narrowed when read directly: a by-reference local to whatever it
   held before the handler could plausibly run, a property read straight
@@ -283,8 +283,8 @@ A command that promises graceful `SIGTERM`/`SIGINT` handling:
   of asynchronous signal mutation. Only the object form has anywhere to
   attach a fix: give it a checkpoint method that calls
   `pcntl_signal_dispatch()` before returning the flag, annotated
-  `@phpstan-impure`. The dispatch call is what clears the narrowing — a
-  observable side effect, which the annotation alone on a plain
+  `@phpstan-impure`. The dispatch call is what clears the narrowing. It
+  is an observable side effect, which the annotation alone on a plain
   getter does not establish and strict purity analysis rejects:
 
   ```{code-block} php
@@ -310,7 +310,7 @@ A command that promises graceful `SIGTERM`/`SIGINT` handling:
   `pcntl_signal(SIGTERM, $stop->handler(...))` registers it; each
   checkpoint calls `$stop->isSet()`. With `pcntl_async_signals(true)`
   already enabled, explicit dispatch is not required for normal delivery
-  here — the call's purpose is to give the checkpoint method an
+  here: the call's purpose is to give the checkpoint method an
   observable side effect the analyzer must account for, not to make the
   handler run.
 
@@ -484,8 +484,8 @@ The command rounds the current time to the schedule's interval to get
 php vendor/bin/kinetis build
 ```
 
-Compiles a fresh cache — routing and validation plans, commands, and
-event listeners — from your project's own source, and replaces
+Compiles a fresh cache (routing and validation plans, commands, and
+event listeners) from your project's own source, and replaces
 `.kinetis-cache/compiled.php` with it. The published artifact is an
 output of this command, never an input to it, and a previously-published
 one stays exactly as it was until the new one has been reconstructed
@@ -493,22 +493,22 @@ into the live objects a boot needs, written whole, and read back intact.
 A failed compile, a section that will not reconstruct, or a failed write
 never takes down a cache a previous build already produced, and never
 reports success. Run this as part of your deploy pipeline to pre-warm
-the cache before real traffic arrives — see {doc}`caching` for exactly
-what gets written and how publishing works.
+the cache before real traffic arrives (see {doc}`caching` for exactly
+what gets written and how publishing works).
 
 Build into the artifact or image you deploy, before any worker starts.
 This command runs in its own CLI process, which is what decides where it
-belongs in a deploy — see "Deploying a rebuilt artifact" in
+belongs in a deploy (see "Deploying a rebuilt artifact" in
 {doc}`caching` for the contract, and for what a live shared deployment
-needs on top of it.
+needs on top of it).
 
-Always runs, regardless of `APP_ENV` — safe to run from a CI runner, a
+Always runs, regardless of `APP_ENV`: safe to run from a CI runner, a
 laptop, or any machine that hasn't set that variable. It also runs
 **without the application's own configuration**: `build` never runs the
-bootstrap chain — neither an installed package's own
-`PackageBootstrapInterface::register()` nor your own `bootstrap.php` —
-so nothing either of them registers, a database connection factory
-demanding `DB_PASSWORD`, a client demanding API keys, can make it fail.
+bootstrap chain (neither an installed package's own
+`PackageBootstrapInterface::register()` nor your own `bootstrap.php`),
+so nothing either of them registers (a database connection factory
+demanding `DB_PASSWORD`, a client demanding API keys) can make it fail.
 A CI pipeline pre-warms the cache with no production secrets present.
 
 Your own commands get the same choice: `#[Command]` accepts
@@ -516,7 +516,7 @@ Your own commands get the same choice: `#[Command]` accepts
 static shape and shouldn't require the configuration a package's or
 your own bootstrap registers. The default (`true`) runs every installed
 package's `PackageBootstrapInterface::register()` first, then your own
-`bootstrap.php` last, before dispatch — exactly what a command that
+`bootstrap.php` last, before dispatch: exactly what a command that
 talks to real services wants.
 
 ## `kinetis mcp:serve`
@@ -525,12 +525,12 @@ talks to real services wants.
 php vendor/bin/kinetis mcp:serve
 ```
 
-Contributed by `kinetis/mcp` — present exactly when that package is
+Contributed by `kinetis/mcp`: present exactly when that package is
 installed, like `queue:work` or `migrate`. Starts the MCP server over
-stdio — one JSON-RPC message per line in, one per line out — the way
+stdio (one JSON-RPC message per line in, one per line out) the way
 Claude Desktop, Cursor, and most local MCP clients launch a server as a
-subprocess. Your own tools and resources are included automatically —
-see {doc}`mcp`.
+subprocess. Your own tools and resources are included automatically
+(see {doc}`mcp`).
 
 ## `kinetis routes:list`
 
@@ -554,7 +554,7 @@ GET     /orders/{year}/{slug}  year: \d{4}    200     App\Http\OrderController::
                                slug: [a-z-]+
 ```
 
-A read-only display tool — it never touches `.kinetis-cache/` and never
+A read-only display tool: it never touches `.kinetis-cache/` and never
 writes anything. Every invocation is a fresh, live discovery of your
 current source, regardless of `APP_ENV`, so it always reflects your code
 exactly as it stands right now, not whatever a stale compiled cache
@@ -580,7 +580,7 @@ them in (see [Route
 constraints](appendix-routing-validation.md#route-constraints)). Its
 `Middleware` column shows its `#[Middleware]` list in the same
 class-level-then-method-level order it actually runs in, one middleware
-per line — every line but the last ends with `->` to mark it continues on
+per line: every line but the last ends with `->` to mark it continues on
 the next. A route spans as many lines as its longest list, so neither
 column forces one unreasonably wide line. A column with nothing to list
 shows `—`.
@@ -688,7 +688,7 @@ them. Its keys:
 
 An object stays an object when it is empty. The document leaves out
 middleware registered in `bootstrap.php`, which only a bootstrap run can
-see — `routes:list` prints that full pipeline — and container bindings,
+see (`routes:list` prints that full pipeline), and container bindings,
 configuration and environment values.
 
 ## Package-provided commands and services
@@ -714,17 +714,17 @@ uses. A package declares its participation in its `composer.json` under
 All three keys are optional. `scan` is a comma-separated list of PSR-4
 namespace prefixes (each must sit at or below one of the package's own
 declared PSR-4 roots); every class under them joins the same
-attribute-driven discovery as your application's own code — `#[Command]`
+attribute-driven discovery as your application's own code (`#[Command]`
 methods become `kinetis` commands, and `#[Get]`/`#[Listener]`/
-`#[AsGlobalMiddleware]` classes register the same way — `#[McpTool]` and
-`#[McpResource]` too, once `kinetis/mcp` is installed.
+`#[AsGlobalMiddleware]` classes register the same way), as do `#[McpTool]`
+and `#[McpResource]` once `kinetis/mcp` is installed.
 `bootstrap` names a class implementing
 `Kinetis\Container\PackageBootstrapInterface`; its `register(AppScope
 $app, Config $config)` runs before your application's own
 `bootstrap.php`, so a package can bind its services from configuration
 alone, and anything your `bootstrap.php` registers afterward wins over a
 package's binding for the same id. A package bootstrap should stay inert
-when its configuration is absent — wiring, not side effects.
+when its configuration is absent: wiring, not side effects.
 
 A package bootstrap that needs the application's project root resolves
 `Kinetis\Runtime\ProjectRoot` from `$app` and reads its `path`: the
@@ -733,21 +733,21 @@ Commands receive the same binding by constructor injection, including
 `#[Command(bootstrap: false)]` commands, which skip the bootstrap chain.
 
 `discovery` names a class implementing
-`Kinetis\Cache\CacheableDiscoveryInterface` — a package's own
+`Kinetis\Cache\CacheableDiscoveryInterface`: a package's own
 compile-time-discoverable data, folded into the shared AOT cache
 alongside routes/commands/events (see {doc}`caching`). The package
 supplies only `compile(DiscoveryContext $context): array` (live
 discovery, reduced to plain data) and `fromArray(array $data): static`
-(reconstruction); the framework owns everything else — compiling each
+(reconstruction); the framework owns everything else: compiling each
 section once per build or development boot, writing/loading the cache,
 and binding the reconstructed instance into the container *before* any
 `PackageBootstrapInterface::register()` call runs, package bootstraps
 included. A package's own bootstrap never touches this data at all.
 
-`Kinetis\Cache\DiscoveryContext` belongs to one discovery operation —
-a development HTTP or CLI boot, a `TestApplication` boot,
+`Kinetis\Cache\DiscoveryContext` belongs to one discovery operation
+(a development HTTP or CLI boot, a `TestApplication` boot,
 `kinetis build`, a production fallback compile, `routes:list` or
-`app:inspect` — and
+`app:inspect`) and
 is dropped when that operation ends. `$context->projectRoot` is the project root.
 `projectClasses()`, `frameworkClasses()` and `packageClasses()` return
 the classes under the project's PSR-4 roots, one framework namespace
@@ -793,8 +793,8 @@ dependency compiles once and before its consumer finishes, whatever
 order Composer installed them in. The compiled cache still lists
 sections in Composer's order. The named section must be the `discovery`
 class of an installed package, and two sections must not read each
-other; either mistake fails the compile — `kinetis build`, or a
-development boot — with an exception naming the sections involved. A
+other; either mistake fails the compile (`kinetis build`, or a
+development boot) with an exception naming the sections involved. A
 consumer receives the compiled array, never the upstream instance.
 
 Any other `extra.kinetis` key belongs to the discovery section that
@@ -815,13 +815,13 @@ Discovery reads these keys from Composer's installed-package record,
 `composer.json`. That record is written when Composer installs or
 updates the package, so after changing `extra.kinetis` in a package
 installed from a path repository, run a scoped update naming that
-package — `acme/reports` stands in for its Composer name:
+package (`acme/reports` stands in for its Composer name):
 
 ```{code-block} sh
 composer update acme/reports
 ```
 
-Installing a package is what opts it in — there is no separate
+Installing a package is what opts it in: there is no separate
 allow-list. If you install a package, you trust what it registers, the
 same trust already extended to any code Composer autoloads.
 
@@ -865,7 +865,7 @@ bound `QueueInterface`, checking queues in the given priority order;
 `queue:work --connection=<name>` runs that named queue connection
 instead, built from its own `QUEUE_{NAME}_CONNECTION` selector, or
 `QUEUE_CONNECTION` for `default`. `queue:clear` needs a backend that can
-clear, which `sqs` is not — it names the backend and exits 1 there
+clear, which `sqs` is not: it names the backend and exits 1 there
 instead. The four failed-job commands read the table
 `kinetis/queue-failed-jobs` keeps. The `schedule:*` commands read the
 compiled `#[Schedule]` entries. Full docs in {doc}`migrations`,
@@ -884,8 +884,8 @@ one automatically on the first invocation if none exists yet.
 ## Where attributes are read from
 
 An attribute applies to the class it is written on, and nowhere else.
-This is PHP's own rule for class attributes — a subclass never inherits a
-parent's — and Kinetis applies the same rule to methods, which PHP leaves
+This is PHP's own rule for class attributes (a subclass never inherits a
+parent's), and Kinetis applies the same rule to methods, which PHP leaves
 open: `ReflectionClass::getMethods()` returns a parent's methods flattened
 in with a class's own, each still carrying whatever attributes were
 written on it further up.
@@ -924,7 +924,7 @@ final class InternalController
 }
 ```
 
-Attributes written on the trait declaration itself are ignored — only its
+Attributes written on the trait declaration itself are ignored: only its
 methods carry through. Extending a base class for ordinary shared
 behaviour stays perfectly legal; only an inherited method that carries an
 attribute is an error.
@@ -932,13 +932,13 @@ attribute is an error.
 ## Restricting discovery
 
 Once you're relying on the compiled cache in production, scanning the
-whole application on every request is not the relevant cost — the
+whole application on every request is not the relevant cost: the
 scan only ever runs live in development, or once to build the cache.
 Even so, for a large enough codebase, that development-time scan can be
 worth bounding. `COMMAND_DISCOVERY_PATHS` (and its siblings
 `ROUTE_DISCOVERY_PATHS`/`MIDDLEWARE_DISCOVERY_PATHS`/
 `LISTENER_DISCOVERY_PATHS` for HTTP, global-middleware and event-listener
-discovery — see {doc}`middleware`/{doc}`events` for the last two — plus
+discovery, with {doc}`middleware`/{doc}`events` covering the last two, plus
 `MCP_DISCOVERY_PATHS` and `BROADCAST_CHANNEL_DISCOVERY_PATHS`, read by
 `kinetis/mcp` and `kinetis/broadcasting`; {doc}`config` lists all six)
 restricts the scan to one or more comma-separated sub-paths, relative to
@@ -951,14 +951,14 @@ COMMAND_DISCOVERY_PATHS=Console
 ```
 
 With `"App\\": "src/"` in your `autoload.psr-4`, this restricts command
-discovery to `src/Console/` — a class anywhere else under `src/` is no
+discovery to `src/Console/`: a class anywhere else under `src/` is no
 longer scanned. Most small and medium applications never need this; it's
 meant for a team that has measured a real, unacceptable scan cost and
 wants a deliberate, git-tracked restriction instead of relying on every
 developer to remember one. Kinetis's own built-in commands, tools,
 resources, middleware, and listeners (under `Kinetis\Console`/`Kinetis\Mcp`/
 `Kinetis\Http`/`Kinetis\Events`) are unaffected by any of these five
-variables either way — they're always found in their own fixed location,
+variables either way: they're always found in their own fixed location,
 never subject to your application's own discovery scope. The same goes
 for anything an installed package registers through `extra.kinetis` (see
 above): a package's own declared scan roots are read as given, outside
@@ -966,12 +966,12 @@ these variables' reach.
 
 ## See also
 
-- {doc}`events` — listeners are discovered the same way commands are, and
+- {doc}`events`: listeners are discovered the same way commands are, and
   a command is a common place to dispatch one from.
-- {doc}`queue` — `queue:work`, the longest-running command most
+- {doc}`queue`: `queue:work`, the longest-running command most
   applications run, and how a package contributes commands of its own.
-- {doc}`scheduler` — running a command or a job on a schedule through the
+- {doc}`scheduler`: running a command or a job on a schedule through the
   queue.
-- {doc}`caching` — `kinetis build`, which compiles the discovery this
+- {doc}`caching`: `kinetis build`, which compiles the discovery this
   page describes into a cache production reads instead.
-- {doc}`mcp` — `mcp:serve`, and tools discovered by the same scan.
+- {doc}`mcp`: `mcp:serve`, and tools discovered by the same scan.

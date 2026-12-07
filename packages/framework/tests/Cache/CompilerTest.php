@@ -61,7 +61,7 @@ final class CompilerTest extends TestCase
     {
         $compiled = (new Compiler())->compileProject(new DiscoveryContext(__DIR__ . '/Fixtures'));
 
-        // Routes and commands are discovered by namespace — Fixtures/Http/
+        // Routes and commands are discovered by namespace: Fixtures/Http/
         // and Fixtures/Console/ are found via Fixtures/composer.json's own
         // PSR-4 mapping. Kinetis's own real Kinetis\Http/Kinetis\Console
         // classes are discovered right alongside them, so these assertions
@@ -137,7 +137,7 @@ final class CompilerTest extends TestCase
     public function test_a_middleware_owned_route_prefix_survives_the_full_compile_and_reload_round_trip(): void
     {
         // The prefix is already baked into pathTemplate by the time
-        // Router::register() returns — compile()/toArray()/fromArray()
+        // Router::register() returns; compile()/toArray()/fromArray()
         // never re-derive it, they just carry the string through, the
         // same as any other route path. This proves that carry-through
         // survives a real var_export() cache file, not just an in-memory
@@ -214,7 +214,7 @@ final class CompilerTest extends TestCase
         $compiled = (new Compiler())->compile($router);
 
         // The top-level #[Body] DTO gets its own top-level hydration-plan
-        // entry, with Address embedded inline as its nestedPlan — exactly
+        // entry, with Address embedded inline as its nestedPlan, exactly
         // what Hydrator::compilePlan()'s own recursion produces.
         self::assertArrayHasKey(CreateOrderRequest::class, $compiled->http->hydrationPlans);
         $addressParam = $compiled->http->hydrationPlans[CreateOrderRequest::class]['parameters'][1];
@@ -223,7 +223,7 @@ final class CompilerTest extends TestCase
 
         // Address never appears as an independent top-level key: this
         // discovery pass only ever walks #[Body]/tool-argument classes
-        // directly, per Compiler's own doc comment — there's no separate
+        // directly, per Compiler's own doc comment; there's no separate
         // lookup anywhere by a nested DTO's class name for it to serve.
         self::assertArrayNotHasKey(Address::class, $compiled->http->hydrationPlans);
     }
@@ -245,7 +245,7 @@ final class CompilerTest extends TestCase
 
             $plan = $reloadedHttp->hydrationPlans[CreateOrderRequest::class];
 
-            // Not just structural equality — actually hydrate through the
+            // Not just structural equality: actually hydrate through the
             // plan that came back out of a real var_export()'d/required
             // PHP file, proving a nested plan is genuinely representable in
             // that format, not just assumed to be because it's "plain
@@ -266,7 +266,7 @@ final class CompilerTest extends TestCase
      * An enum case is the one object a plan may capture, so this is the
      * one default that has to survive a real build: compiled, written as
      * `var_export()` output, required back out of that file, and
-     * dispatched through — not compared structurally and assumed to
+     * dispatched through, not compared structurally and assumed to
      * work.
      */
     public function test_an_enum_case_default_survives_the_full_compile_and_reload_round_trip(): void

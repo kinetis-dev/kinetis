@@ -19,9 +19,9 @@ use Kinetis\Http\Form\Exception\FormParserConfigurationException;
  * form from the one that was measured, in both directions:
  *
  * - Named `;`, a body of `a=1&b=2&…` is one pair to the parser and every
- *   pair to the preflight — so a form the counts accepted collapses into
+ *   pair to the preflight, so a form the counts accepted collapses into
  *   one field whose value is the rest of the body.
- * - Named `&;` — a set, which this setting allows — a body of
+ * - Named `&;` (a set, which this setting allows), a body of
  *   `a=1;b=2;…` is one pair to the preflight and as many as it likes to
  *   the parser, which is exactly enough to walk past `MAX_INPUT_VARS`
  *   and then be cut back to this runtime's own `max_input_vars` with a
@@ -29,7 +29,7 @@ use Kinetis\Http\Form\Exception\FormParserConfigurationException;
  *
  * Both end the same way: a handler receiving a form that is complete to
  * every check that ran and is not what the client sent. So the separator
- * is a requirement rather than a variable — anything but exactly `&` is
+ * is a requirement rather than a variable: anything but exactly `&` is
  * refused here, on every runtime, before `parse_str()` consumes a pair
  * and before a handler is handed a form. A multipart body reaches this
  * parse through an envelope {@see MultipartEnvelope} has validated and
@@ -48,7 +48,7 @@ final class FormPairs
 
     /**
      * @param string $pairs a {@see SEPARATOR}-separated `name=value`
-     *     list — a raw url-encoded request body, or one
+     *     list: a raw url-encoded request body, or one
      *     {@see MultipartFormBuilder} built out of part names it encoded
      *     itself
      * @return array<array-key, mixed>

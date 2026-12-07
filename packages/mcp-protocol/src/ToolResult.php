@@ -9,7 +9,7 @@ namespace Kinetis\McpProtocol;
  * a failure, and optionally the same conclusion as a JSON object.
  *
  * `isError` is the MCP convention for a tool that executed and refused or
- * failed — the model sees the reason and can correct its next call. A
+ * failed: the model sees the reason and can correct its next call. A
  * malformed request, an unknown tool or an unexpected internal failure is
  * a JSON-RPC error instead; see {@see Exception\JsonRpcException}.
  *

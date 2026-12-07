@@ -324,7 +324,7 @@ final class Link implements RedisLink
                     // Released before the next wait. A strong local
                     // held across receive() would keep the link, and
                     // its socket, alive for as long as the peer stayed
-                    // quiet — the lifetime this weak reference exists
+                    // quiet, the lifetime this weak reference exists
                     // to avoid.
                     $target = null;
                 }

@@ -12,13 +12,13 @@ declare(strict_types=1);
  *
  * A package is a release candidate for either of two reasons: its
  * version field differs from packages.manifest.json's state at the
- * comparison base (see validate-manifest.php's comparisonBase() —
- * GITHUB_EVENT_BEFORE when set, HEAD^ otherwise), or its split
+ * comparison base (see validate-manifest.php's comparisonBase(), which
+ * is GITHUB_EVENT_BEFORE when set, HEAD^ otherwise), or its split
  * repository does not yet carry the current version as a finished
  * release: no tag, no main branch, or a main branch pointing somewhere
  * other than the tagged commit. The second source covers a version that
- * predates this pipeline, which a manifest diff can never detect — the
- * value never changes again once committed — as well as a round that
+ * predates this pipeline, which a manifest diff can never detect (the
+ * value never changes again once committed) as well as a round that
  * wrote nothing because it stopped partway.
  *
  * The union is reported in publish order (topological over the requires
@@ -40,7 +40,7 @@ declare(strict_types=1);
  * producing a plan that leaves work out.
  *
  * --json emits {candidates: [{key, version, problems}], ok} instead of
- * the human-readable report — what release.yml hands to the publisher,
+ * the human-readable report: what release.yml hands to the publisher,
  * in the given order.
  */
 
@@ -94,7 +94,7 @@ function publicationRefs(string $key, string $tag): PublicationRefs
 
     if ($output === null) {
         throw new ReleasePlanFailure(
-            "Could not read kinetis-dev/{$key} — the repository has to exist and be readable before it can be released.",
+            "Could not read kinetis-dev/{$key}: the repository has to exist and be readable before it can be released.",
         );
     }
 
@@ -184,7 +184,7 @@ function publishedVersions(string $key): array
 
     if ($output === null) {
         throw new ReleasePlanFailure(
-            "Could not read the tags on kinetis-dev/{$key} — what a package may publish next is decided against "
+            "Could not read the tags on kinetis-dev/{$key}: what a package may publish next is decided against "
             . 'what it publishes now.',
         );
     }
@@ -260,7 +260,7 @@ function highestVersion(array $versions): ?string
  * The version-policy rule is the same one the manifest is held to, read
  * here against tags instead of against the previous commit.
  *
- * A version already tagged is left alone — a repository whose tag landed
+ * A version already tagged is left alone: a repository whose tag landed
  * without its branch is repaired by this same round, and nothing under
  * that tag can be missing.
  *
@@ -277,12 +277,12 @@ function checkPredecessor(string $key, string $version, array $published): array
 
     return $problem === null
         ? []
-        : ["{$key} v{$version} does not follow what kinetis-dev/{$key} publishes — {$problem}"];
+        : ["{$key} v{$version} does not follow what kinetis-dev/{$key} publishes: {$problem}"];
 }
 
 /**
  * Kahn's algorithm over the full requires graph, foundational packages
- * first — e.g. framework and revolt-http-client before pingpong.
+ * first, e.g. framework and revolt-http-client before pingpong.
  *
  * @param array<string, list<string>> $graph
  * @return list<string>
@@ -334,7 +334,7 @@ function publishOrder(array $manifest, array $candidates): array
     $order = topologicalOrder(buildGraph($manifest['packages']));
 
     if (count($order) !== count($manifest['packages'])) {
-        throw new ReleasePlanFailure('The requires graph has no publish order — validate-manifest.php names the cycle.');
+        throw new ReleasePlanFailure('The requires graph has no publish order: validate-manifest.php names the cycle.');
     }
 
     $candidateSet = array_flip($candidates);
@@ -386,7 +386,7 @@ function checkResolution(array $manifest, string $key, array $candidateSet, call
 function printHumanReadable(array $plan): void
 {
     if ($plan === []) {
-        echo "Nothing to release — every current version is already published.\n";
+        echo "Nothing to release: every current version is already published.\n";
 
         return;
     }

@@ -16,7 +16,7 @@ use Traversable;
 
 /**
  * A link that answers with rows given to it, and records the statements
- * it was asked to run — on the link itself and on every transaction it
+ * it was asked to run, on the link itself and on every transaction it
  * began, in one list, because a unit of work reads outside its flush and
  * writes inside it.
  *

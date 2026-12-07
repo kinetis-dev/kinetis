@@ -34,7 +34,7 @@ final class ErrorResponseTest extends TestCase
     }
 
     /**
-     * $message is not necessarily framework-controlled text — a
+     * $message is not necessarily framework-controlled text: a
      * satellite package's own HttpStatusExceptionInterface message can
      * be anything. A byte sequence that is not valid UTF-8 must still
      * produce parseable JSON, not an uncaught JsonException, and the
@@ -51,7 +51,7 @@ final class ErrorResponseTest extends TestCase
         // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE:
         // the one byte sequence that isn't valid UTF-8 (\xC3\x28, a lone
         // lead byte followed by a byte that can't continue it) becomes
-        // the Unicode replacement character, U+FFFD — not an
+        // the Unicode replacement character, U+FFFD: not an
         // approximately-right string, an exact one, so an implementation
         // that dropped or otherwise mangled the malformed bytes would
         // fail this.

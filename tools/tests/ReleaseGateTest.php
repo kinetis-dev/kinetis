@@ -123,7 +123,7 @@ final class ReleaseGateTest extends TestCase
 
     /**
      * A rerun after a failure is the ordinary way a commit's CI turns
-     * green, so any successful run at this SHA settles that workflow —
+     * green, so any successful run at this SHA settles that workflow,
      * whichever order the API happens to list the two runs in.
      */
     public function test_a_successful_rerun_settles_a_workflow_that_failed_first(): void

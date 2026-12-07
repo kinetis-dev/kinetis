@@ -64,7 +64,7 @@ final class ObjectConstraintTest extends TestCase
             self::fail('Expected the recording rule to report.');
         } catch (ValidationException $e) {
             // `first` was sent with exactly the value its default already
-            // holds, and `third` was sent as null — neither is visible in
+            // holds, and `third` was sent as null; neither is visible in
             // the constructed object, and both are presence.
             self::assertSame(['fields' => ['first', 'third']], $e->violations[0]->parameters);
         }
@@ -82,7 +82,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * An application rule works from a class attribute alone, with
-     * nothing registered anywhere — the same discovery a field rule gets.
+     * nothing registered anywhere, the same discovery a field rule gets.
      */
     public function test_an_application_rule_runs_from_a_live_plan_with_no_registration(): void
     {
@@ -93,7 +93,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * The same rule, reached through a plan that was compiled, written to
-     * a real artifact with var_export(), and required back — the path a
+     * a real artifact with var_export(), and required back, the path a
      * production request actually takes.
      */
     public function test_an_application_rule_survives_a_real_cache_write_and_reload(): void
@@ -148,7 +148,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * A rule's paths are relative to the DTO it guards, so the owner
-     * prefixes its own field name or list index on the way out — the same
+     * prefixes its own field name or list index on the way out, the same
      * prefixing a nested field failure gets.
      */
     public function test_a_nested_dtos_rule_reports_under_its_owners_path(): void
@@ -180,7 +180,7 @@ final class ObjectConstraintTest extends TestCase
     /**
      * After a field failure the only values a DTO could hold are its own
      * declaration's defaults, so there is nothing truthful for a
-     * cross-field rule to describe — and the object was never built.
+     * cross-field rule to describe, and the object was never built.
      */
     public function test_object_rules_do_not_run_after_a_field_failure(): void
     {
@@ -228,7 +228,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * `null` is something the client said. Where the declaration accepts
-     * it, sending it is an update — clearing a field is a change.
+     * it, sending it is an update; clearing a field is a change.
      */
     public function test_at_least_one_provided_counts_an_explicit_allowed_null_as_provided(): void
     {
@@ -368,7 +368,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * A name the constructor does not declare is caught where the rules
-     * are read, before a plan exists — so no request ever reaches a rule
+     * are read, before a plan exists, so no request ever reaches a rule
      * that could only ever fail.
      */
     public function test_an_object_rule_naming_an_unknown_field_fails_when_the_plan_is_compiled(): void
@@ -394,7 +394,7 @@ final class ObjectConstraintTest extends TestCase
     }
 
     /**
-     * The names a rule publishes are the ones it was configured with —
+     * The names a rule publishes are the ones it was configured with:
      * what the collector checks, and what a whole-object rule leaves
      * empty.
      */
@@ -449,7 +449,7 @@ final class ObjectConstraintTest extends TestCase
 
     /**
      * The memoized plan is what every later request reads, so it has to
-     * come back from a hydration byte-for-byte identical — carrying no
+     * come back from a hydration byte-for-byte identical, carrying no
      * context, no DTO, no violation and no rule instance.
      */
     public function test_repeated_hydration_leaves_the_memoized_plan_plain_and_unchanged(): void

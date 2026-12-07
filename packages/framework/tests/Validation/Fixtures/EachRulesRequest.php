@@ -10,7 +10,7 @@ use Kinetis\Validation\ListOf;
 
 /**
  * Rules at both levels of one field: #[MinItems] counts the list,
- * while each #[Each] describes one element — one framework rule, one
+ * while each #[Each] describes one element: one framework rule, one
  * application rule taking a positional and a named argument, and one
  * about an enum case rather than the integer behind it.
  */

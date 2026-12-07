@@ -11,7 +11,7 @@ namespace Kinetis\Http\Middleware;
  * then the rest of $explicit as a group, then $discovered
  * (GlobalMiddlewareDiscovery) minus anything already in $explicit.
  *
- * Returns plain class-strings, not resolved instances — the caller maps
+ * Returns plain class-strings, not resolved instances; the caller maps
  * this through its own container; this class knows nothing about
  * dependency injection.
  */
@@ -33,7 +33,7 @@ final class GlobalMiddlewareOrder
         return [
             // Outermost, so the headers reach the 500 that
             // ExceptionHandlerMiddleware itself produces. Safe there
-            // because it cannot throw at request time — see its own
+            // because it cannot throw at request time; see its own
             // docblock. CorsMiddleware shares that position and that
             // guarantee.
             SecurityHeadersMiddleware::class,
@@ -46,11 +46,11 @@ final class GlobalMiddlewareOrder
 
     /**
      * The plain explicit-then-discovered merge, with no fixed prepended
-     * classes — factored out so Kernel's scoped pipelines can reuse the
+     * classes, factored out so Kernel's scoped pipelines can reuse the
      * identical precedence rule (explicit always wins, discovered fills
      * in the rest) without inheriting SecurityHeadersMiddleware/
      * ExceptionHandlerMiddleware/RequestBodyMiddleware, which neither
-     * scoped pipeline needs or wants a copy of — both already run inside
+     * scoped pipeline needs or wants a copy of; both already run inside
      * the global pipeline that already includes those three.
      *
      * @param list<class-string> $explicit
@@ -60,7 +60,7 @@ final class GlobalMiddlewareOrder
     public static function merge(array $explicit, array $discovered): array
     {
         // A class present in both lists runs once, at its explicit
-        // position — discovery is a convenience for a class nobody
+        // position; discovery is a convenience for a class nobody
         // registered by hand, not a second copy of one that was.
         $discoveredOnly = array_values(array_diff($discovered, $explicit));
 

@@ -14,14 +14,14 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 
 /**
  * Unlike bench/dispatch.php (which builds AppScope/Router once outside the
- * timed loop — the FrankenPHP persistent-worker steady-state shape), this
+ * timed loop, the FrankenPHP persistent-worker steady-state shape), this
  * moves that construction *inside* the timed loop for both scenarios, to
  * simulate what PHP-FPM's boot-and-die model actually pays: the entire
  * public/index.php boot sequence reruns from scratch on every single
  * request, not just Kernel::handle().
  *
  * The cached scenario reads the compiled artifact the same way a real
- * production boot does — one CacheStore::load() — and reconstructs only
+ * production boot does (one CacheStore::load()) and reconstructs only
  * the HTTP section from it, since that is all this route needs. The
  * OpenAPI document is never part of the artifact at all; it is generated
  * and cached separately, so it costs this path nothing.

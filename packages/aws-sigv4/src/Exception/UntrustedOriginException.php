@@ -9,7 +9,7 @@ use SensitiveParameter;
 
 /**
  * The request target does not resolve to the trusted origin
- * `SigV4SigningClient` was configured with — a different scheme, host,
+ * `SigV4SigningClient` was configured with: a different scheme, host,
  * or effective port, a network-path reference, userinfo, a target
  * carrying a control character or a backslash, or a path that leaves the
  * configured base path once its dot segments are resolved.

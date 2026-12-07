@@ -21,7 +21,7 @@ use Psr\Log\LoggerInterface;
 /**
  * The TransactionGuard wiring this package's bootstrap installs, end to
  * end through QueueWorker and SyncQueue, which create a RequestScope per
- * job — real rollback, not merely that a callback was registered.
+ * job: real rollback, not merely that a callback was registered.
  */
 final class QueueIntegrationTest extends TestCase
 {
@@ -37,7 +37,7 @@ final class QueueIntegrationTest extends TestCase
 
         self::assertNotNull(DanglingTransactionHolder::$link);
         self::assertTrue(DanglingTransactionHolder::$link->transactions[0]->rolledBack);
-        self::assertSame([1], $queue->acked, 'the job itself succeeded — the dispose hook rolling back the leftover transaction does not turn that into a failure');
+        self::assertSame([1], $queue->acked, 'the job itself succeeded; the dispose hook rolling back the leftover transaction does not turn that into a failure');
     }
 
     public function test_a_queue_worker_rolls_back_a_transaction_left_open_by_a_job_that_throws(): void
@@ -89,7 +89,7 @@ final class QueueIntegrationTest extends TestCase
 
     /**
      * Unlike QueueWorker, SyncQueue lets a job's exception propagate to
-     * the caller rather than swallowing it — but the scope it created
+     * the caller rather than swallowing it, but the scope it created
      * still disposes first, so the rollback still happens before that
      * exception reaches this test.
      */

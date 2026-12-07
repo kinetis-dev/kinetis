@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Http\Form;
 
 /**
- * Turns a form field's name — `email`, `user[address][city]`, `tags[]`
- * — into a form `parse_str()` can register, so an adapter that parses a
+ * Turns a form field's name (`email`, `user[address][city]`, `tags[]`)
+ * into a form `parse_str()` can register, so an adapter that parses a
  * body itself nests fields and files exactly the way a SAPI's own
  * parser does. Nesting rules, duplicate-name rules and PHP's own
  * top-level name mangling all come from `parse_str()` itself rather than
@@ -15,7 +15,7 @@ namespace Kinetis\Http\Form;
  * Names arrive from a `Content-Disposition` header and are entirely
  * client-controlled, so each bracket segment is percent-encoded before
  * it goes back in: a name containing `&`, `=` or a raw newline has to
- * stay one name, not become two. The brackets themselves stay literal —
+ * stay one name, not become two. The brackets themselves stay literal:
  * they are the structure.
  *
  * A name whose brackets don't close (`a[b`, `a]b[`) has no nesting to
@@ -55,7 +55,7 @@ final class FormFieldName
      * Read from the raw name rather than from the parsed result, because
      * `parse_str()` answers a name nested past its own
      * `max_input_nesting_level` by dropping the variable whole, without a
-     * word — so a depth taken afterwards is a depth taken from a form
+     * word, so a depth taken afterwards is a depth taken from a form
      * that may already be missing the field it was measuring. See
      * {@see FormLimits::assertNamesParseable()}, which is where this is
      * used and where that limit is met.
@@ -68,8 +68,8 @@ final class FormFieldName
     }
 
     /**
-     * The bracket segments of an index expression — `['address',
-     * 'city']` for `user[address][city]`, `['']` for `tags[]` — or null
+     * The bracket segments of an index expression (`['address',
+     * 'city']` for `user[address][city]`, `['']` for `tags[]`) or null
      * when the name is not one: no brackets at all, or brackets that do
      * not account for every character after the first `[`.
      *

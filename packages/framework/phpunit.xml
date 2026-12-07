@@ -12,7 +12,7 @@
     <php>
         <!--
             NamespaceScannerTest deliberately exercises the "no PSR-4 root
-            found" warning path, which calls error_log() — writing to
+            found" warning path, which calls error_log(), writing to
             STDERR by default. Infection's own InitialTestsRunner stops
             the initial PHPUnit run on the very first byte it sees on
             STDERR (Process::ERR), treating any STDERR output at all as a
@@ -24,6 +24,11 @@
             environment, not this file.
         -->
         <ini name="error_log" value="/dev/null"/>
+        <!--
+            NoBlockingIoRuleTest runs a cold-cache PHPStan analysis in a
+            separate process, which needs more than the default 128M.
+        -->
+        <ini name="memory_limit" value="512M"/>
     </php>
     <source>
         <include>

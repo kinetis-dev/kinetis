@@ -18,10 +18,10 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What only a Lambda event can exhibit, with no cross-adapter contract
- * to hold it to. Everything an adapter shares with the others — request
+ * to hold it to. Everything an adapter shares with the others (request
  * line, identity, headers, cookies, the client address, form/JSON/binary
  * bodies, the form-complexity ceilings, response headers and cookies,
- * streaming, the malformed-body 400 — lives in the runtime conformance
+ * streaming, the malformed-body 400) lives in the runtime conformance
  * suite, run against this adapter by {@see LambdaConformanceTest}, which
  * also holds the Lambda-only malformed-base64 input to that suite's 400
  * contract.
@@ -44,7 +44,7 @@ final class BrefLambdaAdapterTest extends TestCase
     }
 
     /**
-     * API Gateway may base64-encode any body, text included — not only
+     * API Gateway may base64-encode any body, text included, not only
      * the binary ones the conformance suite sends that way.
      */
     public function test_decodes_a_base64_encoded_body(): void
@@ -60,7 +60,7 @@ final class BrefLambdaAdapterTest extends TestCase
 
     /**
      * A multipart body is decoded like any other, and handed on as the
-     * exact bytes the client sent — nothing here parses it, so what
+     * exact bytes the client sent; nothing here parses it, so what
      * reaches the Kernel is what RequestBodyMiddleware would have met
      * under any other runtime.
      */
@@ -130,7 +130,7 @@ final class BrefLambdaAdapterTest extends TestCase
      * `requestContext.domainName` decides the host, the forwarded
      * headers decide the scheme and port, and the `Host` header the
      * application reads is rebuilt from those rather than copied from
-     * the event — so the URI and the header cannot disagree.
+     * the event, so the URI and the header cannot disagree.
      */
     public function test_the_uri_and_host_header_are_both_built_from_the_domain_name(): void
     {
@@ -162,7 +162,7 @@ final class BrefLambdaAdapterTest extends TestCase
      * An HTTP API and a Function URL are TLS-only, so the scheme is a
      * platform fact and `x-forwarded-proto` is only checked against it.
      * That check is a comparison, so it has to hold for the value cased
-     * and padded the way a header value may be — a spelling the shared
+     * and padded the way a header value may be, a spelling the shared
      * conformance suite, which sends the exact value, says nothing
      * about.
      */
@@ -175,7 +175,7 @@ final class BrefLambdaAdapterTest extends TestCase
     }
 
     /**
-     * The raw query is what the parameters come from — not the event's
+     * The raw query is what the parameters come from, not the event's
      * own `queryStringParameters`, which comma-joins a repeated
      * parameter into one value PHP would then read as a single
      * parameter containing a comma.
@@ -207,7 +207,7 @@ final class BrefLambdaAdapterTest extends TestCase
         ];
 
         // A forwarded scheme naming plaintext belongs to the shared
-        // conformance suite, which asserts it against every adapter —
+        // conformance suite, which asserts it against every adapter;
         // see LambdaConformanceTest.
         yield 'a forwarded scheme that is not a scheme this platform serves' => [
             ['headers' => ['x-forwarded-proto' => 'gopher']],
@@ -313,7 +313,7 @@ final class BrefLambdaAdapterTest extends TestCase
     /**
      * A canonical payload-v2 event carries each header once. A direct
      * invocation carries whatever its caller wrote, and lowercasing two
-     * spellings into one map lets the second silently win — so an event
+     * spellings into one map lets the second silently win, so an event
      * can name two authorities, two forwarded schemes or two content
      * lengths while the identity validator only ever sees the survivor.
      * An ambiguity resolved by key order is not an identity anything
@@ -334,7 +334,7 @@ final class BrefLambdaAdapterTest extends TestCase
     /**
      * The same rule for cookies, which arrive as their own list.
      * Filtering a malformed entry out and handing on the rest would
-     * present the client as having sent only those — the
+     * present the client as having sent only those, the
      * silently-shortened shape this framework refuses everywhere else.
      */
     public function test_a_cookie_list_carrying_a_non_string_is_refused_rather_than_filtered(): void

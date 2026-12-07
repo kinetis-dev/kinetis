@@ -37,7 +37,7 @@ exclude_patterns = ["_build", "baseline", "tools", "Thumbs.db", ".DS_Store"]
 
 def setup(app):
     # Pygments' stock PHP lexer only starts highlighting inside a literal
-    # `<?php` tag — a bare snippet (a `use` statement plus a class body, no
+    # `<?php` tag: a bare snippet (a `use` statement plus a class body, no
     # opening tag) gets lexed as plain HTML/text instead, so every token
     # falls into the generic "Other" class and renders with no color at
     # all. Most code-block snippets on this site are deliberately partial
@@ -54,7 +54,7 @@ def setup(app):
 html_theme = "kinetis_website_theme"
 html_static_path = ["_static"]
 # Copied verbatim to the build root (not under _static/), which is served
-# under /docs/, so this is /docs/llms.txt — the flat, plain-text index AI
+# under /docs/, so this is /docs/llms.txt: the flat, plain-text index AI
 # coding tools look for, per https://llmstxt.org's convention. The
 # site-root /llms.txt belongs to kinetis-website.
 html_extra_path = ["_extra"]
@@ -67,18 +67,18 @@ html_show_sourcelink = False
 # the links to kinetis-website's own /assets/favicon.* files.
 html_title = "Kinetis"
 
-# The real, deployed URL — required by sphinx-sitemap to build sitemap.xml
+# The real, deployed URL, required by sphinx-sitemap to build sitemap.xml
 # and consulted by sphinxext-opengraph for canonical/OG URLs below. Sphinx
 # itself uses it to emit a <link rel="canonical"> on every page. Served
 # under kinetis-website's own domain at a /docs/ prefix, not a separate
-# docs.kinetis.dev subdomain — the trailing slash matters here exactly as
+# docs.kinetis.dev subdomain: the trailing slash matters here exactly as
 # it would for a bare-domain baseurl, since everything else (sitemap
 # entries, canonical links, OG URLs) is built by joining onto it.
 html_baseurl = "https://kinetis.dev/docs/"
 
 # -- Open Graph / social previews --------------------------------------------
 # sphinxext-opengraph auto-generates <meta name="description"> plus
-# og:*/twitter:* tags per page from each page's own first paragraph — no
+# og:*/twitter:* tags per page from each page's own first paragraph; no
 # per-page front matter needed. ogp_social_cards (matplotlib-rendered
 # per-page preview images) is left unset: the real logo below is enough,
 # and pulling in matplotlib for this alone isn't worth the weight.
@@ -86,7 +86,7 @@ ogp_site_url = html_baseurl
 ogp_site_name = "Kinetis"
 ogp_image = "_static/og-image.png"
 # A real PNG rendered from the actual logo.svg (rsvg-convert -w 800 -h 840),
-# not a fabricated banner — matches the source SVG's own 400x420 viewBox.
+# not a fabricated banner; it matches the source SVG's own 400x420 viewBox.
 # twitter:card defaults to "summary" (a square-ish preview) rather than
 # "summary_large_image", which expects a 1200x630 banner this image isn't.
 
@@ -112,7 +112,7 @@ intersphinx_mapping = {"vector": ("https://kinetis.dev/vector/docs/", None)}
 intersphinx_disabled_reftypes = ["*"]
 
 # -- LaTeX / PDF output ------------------------------------------------------
-# `make latexpdf` — theme choice above only affects HTML; this section is
+# `make latexpdf`: theme choice above only affects HTML; this section is
 # what actually controls the printed/PDF output.
 
 latex_engine = "xelatex"
@@ -124,7 +124,7 @@ latex_documents = [
     ("index", "kinetis.tex", "Kinetis Documentation", author, "manual"),
 ]
 # Not setting latex_logo: it's an SVG, and LaTeX's default image handling
-# doesn't render SVG directly (needs Inkscape + shell-escape wired up) — a
+# doesn't render SVG directly (needs Inkscape + shell-escape wired up), and a
 # PNG/PDF export of the logo would need to be added before PDF output is
 # actually exercised. PDF/print is a stated long-run goal, not verified yet;
 # the HTML build is what's been built and checked so far.

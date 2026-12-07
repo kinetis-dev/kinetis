@@ -21,10 +21,10 @@ use Kinetis\Broadcasting\Exception\InvalidPusherProtocolValueException;
  *
  * `CHANNEL_NAME_PATTERN`/`SOCKET_ID_PATTERN` are copied verbatim from
  * `pusher/pusher-php-server`'s own validation, not reconstructed from
- * documentation — the same "check the real source" discipline this
+ * documentation, the same "check the real source" discipline this
  * package's own HMAC signing algorithm was verified against. The
  * `$channelName` check applies to the **full** channel name, including
- * its `private-`/`presence-` prefix — that's what the real Pusher
+ * its `private-`/`presence-` prefix; that's what the real Pusher
  * protocol validates against, and it's also the exact string this
  * package signs over and names in a trigger.
  */
@@ -65,17 +65,17 @@ final class PusherProtocol
     /**
      * Validates a presence channel's authorization data and returns the
      * exact JSON bytes it must be signed over and returned to the
-     * client as `channel_data` — one canonical encoding, so a caller
+     * client as `channel_data`, one canonical encoding, so a caller
      * can never sign over a different byte sequence than the one it
      * sends back (a client-side signature verification failure that
      * would otherwise be silent and confusing to diagnose).
      *
      * A `user_id` that's missing, not a string, empty, or over 128
-     * bytes is rejected — this also rejects a list-shaped `$channelData`
+     * bytes is rejected; this also rejects a list-shaped `$channelData`
      * outright, since a list has no string keys and so can never carry
      * one. `user_info` and any other key are passed through unvalidated
      * and unrequired, per the protocol's own "conventional, not
-     * required" treatment of everything beyond `user_id` — but every
+     * required" treatment of everything beyond `user_id`, but every
      * value anywhere in `$channelData` must still be genuinely
      * JSON-encodable: invalid UTF-8, a resource, a recursive structure,
      * or `NAN`/`INF` all make `json_encode()` itself throw, which is

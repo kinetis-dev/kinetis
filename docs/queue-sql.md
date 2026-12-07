@@ -72,15 +72,15 @@ $this->transactions->transaction($this->db, function (SqlTransaction $tx) use ($
 
 The row becomes visible and durable only if that transaction commits. A
 throw before the commit rolls it back with the caller's other work, and a
-`COMMIT` that fails leaves the outcome unknown — see {doc}`persistence`'s
-"When a write's outcome is unknown". Push telemetry closes when the
+`COMMIT` that fails leaves the outcome unknown (see {doc}`persistence`'s
+"When a write's outcome is unknown"). Push telemetry closes when the
 `INSERT` statement completes, so the span reports the enqueue statement
 rather than the later commit.
 
 `pushOn()` runs that one statement and nothing else: it never commits,
 rolls back, nests a transaction, or falls back to the connection the
 queue was built with. Addressing the database that holds
-`kinetis_queue_jobs` is therefore the caller's job —
+`kinetis_queue_jobs` is therefore the caller's job:
 the queue's connection name picks the connection behind `push()` and
 does not redirect a transaction you supply.
 
@@ -107,7 +107,7 @@ one backend instance and its one connection pool. Binding only
 and it builds a second `SqlQueue` with a pool of its own.
 
 The factory opened that connection, so the queue owns it and the
-`onDispose()` line is what closes it when the worker ends — the same
+`onDispose()` line is what closes it when the worker ends: the same
 registration the default `QueueInterface` binding makes for the backend
 it builds. See {doc}`appendix-queue`'s "Connection ownership", which
 also covers a `SqlQueue` constructed directly around a link the
@@ -116,7 +116,7 @@ application already has.
 {doc}`appendix-queue`'s "Multiple backends" shows the same registration
 where several backends run side by side. `pushOn()` takes any
 {doc}`persistence` `SqlTransaction`. An {doc}`orm` transaction session
-passes its `SessionTransaction` as the callback's second argument —
+passes its `SessionTransaction` as the callback's second argument:
 [Enqueueing a job with the
 session](orm.md#enqueueing-a-job-with-the-session) shows it, and what a
 job can carry from entities the session inserts.
@@ -217,8 +217,8 @@ connection: `vendor/bin/kinetis queue:work --connection=ledger`.
   up on, leaving only a line from the default `error_log()` logger.
   Pass `maxAttempts` to `pushOn()`, and keep the final failure: install
   {doc}`queue-failed-jobs` to record it for retry, or make it visible
-  with a durable logger or a `JobFailedPermanently` listener — see {doc}`queue`'s
-  [Retries and failures](queue.md#retries-and-failures).
+  with a durable logger or a `JobFailedPermanently` listener (see {doc}`queue`'s
+  [Retries and failures](queue.md#retries-and-failures)).
 - **Use one database.** The transaction must address the database that
   holds `kinetis_queue_jobs`. With the SQL queue on a named connection,
   the writes belong on that same database: an ORM entity declares it with
@@ -229,16 +229,16 @@ connection: `vendor/bin/kinetis queue:work --connection=ledger`.
 - **Make the downstream step idempotent.** Delivery stays at least once
   across the hop: the relay can run again, including after the downstream
   `push()` had an unknown outcome, so the downstream job may be enqueued
-  twice. Idempotency belongs to that job — see {doc}`queue`'s
-  [A job can run more than once](queue.md#a-job-can-run-more-than-once).
+  twice. Idempotency belongs to that job (see {doc}`queue`'s
+  [A job can run more than once](queue.md#a-job-can-run-more-than-once)).
   A relayed broadcast arrives at least one SQL poll interval after the
   commit and can fan out twice. Many applications prefer a direct
   broadcast after the commit and accept losing the occasional real-time
   hint.
 - **Do not re-push after an unknown `COMMIT`.** The queue row shares the
   business write's fate, which is what the pattern buys. Establish what
-  the database holds first — see {doc}`persistence`'s
-  [When a write's outcome is unknown](persistence.md#when-a-writes-outcome-is-unknown).
+  the database holds first (see {doc}`persistence`'s
+  [When a write's outcome is unknown](persistence.md#when-a-writes-outcome-is-unknown)).
   A second `pushOn()` after a commit that did land enqueues a second relay.
 
 ## Visibility timeout
@@ -260,7 +260,7 @@ reservation, and the worker reports it as a lost settlement (see
 {doc}`queue`'s "When a settlement is lost").
 
 Reservation times are written and compared with each worker's own
-clock, not the database's — a renewal included — so keep worker clocks
+clock, not the database's, a renewal included, so keep worker clocks
 synchronized: skew makes a reservation expire early or late by the
 difference.
 
@@ -336,7 +336,7 @@ A connection's name scopes its selector, its `DB_*` keys and
 
 ## See also
 
-- {doc}`queue` — jobs, workers, retries and delivery guarantees.
-- {doc}`appendix-queue` — reservation fencing and delivery contracts.
-- {doc}`persistence` — connecting to MySQL and Postgres.
-- {doc}`migrations` — running the table migration.
+- {doc}`queue`: jobs, workers, retries and delivery guarantees.
+- {doc}`appendix-queue`: reservation fencing and delivery contracts.
+- {doc}`persistence`: connecting to MySQL and Postgres.
+- {doc}`migrations`: running the table migration.

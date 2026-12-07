@@ -9,7 +9,7 @@ use Kinetis\Http\Attributes\Get;
 use RuntimeException;
 
 /**
- * Succeeds and returns a real response — no response has left the
+ * Succeeds and returns a real response; no response has left the
  * process yet at the point its own scope's disposal then fails, so this
  * proves a successful handler followed by a failed disposal legitimately
  * becomes the ordinary generic 500, logged exactly once.

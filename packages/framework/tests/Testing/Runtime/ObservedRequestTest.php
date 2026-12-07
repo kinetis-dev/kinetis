@@ -99,7 +99,7 @@ final class ObservedRequestTest extends TestCase
 
     /**
      * Decoded as empty bytes, a body that did not survive the boundary
-     * is indistinguishable from a request that had none at all — and
+     * is indistinguishable from a request that had none at all, and
      * the suite would then assert, confidently, against the wrong thing.
      */
     public function test_a_body_that_is_not_valid_base64_is_refused_rather_than_decoded_as_empty(): void
@@ -135,7 +135,7 @@ final class ObservedRequestTest extends TestCase
 
     /**
      * A purely-numeric header name is an int key on every adapter, and
-     * `header()` still finds it by its real name — the honest outcome
+     * `header()` still finds it by its real name, the honest outcome
      * the suite pins rather than papering over.
      */
     public function test_a_numeric_header_name_survives_the_round_trip_and_stays_findable(): void

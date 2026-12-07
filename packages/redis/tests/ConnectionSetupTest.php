@@ -192,7 +192,7 @@ final class ConnectionSetupTest extends TestCase
         $uris = [
             // Refused for its scheme.
             'gopher://:' . self::PASSWORD . '@10.0.0.1:6379',
-            // Refused by the URI parser itself — the failure whose
+            // Refused by the URI parser itself, the failure whose
             // vendor message quotes the whole input back, password and
             // all.
             'redis://:' . self::PASSWORD . '@10.0.0.1:not-a-port',
@@ -277,7 +277,7 @@ final class ConnectionSetupTest extends TestCase
         }
     }
 
-    /** Strings and arrays only — what a trace formatter prints. */
+    /** Strings and arrays only: what a trace formatter prints. */
     private static function holdsCredential(mixed $value): bool
     {
         if (is_string($value)) {

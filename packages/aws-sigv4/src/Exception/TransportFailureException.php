@@ -13,8 +13,8 @@ use SensitiveParameter;
  * could not be made, was lost, or timed out is
  * {@see NetworkFailureException} instead.
  *
- * The transport's own exception carries the signed request — its
- * `Authorization` and `X-Amz-Security-Token` headers included — through
+ * The transport's own exception carries the signed request, its
+ * `Authorization` and `X-Amz-Security-Token` headers included, through
  * `RequestExceptionInterface::getRequest()`, so it is replaced here
  * rather than rethrown. See {@see ClientFailureException} for the
  * message and cause rules every failure in this namespace shares.

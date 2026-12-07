@@ -262,7 +262,7 @@ final class EmbeddedRealBackendTest extends TestCase
         $host = getenv("{$prefix}_HOST");
 
         if ($host === false) {
-            self::markTestSkipped("{$prefix}_HOST is not set — real-backend tests are environment-gated.");
+            self::markTestSkipped("{$prefix}_HOST is not set; real-backend tests are environment-gated.");
         }
 
         $extension = match ([$dialect, $driver]) {

@@ -19,8 +19,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Publishes to a Mercure hub — standalone `dunglas/mercure` or the one
- * FrankenPHP embeds — and answers Laravel Echo's Mercure connector on
+ * Publishes to a Mercure hub (standalone `dunglas/mercure` or the one
+ * FrankenPHP embeds) and answers Laravel Echo's Mercure connector on
  * `POST /broadcasting/auth`.
  *
  * Every token is an RFC 9068 access token (`typ: at+jwt`) signed HS256
@@ -134,8 +134,8 @@ final readonly class MercureBroadcaster implements BroadcasterInterface, Channel
      * Returns once the hub answered 2xx: the update was accepted for
      * fan-out, never proof that a subscriber received it. One wire
      * attempt, not repeated here. A `Timeout` or `Transport` failure
-     * leaves the outcome unknown — the hub may have accepted the update
-     * before its answer was lost — so sending the event again can
+     * leaves the outcome unknown (the hub may have accepted the update
+     * before its answer was lost), so sending the event again can
      * deliver it twice.
      *
      * @param array<string, mixed> $payload
@@ -180,7 +180,7 @@ final readonly class MercureBroadcaster implements BroadcasterInterface, Channel
      * `channel_names` as `{"name": ...}`, with `"denied": true` when
      * refused; a public name is answered without a grant. The response
      * always sets the subscriber cookie, which replaces the previous one
-     * and grants exactly the allowed channels of this request — Echo
+     * and grants exactly the allowed channels of this request; Echo
      * sends every channel it holds on each call.
      *
      * Only a body that is not that shape is a `422`: Echo drops every
@@ -256,9 +256,9 @@ final readonly class MercureBroadcaster implements BroadcasterInterface, Channel
     }
 
     /**
-     * The channel's topic, and the hub's subscription topics for it —
+     * The channel's topic, and the hub's subscription topics for it,
      * one per subscriber, which is how join and leave events and the
-     * member list reach this subscriber — carrying this member's
+     * member list reach this subscriber, carrying this member's
      * presence data as the payload the hub publishes for its own
      * subscription.
      *

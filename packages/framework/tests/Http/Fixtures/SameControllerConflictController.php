@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Get;
 
 /**
  * Two separate methods on one controller whose attributes resolve to the
- * exact same {httpMethod, path} conflict key — proving register()'s
+ * exact same {httpMethod, path} conflict key, proving register()'s
  * conflict check also applies within a single controller's own pending
  * batch, not just against already-committed routes from a different one.
  */

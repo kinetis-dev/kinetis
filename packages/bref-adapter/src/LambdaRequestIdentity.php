@@ -14,7 +14,7 @@ use Kinetis\BrefAdapter\Exception\BrefAdapterException;
  * `x-forwarded-proto`, `x-forwarded-port`, and
  * `requestContext.http.protocol`. Reading each of them where it happens
  * to be needed produces a request whose URI, `Host` header and
- * request target are three different answers to the same question — and
+ * request target are three different answers to the same question, and
  * an application generating an absolute URL, signing a canonical
  * request, or comparing an origin then behaves differently under Lambda
  * than under any other runtime for no reason it can see.
@@ -31,8 +31,8 @@ use Kinetis\BrefAdapter\Exception\BrefAdapterException;
  *   they must match when both are present. Absent means the scheme's
  *   default, which is what every other runtime reports too.
  * - **Scheme**: `https`, always. An API Gateway HTTP API and a Lambda
- *   Function URL are TLS-only — there is no plaintext listener for a
- *   request to have arrived over — so the scheme is a property of the
+ *   Function URL are TLS-only (there is no plaintext listener for a
+ *   request to have arrived over), so the scheme is a property of the
  *   platform rather than of the event. `x-forwarded-proto` is checked
  *   against that fact instead of deciding it: absent or `https` is the
  *   event API Gateway builds, and any other value, `http` included,
@@ -42,9 +42,9 @@ use Kinetis\BrefAdapter\Exception\BrefAdapterException;
  *   the client negotiated with API Gateway.
  * - **Request target**: `rawPath` and `rawQueryString`, byte for byte.
  *   Those two are the raw bytes API Gateway received; the event's own
- *   `queryStringParameters` is its lossy summary of the same query — it
+ *   `queryStringParameters` is its lossy summary of the same query: it
  *   comma-joins a repeated parameter into one value, which PHP would
- *   then read as a single parameter whose value contains a comma — so it
+ *   then read as a single parameter whose value contains a comma, so it
  *   is not read anywhere. `parse_str()` over the raw query
  *   is what every other runtime does with the same bytes.
  *
@@ -114,7 +114,7 @@ final readonly class LambdaRequestIdentity
 
         // A port that is the scheme's default is not part of an
         // authority. Dropped here, once, so the URI, the `Host` header
-        // and anything else built from this identity agree — PSR-7's own
+        // and anything else built from this identity agree; PSR-7's own
         // URI does the same thing to it, and only one of the three doing
         // it is how they end up disagreeing.
         if ($port === self::DEFAULT_PORT) {
@@ -125,7 +125,7 @@ final readonly class LambdaRequestIdentity
     }
 
     /**
-     * The authority as it belongs in a `Host` header — and, because the
+     * The authority as it belongs in a `Host` header (and, because the
      * port is the scheme's default or absent, exactly what PSR-7 will
      * report back from the URI.
      */
@@ -151,9 +151,9 @@ final readonly class LambdaRequestIdentity
      * fall back to, which makes `http` here not a downgrade to weigh
      * against a trust policy but a claim about how the request reached
      * the gateway that the gateway cannot have made. Refused rather than
-     * honored — an application whose absolute URLs, `Secure` cookies and
+     * honored (an application whose absolute URLs, `Secure` cookies and
      * redirect targets turn plaintext on one invocation is the cost of
-     * believing it — and refused rather than ignored, because an event
+     * believing it) and refused rather than ignored, because an event
      * that describes an impossible invocation is one this adapter has
      * misread or something has rewritten.
      *

@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Body;
 use Kinetis\Http\Attributes\Post;
 
 /**
- * Two #[Body] parameters on one method — never registrable, a fixture to
+ * Two #[Body] parameters on one method, never registrable, a fixture to
  * prove Dispatcher::derivePlan() rejects the second.
  */
 final readonly class SecondBodyParameterController

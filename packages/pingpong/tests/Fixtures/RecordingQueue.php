@@ -10,7 +10,7 @@ use Kinetis\Queue\QueuedJob;
 
 /**
  * Accepts a job and holds it, so a test can assert something was queued
- * without a Redis to queue it into — and without running it, which
+ * without a Redis to queue it into, and without running it, which
  * SyncQueue would, turning a ping the test expects to find pending into
  * one already ponged.
  */

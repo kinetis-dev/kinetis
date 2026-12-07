@@ -14,7 +14,7 @@ use RuntimeException;
  * (an exception implementing CacheArtifactExceptionInterface, per that
  * interface's own contract) for malformed data, the same way a package
  * genuinely validating its own cached shape (EventListenerRegistry::
- * fromArray() being core's own example) would — unlike AcmePackage's
+ * fromArray() being core's own example) would, unlike AcmePackage's
  * own fixture, which tolerates anything via a blind (string) cast.
  * Exists so BootSequenceCacheTest can prove a plugin's own
  * reconstruction failure is classified as cache corruption, not just

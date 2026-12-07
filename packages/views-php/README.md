@@ -39,4 +39,4 @@ the common `views:warm` and `views:clear` commands are successful no-ops.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

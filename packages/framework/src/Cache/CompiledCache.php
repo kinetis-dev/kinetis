@@ -12,13 +12,13 @@ use Kinetis\Cache\Exception\CacheArtifactExceptionInterface;
  * {@see CacheStore} persists as a single artifact: the HTTP section, the
  * command section, the event-listener section and the plugin section,
  * beside the two values that belong to the artifact itself rather than
- * to any one section — the `formatVersion` that decides whether a build
+ * to any one section: the `formatVersion` that decides whether a build
  * can read the file at all, and the `extra.kinetis` bootstrap-class list
  * every entry point runs ahead of the project's own `bootstrap.php`, so
  * production never re-reads `vendor/composer/installed.json`.
  *
  * A boot loads the whole thing. HTTP uses `http`, `events` and `plugins`;
- * the CLI uses `commands`, `events` and `plugins` — one `require` either
+ * the CLI uses `commands`, `events` and `plugins`, one `require` either
  * way, with no section left to fetch later and therefore no way for two
  * sections of one boot to come from different compiles.
  */
@@ -54,7 +54,7 @@ final readonly class CompiledCache
 
     /**
      * $data has already been confirmed to carry this build's own
-     * `formatVersion` — {@see CacheStore::load()} checks that before
+     * `formatVersion`; {@see CacheStore::load()} checks that before
      * anything here runs, since a version it cannot read is a recompile
      * rather than a malformed artifact.
      *

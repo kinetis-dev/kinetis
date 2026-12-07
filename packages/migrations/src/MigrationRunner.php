@@ -29,15 +29,15 @@ use Throwable;
  * pg_advisory_unlock) for their whole duration, so two deploy instances
  * starting together cannot both compute the same pending set and run it
  * twice. Both are session-scoped rather than transaction-scoped, which is
- * what a migration's DDL needs — a transaction-held row lock would be
- * released by MySQL's implicit per-DDL commit partway through a run — and
+ * what a migration's DDL needs (a transaction-held row lock would be
+ * released by MySQL's implicit per-DDL commit partway through a run), and
  * both release on their own when the session closes, gracefully or not.
  *
  * Every entry point verifies the ledger against the migrations
  * directory before acting on it: each applied migration still has a file,
  * and that file still hashes to the checksum recorded when it ran. The
  * first migration failing either check throws
- * MigrationIntegrityException, before any up(), down() or ledger write —
+ * MigrationIntegrityException, before any up(), down() or ledger write:
  * a database whose applied SQL is not the SQL on disk is not one more
  * migrations can be reasoned about. migrate() and rollback() verify
  * inside the lock, pending() and status() directly.
@@ -47,7 +47,7 @@ use Throwable;
  * {@see \Kinetis\Persistence\SqlConnectionFactory::singleSession()}
  * builds, and what the migrate:* commands run on.
  * A pooling link moves between sessions
- * per operation, and a reconnecting one replaces a session it loses —
+ * per operation, and a reconnecting one replaces a session it loses;
  * either would go on running migrations with the lock gone. A
  * single-session client closes instead, so the run stops where its
  * session did.
@@ -62,7 +62,7 @@ final readonly class MigrationRunner
      * arbitrary, distinctive constant) plus a second key disambiguating
      * this specific lock from any other kinetis advisory lock that might
      * ever share the namespace. Postgres advisory locks share one global
-     * numeric space per database — application code taking its own
+     * numeric space per database: application code taking its own
      * pg_advisory_lock() calls could collide with a plain single-integer
      * key, which this two-key form is chosen specifically to make
      * unlikely without eliminating the underlying possibility entirely.
@@ -80,7 +80,7 @@ final readonly class MigrationRunner
         // to mean to each backend: MySQL's GET_LOCK() timeout parameter
         // has backend-specific (potentially infinite-wait) semantics for
         // a negative value, while acquireLock()'s own Postgres poll loop
-        // would instead treat one as an already-past deadline — two
+        // would instead treat one as an already-past deadline. Two
         // different, undocumented-here behaviors for the same input is
         // worse than refusing it outright. Zero is valid: it means a
         // single immediate probe, never a wait, on both backends.
@@ -136,7 +136,7 @@ final readonly class MigrationRunner
     }
 
     /**
-     * Undoes the migration this database applied most recently — one
+     * Undoes the migration this database applied most recently: one
      * migration, with no batch or group concept. Run it again to reach
      * earlier ones. Application order, not name order: a migration merged
      * from another branch is applied after a later-timestamped one and is
@@ -265,14 +265,14 @@ final readonly class MigrationRunner
         }
 
         // Postgres has no timeout parameter on its own advisory-lock
-        // functions, unlike MySQL's GET_LOCK — pg_try_advisory_lock is
+        // functions, unlike MySQL's GET_LOCK; pg_try_advisory_lock is
         // the non-blocking primitive, polled with a short sleep between
         // attempts. The sleep blocks, and stalls no other work: the
         // migrate:* commands run this from bin/kinetis outside any
         // Fiber, in a short-lived process. The ::int cast makes the
-        // answer a plain 0/1 on both Postgres links that reach it —
-        // PdoPgsqlClient, which those commands run on, and
-        // PgsqlAsyncClient — which represent a SQL boolean differently.
+        // answer a plain 0/1 on both Postgres links that reach it
+        // (PdoPgsqlClient, which those commands run on, and
+        // PgsqlAsyncClient), which represent a SQL boolean differently.
         $deadline = microtime(true) + $this->lockTimeoutSeconds;
 
         while (true) {

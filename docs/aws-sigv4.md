@@ -97,8 +97,8 @@ optional path prefix. For each request:
   origin, under its path prefix;
 - an absolute target must name exactly that origin and stay under the
   prefix;
-- anything else — another host or port, `http` under an `https` origin,
-  a path that climbs out of the prefix — throws `UntrustedOriginException`
+- anything else (another host or port, `http` under an `https` origin,
+  a path that climbs out of the prefix) throws `UntrustedOriginException`
   before credentials are resolved, the body is read, or anything is
   sent.
 
@@ -119,7 +119,7 @@ through AsyncAws's default chain, in order: environment variables
 identity token, the shared credentials and config files, ECS or EKS pod
 identity, then EC2 instance metadata.
 
-- **In production, attach an IAM role to the workload** — an ECS task
+- **In production, attach an IAM role to the workload**: an ECS task
   role, EKS pod identity, a web identity role, or an EC2 instance
   profile. Credentials then come from AWS, expire and refresh, and never
   appear in configuration.
@@ -136,8 +136,8 @@ anything is sent. Pass `credentialProvider:` to replace the chain
 
 ## Deadlines
 
-`SignedTransport::create()` bounds every request at 30 seconds idle —
-the longest wait between bytes — and 30 seconds in total. Set both for a
+`SignedTransport::create()` bounds every request at 30 seconds idle
+(the longest wait between bytes) and 30 seconds in total. Set both for a
 caller that cannot wait that long, as the example above does; setting
 one leaves the other at 30.
 
@@ -152,15 +152,15 @@ from the response stream rather than a PSR-18 exception
 Every exception `sendRequest()` throws implements PSR-18's
 `ClientExceptionInterface`:
 
-- **`Psr\Http\Client\NetworkExceptionInterface`** —
-  `NetworkFailureException`: the connection could not be made, was lost,
+- **`Psr\Http\Client\NetworkExceptionInterface`**
+  (`NetworkFailureException`): the connection could not be made, was lost,
   or timed out. **The request may have reached AWS and been applied.**
   An index or bulk write can already be stored: check before sending it
   again, or write with a document ID so a repeat replaces the document
   instead of adding a second one. Nothing on this path resends a
-  request — not the signing client, not its transport, and not
+  request: not the signing client, not its transport, and not
   opensearch-php's `HttpTransport`.
-- **`Psr\Http\Client\RequestExceptionInterface`** — the request could
+- **`Psr\Http\Client\RequestExceptionInterface`**, raised when the request could
   not be signed or sent: `UntrustedOriginException` for a target outside
   the origin, `UnsignableRequestException` for missing credentials, a
   failing credential provider or an unreadable body, and
@@ -191,11 +191,11 @@ buffering rules.
 
 ## See also
 
-- {doc}`appendix-aws-sigv4` — origin grammar, canonical request,
+- {doc}`appendix-aws-sigv4`: origin grammar, canonical request,
   transport, credential, body and failure contracts.
-- {doc}`search-opensearch` — what an `OpenSearch\Client` can do once
+- {doc}`search-opensearch`: what an `OpenSearch\Client` can do once
   bound.
-- {doc}`neuron` — Amazon Bedrock providers for Neuron AI over a signing
+- {doc}`neuron`: Amazon Bedrock providers for Neuron AI over a signing
   client ({ref}`neuron-bedrock`).
-- {doc}`revolt-http-client` — the non-blocking HTTP client the transport
+- {doc}`revolt-http-client`: the non-blocking HTTP client the transport
   is built on.

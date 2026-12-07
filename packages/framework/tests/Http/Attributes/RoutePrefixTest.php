@@ -20,7 +20,7 @@ final class RoutePrefixTest extends TestCase
 
     public function test_join_puts_a_route_declaring_a_slash_at_the_prefix_itself(): void
     {
-        // The trailing "/" this leaves is real — Route itself is what
+        // The trailing "/" this leaves is real; Route itself is what
         // normalises "/v1/" and "/v1" to the same matched route, not
         // join(), which only ever guarantees a separator.
         self::assertSame('/v1/', new RoutePrefix('/v1')->join('/'));

@@ -15,7 +15,7 @@ use Psr\Http\Message\UploadedFileInterface;
  *
  * The part of this that is easy to get wrong is that a part name is not
  * a key. `user[address][city]` nests, `tags[]` appends, and a repeated
- * `avatar` replaces — under a SAPI, because PHP's own parser says so.
+ * `avatar` replaces, under a SAPI, because PHP's own parser says so.
  * Assigning `$fields[$name]` instead flattens all three into something a
  * handler reads differently from the way the same names read in an
  * `application/x-www-form-urlencoded` body. Both structures here are
@@ -108,8 +108,8 @@ final class MultipartFormBuilder
     /**
      * Each file's position in {@see $files} is registered under its own
      * name, so the parse builds the identical shape it would have built
-     * for fields of the same names — appends, nesting and replacement
-     * included — and each position is then swapped for the file it
+     * for fields of the same names (appends, nesting and replacement
+     * included), and each position is then swapped for the file it
      * stands for.
      *
      * @return array<array-key, mixed>

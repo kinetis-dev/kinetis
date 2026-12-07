@@ -57,7 +57,7 @@ final class JwtKeyValidatorTest extends TestCase
     /**
      * Each assertion pins its own algorithm family, so an unsupported
      * algorithm and an algorithm from the other family are refused the
-     * same way — key material that is otherwise valid never rescues it.
+     * same way; key material that is otherwise valid never rescues it.
      */
     #[DataProvider('unsupportedAlgorithms')]
     public function test_every_assertion_rejects_an_algorithm_outside_its_own_family(string $algorithm): void

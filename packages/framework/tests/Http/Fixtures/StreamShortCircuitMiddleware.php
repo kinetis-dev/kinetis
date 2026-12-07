@@ -11,7 +11,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Answers a request outright without ever calling its handler — the
+ * Answers a request outright without ever calling its handler, the
  * shape a CORS preflight, a rejected request body and a rate limit all
  * take. Records when it ran, so a test can order it against the
  * previous request's stream release.

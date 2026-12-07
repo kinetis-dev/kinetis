@@ -22,7 +22,7 @@ Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
 API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
-A single DSN selects the transport — SMTP, or any of Symfony's own
+A single DSN selects the transport: SMTP, or any of Symfony's own
 API-based bridges (Sendgrid, Mailgun, Postmark, SES, ...). API-based
 transports run through [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client)
 instead of blocking.
@@ -64,12 +64,12 @@ MAILER_DSN=smtp://user:pass@smtp.example.com:587
 | Key | Default | Purpose |
 |---|---|---|
 | `MAILER_DSN` | *(required)* | Symfony Mailer transport DSN. |
-| `MAILER_TIMEOUT` | `30` | Seconds per API send — idle and total. Must be positive. SMTP ignores it. |
+| `MAILER_TIMEOUT` | `30` | Seconds per API send, idle and total. Must be positive. SMTP ignores it. |
 
-Scoped — `MAILER_DSN` + `alerts` → `MAILER_ALERTS_DSN`. Full reference:
+Scoped: `MAILER_DSN` + `alerts` → `MAILER_ALERTS_DSN`. Full reference:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
 
-Or an API-based transport instead — install the matching Symfony bridge
+Or an API-based transport instead: install the matching Symfony bridge
 package too (`symfony/sendgrid-mailer`, `symfony/mailgun-mailer`, ...):
 
 ```
@@ -80,14 +80,14 @@ An API send is bounded by `MAILER_TIMEOUT` as both its idle and its
 total budget, and follows no redirects, so the provider endpoint the DSN
 names is the only one contacted.
 
-SMTP is not non-blocking — it opens a raw socket directly, with no
+SMTP is not non-blocking: it opens a raw socket directly, with no
 Fiber-yield point. Symfony inherits PHP's `default_socket_timeout` for
 the connection and each blocking stream operation; one SMTP exchange
 performs several operations, so that setting is an inactivity bound, not
 a total-send deadline. Account for that distinction when choosing a
 queue visibility timeout and worker shutdown grace. Send mail from a
 [`kinetis/queue`](https://github.com/kinetis-dev/queue) job (constructor-inject
-`Symfony\Component\Mailer\MailerInterface` in `handle()` — no extra code
+`Symfony\Component\Mailer\MailerInterface` in `handle()`; no extra code
 needed in either package) if that matters for your app.
 
 ## Installation
@@ -102,4 +102,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

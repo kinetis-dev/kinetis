@@ -7,8 +7,8 @@ namespace Kinetis\Tests\Validation\Fixtures;
 use Kinetis\Validation\ListOf;
 
 /**
- * Owns {@see TeamMemberUpdateRequest} twice — once directly, once as a
- * list element — so both prefixing paths a nested object rule can take
+ * Owns {@see TeamMemberUpdateRequest} twice (once directly, once as a
+ * list element), so both prefixing paths a nested object rule can take
  * are visible on one DTO.
  */
 final readonly class TeamUpdateRequest

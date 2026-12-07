@@ -23,7 +23,7 @@ and anything that is not form-urlencoded throws. The raw bytes are
 exactly `http_build_query($form)`, and `getParsedBody()` is that string
 parsed back with `parse_str()` rather than `$form` itself. Every scalar
 comes back as a string, a `null` value is omitted, and a nested array is
-re-encoded and re-parsed — the shape a real form post produces.
+re-encoded and re-parsed: the shape a real form post produces.
 
 The header is resolved case-insensitively. Two keys naming
 `Content-Type` under different letter-case with different values throw;
@@ -123,8 +123,8 @@ final class CarrierLivenessTest extends TestCase
 ```
 
 Replace the `Http` call with the application path under test, pointed at
-the slow upstream — in an `ApplicationTestCase`, a service from
-`$this->app` or a route through `$this->client`.
+the slow upstream (in an `ApplicationTestCase`, a service from
+`$this->app` or a route through `$this->client`).
 
 The test body's `proc_open()`, `fsockopen()` and `usleep()` block only
 the test process while it sets up the upstream, before and outside the
@@ -148,15 +148,15 @@ parameters:
 
 ### Outcomes
 
-- **`true`** — the sentinel resumed while the operation was in flight, so
+- **`true`**: the sentinel resumed while the operation was in flight, so
   the loop turned during it. One suspension anywhere in the operation is
   enough; this does not show that every wait inside it yields.
-- **`false`** — the operation ran for at least the sentinel interval
+- **`false`**: the operation ran for at least the sentinel interval
   (20 ms by default) and finished before the sentinel could resume, so
   nothing let the loop turn. A blocking call is the usual cause;
   CPU-bound work monopolizes the loop the same way and gives the same
   answer.
-- **`Kinetis\Testing\Exception\LoopLivenessInconclusiveException`** — the
+- **`Kinetis\Testing\Exception\LoopLivenessInconclusiveException`**: the
   operation finished inside the sentinel interval, before there was
   anything to observe. Make the upstream slower than the sentinel by
   several intervals, so scheduling jitter cannot decide the result.
@@ -169,13 +169,13 @@ that is zero, negative, or not finite throws `InvalidArgumentException`.
 It is a diagnostic, not a timeout: an operation that never returns keeps
 `turnedDuring()` from returning too, so run the suite under an outer
 timeout, such as the CI job's own. Nor is a `true` proof that the whole
-application is non-blocking — it covers the one operation the test drives.
+application is non-blocking: it covers the one operation the test drives.
 
 (testing-reference-conformance)=
 ## Conformance-testing a runtime adapter
 
-A runtime adapter turns whatever its environment delivers — superglobals
-and `php://input`, an API Gateway event, a Goridge frame — into a PSR-7
+A runtime adapter turns whatever its environment delivers (superglobals
+and `php://input`, an API Gateway event, a Goridge frame) into a PSR-7
 request, and turns the PSR-7 response back. Adapters built through
 entirely different code have to agree on what that conversion means:
 which header a repeated header becomes, where cookies end up, what the
@@ -210,7 +210,7 @@ The driver is the only adapter-specific code. It pushes one
 cookies, raw body) through the adapter, has the handler answer with the
 given `ResponseSpec`, and reports an `Outcome`: the `ObservedRequest`
 the handler saw (`null` if the adapter never reached it) and the
-`WireResponse` the environment received — or an `AdapterRejection`, when
+`WireResponse` the environment received, or an `AdapterRejection` when
 the adapter refused outright.
 
 ```{code-block} php
@@ -241,7 +241,7 @@ seekable and rewound, so `getBody()` after `getParsedBody()` is the
 request byte for byte under every adapter, and the suite asserts that
 rather than asking.
 
-Read a driver for a worked example —
+Read a driver for a worked example:
 `Kinetis\Tests\Runtime\Conformance\SuperglobalsDriver` in the framework
 package, `Kinetis\BrefAdapter\Tests\Conformance\LambdaDriver` in
 kinetis/bref-adapter, `Kinetis\RoadRunnerAdapter\Tests\Conformance\RoadRunnerDriver`
@@ -255,8 +255,8 @@ than buffer it. An environment that treats this client as an edge must
 honor a forwarded scheme, `http` and `https` alike; one that does not
 must ignore it completely and serve the scheme it serves itself, which on
 an environment already terminating TLS leaves the request `https`. An
-environment no plaintext request can reach — `supportsPlaintextRequests()`
-says so — has nothing to honor and nothing to ignore when a forwarded
+environment no plaintext request can reach (`supportsPlaintextRequests()`
+says so) has nothing to honor and nothing to ignore when a forwarded
 scheme names `http`: that names a request it cannot have received, and
 it is refused before the handler. Every method runs on every adapter.
 
@@ -264,9 +264,9 @@ it is refused before the handler. Every method runs on every adapter.
 
 Over-limit input needs no declaration: the ceilings are
 `Kinetis\Http\Form\FormLimits`' own and identical everywhere, so the
-suite builds those requests itself — one field, one file, one nesting
+suite builds those requests itself (one field, one file, one nesting
 level, one part past each limit, with a security-significant field
-(`csrf_token`, a signature upload) placed beyond the edge — and requires
+such as `csrf_token` or a signature upload placed beyond the edge) and requires
 a `413` with the handler never reached. That is the case a truncating
 parser passes by handing on a form that looks complete with exactly that
 field missing.
@@ -282,7 +282,7 @@ alone, and reported as `UPLOAD_ERR_NO_FILE` on every adapter, so upload
 validation written against PHP behaves identically everywhere.
 
 The multipart contract is asserted as raw wire bodies rather than through
-the suite's own part builder — what is being checked is exactly what a
+the suite's own part builder: what is being checked is exactly what a
 well-formed builder would never produce. A line whose boundary token is
 only a prefix stays payload, byte for byte; a root `Content-Type` naming
 the boundary twice or trailing syntax after it, a padded delimiter, a
@@ -298,13 +298,13 @@ that parse intact rather than reshaping it on the way. See
 ### Environment-specific inputs
 
 Only behavior every environment can exhibit belongs in the shared suite.
-An input one environment alone can produce — a base64-flagged event
-body, say — is that adapter's own test to write, alongside the
+An input one environment alone can produce (a base64-flagged event
+body, say) is that adapter's own test to write, alongside the
 conformance run; the suite's public assertion helpers
 (`assertMalformedBodyResponse()`, `assertOverLimitFormResponse()`) hold
 that input to the same contract the shared cases use, so the *outcome*
 stays unified even where the *trigger* can't be. The byte cap on a raw
-request body is not the adapter's to test — it is
+request body is not the adapter's to test: it is
 `RequestBodyMiddleware`'s, in the Kernel, identical under every adapter
 and tested there. `Kinetis\Testing\FreePort::reserve()` hands a fixture
 server a port nothing is listening on, so two suites spawning servers in
@@ -321,7 +321,7 @@ one checkout don't collide on a hard-coded number.
 - **Under a spawned server, over a real socket**: the committed
   framework suite spawns `php -S -d enable_post_data_reading=0` and,
   through `RuntimeDetector`, runs `FpmAdapter` under the CLI server's
-  superglobal population — the only way `php://input` sees a genuine
+  superglobal population, the only way `php://input` sees a genuine
   request. The CLI server is not a production SAPI, so what this proves
   is the bridge's own behavior, not FPM's or FrankenPHP's. It also
   spawns servers configured the *wrong* way, on purpose: one with
@@ -341,7 +341,7 @@ one checkout don't collide on a hard-coded number.
   each production SAPI's own population of headers, client address and
   body, and its own streaming path, are exercised. The streaming case
   times the body as it arrives, so a proxy holding a stream back until
-  the end fails it — which is what nginx does with `fastcgi_buffering` at
+  the end fails it, which is what nginx does with `fastcgi_buffering` at
   its default `on`, and why the FPM fixture sets it `off`.
 
 The RoadRunner run has its own CI job (`integration.yml`'s
@@ -352,8 +352,8 @@ rather than skipped. {doc}`appendix-ci` describes both jobs.
 
 ## See also
 
-- {doc}`testing` — application tests, configuration overrides, test
+- {doc}`testing`: application tests, configuration overrides, test
   doubles and database isolation.
-- {doc}`concurrency` — the non-blocking I/O a liveness test observes.
-- {doc}`appendix-runtime` — the request-body, forwarded-header and
+- {doc}`concurrency`: the non-blocking I/O a liveness test observes.
+- {doc}`appendix-runtime`: the request-body, forwarded-header and
   adapter contracts the conformance suite enforces.

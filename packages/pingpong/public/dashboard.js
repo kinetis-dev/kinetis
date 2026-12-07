@@ -87,7 +87,7 @@
   }
 
   // A message delivered only to a subscriber pusher-js has already
-  // authorized against POST /broadcasting/auth — this list is proof the
+  // authorized against POST /broadcasting/auth; this list is proof the
   // handshake succeeded, not merely that the public channel works.
   function logPrivateNotification(id, scenario) {
     var list = document.getElementById('private-log-list');
@@ -146,7 +146,7 @@
     forceTLS: false,
     enabledTransports: ['ws'],
     cluster: 'kinetis',
-    // Only reached for the private-notifications subscription below —
+    // Only reached for the private-notifications subscription below:
     // pusher-js calls this itself before a private/presence channel is
     // allowed to subscribe. Kinetis\Broadcasting\Http\BroadcastAuthController
     // is the server side of this handshake.

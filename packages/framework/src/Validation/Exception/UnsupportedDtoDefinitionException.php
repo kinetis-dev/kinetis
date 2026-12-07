@@ -13,13 +13,13 @@ use RuntimeException;
  * object rule that does not hold up its own contract.
  *
  * A parameter-shape failure is raised while the hydration plan is
- * compiled — at build time for an AOT-compiled plan, or on the first
- * hydrate() call for a live one — so the definition fails as a
+ * compiled (at build time for an AOT-compiled plan, or on the first
+ * hydrate() call for a live one), so the definition fails as a
  * definition, never as a raw TypeError on a real request. An object rule
  * naming a field the DTO's constructor does not declare fails there too,
  * and in schema generation, because both read the rules through
  * Hydrator::collectObjectRules(). The remaining two object-rule failures
- * — an unreadable field, a yielded non-Violation — become knowable only
+ * (an unreadable field, a yielded non-Violation) become knowable only
  * when the rule runs against a constructed DTO. All of them are defects
  * in the rule or its declaration, so none is ever converted into a
  * client validation response.
@@ -68,7 +68,7 @@ final class UnsupportedDtoDefinitionException extends RuntimeException
      * A #[ListOf] naming something no element could ever be: an empty
      * name, a builtin with no element vocabulary (`array`, `iterable`,
      * `mixed`, ...), a name no class answers to, or a class nothing on
-     * the wire can produce — an interface, an abstract class, a unit
+     * the wire can produce: an interface, an abstract class, a unit
      * enum. `Psr\Http\Message\UploadedFileInterface` is the one
      * interface that does not fall here: a repeated file control is a
      * real multipart shape, so a list of uploads is a real element
@@ -158,9 +158,9 @@ final class UnsupportedDtoDefinitionException extends RuntimeException
 
     /**
      * A union type on a DTO constructor parameter that is not one of the
-     * two `Absent` presence forms. Named for what it actually is —
-     * `compositeType()` above still answers every other union and every
-     * intersection — so the message can point at the shape that would
+     * two `Absent` presence forms. Named for what it actually is
+     * (`compositeType()` above still answers every other union and every
+     * intersection), so the message can point at the shape that would
      * have worked.
      */
     public static function absentUnionWithoutValueType(string $class, string $parameter): self
@@ -189,7 +189,7 @@ final class UnsupportedDtoDefinitionException extends RuntimeException
             $class,
             $parameter,
             'a union with Kinetis\\Validation\\Absent must default to Absent::Value. Nothing else can '
-            . 'produce the marker — no input may — so a defaultless one could never be filled at all.',
+            . 'produce the marker (no input may), so a defaultless one could never be filled at all.',
         );
     }
 

@@ -91,20 +91,20 @@ IPv6 address is rejected rather than guessed at.
 
 Every failure answers one question: could the command have executed?
 
-`Kinetis\Redis\Exception\ConnectionFailed` — no. The connection was never
+`Kinetis\Redis\Exception\ConnectionFailed`: no. The connection was never
 established, the budget expired or was already spent before the command
 was dispatched, or the client was closed under a connection still being
 set up. No byte reached Redis, so retrying is safe.
 
-`Kinetis\Redis\Exception\OutcomeUnknown` — possibly. The command was
+`Kinetis\Redis\Exception\OutcomeUnknown`: possibly. The command was
 written and no reply came back: the connection dropped, the budget
 expired, or the wait was cancelled. Nothing on the client can tell which,
 so the command is never written again. A caller that wants to retry has
 to make the command idempotent or reconcile the effect itself.
 
 A Redis error reply is neither: it arrives as
-`Amp\Redis\Protocol\QueryException`. A reply makes the outcome known —
-the server read the command and answered it — but the answer may be a
+`Amp\Redis\Protocol\QueryException`. A reply makes the outcome known
+(the server read the command and answered it), but the answer may be a
 rejection, so `WRONGTYPE` or `NOSCRIPT` means the command had no effect.
 What the error means for the data is the command's own business.
 
@@ -151,8 +151,8 @@ $options = new ClientOptions(
 );
 ```
 
-One `ClientOptions` reaches every node — seeds, discovered masters and
-redirect targets alike — since a cluster authenticates and encrypts
+One `ClientOptions` reaches every node (seeds, discovered masters and
+redirect targets alike), since a cluster authenticates and encrypts
 identically everywhere. The certificate warning in {doc}`redis`'s
 "Redis Cluster" applies to every discovered node.
 
@@ -161,8 +161,8 @@ identically everywhere. The certificate warning in {doc}`redis`'s
 A failure names the endpoint, the command and what went wrong. No message
 this package writes holds a routing key, a command argument, a script
 body or a password, and every parameter that carries one is marked
-`#[\SensitiveParameter]` — from `execute()`, `executeKeyed()` and
-`script()` down to the socket write — so PHP records a redaction marker
+`#[\SensitiveParameter]` (from `execute()`, `executeKeyed()` and
+`script()` down to the socket write), so PHP records a redaction marker
 in place of it among a trace's arguments. Arguments reach a trace more
 often than a deployment expects: `zend.exception_ignore_args` compiles in
 as `0`, and the official `php` images activate no `php.ini` at all, so an
@@ -173,8 +173,8 @@ The boundary is the failure this package raises and everything reachable
 from it: its message, its trace, the arguments in that trace, the objects
 among them, and anything chained as its cause. `amphp/byte-stream` holds
 the encoded command as its own write frame's unmarked argument, so a
-write that fails there is reported as a fixed message — whether the
-budget expired or the connection failed, and nothing more — and is never
+write that fails there is reported as a fixed message (whether the
+budget expired or the connection failed, and nothing more) and is never
 chained onto the `OutcomeUnknown`. A cancellation reaches that same frame
 by another route: it retains the exception it raised, and that
 exception's trace is the stack the operation was suspended on. So a
@@ -201,12 +201,12 @@ hop; a redirect does not buy more time. The write is inside it as
 well as the wait for a reply: a peer that stops reading fills the
 kernel's buffers and suspends the writing Fiber, and Amp's writable
 stream has no cancellation of its own, so an expiry there closes the
-socket — the one thing that ends that wait.
+socket, the one thing that ends that wait.
 
 A budget already spent when a command reaches the transport is refused
 before a byte is written, as `ConnectionFailed`: nothing was dispatched,
 so retrying is safe. That holds for the second and later dispatches of
-one operation too — a redirect hop, or the `EVAL` after a `NOSCRIPT`.
+one operation too: a redirect hop, or the `EVAL` after a `NOSCRIPT`.
 
 When the budget expires after the command was written, the connection is
 closed and every command in flight on it fails once with
@@ -242,7 +242,7 @@ stops answering under a persistent worker costs one failed operation
 rather than every operation until the process restarts. The exception
 reports every pre-dispatch failure, an already-spent budget included,
 and dropping the map on all of them costs one rediscovery while
-recovering the case that matters. The failed command is not sent again —
+recovering the case that matters. The failed command is not sent again:
 that stays yours to decide, under the same rule as any other
 `ConnectionFailed`. An `OutcomeUnknown` leaves the map in place: an
 ambiguous outcome does not establish that the cached topology is stale,
@@ -261,7 +261,7 @@ waiting.
 
 `MOVED` names a slot's new owner. That reply is proof of both the slot
 and the node, so the slot is patched from it and the command is sent
-straight to the target — a topology read in between would spend the
+straight to the target: a topology read in between would spend the
 budget at a seed for an answer already in hand, and a seed still
 reporting the old owner would contradict what the reply just proved. The
 patch stands until the next discovery replaces the whole map.
@@ -272,7 +272,7 @@ package writes `ASKING` and the redirected command as a single socket
 write on the target's existing connection and reads the two replies in
 order. One write is contiguous on the wire, so no other Fiber's command
 can land between them and no second connection per redirect is needed. A
-script under `ASK` is sent as `ASKING` plus `EVAL`, never `EVALSHA` —
+script under `ASK` is sent as `ASKING` plus `EVAL`, never `EVALSHA`:
 `EVALSHA` would consume the `ASKING` and leave a `NOSCRIPT` retry to be
 redirected all over again.
 
@@ -282,7 +282,7 @@ are flapping between nodes rather than resharding.
 
 ## The cache over the transport
 
-`RedisSimpleCache` holds a `Kinetis\Redis\RoutedExecutor` — `Client` for
+`RedisSimpleCache` holds a `Kinetis\Redis\RoutedExecutor`: `Client` for
 a single node, `ClusterClient` under `REDIS_CLUSTER=true`. Values are
 serialized with `Amp\Serialization\NativeSerializer`. The
 `kinetis_cache:<namespace>:` prefix is what keeps `clear()` off keys this
@@ -290,8 +290,8 @@ cache did not write, and it carries no `{}` hash tag, so keys still
 spread across cluster slots.
 
 `clear()` scans each current master for its own namespace prefix and
-unlinks what it finds, so keys written by anything else — including
-another namespace of this same cache — survive it. It is neither atomic
+unlinks what it finds, so keys written by anything else (including
+another namespace of this same cache) survive it. It is neither atomic
 nor a snapshot: a key written after its node's scan has passed survives,
 and a key migrating between two nodes can be missed. It also costs one
 pass over each node's whole keyspace, since `SCAN MATCH` filters
@@ -389,7 +389,7 @@ retries where the command's meaning is known.
 
 ## See also
 
-- {doc}`redis` — configuring the cache, TLS and Redis Cluster.
-- {doc}`queue-redis` — the queue over this transport.
-- {doc}`concurrency` — `concurrently()`, and why an idle connection must
+- {doc}`redis`: configuring the cache, TLS and Redis Cluster.
+- {doc}`queue-redis`: the queue over this transport.
+- {doc}`concurrency`: `concurrently()`, and why an idle connection must
   not hold the loop open.

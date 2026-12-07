@@ -9,16 +9,16 @@ use RuntimeException;
 
 /**
  * A constructor/tool parameter has no truthful JSON Schema
- * representation this class could produce — thrown at schema-generation
+ * representation this class could produce, thrown at schema-generation
  * time (OpenAPI document generation, or MCP tool registration) rather
  * than publishing a document that describes the wrong wire shape to a
  * client or agent. Kinetis\Mcp\McpDispatcher raises compositeType()
  * from its own binding-plan derivation for the same declaration, so a
  * method the published schema could not describe is never bound either.
  *
- * Six declarations reach this. A composite type — an intersection, or
+ * Six declarations reach this. A composite type (an intersection, or
  * any union other than the `Kinetis\Validation\Absent` presence union a
- * DTO field may declare — which has no single wire shape to publish and
+ * DTO field may declare), which has no single wire shape to publish and
  * which neither a controller nor an MCP tool method may declare at all.
  * A builtin type outside
  * Kinetis\Validation\Hydrator::SUPPORTED_BUILTIN_TYPES, which no
@@ -36,8 +36,8 @@ final class JsonSchemaException extends RuntimeException
     /**
      * A parameter whose type is an intersection, or a union with no
      * truthful description: an MCP tool or resource method parameter,
-     * which may declare neither — in a published schema or in a binding
-     * plan — or a DTO field declaring an intersection. A DTO's own
+     * which may declare neither (in a published schema or in a binding
+     * plan), or a DTO field declaring an intersection. A DTO's own
      * `T|Absent` presence union never reaches here (it publishes T), and
      * any other union on a DTO field is already refused by
      * `Kinetis\Validation\Hydrator::absentUnion()` in the hydration
@@ -54,7 +54,7 @@ final class JsonSchemaException extends RuntimeException
     public static function unsupportedBuiltinType(string $type): self
     {
         return new self(
-            "Cannot generate a JSON Schema for the builtin type \"{$type}\" — only "
+            "Cannot generate a JSON Schema for the builtin type \"{$type}\"; only "
             . implode(', ', Hydrator::SUPPORTED_BUILTIN_TYPES) . ' are supported. Use one of those, '
             . 'or a class-typed parameter.',
         );
@@ -63,8 +63,8 @@ final class JsonSchemaException extends RuntimeException
     /**
      * A class type no wire value could produce: one that cannot be
      * instantiated at all, for which Hydrator accepts only an
-     * already-constructed instance, or — on a `#[Query]`/path parameter,
-     * which carries text — any class other than a backed enum.
+     * already-constructed instance, or (on a `#[Query]`/path parameter,
+     * which carries text) any class other than a backed enum.
      */
     public static function unsupportedClassType(string $class): self
     {

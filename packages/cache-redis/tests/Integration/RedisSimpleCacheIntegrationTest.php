@@ -32,7 +32,7 @@ final class RedisSimpleCacheIntegrationTest extends TestCase
         $host = \getenv('REDIS_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('REDIS_HOST is not set — real-backend cache tests are environment-gated.');
+            self::markTestSkipped('REDIS_HOST is not set; real-backend cache tests are environment-gated.');
         }
 
         $cache = RedisSimpleCache::fromConfig(new Config([
@@ -174,7 +174,7 @@ final class RedisSimpleCacheIntegrationTest extends TestCase
 
     /**
      * The expiry is refreshed on every increment, not just when the
-     * counter is created — what lets a caller decay a count from the
+     * counter is created, which is what lets a caller decay a count from the
      * last increment rather than the first.
      */
     public function test_increment_expires_the_counter(): void
@@ -297,7 +297,7 @@ final class RedisSimpleCacheIntegrationTest extends TestCase
      * The property AtomicConsumeInterface exists for, mirroring
      * test_concurrent_increments_each_receive_a_distinct_value() above: a
      * get() then a separate delete() lets concurrent callers both read
-     * the value before either deletes it, so this must never happen —
+     * the value before either deletes it, so this must never happen:
      * exactly one of N concurrent consumers may receive the real value.
      */
     public function test_concurrent_consumes_of_the_same_key_only_one_receives_the_value(): void

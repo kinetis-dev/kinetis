@@ -22,7 +22,7 @@ use Symfony\Component\HttpClient\RetryableHttpClient;
 /**
  * A 3xx is the response, not an instruction, and one send is one network
  * attempt. Nothing is re-signed and no second request is made, so a
- * `Location` cannot carry credentials anywhere — neither for a signed
+ * `Location` cannot carry credentials anywhere, neither for a signed
  * request nor for the credential chain's own metadata lookups.
  *
  * Both halves of that are properties of {@see SignedTransport}, which
@@ -37,8 +37,8 @@ final class RedirectTest extends TestCase
     private const string ORIGIN = 'https://api.example.com';
 
     /**
-     * A word rather than something in the shape of an AWS access key id
-     * — see {@see FailureSecrecyTest}. The signature covers it whatever
+     * A word rather than something in the shape of an AWS access key id;
+     * see {@see FailureSecrecyTest}. The signature covers it whatever
      * it spells.
      */
     private const string ACCESS_KEY = 'ACCESSKEYREDIRECTSENTINEL';
@@ -190,7 +190,7 @@ final class RedirectTest extends TestCase
      * The transport's own default options bound every request it
      * forwards, 30 seconds idle and 30 seconds end to end, and a
      * caller's own move either one without moving the other. The
-     * redirect ceiling goes the other way — written over whatever they
+     * redirect ceiling goes the other way: written over whatever they
      * say about it, the same ceiling request() then fixes per request,
      * so the delegate is redirect-free before a request reaches it and
      * again as one does.
@@ -226,7 +226,7 @@ final class RedirectTest extends TestCase
      * carrying `RetryRequests(2)`: a signed request would be replayed
      * two levels below the PSR-18 boundary, where no Symfony option and
      * no caller can see it. `SignedTransport` pins a configurator that
-     * hands the pool back untouched, so the chain holds no interceptor —
+     * hands the pool back untouched, so the chain holds no interceptor:
      * no retry, and no `FollowRedirects`, which keeps `Authorization`
      * across a same-authority hop including `https` to `http`.
      *
@@ -251,9 +251,9 @@ final class RedirectTest extends TestCase
 
     /**
      * The narrowing that keeps a caller's own execution policy out. A
-     * transport is constructed by this package — `create()` takes
+     * transport is constructed by this package (`create()` takes
      * default options and nothing else, and there is no constructor to
-     * reach — so neither a wrapping Symfony client nor an AMPHP client
+     * reach), so neither a wrapping Symfony client nor an AMPHP client
      * configurator of a caller's own has a way in.
      */
     public function test_a_transport_can_only_be_built_from_default_options(): void

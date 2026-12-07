@@ -13,7 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Route middleware standing in for the workflow that needs a live
- * request scope — storing flash errors before redirecting, which a
+ * request scope, storing flash errors before redirecting, which a
  * session can only do while it is still open. It catches the
  * ValidationException Dispatcher now lets escape, so the terminal
  * renderer never sees it.

@@ -15,7 +15,7 @@ final class WelcomeControllerTest extends ApplicationTestCase
 
     public function test_the_welcome_page_renders_successfully(): void
     {
-        // The route is discovered, not registered here — the same way a
+        // The route is discovered, not registered here, the same way a
         // real request finds it.
         $this->client->get('/')
             ->assertOk()

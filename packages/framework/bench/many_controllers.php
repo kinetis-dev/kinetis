@@ -5,14 +5,14 @@ declare(strict_types=1);
 /**
  * Spawns bench/many_controllers_live.php and .../_cached.php as genuinely
  * separate PHP processes, N times each, timing external wall-clock per
- * process via proc_open() — not a same-process loop (see those two
+ * process via proc_open(), not a same-process loop (see those two
  * scripts' own comments for why that would silently hide the effect being
  * measured: PHP never unloads a declared class within one process, so only
  * a fresh process pays real autoload cost for classes it hasn't seen yet).
  *
  * Tests a specific, sharper hypothesis than the original cold-start
  * benchmark: reflecting an already-loaded class's metadata is cheap and
- * roughly constant per method regardless of method-body size — but the
+ * roughly constant per method regardless of method-body size, but the
  * live path must autoload (read+lex+parse+compile) *every* registered
  * controller class every single request, since it doesn't know which one
  * will be dispatched to until after routing runs; the cached path never
@@ -22,11 +22,11 @@ const ITERATIONS = 60;
 
 // The 150 controller+DTO fixture files this benchmark depends on are
 // generated, not committed (see generate_many_controllers.php's own
-// comment) — generate them here if they're missing, rather than letting
+// comment); generate them here if they're missing, rather than letting
 // every spawned process below fail silently and report() then divide by
 // zero over an empty result set.
 if (!is_dir(__DIR__ . '/fixtures/manyControllers')) {
-    echo "Fixture controllers not found — generating them first...\n";
+    echo "Fixture controllers not found; generating them first...\n";
     passthru('php ' . escapeshellarg(__DIR__ . '/generate_many_controllers.php'), $generateExitCode);
 
     if ($generateExitCode !== 0) {

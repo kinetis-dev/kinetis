@@ -71,7 +71,7 @@ final class ViolationTest extends TestCase
 
     /**
      * `parameters` is a map in both documents, and PHP's empty array
-     * would otherwise encode as `[]` — changing the member's JSON type
+     * would otherwise encode as `[]`, changing the member's JSON type
      * with its contents, which every consumer would have to special-case.
      */
     public function test_an_empty_parameter_set_still_encodes_as_a_json_object(): void
@@ -210,8 +210,8 @@ final class ViolationTest extends TestCase
 
     /**
      * The finiteness rule rejects exactly what JSON cannot spell, and
-     * nothing else: an ordinary float — a bound a numeric rule reports,
-     * say — still encodes as itself, alone and inside a list.
+     * nothing else: an ordinary float (a bound a numeric rule reports,
+     * say) still encodes as itself, alone and inside a list.
      */
     public function test_finite_floats_are_kept_and_encode_as_themselves(): void
     {

@@ -100,16 +100,16 @@ final class MigrationScaffolderTest extends TestCase
      * A real, non-obvious finding while writing this test: PHP's own
      * fwrite() already loops internally against a userland stream
      * wrapper's stream_write(), retrying for as long as each call keeps
-     * making forward progress — a short write alone doesn't reach
+     * making forward progress; a short write alone doesn't reach
      * userland code at all, PHP absorbs it silently. The genuine gap is
      * a write that STALLS (some real progress, then zero further
      * progress, e.g. a disk that's now completely full): PHP's own loop
      * gives up at that point and returns fwrite()'s result as a real,
-     * positive byte count smaller than what was asked for — not false.
+     * positive byte count smaller than what was asked for, not false.
      * The old code's `if ($written === false)` check missed this
      * entirely, closed the handle, and returned the path as if nothing
      * had gone wrong, leaving a truncated, syntactically invalid
-     * migration file on disk with no error raised at all — worse than
+     * migration file on disk with no error raised at all, worse than
      * "an exception left a stray temp file behind": a silent, reported
      * success delivering corrupt content. FailingWriteStreamWrapper
      * reproduces exactly this: real progress on the first call, zero
@@ -117,7 +117,7 @@ final class MigrationScaffolderTest extends TestCase
      *
      * The write-failure branch used to unlink() before fclose() ever ran
      * (a "||" short-circuit skipped fclose() entirely once writeAll()
-     * had already returned false) — harmless on Linux, where POSIX
+     * had already returned false). That was harmless on Linux, where POSIX
      * permits unlinking a still-open file, but not portable, and not
      * what the code's own cleanup contract should depend on. $eventLog
      * pins the real order across both wrapper calls.
@@ -135,7 +135,7 @@ final class MigrationScaffolderTest extends TestCase
                 MigrationScaffolder::create(FailingWriteStreamWrapper::SCHEME . '://', 'anything');
                 self::fail('Expected MigrationScaffoldException.');
             } catch (MigrationScaffoldException) {
-                // Expected — writing was made to stall.
+                // Expected: writing was made to stall.
             }
 
             $stray = array_values(array_filter(
@@ -157,13 +157,13 @@ final class MigrationScaffolderTest extends TestCase
     /**
      * The STALL test above proves writeAll() detects a genuine failure,
      * but every one of its stalled calls returns 0 regardless of what
-     * data it was given — meaning it can't tell apart a correct
+     * data it was given, meaning it can't tell apart a correct
      * `fwrite($handle, substr($data, $offset))` from an incorrect one
      * that forgot the substr() (rewriting the *whole* string on every
      * call) or the offset accumulation (`$offset += $written` losing its
      * `+`). This mode always succeeds, a few bytes at a time, so the
-     * exact bytes each call receives — and therefore the final file's
-     * exact content — depends on both being correct.
+     * exact bytes each call receives (and therefore the final file's
+     * exact content) depends on both being correct.
      */
     public function test_create_writes_the_exact_correct_content_when_writing_happens_in_several_small_chunks(): void
     {

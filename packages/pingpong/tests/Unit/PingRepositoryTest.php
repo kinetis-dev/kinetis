@@ -21,7 +21,7 @@ use Throwable;
  * The repository's own unit of work and its event side effects, without a
  * database. The connection under a real EntityManager is substituted
  * rather than the repository doubled, so what runs is the ORM's real
- * mapping, statements and transaction — they are what these assert on.
+ * mapping, statements and transaction; they are what these assert on.
  *
  * The database-backed behaviour is covered separately by
  * App\Tests\Http\PingControllerTest, which needs a real MySQL.
@@ -53,8 +53,8 @@ final class PingRepositoryTest extends TestCase
 
     /**
      * The `db` stage the dashboard draws claims the row is in the
-     * database, so it may only be announced once the flush has committed
-     * — and with the id that INSERT generated.
+     * database, so it may only be announced once the flush has committed,
+     * and with the id that INSERT generated.
      */
     public function test_creating_a_ping_commits_before_announcing_the_db_stage(): void
     {
@@ -74,7 +74,7 @@ final class PingRepositoryTest extends TestCase
 
     /**
      * One INSERT, of a pending ping, with a UTC timestamp to the
-     * microsecond — the precision the DATETIME(6) columns hold and the
+     * microsecond, the precision the DATETIME(6) columns hold and the
      * reason the migration widened them.
      */
     public function test_a_created_ping_is_inserted_pending_and_timestamped_in_utc(): void
@@ -99,7 +99,7 @@ final class PingRepositoryTest extends TestCase
     /**
      * A COMMIT whose outcome nobody knows may or may not have stored the
      * row, so announcing it would tell the dashboard something that is
-     * not established. Nothing is replayed either — that is what could
+     * not established. Nothing is replayed either; that is what could
      * store it twice.
      */
     public function test_an_unknown_commit_outcome_announces_nothing(): void
@@ -134,8 +134,8 @@ final class PingRepositoryTest extends TestCase
     }
 
     /**
-     * The ping is loaded, changed as an object, and written by the flush
-     * — one UPDATE of the row the id names, committed before the method
+     * The ping is loaded, changed as an object, and written by the flush:
+     * one UPDATE of the row the id names, committed before the method
      * returns.
      */
     public function test_marking_a_ping_ponged_loads_it_and_writes_the_pong(): void
@@ -159,7 +159,7 @@ final class PingRepositoryTest extends TestCase
 
     /**
      * One total plus one count per scenario, in turn on the request's own
-     * manager — a manager belongs to the Fiber that opened it, so these
+     * manager; a manager belongs to the Fiber that opened it, so these
      * cannot be spread over concurrent Fibers. A scenario dropped from
      * the list stops being reported without anything else changing.
      */

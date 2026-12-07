@@ -15,8 +15,8 @@ use stdClass;
  * the Cartesian product of their alternatives with the scheme maps
  * merged, and a scheme both name keeps the union of the two scope lists
  * (see {@see SecurityDescription} for the requirement shape). Every
- * merged map is canonical — scheme names sorted, each scope list sorted
- * and deduplicated — so alternatives stating the same requirement
+ * merged map is canonical (scheme names sorted, each scope list sorted
+ * and deduplicated), so alternatives stating the same requirement
  * compare equal and collapse into one.
  *
  * One instance is one document's worth of state. The registry it fills
@@ -67,9 +67,9 @@ final class SecurityComposition
     /**
      * Turns composed alternatives into what the document carries.
      *
-     * A requirement object with no string key — the anonymous
+     * A requirement object with no string key (the anonymous
      * alternative, and one naming a scheme PHP holds under an integer
-     * key — encodes as a JSON array, which OpenAPI reads as malformed
+     * key) encodes as a JSON array, which OpenAPI reads as malformed
      * rather than as a requirement. Those travel as objects, so the
      * published document says what was composed.
      *
@@ -102,8 +102,8 @@ final class SecurityComposition
     /**
      * The alternatives that satisfy every provider in $providers, which
      * apply in sequence and therefore all have to be satisfied. An empty
-     * $providers composes to the anonymous alternative — the neutral
-     * element of the product — so a caller that means "no security at
+     * $providers composes to the anonymous alternative (the neutral
+     * element of the product), so a caller that means "no security at
      * all" publishes an empty list instead of calling this.
      *
      * @param list<string> $providers

@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * The one body failure that is Lambda's alone: an event declaring
  * `isBase64Encoded: true` over something that isn't base64. Everything
- * further in — a form body that will not parse, a form past a limit —
+ * further in (a form body that will not parse, a form past a limit)
  * is expressed in the framework's own shared vocabulary
  * ({@see \Kinetis\Http\Form\Exception\UnparseableFormBodyException},
  * {@see \Kinetis\Http\Form\Exception\FormLimitExceededException}), so
@@ -28,7 +28,7 @@ final class MalformedRequestBodyException extends RuntimeException
 {
     /**
      * The event declared isBase64Encoded: true but $body isn't valid
-     * base64 — reported rather than silently treated as an empty body,
+     * base64, reported rather than silently treated as an empty body,
      * which would otherwise be indistinguishable from a genuinely empty
      * one and from the valid decoded values "" and "0".
      */

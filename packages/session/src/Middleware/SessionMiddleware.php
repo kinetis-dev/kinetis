@@ -16,7 +16,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Route middleware only, never global — the same constraint, for the
+ * Route middleware only, never global, the same constraint, for the
  * same structural reason, as Kinetis\Auth\BearerAuthMiddleware: it
  * registers the request's {@see Session} on the request's own
  * RequestScope so controllers can constructor-inject it, and only route
@@ -25,16 +25,16 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  *     #[Middleware(SessionMiddleware::class)]
  *
- * The cookie is read from `getCookieParams()` and nowhere else — the
+ * The cookie is read from `getCookieParams()` and nowhere else: the
  * PSR-7 form every runtime adapter fills from the incoming `Cookie`
  * header, so parsing that header is the adapter's job, not this class's.
  * Anything that isn't a wellformed id is rejected, the handler is
  * handed a lazily-loading Session, and the session is afterwards
- * persisted and its cookie set — but only when the session was actually
+ * persisted and its cookie set, but only when the session was actually
  * written to. A route that never touches its session performs no
  * storage round trip and sends no Set-Cookie, so attaching this
  * middleware broadly costs nothing on session-free requests. Every
- * write — even one that leaves the id itself unchanged — sends a fresh
+ * write (even one that leaves the id itself unchanged) sends a fresh
  * Set-Cookie too, so the browser's own Max-Age keeps counting from the
  * same moment {@see Session::commit()}'s store TTL does; a mutated
  * session's two expirations never drift apart. A write the store
@@ -42,7 +42,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * cookie at all.
  *
  * Cookie attributes: HttpOnly always (script access to a session id has
- * no legitimate use), SameSite and Secure from configuration —
+ * no legitimate use), SameSite and Secure from configuration;
  * `SESSION_SECURE=false` is for non-TLS local development only.
  *
  * `SESSION_COOKIE` may carry a cookie name prefix, which is what makes
@@ -66,7 +66,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * extension is an otherwise-empty subclass carrying
  * `#[AsMiddlewareGroup]` to join this middleware to a discovered named
  * group. `readonly` propagates to any subclass (PHP requires it), so
- * that subclass is `final readonly` — nothing beyond the attribute
+ * that subclass is `final readonly`; nothing beyond the attribute
  * belongs on it, and configuration stays on this class's own constructor
  * dependencies.
  */
@@ -116,7 +116,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
 
             throw new SessionException(
                 "SESSION_SAMESITE \"{$config->string('SESSION_SAMESITE', 'Lax')}\" is not a SameSite value. "
-                . "Use one of {$accepted} — anything else is written into the cookie header verbatim, where a "
+                . "Use one of {$accepted}; anything else is written into the cookie header verbatim, where a "
                 . 'browser ignores the attribute and may drop the cookie.',
             );
         }
@@ -124,7 +124,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
         if ($this->sameSite === 'None' && !$this->secure) {
             throw new SessionException(
                 'SESSION_SAMESITE is None, which a browser only accepts on a Secure cookie, but SESSION_SECURE '
-                . 'is off — the cookie would be dropped and every session lost. Turn SESSION_SECURE on, or use '
+                . 'is off, so the cookie would be dropped and every session lost. Turn SESSION_SECURE on, or use '
                 . 'Lax for non-TLS local development.',
             );
         }
@@ -132,7 +132,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
         if (\preg_match(self::NAME_PATTERN, $this->cookieName) !== 1) {
             throw new SessionException(
                 "SESSION_COOKIE \"{$this->cookieName}\" is not a valid cookie name. "
-                . 'Use only letters, digits, and !#$%&\'*+-.^_`|~ — no spaces, commas, semicolons, or quotes.',
+                . 'Use only letters, digits, and !#$%&\'*+-.^_`|~, with no spaces, commas, semicolons, or quotes.',
             );
         }
 
@@ -148,8 +148,8 @@ readonly class SessionMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Prefix matching is case-sensitive, as the specification defines it
-     * — `__host-` is an ordinary name carrying no guarantee at all, and
+     * Prefix matching is case-sensitive, as the specification defines it:
+     * `__host-` is an ordinary name carrying no guarantee at all, and
      * treating it as one would promise something no browser enforces.
      */
     private function cookiePrefix(): ?string
@@ -174,7 +174,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
 
         $response = $handler->handle($request);
 
-        // commit() is what actually touches the store — for a destroyed
+        // commit() is what actually touches the store, for a destroyed
         // session too, which is why this is unconditional rather than an
         // isDestroyed() shortcut around it: skipping this call would skip
         // the real deletion Session::commit() now performs.

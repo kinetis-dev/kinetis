@@ -52,7 +52,7 @@ final class OpenApiGeneratorTest extends TestCase
     /**
      * A class in the global namespace has no separator to split on, and
      * the naive offset arithmetic that finds one used to drop the first
-     * character — `GlobalNamespaceDto` became `lobalNamespaceDto`, a
+     * character: `GlobalNamespaceDto` became `lobalNamespaceDto`, a
      * schema name silently unlike the class it describes.
      */
     public function test_a_dto_in_the_global_namespace_keeps_its_whole_name(): void
@@ -108,7 +108,7 @@ final class OpenApiGeneratorTest extends TestCase
     {
         $spec = $this->generate();
 
-        // showOrNotFound(): ResponseInterface|array — neither member has a
+        // showOrNotFound(): ResponseInterface|array; neither member has a
         // fixed shape reflection alone can recover, so the 200 response
         // stays description-only, exactly like before this feature existed.
         self::assertArrayNotHasKey('content', $spec['paths']['/users/{id}/maybe']['get']['responses']['200']);
@@ -141,7 +141,7 @@ final class OpenApiGeneratorTest extends TestCase
         $spec = $this->generateWithOrders();
 
         // Address is reachable both from CreateOrderRequest (the request
-        // body) and OrderResponse (the response, via the return type) —
+        // body) and OrderResponse (the response, via the return type);
         // both must point at the exact same components/schemas entry.
         $requestRef = $spec['components']['schemas']['CreateOrderRequest']['properties']['shippingAddress'];
         $responseRef = $spec['components']['schemas']['OrderResponse']['properties']['shippingAddress'];
@@ -307,7 +307,7 @@ final class OpenApiGeneratorTest extends TestCase
     /**
      * A declared body publishes that DTO's component schema under the
      * declared media type, through the same deduplication path a
-     * request body and the default response use — so one DTO named by
+     * request body and the default response use, so one DTO named by
      * two statuses is one component referenced twice, never two copies.
      * A status with no body keeps the description-only shape it had.
      */
@@ -354,8 +354,8 @@ final class OpenApiGeneratorTest extends TestCase
 
     /**
      * A #[Query] or path parameter typed as a backed enum publishes the
-     * enum's own domain — the JSON type its backing values carry and
-     * the exact set of them — which is what Dispatcher binds it
+     * enum's own domain (the JSON type its backing values carry and
+     * the exact set of them), which is what Dispatcher binds it
      * against, so a client generating requests from this document can
      * send nothing the route rejects.
      */
@@ -413,7 +413,7 @@ final class OpenApiGeneratorTest extends TestCase
         $spec = (new OpenApiGenerator($router))->generate();
 
         // OrderWithItems is used as both the request body and (via the
-        // fixture's echo-back return type) the response schema — OrderItem
+        // fixture's echo-back return type) the response schema; OrderItem
         // reached through either one must resolve to the same component.
         $requestRef = $spec['components']['schemas']['OrderWithItems']['properties']['items']['items'];
         self::assertSame(['$ref' => '#/components/schemas/OrderItem'], $requestRef);
@@ -437,14 +437,14 @@ final class OpenApiGeneratorTest extends TestCase
         self::assertArrayNotHasKey('/internal/status', $spec['paths']);
 
         // The hidden route's own #[Body] DTO must never register a
-        // components/schemas entry either — describeOperation() (the only
+        // components/schemas entry either; describeOperation() (the only
         // place that happens) never runs for a hidden route.
         self::assertArrayNotHasKey('components', $spec);
     }
 
     /**
-     * The wrapper is reflected like any response class — every field
-     * required, the object closed — and only `data` is replaced, inline,
+     * The wrapper is reflected like any response class (every field
+     * required, the object closed), and only `data` is replaced, inline,
      * so no shared wrapper component can merge two routes' item types.
      */
     public function test_a_paginated_item_attribute_describes_the_wrapper_inline_with_its_item_list(): void
@@ -543,7 +543,7 @@ final class OpenApiGeneratorTest extends TestCase
      * #[Hidden] is read from the class a route is registered on, not from
      * the class that declares its method. Router::register() no longer
      * accepts an inherited routed method at all, so this goes through
-     * fromArray() — the path a compiled cache loads through — to reach the
+     * fromArray() (the path a compiled cache loads through) to reach the
      * distinction directly.
      */
     public function test_hidden_is_read_from_the_registered_class_not_the_declaring_one(): void
@@ -564,8 +564,8 @@ final class OpenApiGeneratorTest extends TestCase
         self::assertSame([], $document['paths']);
     }
 
-    // KINETIS-75: the full generator pipeline — request-body dedup into
-    // components/schemas included — must produce the identical nullable
+    // KINETIS-75: the full generator pipeline (request-body dedup into
+    // components/schemas included) must produce the identical nullable
     // representation JsonSchemaTest already proves at the unit level.
 
     public function test_a_nullable_body_field_is_widened_to_include_null_and_stays_required_without_a_default(): void
@@ -625,7 +625,7 @@ final class OpenApiGeneratorTest extends TestCase
         self::assertNotContains('optionalItems', $schema['required']);
     }
 
-    // The supported builtin set — see Hydrator::SUPPORTED_BUILTIN_TYPES —
+    // The supported builtin set (see Hydrator::SUPPORTED_BUILTIN_TYPES),
     // proven end to end through a real registered HTTP route's own
     // generated OpenAPI document, not just via JsonSchema unit calls.
 
@@ -648,7 +648,7 @@ final class OpenApiGeneratorTest extends TestCase
     }
 
     /**
-     * The real, serialized wire shape — not just object-identity on the
+     * The real, serialized wire shape, not just object-identity on the
      * in-memory schema array. A bare `[]` for `mixed`'s schema would
      * json_encode() as an invalid JSON *array* (`"note":[]`) where JSON
      * Schema requires an object; this pins the actual bytes so that
@@ -667,7 +667,7 @@ final class OpenApiGeneratorTest extends TestCase
     }
 
     /**
-     * The requested end-to-end plain *nullable* array case — distinct
+     * The requested end-to-end plain *nullable* array case, distinct
      * from #[ListOf]'s own nullable-array schema coverage
      * (test_a_nullable_list_of_body_field_widens_the_arrays_own_type_and_keeps_a_ref_array
      * above): a plain array's own schema has no `items` shape at all,
@@ -687,10 +687,10 @@ final class OpenApiGeneratorTest extends TestCase
     }
 
     // Dispatcher::resolveBodyFromPlan() branches purely on the real
-    // request's Content-Type header — any
+    // request's Content-Type header: any
     // #[Body] DTO genuinely accepts application/json,
     // application/x-www-form-urlencoded, and multipart/form-data alike,
-    // unconditionally — so the generated document must advertise all
+    // unconditionally, so the generated document must advertise all
     // three, not just application/json.
 
     public function test_a_body_route_advertises_every_content_type_it_genuinely_accepts(): void
@@ -707,7 +707,7 @@ final class OpenApiGeneratorTest extends TestCase
         );
 
         // The identical schema (a $ref to the same component) under
-        // every content type — Dispatcher hydrates the exact same DTO
+        // every content type; Dispatcher hydrates the exact same DTO
         // class regardless of which of the three the client actually
         // sent, so there is nothing content-type-specific to differ.
         self::assertSame($content['application/json'], $content['application/x-www-form-urlencoded']);
@@ -717,7 +717,7 @@ final class OpenApiGeneratorTest extends TestCase
     /**
      * An UploadedFileInterface-typed #[Body] field has no constructor of
      * its own to expand into a schema (it's an interface, not a class
-     * with fields) — {type: string, format: binary} is the real,
+     * with fields): {type: string, format: binary} is the real,
      * correct OpenAPI convention for a file upload inside a
      * multipart-serialized schema instead, telling a client the field's
      * true shape rather than the generic {type: object} a bare
@@ -747,7 +747,7 @@ final class OpenApiGeneratorTest extends TestCase
 
     /**
      * Only a multipart body can carry a file, and Dispatcher merges
-     * uploaded files into a form-encoded body alone — so a JSON or
+     * uploaded files into a form-encoded body alone, so a JSON or
      * urlencoded entry beside this one would advertise a request that
      * cannot hydrate the DTO it names. The upload is found wherever the
      * compiled plan puts it: on the DTO itself, on a nested DTO, on a

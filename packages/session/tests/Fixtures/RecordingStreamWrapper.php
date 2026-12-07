@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Kinetis\Session\Tests\Fixtures;
 
 /**
- * A stream wrapper that behaves like a normal filesystem — every path
+ * A stream wrapper that behaves like a normal filesystem (every path
  * under its scheme is translated onto a real backing directory and
- * persisted there — while recording the path of every write, so a test
+ * persisted there) while recording the path of every write, so a test
  * can assert on the filename FileSessionStore::create() chose for its
  * temp file without reaching into that class.
  *
@@ -79,7 +79,7 @@ final class RecordingStreamWrapper
 
     /**
      * chmod() (STREAM_META_ACCESS) delegated onto the real backing path,
-     * the same translation every other method already applies — needed
+     * the same translation every other method already applies, needed
      * so FileSessionStore::create()'s own chmod(0600)/fileperms() checks
      * see genuine results rather than every chmod() silently failing
      * because this wrapper never implemented stream_metadata() at all.

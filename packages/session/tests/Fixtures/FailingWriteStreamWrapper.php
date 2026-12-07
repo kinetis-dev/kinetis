@@ -6,7 +6,7 @@ namespace Kinetis\Session\Tests\Fixtures;
 
 /**
  * A stream wrapper simulating file_put_contents() returning false *after*
- * persisting some bytes to disk — the "disk fills up mid-write" scenario
+ * persisting some bytes to disk: the "disk fills up mid-write" scenario
  * its own documentation describes, which is otherwise impractical to
  * reproduce portably. Every path under this wrapper's scheme is
  * translated onto a real backing directory, so the constructor's
@@ -23,7 +23,7 @@ final class FailingWriteStreamWrapper
 
     /**
      * When true, unlink() reports failure while leaving the real file
-     * untouched on disk — the deterministic counterpart to a real ENOSPC/
+     * untouched on disk, the deterministic counterpart to a real ENOSPC/
      * permission failure, for proving FileSessionStore::destroy() throws
      * on a genuine deletion failure rather than only on the benign
      * already-gone case.
@@ -54,7 +54,7 @@ final class FailingWriteStreamWrapper
     public function stream_write(string $data): int
     {
         if ($this->wroteFirstChunk) {
-            // The short write file_put_contents() treats as failure —
+            // The short write file_put_contents() treats as failure,
             // simulating running out of disk space partway through.
             return 0;
         }
@@ -87,7 +87,7 @@ final class FailingWriteStreamWrapper
     }
 
     /**
-     * chmod() (STREAM_META_ACCESS) delegated onto the real backing path —
+     * chmod() (STREAM_META_ACCESS) delegated onto the real backing path,
      * the same translation every other method already applies, needed so
      * FileSessionStore::create()'s own chmod(0600)/fileperms() checks see
      * genuine results rather than failing because this wrapper never
@@ -115,7 +115,7 @@ final class FailingWriteStreamWrapper
 
     /**
      * The bare scheme root (no suffix at all) always resolves to the real
-     * backing directory itself — so FileSessionStore's own is_dir()
+     * backing directory itself, so FileSessionStore's own is_dir()
      * constructor check sees an existing directory and never tries to
      * mkdir() it.
      */

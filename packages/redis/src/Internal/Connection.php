@@ -26,7 +26,7 @@ use Revolt\EventLoop;
  * one write() are contiguous and no other fiber's command can land
  * between them. ASKING plus its redirected command depends on that.
  *
- * A payload carries a credential — AUTH's argument — or a caller's own
+ * A payload carries a credential (AUTH's argument) or a caller's own
  * keys and values. Every parameter holding it is marked sensitive, here
  * and in each frame above, so PHP records a redaction marker among the
  * trace arguments of anything this package raises. A write that fails
@@ -84,7 +84,7 @@ final class Connection
      * backpressure it suspends until the peer drains, for as long as
      * that takes. Closing the socket is the only thing that ends that
      * wait, so the subscription below does exactly that and nothing
-     * else, and it is dropped again — once — whether the write
+     * else, and it is dropped again, once, whether the write
      * succeeds, is cancelled, or fails. The flag keeps a cancellation
      * that fires as the write completes from closing a socket the
      * write already left healthy: unsubscribing cannot recall a

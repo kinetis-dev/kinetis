@@ -18,7 +18,7 @@ use function Kinetis\Async\concurrently;
 final class ConcurrentlyTest extends TestCase
 {
     /**
-     * Telemetry::global() is a real per-process singleton — any test
+     * Telemetry::global() is a real per-process singleton; any test
      * that swaps in a custom backend must restore a clean one afterward,
      * or a later, unrelated test would silently observe it.
      */
@@ -105,7 +105,7 @@ final class ConcurrentlyTest extends TestCase
      * A task that suspends its Fiber with nothing registered to resume it
      * (a raw Fiber::suspend() call with no corresponding
      * EventLoop::onX() watcher) leaves EventLoop::run() free to return
-     * anyway, since Revolt only tracks watchers, never Fibers directly —
+     * anyway, since Revolt only tracks watchers, never Fibers directly, so
      * the still-suspended Fiber is invisible to it.
      */
     public function test_a_deadlocked_task_throws_a_diagnosable_exception_not_a_raw_fiber_error(): void
@@ -140,7 +140,7 @@ final class ConcurrentlyTest extends TestCase
      * throwing telemetry backend at any of those points would otherwise
      * be able to unwind the resident FiberPool worker, replace a task's
      * real outcome, or prevent the completion accounting that lets the
-     * parked caller ever resume — Telemetry containing every hook itself
+     * parked caller ever resume. Telemetry containing every hook itself
      * closes all of that at once, with no change needed here.
      */
     public function test_completes_every_task_and_returns_the_real_results_even_with_a_failing_telemetry_backend(): void

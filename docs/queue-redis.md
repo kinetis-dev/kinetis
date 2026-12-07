@@ -73,7 +73,7 @@ separate reaper process runs.
 this window, so the setting sizes how long a *crashed* worker's job
 waits to come back rather than how long a job may take. A handler that
 never yields to the event loop cannot be renewed, and neither can one
-whose worker has died — delivery stays at-least-once either way.
+whose worker has died: delivery stays at-least-once either way.
 [Redis mechanisms](appendix-queue.md#redis) describes the lease
 algorithm and [Reservation renewal](queue.md#reservation-renewal) what
 the worker does with it.
@@ -98,8 +98,8 @@ client's `close()`. A queue the bootstrap binds, or one
 the worker ends, with no wiring of yours; build the backend
 yourself and registering `$app->onDispose($queue->dispose(...))` is
 yours too. A `RedisQueue` constructed around an `Amp\Redis\RedisClient`
-you built closes nothing — see {doc}`appendix-queue`'s "Connection
-ownership".
+you built closes nothing (see {doc}`appendix-queue`'s "Connection
+ownership").
 
 ## Clearing a queue
 
@@ -122,10 +122,10 @@ script that removes the lease.
 
 ## See also
 
-- {doc}`queue` — jobs, workers, retries and delivery guarantees.
-- {doc}`appendix-queue` — the lease algorithm and delivery contracts.
-- {doc}`redis` — the transport, Redis Cluster, and what a failed
+- {doc}`queue`: jobs, workers, retries and delivery guarantees.
+- {doc}`appendix-queue`: the lease algorithm and delivery contracts.
+- {doc}`redis`: the transport, Redis Cluster, and what a failed
   command's outcome means.
-- {doc}`appendix-packages` — `kinetis/cache-redis`, the cluster-capable
+- {doc}`appendix-packages`: `kinetis/cache-redis`, the cluster-capable
   cache that reads the same `REDIS_*` keys.
-- {doc}`config` — named connections and every `REDIS_*` key.
+- {doc}`config`: named connections and every `REDIS_*` key.

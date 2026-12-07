@@ -11,8 +11,8 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Runs the handler and then answers with a buffered response of its own
- * — the shape a middleware rewriting or refusing whatever dispatch
+ * Runs the handler and then answers with a buffered response of its own,
+ * the shape a middleware rewriting or refusing whatever dispatch
  * produced takes, and the one that leaves a streamed response no owner
  * downstream will ever emit. Records when it ran, so a test can order
  * the replacement against the release.

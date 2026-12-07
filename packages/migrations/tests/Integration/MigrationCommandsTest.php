@@ -57,7 +57,7 @@ final class MigrationCommandsTest extends TestCase
         $host = \getenv('MYSQL_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('MYSQL_HOST is not set — real-backend migration tests are environment-gated.');
+            self::markTestSkipped('MYSQL_HOST is not set; real-backend migration tests are environment-gated.');
         }
 
         foreach (self::ENVIRONMENT as $name) {
@@ -141,7 +141,7 @@ final class MigrationCommandsTest extends TestCase
         $host = \getenv('POSTGRES_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('POSTGRES_HOST is not set — the reporting partition needs a real Postgres.');
+            self::markTestSkipped('POSTGRES_HOST is not set; the reporting partition needs a real Postgres.');
         }
 
         self::setEnvironment([

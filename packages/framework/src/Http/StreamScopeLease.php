@@ -24,10 +24,10 @@ use Throwable;
  * pipeline, or the next request finding this one still pending.
  *
  * release() contains and logs a disposal failure instead of raising it:
- * every path that reaches it has already settled what the client gets —
+ * every path that reaches it has already settled what the client gets:
  * an emitted stream's status, headers and part of its body are on the
  * wire, and a displaced or abandoned one's replacement is the adapter's
- * or the middleware's own response — so there is nothing left to turn
+ * or the middleware's own response, so there is nothing left to turn
  * into the generic 500 a buffered response's disposal failure
  * legitimately becomes ({@see Kernel::disposeScope()}). A failure raised
  * by the emitter itself stays primary.
@@ -39,7 +39,7 @@ use Throwable;
  * all.
  *
  * The destructor is prompt cleanup for a wrapper that is simply dropped,
- * not the isolation guarantee — a fatal bailout skips it, and an
+ * not the isolation guarantee: a fatal bailout skips it, and an
  * exception trace or a retaining logger can hold the last reference past
  * the request that created it. An owner that knows the body will never
  * be written says so instead, through
@@ -68,8 +68,8 @@ final class StreamScopeLease
 
     /**
      * Disposes the scope on the first call and does nothing on every
-     * later one. Never throws, so every caller — including a `finally`
-     * around a failing emitter, and this class's own destructor — can
+     * later one. Never throws, so every caller (including a `finally`
+     * around a failing emitter, and this class's own destructor) can
      * run it unconditionally.
      */
     public function release(): void

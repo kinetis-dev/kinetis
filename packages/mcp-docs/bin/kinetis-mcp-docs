@@ -15,7 +15,7 @@ $autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vend
 unset($GLOBALS['_composer_autoload_path']);
 
 if (!is_file($autoloadPath)) {
-    fwrite(STDERR, "Cannot locate the Composer autoloader. Run vendor/bin/kinetis-mcp-docs instead — "
+    fwrite(STDERR, "Cannot locate the Composer autoloader. Run vendor/bin/kinetis-mcp-docs instead; "
         . "this script is not meant to be invoked directly.\n");
 
     exit(1);

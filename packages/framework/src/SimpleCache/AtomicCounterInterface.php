@@ -12,10 +12,10 @@ namespace Kinetis\SimpleCache;
  * is not safe across processes: every request in flight reads the same
  * value before any of them writes, so each one believes it is the first.
  * A limiter built that way does not degrade under load, it stops
- * counting — measured at 40 parallel requests all passing a limit of 5,
+ * counting, measured at 40 parallel requests all passing a limit of 5,
  * and 40 parallel failures recording as one.
  *
- * Implemented alongside CacheInterface by a backend that can do this —
+ * Implemented alongside CacheInterface by a backend that can do this;
  * kinetis/cache-redis does, through a Lua script. Kinetis\Http\Middleware\RateLimitMiddleware
  * and Kinetis\Security\AttemptThrottle require it and refuse a cache
  * without it, rather than enforcing nothing while appearing to work.
@@ -40,7 +40,7 @@ interface AtomicCounterInterface
      *
      * A counter is stored in whatever form the backend increments
      * natively, which is not necessarily the form CacheInterface::get()
-     * reads — a Redis INCR counter holds a bare integer, where the cache
+     * reads: a Redis INCR counter holds a bare integer, where the cache
      * otherwise stores serialized values. Read a counter through here,
      * never through get().
      */

@@ -11,8 +11,8 @@ use RuntimeException;
 /**
  * An uploaded file that answers metadata and refuses content.
  *
- * Every operation that would reach the bytes — getStream() and
- * moveTo() — throws, so a test binding one of these proves that no
+ * Every operation that would reach the bytes (getStream() and
+ * moveTo()) throws, so a test binding one of these proves that no
  * framework code path read the file: metadata validation that touched
  * content would fail with this exception rather than with a violation.
  * It is also the only way to express what Nyholm's own UploadedFile

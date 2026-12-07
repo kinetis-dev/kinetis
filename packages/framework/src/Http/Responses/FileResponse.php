@@ -43,7 +43,7 @@ final class FileResponse
     private static function contentDisposition(string $filename): string
     {
         if ($filename === '') {
-            throw FileResponseException::invalidDownloadFilename('is empty — pass null for no download name');
+            throw FileResponseException::invalidDownloadFilename('is empty; pass null for no download name');
         }
 
         // Rejected here so the error names the filename. A control

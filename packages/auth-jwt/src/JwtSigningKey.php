@@ -9,7 +9,7 @@ use Firebase\JWT\JWT;
 /**
  * The key JwtIssuer signs with, and the one place a signing algorithm
  * and `kid` are named. Immutable, holds no request state, and validates
- * everything at construction — never on the first issue() call.
+ * everything at construction, never on the first issue() call.
  *
  * hmacSecret() takes the shared secret a symmetric algorithm
  * (HS256/HS384/HS512) uses on both sides. rsaPrivateKey() takes the

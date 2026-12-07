@@ -68,7 +68,7 @@ final class InputSourceTest extends TestCase
 
     /**
      * JSON has one number type, so an integer written with a trailing
-     * `.0` is still an integer — the one non-obvious JSON spelling an
+     * `.0` is still an integer, the one non-obvious JSON spelling an
      * `int` field takes. A fractional or out-of-range one is not.
      */
     public function test_json_binds_a_finite_integral_float_to_an_int_field(): void
@@ -206,7 +206,7 @@ final class InputSourceTest extends TestCase
     /**
      * Text is text. A query string, a path segment and a form body
      * carry raw strings and have no way to write a PHP `int`, `float` or
-     * `bool`, so those are not spellings this source has — the same
+     * `bool`, so those are not spellings this source has, the same
      * reason Json refuses `"42"`. Taking one anyway would make the
      * source's own documented domain untrue and would quietly bind a
      * value for a caller that named the wrong source for the bytes it
@@ -242,7 +242,7 @@ final class InputSourceTest extends TestCase
 
     /**
      * PHP values a caller already holds can spell a number as an int or
-     * as its decimal string, and a boolean as `1` or `"1"` — so values
+     * as its decimal string, and a boolean as `1` or `"1"`, so values
      * handed straight to hydrate(), its default source, bind all of them.
      */
     public function test_native_binds_both_spellings_of_numbers_and_booleans(): void
@@ -310,7 +310,7 @@ final class InputSourceTest extends TestCase
     /**
      * The compiled artifact stores literal descriptors only, so a plan
      * compiled ahead of time and one derived live must reach the same
-     * answer for the same source — including the rejections above, which
+     * answer for the same source, including the rejections above, which
      * are the ones a stale or differently-built plan could soften.
      */
     public function test_a_compiled_plan_reaches_the_identical_outcome_under_every_source(): void
@@ -359,7 +359,7 @@ final class InputSourceTest extends TestCase
     }
 
     /**
-     * A rule with no JSON Schema keyword still runs — the empty schema
+     * A rule with no JSON Schema keyword still runs; the empty schema
      * is about what a document can state, never about whether the check
      * happens.
      */

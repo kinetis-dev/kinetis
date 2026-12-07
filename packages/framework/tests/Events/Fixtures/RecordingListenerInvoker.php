@@ -9,7 +9,7 @@ use Kinetis\Events\ListenerInvokerInterface;
 
 /**
  * Records that it was asked to invoke something instead of actually
- * calling it — proves EventDispatcher routes a ShouldQueue listener
+ * calling it, which proves EventDispatcher routes a ShouldQueue listener
  * through this seam by class-string, without constructing it, and
  * without needing a real queue backend.
  */

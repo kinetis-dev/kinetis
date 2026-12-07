@@ -14,8 +14,8 @@ use InvalidArgumentException;
  * duration counted in whole minutes.
  *
  * Both sides are integers. A float divisor would make the check a
- * question about binary floating point rather than about divisibility —
- * `0.3 % 0.1` is not zero — and answering it would need a tolerance the
+ * question about binary floating point rather than about divisibility
+ * (`0.3 % 0.1` is not zero), and answering it would need a tolerance the
  * published `multipleOf` does not carry. A float value, or any other
  * non-int, is refused for the same reason with the `integer_expected`
  * code.

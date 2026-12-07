@@ -32,8 +32,8 @@
 # --no-deps starts only this one container, not the rest of the stack.
 # --entrypoint sh bypasses the skeleton entrypoint, whose unconditional
 # `composer install` would run on every launch. This container installs
-# only when the shared vendor volume has never been populated — a fresh
-# clone — under the same `vendor/.install.lock` the entrypoint takes, so
+# only when the shared vendor volume has never been populated (a fresh
+# clone), under the same `vendor/.install.lock` the entrypoint takes, so
 # it never writes the tree while the `app` container's own install does.
 # Composer's output goes to stderr, and --progress quiet keeps
 # Compose's own, including an image build's, off stdout: stdout carries

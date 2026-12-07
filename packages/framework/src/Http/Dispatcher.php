@@ -52,25 +52,25 @@ use ReflectionType;
  * application/x-www-form-urlencoded, and decoded as JSON for
  * application/json and any application/*+json subtype, as
  * {@see MediaType} classifies them; a nonblank body under any other
- * media type — or under none at all — is a 415 raised before hydration.
+ * media type (or under none at all) is a 415 raised before hydration.
  * A parameter typed ServerRequestInterface is untouched by that rule and
  * still receives any raw or binary body.
  *
  * This class owns the request's uploaded files as *transport*. Once per
  * dispatch, normalizeUploads() turns getUploadedFiles() into the tree
- * binding sees — empty file controls dropped, emptied branches dropped,
+ * binding sees (empty file controls dropped, emptied branches dropped,
  * pruned flat file lists closed back up while a branch of sub-branches
- * keeps its positions — and both file-reading sources read that
+ * keeps its positions), and both file-reading sources read that
  * one tree: a form-encoded #[Body] DTO through mergeUploads(), which
  * folds it into the parsed text at every depth, and an
  * UploadedFileInterface-typed parameter through its own top-level name.
- * What each of them then *is* — a real file, a failed transfer, a value
- * that is no file at all — is Hydrator's answer, given once in
+ * What each of them then *is* (a real file, a failed transfer, a value
+ * that is no file at all) is Hydrator's answer, given once in
  * Hydrator::resolveUploadedFile() for both.
  *
  * $bindingPlans/$hydrationPlans are optional, compiled-ahead-of-time
  * replacements for what derivePlan()/Hydrator::compilePlan() would otherwise
- * reflect fresh on every call — see Kinetis\Cache\Compiler. A route or DTO
+ * reflect fresh on every call; see Kinetis\Cache\Compiler. A route or DTO
  * absent from either map falls back to live reflection transparently; the
  * cache never needs to be complete for correctness, only for speed.
  *
@@ -86,8 +86,8 @@ use ReflectionType;
  * A binding failure from any source leaves this class as the
  * Kinetis\Validation\Exception\ValidationException it is, carrying every
  * violation the whole plan produced. It is not turned into a response
- * here: route and application middleware get to catch it — one storing
- * flash errors and redirecting, say, while the session is still alive —
+ * here: route and application middleware get to catch it (one storing
+ * flash errors and redirecting, say, while the session is still alive)
  * and whatever reaches the terminal
  * Kinetis\Http\Middleware\ExceptionHandlerMiddleware is rendered by the
  * application's own Kinetis\Http\ValidationExceptionRendererInterface.
@@ -136,8 +136,8 @@ final class Dispatcher
         $key = "{$route->controllerClass}::{$route->controllerMethod}";
         // The uncached plan reflects the controller *class string*, so no
         // instance is needed to derive it. That keeps container
-        // resolution of the controller — and with it its constructor or
-        // registered factory — behind the argument-binding step below, so
+        // resolution of the controller (and with it its constructor or
+        // registered factory) behind the argument-binding step below, so
         // a request rejected as a 400/415, or refused by validation,
         // never constructs the controller.
         $plan = $this->bindingPlans[$key]
@@ -154,7 +154,7 @@ final class Dispatcher
         $controller = $this->container->get($route->controllerClass);
 
         // Router only ever registers public methods (getMethods(IS_PUBLIC)),
-        // so a named-argument dynamic call is always legal here — and,
+        // so a named-argument dynamic call is always legal here and,
         // unlike ReflectionMethod::invokeArgs(), needs zero Reflection at
         // invocation time either, on top of the plan already avoiding it
         // for parameter derivation.
@@ -173,7 +173,7 @@ final class Dispatcher
         // A controller returning a ResponseInterface directly (a 404 when
         // a fetched entity doesn't exist, a 3xx redirect with a Location
         // header, ...) is passed through untouched instead of being
-        // re-wrapped in $route->status — that fixed, route-level status is
+        // re-wrapped in $route->status; that fixed, route-level status is
         // only ever the *default* for a plain data return, not the only
         // status the method can produce.
         if ($result instanceof ResponseInterface) {
@@ -190,7 +190,7 @@ final class Dispatcher
     }
 
     /**
-     * Validates a compiled `array<string, list<HttpBindingPlan>>` map —
+     * Validates a compiled `array<string, list<HttpBindingPlan>>` map;
      * this class is the one abstraction that owns `HttpBindingPlan`'s
      * shape, so this is the one place that shape is ever checked,
      * called by `Kinetis\Cache\HttpCache::fromArray()` rather than that
@@ -199,7 +199,7 @@ final class Dispatcher
      * to int); every value must be a list of entries, each with exactly
      * the ten fields `derivePlan()` itself always produces, correctly
      * typed. `defaultValue` is never checked beyond "the key is
-     * present" — it holds an arbitrary PHP default value, which has no
+     * present"; it holds an arbitrary PHP default value, which has no
      * single type to validate against.
      *
      * @param array<array-key, mixed> $plans
@@ -243,7 +243,7 @@ final class Dispatcher
      * Pure reflection -> plan; no request data involved, so the result is
      * identical for every call this route will ever receive. Used both by
      * the live per-request fallback above (when no compiled plan exists)
-     * and by Kinetis\Cache\Compiler ahead of time — one derivation algorithm,
+     * and by Kinetis\Cache\Compiler ahead of time, one derivation algorithm,
      * not two that could drift apart. Also where a #[Query]/path parameter
      * no request value could satisfy is rejected, and where a second
      * #[Body] parameter or an empty #[Body] root is.
@@ -268,8 +268,8 @@ final class Dispatcher
             $enumClass = null;
 
             // A request carries one document, and every #[Body]
-            // parameter validates its outer object as its own — under
-            // JSON a rooted one refuses each member but its root — so a
+            // parameter validates its outer object as its own (under
+            // JSON a rooted one refuses each member but its root), so a
             // second one could never accept the same request as the
             // first.
             if ($source === 'body') {
@@ -297,8 +297,8 @@ final class Dispatcher
 
             // A composite type on a request-reading parameter binds
             // nothing truthfully: a query string and a path segment carry
-            // one value, in one shape, and a union declares more than one
-            // — including the `T|Absent` presence union, which is a DTO
+            // one value, in one shape, and a union declares more than one,
+            // including the `T|Absent` presence union, which is a DTO
             // constructor field's contract and not a controller
             // signature's. Left unchecked, such a parameter would report
             // no scalar type at all and quietly bind like `mixed`, which
@@ -308,10 +308,10 @@ final class Dispatcher
             }
 
             // An array/iterable-typed path parameter is equally
-            // impossible, unconditionally — unlike #[Query] (a repeated
+            // impossible, unconditionally, unlike #[Query] (a repeated
             // query key, ?tags=a&tags=b, works, see "Query and path
             // values are raw strings" in routing-validation.md), a route
-            // placeholder always captures one string — which may contain
+            // placeholder always captures one string, which may contain
             // `/` under a `where` constraint, but is still one string.
             // There is no repetition (or any other) convention that could
             // ever make a path value become an array.
@@ -325,7 +325,7 @@ final class Dispatcher
             // carries the enum and its backing type, and
             // resolveScalarFromPlan() resolves the text as that scalar
             // before asking the enum for the case naming it. Every other
-            // class — a unit enum, an interface, a DTO — has no wire
+            // class (a unit enum, an interface, a DTO) has no wire
             // spelling a query string or path segment could carry, and is
             // refused here rather than admitted with no scalar type at
             // all and left to explode as a TypeError at invocation.
@@ -353,7 +353,7 @@ final class Dispatcher
                 'defaultValue' => ParameterDefault::capture($parameter, $owner),
                 // An untyped parameter accepts anything, null included.
                 'allowsNull' => $type === null || $type->allowsNull(),
-                // Only meaningful for 'query'/'path'/'uploadedFile' — a
+                // Only meaningful for 'query'/'path'/'uploadedFile'; a
                 // #[Body] DTO's own field constraints are Hydrator's
                 // concern, not this method's.
                 'constraints' => Hydrator::collectConstraints($parameter),
@@ -394,7 +394,7 @@ final class Dispatcher
         }
 
         // Anything class-typed left over comes from the request
-        // container: a service, or — the case this exists for — a value
+        // container: a service, or (the case this exists for) a value
         // an earlier route middleware registered on the request scope.
         // Checked last, so it can never shadow #[Body], #[Query], or a
         // path parameter.
@@ -406,7 +406,7 @@ final class Dispatcher
     }
 
     /**
-     * The one resolution algorithm both the live and compiled paths share —
+     * The one resolution algorithm both the live and compiled paths share;
      * the only difference between them is how $plan was obtained.
      *
      * @param list<HttpBindingPlan> $plan
@@ -441,7 +441,7 @@ final class Dispatcher
             } catch (ValidationException $e) {
                 // Collected rather than rethrown immediately, so several
                 // #[Query]/path type mismatches on the same route all
-                // surface together in one failure — the same "every
+                // surface together in one failure, the same "every
                 // violation at once" discipline Hydrator itself already
                 // applies within a single DTO.
                 $violations = [...$violations, ...$e->violations];
@@ -473,14 +473,14 @@ final class Dispatcher
         } else {
             // Cast rather than getContents(): RequestBodyMiddleware has
             // staged a seekable, replayable body, and the cast is the
-            // representation that rewinds first — so a middleware that
+            // representation that rewinds first, so a middleware that
             // already inspected the body hands this the whole document
             // rather than the remainder past its cursor. Read once, so
             // the media-type check and the decoder see the same bytes.
             $body = (string) $request->getBody();
 
             // Blank under decodeJsonBody()'s own trim semantics keeps
-            // its meaning of "no fields", whatever the header says — a
+            // its meaning of "no fields", whatever the header says: a
             // route with an all-optional DTO and a bodiless request has
             // nothing for a media type to describe. Anything else must
             // say it is JSON to be read as JSON.
@@ -564,25 +564,25 @@ final class Dispatcher
     }
 
     /**
-     * An empty body is treated as a document with no members — the same
-     * outcome a plain `{}` body already produces — rather than an error:
+     * An empty body is treated as a document with no members (the same
+     * outcome a plain `{}` body already produces) rather than an error:
      * an all-optional #[Body] DTO hydrates from its own defaults, and a
      * rooted one reports its root as required. A non-empty body must
-     * decode to a JSON *object*: a #[Body] document names its members —
-     * a DTO's fields, or the root member holding them — so a top-level
+     * decode to a JSON *object*: a #[Body] document names its members
+     * (a DTO's fields, or the root member holding them), so a top-level
      * JSON array is as malformed as null, a bare string, a bare number or
      * a bare bool, and all of them throw. This decoder is the only place
-     * that distinction exists — `Hydrator` sees a field map, in which `[]`
+     * that distinction exists; `Hydrator` sees a field map, in which `[]`
      * and `{}` are the same value.
      *
      * Decoded with `associative: false`, not `true`, and run through
-     * `JsonTree::convert()` — this is what lets `Hydrator`'s
+     * `JsonTree::convert()`; this is what lets `Hydrator`'s
      * array/iterable/`#[ListOf]` checks reject a JSON *object* wherever an
      * array is declared, including one whose own keys happen to look
      * sequential (`{"0":"a","1":"b"}`), which `array_is_list()` alone
      * cannot distinguish from a real array once `associative: true` has
      * already collapsed both into the identical PHP shape. The top level
-     * — the document's own named members — is always unwrapped back to a
+     * (the document's own named members) is always unwrapped back to a
      * plain array here; only values *nested* inside it stay marked.
      *
      * @return array<string, mixed>
@@ -622,14 +622,14 @@ final class Dispatcher
     /**
      * A request without the expected file resolves like a missing #[Query]
      * value: the default if one exists, null if the parameter accepts it,
-     * and an "is required." violation otherwise — a client forgetting a
+     * and an "is required." violation otherwise: a client forgetting a
      * file field, or submitting an empty file control, is malformed input,
      * not a server error.
      *
      * A file that is present goes through the same
      * Hydrator::resolveUploadedFile() a #[Body] DTO's own upload field
-     * does, so the parameter's own Constraint attributes — captured by
-     * derivePlan() like every other parameter's — actually run, after
+     * does, so the parameter's own Constraint attributes (captured by
+     * derivePlan() like every other parameter's) actually run, after
      * the transport status has been checked.
      *
      * @param HttpBindingPlan $param
@@ -663,7 +663,7 @@ final class Dispatcher
      * a real file, every branch one that still holds something.
      *
      * A browser submits an *empty* file control as a present
-     * UPLOAD_ERR_NO_FILE part, not as nothing at all — a leaf whose
+     * UPLOAD_ERR_NO_FILE part, not as nothing at all: a leaf whose
      * stream throws the moment anything reads it. Ordinary omission is
      * what that means, so such a leaf is dropped here, before any plan
      * can bind it: a required field then reports "is required." and a
@@ -737,7 +737,7 @@ final class Dispatcher
      * One rule at every key, applied recursively: two arrays merge,
      * and anything else leaves the parsed text in place. A file-only
      * key is added. Text winning is not a preference between two
-     * plausible values — a form naming one key as both text and file
+     * plausible values: a form naming one key as both text and file
      * has already contradicted itself, and keeping the text makes it
      * the ordinary declared-type violation the field would report for
      * any other wrong value, rather than a silently chosen winner.
@@ -767,7 +767,7 @@ final class Dispatcher
      * A class-typed parameter, resolved from the request container.
      *
      * A default value, or a nullable type, stands in for an absent
-     * dependency and never for a broken one — the same rule constructor
+     * dependency and never for a broken one, the same rule constructor
      * autowiring applies, so moving a dependency between a constructor
      * and a method signature never changes what happens when it breaks.
      *
@@ -809,7 +809,7 @@ final class Dispatcher
      * An array/iterable-typed #[Query] parameter is satisfied by exactly
      * one wire form: the repeated-key spelling `?tags=a&tags=b`, OpenAPI
      * 3.1's own *default* array serialization (`style: form`,
-     * `explode: true` — never stated explicitly in the generated
+     * `explode: true`, never stated explicitly in the generated
      * document, since it's the spec default whenever neither is
      * overridden), which is what OpenApiGenerator advertises and what a
      * client generated from that document sends.
@@ -819,7 +819,7 @@ final class Dispatcher
      * repeated, non-bracketed key silently collapses to its last value
      * there, with every earlier one lost and no error raised anywhere.
      * The values are parsed directly from the request's own raw,
-     * unparsed query string instead, via repeatedQueryValues() below —
+     * unparsed query string instead, via repeatedQueryValues() below,
      * available identically on every runtime adapter through PSR-7's
      * UriInterface, so what's advertised works on every runtime with no
      * per-adapter change.
@@ -845,12 +845,12 @@ final class Dispatcher
      * A minimal, standards-based parser for exactly the one thing
      * PSR-7's getQueryParams() cannot represent: every value sent under
      * the *same*, non-bracketed key, in order. Deliberately not a
-     * general query-string parser — it only ever collects values for
+     * general query-string parser: it only ever collects values for
      * the one `$name` the caller is resolving, ignoring every other key
      * entirely, since that's the only thing an array/iterable-typed
      * #[Query] parameter's own binding ever needs.
      *
-     * Returns `null` — never an empty array — when the key never appears
+     * Returns `null` (never an empty array) when the key never appears
      * at all, so the caller's existing "value missing" branch (default,
      * then allowsNull, then "is required.") is reached exactly as it is
      * for any other absent #[Query] parameter. This never claims to
@@ -878,7 +878,7 @@ final class Dispatcher
             [$key, $value] = str_contains($pair, '=') ? explode('=', $pair, 2) : [$pair, ''];
 
             // '+' means a literal space in a query string/form body
-            // (RFC 1866) — urldecode(), not rawurldecode(), is what
+            // (RFC 1866); urldecode(), not rawurldecode(), is what
             // PHP's own parse_str() applies internally too, so a value
             // read here decodes exactly the way the same bytes would
             // under getQueryParams().
@@ -891,7 +891,7 @@ final class Dispatcher
     }
 
     /**
-     * Presence first, then Hydrator::resolveScalar() — the one path a
+     * Presence first, then Hydrator::resolveScalar(), the one path a
      * #[Body] DTO field and an MCP tool argument also take, so the type
      * check, the cast and the parameter's own #[GreaterThan]/#[In]/etc.
      * attributes are the same code producing the same violations, never
@@ -902,7 +902,7 @@ final class Dispatcher
      *
      * A parameter typed as a backed enum takes
      * Hydrator::resolveEnumValue() instead, which is that same scalar
-     * resolution against the enum's backing type followed by tryFrom() —
+     * resolution against the enum's backing type followed by tryFrom(),
      * so malformed text is the ordinary type violation and text naming
      * no case is an `enum_case` one, never a TypeError at invocation.
      *
@@ -927,7 +927,7 @@ final class Dispatcher
             }
 
             // A missing value can only legally become null if the parameter
-            // actually accepts null — otherwise it would explode as a raw
+            // actually accepts null; otherwise it would explode as a raw
             // TypeError at controller invocation instead of joining the
             // route's other binding violations in one failure.
             if (!$param['allowsNull']) {

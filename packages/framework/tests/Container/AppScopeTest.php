@@ -58,7 +58,7 @@ final class AppScopeTest extends TestCase
         $app->boot();
 
         // Autowired because the class exists, but a fresh instance every
-        // call — only an explicit registration creates a shared singleton,
+        // call; only an explicit registration creates a shared singleton,
         // so per-request state can't leak across requests through a stray
         // get() on the app scope.
         self::assertNotSame($app->get(Counter::class), $app->get(Counter::class));
@@ -241,8 +241,8 @@ final class AppScopeTest extends TestCase
     {
         // The real hazard this guards: a class meant to be resolved
         // through a request's own scope (route middleware, a controller)
-        // accidentally resolved through AppScope instead — directly, or as
-        // a dependency of something else AppScope resolves — must fail
+        // accidentally resolved through AppScope instead (directly, or as
+        // a dependency of something else AppScope resolves) must fail
         // loudly rather than silently receive a disconnected RequestScope.
         $app = new AppScope();
         $app->boot();
@@ -254,7 +254,7 @@ final class AppScopeTest extends TestCase
 
     public function test_a_real_request_scope_still_resolves_itself_normally(): void
     {
-        // The guard only fires on AppScope's own resolution path — a
+        // The guard only fires on AppScope's own resolution path; a
         // RequestScope resolving RequestScope::class through itself (the
         // self-injection every real request relies on) is untouched.
         $app = new AppScope();
@@ -370,7 +370,7 @@ final class AppScopeTest extends TestCase
     /**
      * An entry point registers both before the bootstrap chain runs, so
      * `bootstrap.php` can narrow either one. Whatever is bound when the
-     * container locks is what boot() leaves there — and so what the
+     * container locks is what boot() leaves there, and so what the
      * entry point reads back and hands to the adapter.
      */
     public function test_boot_leaves_a_pre_registered_runtime_policy_alone(): void
@@ -406,7 +406,7 @@ final class AppScopeTest extends TestCase
     {
         // RedisSimpleCache lives in the separate
         // kinetis/cache-redis package, never installed for core's own test
-        // suite — this is the real, always-true "not installed" branch,
+        // suite; this is the real, always-true "not installed" branch,
         // not a simulated one. Booting survives it: an application that
         // never touches the cache runs unaffected by a stale REDIS_HOST.
         $app = new AppScope();
@@ -441,7 +441,7 @@ final class AppScopeTest extends TestCase
     }
 
     /**
-     * Every operation throws — a partially-working cache would be worse
+     * Every operation throws; a partially-working cache would be worse
      * than either failing outright or not existing.
      *
      * @return iterable<string, array{callable(CacheInterface): mixed}>
@@ -517,7 +517,7 @@ final class AppScopeTest extends TestCase
 
     /**
      * The scope is never returned, so its disposal is the only way the
-     * cleanup an earlier initializer registered gets to run — and a
+     * cleanup an earlier initializer registered gets to run, and a
      * cleanup failure there never replaces the initializer's own.
      */
     public function test_a_throwing_initializer_disposes_the_scope_and_its_failure_propagates(): void
@@ -569,7 +569,7 @@ final class AppScopeTest extends TestCase
 
     /**
      * A callback throwing must not stop the ones after it from closing
-     * what they own, and the first failure is what the caller is told —
+     * what they own, and the first failure is what the caller is told,
      * not a later one that happened to run afterwards.
      */
     public function test_every_callback_runs_after_one_fails_and_the_first_failure_is_rethrown(): void
@@ -601,7 +601,7 @@ final class AppScopeTest extends TestCase
      * whose destructor throws, run by the state release itself rather
      * than by any callback. Without containment PHP would surface that
      * exception from the bindings assignment, leaving every collection
-     * after it retained and the scope never marked disposed — a worker
+     * after it retained and the scope never marked disposed: a worker
      * still holding what it just tried to close, and still accepting
      * resolutions.
      */
@@ -632,7 +632,7 @@ final class AppScopeTest extends TestCase
 
     /**
      * dispose() surfaces the first failure, and every callback runs
-     * before any state is released — so a destructor failing during the
+     * before any state is released, so a destructor failing during the
      * wipe never replaces what a callback already reported.
      */
     public function test_a_dispose_callback_failure_is_preserved_over_a_later_destructor_failure(): void
@@ -656,7 +656,7 @@ final class AppScopeTest extends TestCase
     /**
      * The destructor a dispose callback brings with it. A callback holds
      * whatever it captured, so its own failure and the destruction of
-     * that capture are one release apart — and the release has to be the
+     * that capture are one release apart, and the release has to be the
      * contained property clear, not the loop variable letting go as
      * dispose() unwinds. Left to the unwind, the captured service's
      * destructor exception replaces the callback's, and the caller is
@@ -688,7 +688,7 @@ final class AppScopeTest extends TestCase
     /**
      * A request-scope initializer is a callable this scope holds for its
      * whole lifetime, so what one captured is destroyed by the release of
-     * that list — the same containment the binding table needs, one list
+     * that list, the same containment the binding table needs, one list
      * over. The dispose-callback list released after the failing one
      * still lets go of what it captured.
      */
@@ -754,7 +754,7 @@ final class AppScopeTest extends TestCase
 
     /**
      * A disposed scope holds nothing any of these would need, so each is
-     * refused rather than answered from the cleared state — and the
+     * refused rather than answered from the cleared state, and the
      * refusal says the scope is disposed, not that its bindings are
      * locked, which is a different and fixable mistake.
      *

@@ -29,7 +29,7 @@ final class RefreshTokenUnavailableException extends RuntimeException
 
     /**
      * The cache reported a failed write (CacheInterface::set() returned
-     * false) before issue() ever returns a token — the caller must
+     * false) before issue() ever returns a token; the caller must
      * discard whatever value they were about to receive rather than
      * hand an unredeemable token to a client. Names neither the subject
      * nor any claim.
@@ -38,13 +38,13 @@ final class RefreshTokenUnavailableException extends RuntimeException
     {
         return new self(
             'RefreshTokenStore::issue() failed: the cache reported a failed write, so the token that '
-            . 'would have been returned is unredeemable. Do not hand it to a client — it was never stored.',
+            . 'would have been returned is unredeemable. Do not hand it to a client; it was never stored.',
         );
     }
 
     /**
      * The cache reported a failed delete (CacheInterface::delete()
-     * returned false) — the token this call targeted may still be
+     * returned false): the token this call targeted may still be
      * redeemable. Names neither the token nor its hash.
      */
     public static function revokeFailed(): self
@@ -56,7 +56,7 @@ final class RefreshTokenUnavailableException extends RuntimeException
     }
 
     /**
-     * issue() canonicalized its $subject to the empty string — an id
+     * issue() canonicalized its $subject to the empty string, an id
      * naming nobody, and one no access token this package issues can
      * carry either. Never names the value.
      */
@@ -69,14 +69,14 @@ final class RefreshTokenUnavailableException extends RuntimeException
     }
 
     /**
-     * issue()'s $ttlSeconds was zero or negative — unlike
+     * issue()'s $ttlSeconds was zero or negative. Unlike
      * RevocationStore::revoke(), there is no indefinite form here: a
      * refresh token always needs a real future expiry.
      */
     public static function nonPositiveIssueTtl(): self
     {
         return new self(
-            'RefreshTokenStore::issue() requires a positive $ttlSeconds — a value of zero or less would '
+            'RefreshTokenStore::issue() requires a positive $ttlSeconds; a value of zero or less would '
             . 'store a token that is already expired, unredeemable the instant it is issued.',
         );
     }

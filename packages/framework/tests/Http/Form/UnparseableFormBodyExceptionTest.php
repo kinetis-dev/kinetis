@@ -13,8 +13,8 @@ use Throwable;
  * The boundary this exception exists to hold: nothing a client sent may
  * travel inside it.
  *
- * A parser's own message is assembled from the input that failed — it
- * quotes header names, part names, charset labels and body fragments —
+ * A parser's own message is assembled from the input that failed: it
+ * quotes header names, part names, charset labels and body fragments,
  * and every adapter logs what this carries. So the check is not "does
  * the current code pass a message through" but "can any value reach a
  * message, a chain, a stringification or a serialization at all", which
@@ -83,8 +83,8 @@ final class UnparseableFormBodyExceptionTest extends TestCase
 
     /**
      * The sentinels a real parser message would contain. Checked against
-     * everything an exception can be read through — the message, the
-     * whole chain, `__toString()`, and a full property dump — because a
+     * everything an exception can be read through (the message, the
+     * whole chain, `__toString()`, and a full property dump), because a
      * value that reached any of them would reach a log through some
      * caller.
      */

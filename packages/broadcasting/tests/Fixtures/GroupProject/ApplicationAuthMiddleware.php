@@ -15,7 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * An application's own `broadcasting`-group authentication middleware,
- * joining at the attribute's default priority — the shape a thin
+ * joining at the attribute's default priority, the shape a thin
  * subclass of kinetis/auth's BearerAuthMiddleware has from the
  * pipeline's point of view. Registers an identity for a valid credential
  * and delegates without one rather than answering 401 itself, so an

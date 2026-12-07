@@ -15,7 +15,7 @@ use InvalidArgumentException;
  * multiple #[Listener] methods for different events, the same way a
  * controller may carry multiple routed methods.
  *
- * $priority orders multiple listeners registered for the *same* event —
+ * $priority orders multiple listeners registered for the *same* event;
  * higher runs earlier. An event implementing
  * Psr\EventDispatcher\StoppableEventInterface can stop later listeners
  * from running at all (see EventDispatcher::dispatch()), so this order is

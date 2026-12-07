@@ -6,7 +6,7 @@ namespace Kinetis\Testing\Runtime;
 
 /**
  * A request as it exists on the wire, before any runtime adapter has
- * seen it — the transport-neutral input every {@see RuntimeAdapterDriver}
+ * seen it, the transport-neutral input every {@see RuntimeAdapterDriver}
  * translates into its own environment's shape (superglobals and
  * `php://input`, an API Gateway event, ...).
  *

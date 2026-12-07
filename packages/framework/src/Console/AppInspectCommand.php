@@ -12,7 +12,7 @@ use Kinetis\Console\Attributes\Command;
 use Kinetis\Runtime\ProjectRoot;
 
 /**
- * `app:inspect` — the application's discovered structure as one JSON
+ * `app:inspect`: the application's discovered structure as one JSON
  * document on STDOUT: routes, commands, event listeners, attribute-
  * declared middleware and every installed discovery section's compiled
  * data. The document's schema is documented in the CLI guide.

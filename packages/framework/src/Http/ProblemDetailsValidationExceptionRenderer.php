@@ -34,7 +34,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * `type` is `about:blank` because Kinetis cannot own a problem-type URI
  * an application would resolve, and 422 already carries the generic
  * semantics; `title` is IANA's registered name for that status. The
- * `detail` line is fixed and says nothing about the payload — every
+ * `detail` line is fixed and says nothing about the payload; every
  * per-field fact is in `errors`, where a client can act on it.
  *
  * Each error is one {@see \Kinetis\Validation\Violation} in its own
@@ -50,8 +50,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * and registers nothing otherwise.
  *
  * JSON_INVALID_UTF8_SUBSTITUTE covers the whole document: a message or
- * parameter that is not valid UTF-8 — an application constraint
- * quoting raw client bytes back, say — degrades to substitute
+ * parameter that is not valid UTF-8 (an application constraint
+ * quoting raw client bytes back, say) degrades to substitute
  * characters rather than throwing from inside the response this class
  * exists to produce.
  */

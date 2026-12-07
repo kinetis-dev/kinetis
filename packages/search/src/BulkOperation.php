@@ -18,8 +18,8 @@ use InvalidArgumentException;
  * index replaces it.
  *
  * An index or a delete takes a {@see WriteCondition}, whose parameters
- * join the action line's own. A create needs none — it is already
- * conditional on the id being free — and an update takes only one of the
+ * join the action line's own. A create needs none (it is already
+ * conditional on the id being free), and an update takes only one of the
  * three forms, so offering the whole value there would admit a pairing
  * neither engine applies. A rejected condition is reported as that
  * item's own failure inside a `200`, the way every other bulk rejection

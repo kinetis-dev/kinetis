@@ -11,27 +11,27 @@ use Kinetis\Session\Support\SessionExpiry;
 
 /**
  * Sessions in a `kinetis_sessions` table, over the persistence SQL
- * contracts — the same dialect-agnostic surface SqlMigrationRepository
+ * contracts, the same dialect-agnostic surface SqlMigrationRepository
  * uses, since every statement here is plain standard SQL. The table is
  * never auto-created: ready-to-copy migration stubs ship under
  * resources/migrations/, the same convention as kinetis/queue's jobs
  * table.
  *
- * Expiry is an `expires_at` column, filtered on read — the row itself
+ * Expiry is an `expires_at` column, filtered on read; the row itself
  * stays until `gc()` deletes it. Schedule the `session:gc` command for
  * that; nothing runs it implicitly. A session is live only while
  * `expires_at` is strictly in the future (`expires_at > now`); `gc()`
- * deletes the exact complement (`expires_at <= now`) — the same
+ * deletes the exact complement (`expires_at <= now`), the same
  * boundary {@see FileSessionStore} enforces, so both stores agree on
  * the exact second a session expires. The absolute timestamp itself
- * comes from {@see SessionExpiry::timestampFor()} — never `time() +
- * $lifetimeSeconds` directly — so an invalid `$lifetimeSeconds` fails
+ * comes from {@see SessionExpiry::timestampFor()} (never `time() +
+ * $lifetimeSeconds` directly), so an invalid `$lifetimeSeconds` fails
  * with a package exception rather than a raw `TypeError` out of
  * formatTimestamp().
  *
- * `expires_at` must be a *timezone-naive* column type — MySQL's
+ * `expires_at` must be a *timezone-naive* column type: MySQL's
  * `DATETIME`, or Postgres's `TIMESTAMP` (without time zone, the
- * default) — never MySQL's own `TIMESTAMP`, which reinterprets a bound
+ * default), never MySQL's own `TIMESTAMP`, which reinterprets a bound
  * literal through the connection's session timezone. Every value this
  * class binds is a bare `gmdate()`-formatted UTC wall-clock string with
  * no embedded offset, which a timezone-naive column stores exactly as
@@ -99,7 +99,7 @@ final readonly class SqlSessionStore implements SessionStoreInterface, GarbageCo
 
         // MySQL counts changed rows, not matched ones, so it reports 0
         // for an UPDATE whose values equal the stored row byte for byte
-        // — the ordinary case of a request that read a session and
+        // (the ordinary case of a request that read a session and
         // changed nothing in it. Zero therefore does not prove the row
         // is gone, and neither does a driver that cannot count at all.
         // One existence check against the same live-row condition

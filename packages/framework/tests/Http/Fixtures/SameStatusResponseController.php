@@ -10,7 +10,7 @@ use Kinetis\Http\Attributes\Response;
 
 /**
  * Routes carrying a #[Response] that repeats their own status, alongside
- * ones that genuinely add a status — the first is ignored, the second
+ * ones that genuinely add a status: the first is ignored, the second
  * documented. One route leaves the status at its 200 default, the other
  * sets it explicitly, so the rule is exercised against the route's real
  * status rather than a hardcoded 200.

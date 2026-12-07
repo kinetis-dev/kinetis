@@ -29,7 +29,7 @@ use Throwable;
  * and the scheduler writes `cron` rows into it concurrently, so every
  * assertion here counts only the scenarios this suite writes itself.
  * Outside the stack there is no database to reach, so the suite skips
- * rather than failing — the same environment gating every other
+ * rather than failing, the same environment gating every other
  * real-backend test in this repo uses.
  */
 final class PingControllerTest extends ApplicationTestCase
@@ -124,7 +124,7 @@ final class PingControllerTest extends ApplicationTestCase
                 [\PDO::ATTR_TIMEOUT => 2, \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION],
             );
         } catch (Throwable) {
-            self::markTestSkipped('No database reachable — run this inside the compose stack, or set MYSQL_HOST.');
+            self::markTestSkipped('No database reachable; run this inside the compose stack, or set MYSQL_HOST.');
         }
 
         // The compose stack's migrate service creates this; anywhere

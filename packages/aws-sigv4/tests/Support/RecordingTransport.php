@@ -14,8 +14,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * A responder that records every call it receives and answers each one
  * from a fixed script, the last entry repeating once the script runs
  * out. `SigV4SigningClient` owns the PSR-18 boundary, so a test observes
- * what was sent — headers, body, and the `max_redirects` option the
- * transport fixes — by observing the function underneath it.
+ * what was sent (headers, body, and the `max_redirects` option the
+ * transport fixes) by observing the function underneath it.
  *
  * A request body is materialized as the call is recorded: Symfony hands
  * a large one over as a chunk-producing closure, and the responder is

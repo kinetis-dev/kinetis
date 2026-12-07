@@ -8,7 +8,7 @@ use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 
 /**
  * Authorizes from its own request-scoped context and declares no
- * CurrentUserInterface — a private channel whose rule is an invite
+ * CurrentUserInterface: a private channel whose rule is an invite
  * token rather than an application login, so an anonymous request
  * reaches this method instead of a 401.
  */

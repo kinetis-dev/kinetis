@@ -44,7 +44,7 @@ final class UrlEncodedFormTest extends TestCase
     }
 
     /**
-     * The count comes from the raw body, before `parse_str()` runs — the
+     * The count comes from the raw body, before `parse_str()` runs; the
      * only point at which the real number is still knowable, since past
      * `max_input_vars` that function returns a shorter array and says
      * nothing.
@@ -78,7 +78,7 @@ final class UrlEncodedFormTest extends TestCase
     /**
      * The depth is read from the raw name, before `parse_str()` runs,
      * because past `max_input_nesting_level` that function drops the
-     * whole variable and says nothing at all — not a warning, not a
+     * whole variable and says nothing at all: not a warning, not a
      * partial value. The first assertion here is that behavior itself:
      * a check run afterwards is a check run on a form that is already
      * missing the field it was measuring.

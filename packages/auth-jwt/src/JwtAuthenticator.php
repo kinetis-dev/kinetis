@@ -10,11 +10,11 @@ use Kinetis\AuthJwt\Exception\JwtConfigurationException;
  * The whole JWT authentication decision, with no HTTP in it: hand it a
  * token's bytes, get back the JwtUser they name or null. Immutable,
  * request-neutral, and validated at construction, so one instance is
- * registered on AppScope and shared by every request a worker serves —
+ * registered on AppScope and shared by every request a worker serves:
  * the token, the decoded claims and the returned JwtUser are all
  * method-local, and nothing about a request survives the call.
  *
- * $keys is a JwtVerificationKeys — a shared HMAC secret, one RSA public
+ * $keys is a JwtVerificationKeys: a shared HMAC secret, one RSA public
  * key, or a JWK Set selecting by `kid`. It owns the algorithm and the
  * key material and validated both when it was built, so a misconfigured
  * authenticator throws where the configuration is written rather than
@@ -26,7 +26,7 @@ use Kinetis\AuthJwt\Exception\JwtConfigurationException;
  * UserProviderInterface equivalent would mean a database round trip on
  * every request. $revocationStore is the one optional exception: a
  * single cache lookup, opt-in, for the one thing a bare signature check
- * structurally cannot do — reject an individual token before it would
+ * structurally cannot do: reject an individual token before it would
  * otherwise expire (isRevoked()). Configuring it also tightens what
  * counts as a valid token: `jti` is otherwise optional per the JWT
  * standard, but with a revocation store in place it must be present and
@@ -38,8 +38,8 @@ use Kinetis\AuthJwt\Exception\JwtConfigurationException;
  * so two services sharing one HS256 secret would otherwise each accept
  * the other's tokens. When $expectedIssuer is set, a token's `iss` claim
  * must be a non-empty string matching it exactly. When
- * $acceptedAudiences is set, a token's `aud` claim — a single string or
- * the JWT standard's list-of-strings form — must contain at least one
+ * $acceptedAudiences is set, a token's `aud` claim (a single string or
+ * the JWT standard's list-of-strings form) must contain at least one
  * exact match. A missing or malformed claim is rejected the same way a
  * mismatched one is, since that is exactly what a token from an
  * untrusted context looks like. Both are checked before revocation.
@@ -61,7 +61,7 @@ final readonly class JwtAuthenticator
 
     /**
      * The verified user the token names, or null for every token this
-     * configuration will not act on — a JOSE header it refuses, a
+     * configuration will not act on: a JOSE header it refuses, a
      * signature/expiry/key failure, a `sub` that is not one canonical
      * non-empty string, a rejected issuer or audience, a missing `jti`
      * where revocation is configured, and a token the denylist reports
@@ -88,7 +88,7 @@ final readonly class JwtAuthenticator
 
         // A subject is one canonical non-empty string here, the form
         // JwtIssuer writes and RefreshTokenStore stores. A `sub` of any
-        // other shape — absent, a JSON number, an empty string — names
+        // other shape (absent, a JSON number, an empty string) names
         // no user this package can act on, so it never authenticates
         // one.
         $sub = $claims->sub ?? null;
@@ -160,7 +160,7 @@ final readonly class JwtAuthenticator
 
     /**
      * A token's `aud` claim, per the JWT standard, may be either a
-     * single string or an array of strings — either shape matches as
+     * single string or an array of strings; either shape matches as
      * long as at least one value in it is accepted. Anything else
      * (missing, not a string, empty, or an array carrying a
      * non-string/empty-string element) does not match: a malformed claim

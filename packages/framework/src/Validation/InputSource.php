@@ -16,9 +16,9 @@ namespace Kinetis\Validation;
  * a route and an MCP tool publish untrue: the document says
  * `{"type": "integer"}` while the runtime also took a string.
  *
- * The source is chosen by whoever read the bytes — `Kinetis\Http\Dispatcher`
+ * The source is chosen by whoever read the bytes (`Kinetis\Http\Dispatcher`
  * per request from the body's own media type, `Kinetis\Mcp\McpDispatcher`
- * for tool arguments — and travels with the value into
+ * for tool arguments) and travels with the value into
  * {@see Hydrator::resolveScalar()}, the one place the policy is applied.
  */
 enum InputSource
@@ -27,7 +27,7 @@ enum InputSource
      * A JSON document, already decoded: every value carries its own
      * type, so the declared type is taken literally. `string` accepts a
      * string; `int` accepts a JSON integer or a finite, in-range float
-     * with no fractional part (`42.0` — JSON has one number type, and a
+     * with no fractional part (`42.0`: JSON has one number type, and a
      * producer writing an integer that way still wrote an integer);
      * `float` accepts either JSON number; `bool` accepts `true`/`false`;
      * `array` and `iterable` accept a JSON array. A numeric or boolean
@@ -48,15 +48,15 @@ enum InputSource
      * `bool` is no spelling at all here, since this source has no way to
      * write one; and no scalar type accepts an array. `mixed` stays
      * unconstrained, as it is everywhere, and `array`/`iterable` still
-     * take a real array — the one shape a repeated key produces.
+     * take a real array, the one shape a repeated key produces.
      */
     case Text;
 
     /**
      * PHP values a direct {@see Hydrator::hydrate()} caller already
      * holds, such as an array a service assembled itself. Such values
-     * carry no single wire spelling — a number can be an `int` or still
-     * its decimal string — so this source admits both the JSON and the
+     * carry no single wire spelling (a number can be an `int` or still
+     * its decimal string), so this source admits both the JSON and the
      * textual spelling of a number, and `bool`'s `1`/`0`/`"1"`/`"0"`
      * alongside real booleans.
      *

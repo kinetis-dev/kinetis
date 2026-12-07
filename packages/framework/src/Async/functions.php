@@ -10,8 +10,8 @@ use Kinetis\Instrumentation\Telemetry;
  * Runs $tasks concurrently: each runs in its own Fiber, and whenever one
  * suspends waiting on I/O (via Socket, Timer, or anything else built the
  * same suspend/resume way), the others keep making progress instead of
- * waiting their turn. The Fibers come from {@see FiberPool} — resident
- * workers reused across calls — because constructing a Fiber per task
+ * waiting their turn. The Fibers come from {@see FiberPool}, resident
+ * workers reused across calls, because constructing a Fiber per task
  * allocates a whole C stack and discarding it frees one (see the pool's
  * docblock).
  * {@see ConcurrentBatch} holds one call's coordination state and wait

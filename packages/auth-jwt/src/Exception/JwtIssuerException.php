@@ -7,8 +7,8 @@ namespace Kinetis\AuthJwt\Exception;
 use RuntimeException;
 
 /**
- * The arguments JwtIssuer::issue() refuses. Configuration failures —
- * keys, algorithms, kids, issuer/audience — are
+ * The arguments JwtIssuer::issue() refuses. Configuration failures
+ * (keys, algorithms, kids, issuer/audience) are
  * JwtConfigurationException instead.
  *
  * Neither the subject nor the TTL value is named: both are
@@ -28,7 +28,7 @@ final class JwtIssuerException extends RuntimeException
     {
         return new self(
             'JwtIssuer::issue() requires a positive $ttlSeconds, or null for a token with no expiry at '
-            . 'all — a value of zero or less would produce a token that is already expired, or expires '
+            . 'all; a value of zero or less would produce a token that is already expired, or expires '
             . 'before it could ever be used.',
         );
     }

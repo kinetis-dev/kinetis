@@ -23,7 +23,7 @@ use Throwable;
  * A read-only introspection tool: displays the route table (RouteDiscovery)
  * and the global middleware pipeline (GlobalMiddlewareDiscovery +
  * GlobalMiddlewareOrder::resolve()) via a fresh, live scan through its
- * own DiscoveryContext — never reads or writes .kinetis-cache/.
+ * own DiscoveryContext, and never reads or writes .kinetis-cache/.
  *
  * Constructs its own AppScope and runs bootstrap.php to read
  * AppScope::middlewares(): AppScope is never registered onto the
@@ -31,7 +31,7 @@ use Throwable;
  * reach the real one from here. That scope is assembled through
  * BootSequence::run() from this scan's own discovery results, so the
  * bootstrap chain sees the same bindings as in every other entry point.
- * The command declares bootstrap: false — this internal run is the only
+ * The command declares bootstrap: false; this internal run is the only
  * one, so listing routes never executes the application's bootstrap
  * twice. The scope is disposed once the listing is written, so a test
  * suite that runs this repeatedly does not accumulate booted scopes.
@@ -94,7 +94,7 @@ final readonly class RoutesListCommand
 
         // Discovered before routes, not after: RouteDiscovery needs the
         // global middleware list to resolve any #[RoutePrefix] those
-        // classes declare into each route's own displayed path — see
+        // classes declare into each route's own displayed path; see
         // Router::register()'s own doc comment.
         $discovered = GlobalMiddlewareDiscovery::discoverAll($context);
         $router = RouteDiscovery::discover($context, globalMiddleware: $discovered['global']);
@@ -185,7 +185,7 @@ final readonly class RoutesListCommand
 
     /**
      * A `@name` group reference is expanded into the classes that actually
-     * run, each annotated with the group it came from — what a route
+     * run, each annotated with the group it came from: what a route
      * really executes is the useful thing to display here, without losing
      * where each entry originated. A reference to an undeclared group is
      * shown as-is (Kernel rejects that at startup; this command is

@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  * end through the entry points that own a RequestScope per unit of work:
  * an HTTP request through Kernel, and an MCP message over HTTP and over
  * stdio. Each unit leaves a transaction open, and its scope's disposal
- * rolls it back — nothing in those entry points names the guard.
+ * rolls it back; nothing in those entry points names the guard.
  */
 final class KernelIntegrationTest extends TestCase
 {
@@ -86,7 +86,7 @@ final class KernelIntegrationTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
 
-        // A 200 alone doesn't prove the tool actually ran — a rejected
+        // A 200 alone doesn't prove the tool actually ran: a rejected
         // envelope is answered with a JSON-RPC error under the same
         // status, so the envelope itself has to be checked too: a genuine
         // result, never an error, and the tool's own real return value
@@ -126,7 +126,7 @@ final class KernelIntegrationTest extends TestCase
         new StdioLoop()->run(new ScopedMessageHandler($server, $app), $input, $output);
 
         // Decode and assert the actual output line rather than ignoring
-        // it — a pre-dispatch rejection would still leave $output
+        // it: a pre-dispatch rejection would still leave $output
         // non-empty (a JSON-RPC error line), so only inspecting it can
         // tell that apart from a genuine successful dispatch.
         \rewind($output);

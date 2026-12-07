@@ -202,7 +202,7 @@ final class S3AdapterBehaviourTest extends TestCase
 
     /**
      * Responses are returned in order. A string body is answered with
-     * HTTP 200 — the status S3 returns for the failures under test; a
+     * HTTP 200, the status S3 returns for the failures under test; a
      * MockResponse is returned as given, such as one whose connection
      * fails after the request was sent.
      */

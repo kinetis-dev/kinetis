@@ -28,7 +28,7 @@ final class CorsMiddlewareTest extends TestCase
 
     /**
      * A handler whose response already carries $lines as separate Vary
-     * header *lines* (one withAddedHeader() call per element) — the shape
+     * header *lines* (one withAddedHeader() call per element), the shape
      * an application's own middleware could plausibly leave behind before
      * CorsMiddleware ever touches the response, used to exercise
      * withVary()'s merge behavior rather than its own from-empty case.
@@ -48,7 +48,7 @@ final class CorsMiddlewareTest extends TestCase
 
     /**
      * $response's own Vary header, normalized into a sorted, lowercased
-     * token set — the same parse withVary() itself performs (split every
+     * token set, the same parse withVary() itself performs (split every
      * header line on commas, trim, drop empties) plus a sort so exact-set
      * assertions never depend on insertion order, which withVary() never
      * promises to preserve for tokens it added itself.
@@ -121,7 +121,7 @@ final class CorsMiddlewareTest extends TestCase
         // A wildcard allow-list always answers with the literal "*" value,
         // but a request with no Origin header takes process()'s
         // disallowed/absent branch (no Access-Control-Allow-Origin at all)
-        // while any Origin-bearing request takes the allowed branch — two
+        // while any Origin-bearing request takes the allowed branch: two
         // different response shapes a shared cache must be able to tell
         // apart, so this configuration is not origin-independent despite
         // the header's value never changing.
@@ -157,10 +157,10 @@ final class CorsMiddlewareTest extends TestCase
     public function test_credentials_force_the_specific_origin_when_a_real_allow_list_is_configured(): void
     {
         // Per spec, browsers reject Access-Control-Allow-Origin: * combined
-        // with credentials — the specific origin is echoed instead. This is
+        // with credentials; the specific origin is echoed instead. This is
         // the legitimate version of that (a real, non-wildcard allow list);
         // the wildcard+credentials combination itself is rejected outright
-        // at construction — see the two tests below.
+        // at construction; see the two tests below.
         $middleware = new CorsMiddleware(allowedOrigins: ['https://example.com'], allowCredentials: true);
         $request = new ServerRequest('GET', '/', ['Origin' => 'https://example.com']);
 
@@ -180,7 +180,7 @@ final class CorsMiddlewareTest extends TestCase
 
     public function test_a_matching_wildcard_pattern_combined_with_credentials_is_not_itself_rejected(): void
     {
-        // Only the exact '*' entry in $allowedOrigins is guarded against —
+        // Only the exact '*' entry in $allowedOrigins is guarded against;
         // $allowedOriginPatterns is a real allow-list mechanism (specific
         // patterns, not a blanket wildcard), so this combination is fine.
         $middleware = new CorsMiddleware(
@@ -275,7 +275,7 @@ final class CorsMiddlewareTest extends TestCase
     public function test_an_options_request_without_the_preflight_header_is_not_treated_as_a_preflight(): void
     {
         // A plain OPTIONS request (no Access-Control-Request-Method) isn't
-        // a CORS preflight — it should reach the inner handler like any
+        // a CORS preflight; it should reach the inner handler like any
         // other request, decorated with CORS headers on the way out.
         $middleware = new CorsMiddleware(allowedOrigins: ['https://example.com']);
         $called = false;
@@ -494,7 +494,7 @@ final class CorsMiddlewareTest extends TestCase
         $router = new Router();
         $kernel = new Kernel($app, $router);
 
-        // No route at all is registered for /nonexistent — proving CORS
+        // No route at all is registered for /nonexistent, proving CORS
         // intercepts the preflight before routing ever gets a chance to
         // produce its own 404/405.
         $request = new ServerRequest('OPTIONS', '/nonexistent', [
@@ -512,7 +512,7 @@ final class CorsMiddlewareTest extends TestCase
      * Demonstrates the actual cache boundary Access-Control-Request-Method
      * exists to mark, through a real Kernel rather than the middleware in
      * isolation: the same method (OPTIONS), the same URI, and the same
-     * allowed Origin produce two genuinely different response shapes —
+     * allowed Origin produce two genuinely different response shapes:
      * an ordinary OPTIONS request falls through CorsMiddleware into
      * routing itself (a 405, since /users only registers GET), while a
      * preflight (the identical request plus Access-Control-Request-Method)
@@ -618,7 +618,7 @@ final class CorsMiddlewareTest extends TestCase
 
         $response = $middleware->process($request, $this->handlerWithVary('origin'));
 
-        // Exactly one Origin token — the application's own casing is kept
+        // Exactly one Origin token; the application's own casing is kept
         // rather than replaced, since withVary() only ever adds a token
         // that isn't already present under any casing.
         self::assertSame('origin', $response->getHeaderLine('Vary'));
@@ -652,7 +652,7 @@ final class CorsMiddlewareTest extends TestCase
 
         $response = $middleware->process($request, $this->handlerWithVary('*'));
 
-        // "*" already means "varies on everything" — appending "Origin"
+        // "*" already means "varies on everything", so appending "Origin"
         // next to it would only invite a downstream cache to misread the
         // field as a literal, finite list instead.
         self::assertSame('*', $response->getHeaderLine('Vary'));
@@ -664,7 +664,7 @@ final class CorsMiddlewareTest extends TestCase
      * Each row is one request against a fixed method/URI, asserting both
      * the response's representation (whether Access-Control-Allow-Origin
      * is present, and its exact value) and its exact normalized Vary
-     * token set — the two things a shared cache actually keys and
+     * token set, the two things a shared cache actually keys and
      * partitions on. Paired rows sharing a $name prefix are the same
      * method/URI answered by two different request shapes, which is the
      * actual variance under test: two rows producing the same
@@ -807,7 +807,7 @@ final class CorsMiddlewareTest extends TestCase
     /**
      * The two wildcard-header preflight rows above share a representation
      * (Access-Control-Allow-Origin present, same Vary set) while actually
-     * differing in Access-Control-Allow-Headers itself — the dimension
+     * differing in Access-Control-Allow-Headers itself, the dimension
      * the shared Vary token exists to mark, checked here directly since
      * the matrix above only asserts the Vary set, not this header.
      */
@@ -832,7 +832,7 @@ final class CorsMiddlewareTest extends TestCase
 
     /**
      * The two fixed-allowedHeaders preflight rows above are genuinely
-     * byte-for-byte identical despite requesting different headers —
+     * byte-for-byte identical despite requesting different headers,
      * confirming the matrix correctly omits Access-Control-Request-Headers
      * from their Vary set, since a cache serving one for the other could
      * never actually observe a difference.

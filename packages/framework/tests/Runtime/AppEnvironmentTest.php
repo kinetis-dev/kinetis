@@ -35,7 +35,7 @@ final class AppEnvironmentTest extends TestCase
 
     /**
      * Only the exact name `development` selects Development; every other
-     * value selects Production — `production` itself along with a
+     * value selects Production: `production` itself along with a
      * deployment's own `staging` and any abbreviation of either name. A
      * typo or an unfamiliar name therefore lands on the safer side of the
      * gate rather than turning on development behavior in a deployed

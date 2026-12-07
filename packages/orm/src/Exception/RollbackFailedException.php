@@ -8,8 +8,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * An ORM-owned transaction — EntityManager::flush()'s, or
- * OrmFactory::transaction()'s — failed before COMMIT, and rolling it back
+ * An ORM-owned transaction (EntityManager::flush()'s, or
+ * OrmFactory::transaction()'s) failed before COMMIT, and rolling it back
  * failed too. getPrevious() is the first failure and $rollbackFailure the
  * rollback's. No COMMIT was sent. The manager is closed: redo the work with
  * a new one.

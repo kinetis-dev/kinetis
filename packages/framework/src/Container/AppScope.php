@@ -30,7 +30,7 @@ use Throwable;
 /**
  * The persistent, worker-lifetime container. Services registered here are
  * booted once at server startup and live for as long as the worker process
- * does — they must never hold per-request state.
+ * does; they must never hold per-request state.
  *
  * Binding registration is only allowed before boot(). Once booted, the
  * binding set is locked: this is what makes "compiled routes and service definitions
@@ -39,13 +39,13 @@ use Throwable;
  *
  * dispose() ends that lifetime: it runs what onDispose() registered,
  * refuses every later use, and releases every retained instance. An
- * entry point that owns the scope calls it once the process — or the
- * test — that created it is finished with it, so an application-scoped
+ * entry point that owns the scope calls it once the process (or the
+ * test) that created it is finished with it, so an application-scoped
  * resource opened at boot is closed rather than abandoned.
  */
 final class AppScope implements ContainerInterface
 {
-    // Not `use` imports — see buildDefaultCache()'s docblock and
+    // Not `use` imports; see buildDefaultCache()'s docblock and
     // RuntimeDetector::BREF_ADAPTER_CLASS for why a plain string constant
     // is deliberate here: referencing either name never triggers
     // autoloading on its own, only class_exists()/instantiation does.
@@ -88,8 +88,8 @@ final class AppScope implements ContainerInterface
     }
 
     /**
-     * Registers a global middleware, run for every request — including
-     * ones that never match a route — in registration order, outermost
+     * Registers a global middleware, run for every request (including
+     * ones that never match a route), in registration order, outermost
      * first, except that GlobalMiddlewareOrder::resolve() moves a
      * registered CorsMiddleware outside error handling. Locked after
      * boot() for the same reason bind()/instance() are: the pipeline a
@@ -114,8 +114,8 @@ final class AppScope implements ContainerInterface
 
     /**
      * Registers middleware scoped to the `/openapi.json` and `/openapi`
-     * endpoints only — one registration point for both, since they're the
-     * same "expose the API's own shape" concern — never runs for any
+     * endpoints only (one registration point for both, since they're the
+     * same "expose the API's own shape" concern), never runs for any
      * other route, unlike middleware(), which already wraps those two
      * endpoints as part of every request. Same registration-order/
      * lock-after-boot() discipline as middleware().
@@ -146,7 +146,7 @@ final class AppScope implements ContainerInterface
      * - `LoggerInterface` → `ErrorLogLogger` in every environment.
      *   ExceptionHandlerMiddleware, TransactionGuard, and McpServer all
      *   resolve LoggerInterface through the container.
-     * - `Config` → `Config::fromEnvironment()` (see Kinetis\Config) —
+     * - `Config` → `Config::fromEnvironment()` (see Kinetis\Config),
      *   populated from `.env` already if Kinetis\Config\EnvFile::safeLoad()
      *   ran first. Kinetis\Runtime\HttpStartup and bin/kinetis both bind
      *   their own instance before the bootstrap chain, so this default
@@ -164,12 +164,12 @@ final class AppScope implements ContainerInterface
      *   `RuntimeDetector` gates `BrefLambdaAdapter`, so core itself has
      *   no amphp/redis dependency. Redis configured with that package
      *   absent binds `Kinetis\SimpleCache\UnavailableSimpleCache`, whose
-     *   every operation throws naming `kinetis/cache-redis` — see that
+     *   every operation throws naming `kinetis/cache-redis`; see that
      *   class for why the failure lands at usage rather than boot. A
      *   default cache implementing `DisposableCacheInterface` has its
      *   dispose() registered on this scope's onDispose().
      * - `Kinetis\Events\ListenerInvokerInterface` →
-     *   `SynchronousListenerInvoker` — a `ShouldQueue` listener with no
+     *   `SynchronousListenerInvoker`: a `ShouldQueue` listener with no
      *   real queue package installed still runs, just inline.
      * - `self` → this scope, so `AppScope::class` resolves to it rather
      *   than autowiring a disconnected one.
@@ -195,8 +195,8 @@ final class AppScope implements ContainerInterface
         }
 
         // Every environment gets a real trail by default: a failure reported
-        // only through the logger — a `bootstrap: false` command's error in
-        // bin/kinetis included — still reaches the SAPI's error log.
+        // only through the logger (a `bootstrap: false` command's error in
+        // bin/kinetis included) still reaches the SAPI's error log.
         if (!$this->has(LoggerInterface::class)) {
             $this->instance(LoggerInterface::class, new ErrorLogLogger());
         }
@@ -210,7 +210,7 @@ final class AppScope implements ContainerInterface
         // Kernel. Registered rather than autowired: it holds a validated
         // int, which nothing can reflect its way to. An entry point that
         // built one itself registers that same instance, and this leaves
-        // it alone — see https://kinetis.dev/docs/runtime-adapters.html.
+        // it alone; see https://kinetis.dev/docs/runtime-adapters.html.
         if (!$this->has(FormLimits::class)) {
             /** @var Config $config */
             $config = $this->get(Config::class);
@@ -244,7 +244,7 @@ final class AppScope implements ContainerInterface
 
         // Without this binding, class_exists() answers true for
         // AppScope::class, so resolve() autowires a disconnected,
-        // unbooted AppScope rather than raising — and, since it never
+        // unbooted AppScope rather than raising and, since it never
         // remembers an unregistered id, another one on every later
         // resolve. RequestScope self-registers for the identical reason.
         if (!$this->has(self::class)) {
@@ -255,13 +255,13 @@ final class AppScope implements ContainerInterface
     }
 
     /**
-     * Redis is optional — `kinetis/cache-redis` provides the concrete
+     * Redis is optional; `kinetis/cache-redis` provides the concrete
      * `RedisSimpleCache` class, referenced here only as a class-name
      * string so core has no amphp/redis dependency of its own. It serves
      * a single node and a Redis Cluster alike; `REDIS_CLUSTER` is a
      * switch inside its own `fromConfig()`. Only the *default*
      * connection's keys are
-     * checked (`REDIS_HOST`/`REDIS_URL`/`REDIS_CLUSTER`, unscoped) — a
+     * checked (`REDIS_HOST`/`REDIS_URL`/`REDIS_CLUSTER`, unscoped); a
      * named connection is never auto-registered here, unaffected either
      * way, matching the "Named connections" convention documented in
      * {doc}`config`.
@@ -307,8 +307,8 @@ final class AppScope implements ContainerInterface
      * fall back to class_exists(): RequestScope uses this to decide whether
      * to delegate up to AppScope. If it did treat "any real class" as
      * present here, every unregistered class touched from a request would
-     * get silently autowired and cached as a permanent app-scope singleton
-     * — exactly the cross-request state bleed this two-tier split exists
+     * get silently autowired and cached as a permanent app-scope singleton,
+     * exactly the cross-request state bleed this two-tier split exists
      * to prevent.
      */
     #[\Override]
@@ -327,7 +327,7 @@ final class AppScope implements ContainerInterface
 
     /**
      * Registers a callback that initializes every RequestScope this
-     * scope creates, before createRequestScope() returns it — how a
+     * scope creates, before createRequestScope() returns it, which is how a
      * package installs request-scoped bindings and dispose callbacks
      * without each entry point (Kernel, a queue worker, an MCP transport,
      * bin/kinetis) knowing about it. Callbacks run in registration order.
@@ -336,7 +336,7 @@ final class AppScope implements ContainerInterface
      *
      * An initializer binds lazily, so a unit of work that never resolves
      * what it binds constructs nothing. If one throws, the scope is
-     * disposed — running what an earlier initializer registered on it —
+     * disposed (running what an earlier initializer registered on it)
      * and that failure propagates from createRequestScope().
      *
      * @param callable(RequestScope): void $initializer
@@ -381,7 +381,7 @@ final class AppScope implements ContainerInterface
     }
 
     /**
-     * Registers a callback to run when this scope is disposed — the
+     * Registers a callback to run when this scope is disposed, the
      * application-lifetime counterpart to
      * {@see RequestScope::onDispose()}, for the resource a package opens
      * once per worker (a connection pool, a background client) and has
@@ -415,14 +415,14 @@ final class AppScope implements ContainerInterface
      * runs that service's destructor, and a destructor reaching back into
      * this scope must be refused rather than handed a half-wiped
      * container. Each release that can hold an object or a callable is
-     * contained on its own for the same reason a callback is — PHP
+     * contained on its own for the same reason a callback is: PHP
      * surfaces a destructor's exception from the assignment that
      * triggered it, which would otherwise abandon every collection after
      * it.
      *
      * Disposing twice is harmless: the second call has nothing left to
-     * run or release and returns. Everything else — binding, resolution,
-     * boot, request-scope creation, further dispose registration — is
+     * run or release and returns. Everything else (binding, resolution,
+     * boot, request-scope creation, further dispose registration) is
      * refused afterwards, since this scope no longer holds what any of
      * them would need.
      */
@@ -525,7 +525,7 @@ final class AppScope implements ContainerInterface
             unset($this->resolving[$id]);
         }
 
-        // An explicit shared binding remembers its instance for next time —
+        // An explicit shared binding remembers its instance for next time:
         // the registered-singleton contract. An id with no binding at all,
         // autowired purely because the class exists, deliberately does not:
         // an unregistered class is never promoted to a hidden
@@ -574,7 +574,7 @@ final class AppScope implements ContainerInterface
     /**
      * The registration guard: a disposed scope is refused first, so a
      * caller reaching a scope whose lifetime has ended is told that
-     * rather than that its bindings are locked — two different
+     * rather than that its bindings are locked: two different
      * mistakes, and only one of them is fixable by registering earlier.
      */
     private function assertUsable(string $id): void

@@ -31,8 +31,8 @@ suspends the calling Fiber.
 
 Objects are private and writes and copies carry no ACL, so a bucket with
 Object Ownership set to bucket owner enforced works unchanged; grant
-public read through a bucket policy. The failures S3 reports under HTTP 200 — a
-broken copy, a batch delete that refused keys — are read rather than
+public read through a bucket policy. The failures S3 reports under HTTP 200 (a
+broken copy, a batch delete that refused keys) are read rather than
 taken as success. `deleteDirectory()` lists and deletes one page of at
 most 1,000 keys at a time, so a failure part-way leaves earlier pages
 deleted.
@@ -79,14 +79,14 @@ FILESYSTEM_S3_REGION=us-east-1
 |---|---|---|
 | `FILESYSTEM_S3_BUCKET` | *(required)* | Bucket name. |
 | `FILESYSTEM_S3_REGION` | *(required)* | AWS region. |
-| `FILESYSTEM_S3_PREFIX` | — | Key prefix. |
-| `FILESYSTEM_S3_ENDPOINT` | — | S3-compatible endpoint instead of AWS (e.g. MinIO) — one origin, addressed path-style. |
+| `FILESYSTEM_S3_PREFIX` | none | Key prefix. |
+| `FILESYSTEM_S3_ENDPOINT` | none | S3-compatible endpoint instead of AWS (e.g. MinIO): one origin, addressed path-style. |
 | `FILESYSTEM_S3_PLAINTEXT` | `false` | Allow an `http://` endpoint. |
-| `FILESYSTEM_S3_TIMEOUT` | `60` | Seconds per S3 request — connect, idle and transfer alike, not one deadline per operation. |
-| `FILESYSTEM_S3_ACCESS_KEY_ID` | — | Static access key for this connection only; set with the secret or not at all. |
-| `FILESYSTEM_S3_SECRET_ACCESS_KEY` | — | Secret for `FILESYSTEM_S3_ACCESS_KEY_ID`. |
+| `FILESYSTEM_S3_TIMEOUT` | `60` | Seconds per S3 request (connect, idle and transfer alike), not one deadline per operation. |
+| `FILESYSTEM_S3_ACCESS_KEY_ID` | none | Static access key for this connection only; set with the secret or not at all. |
+| `FILESYSTEM_S3_SECRET_ACCESS_KEY` | none | Secret for `FILESYSTEM_S3_ACCESS_KEY_ID`. |
 
-Every key is scoped — `FILESYSTEM_S3_BUCKET` + `backups` →
+Every key is scoped: `FILESYSTEM_S3_BUCKET` + `backups` →
 `FILESYSTEM_BACKUPS_S3_BUCKET`. Full reference:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
 
@@ -113,4 +113,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

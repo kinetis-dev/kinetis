@@ -8,8 +8,8 @@ use Kinetis\Persistence\Contract\SqlLink;
 
 /**
  * Typed against the generic Kinetis\Persistence\Contract\SqlLink, not
- * MysqlLink|PostgresLink —
- * unlike MigrationRunner (which forwards $db to a Migration's own
+ * MysqlLink|PostgresLink.
+ * Unlike MigrationRunner (which forwards $db to a Migration's own
  * dialect-typed up()/down()), this class only ever issues its own
  * bookkeeping SQL, and every statement below (CREATE TABLE IF NOT EXISTS,
  * a VARCHAR primary key, a CHAR column, a parameterized SELECT/INSERT/
@@ -58,7 +58,7 @@ final class SqlMigrationRepository implements MigrationRepositoryInterface
     /**
      * The order column is assigned from the table's own current maximum
      * in the same statement that inserts the row, which every backend
-     * this package supports compiles the same way — an auto-increment or
+     * this package supports compiles the same way; an auto-increment or
      * an identity would each need its own dialect. MigrationRunner holds
      * the advisory lock across this call, so no second writer is racing
      * for the same number; the UNIQUE constraint is what turns a run that

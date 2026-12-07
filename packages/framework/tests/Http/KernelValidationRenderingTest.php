@@ -24,7 +24,7 @@ use Psr\Log\LoggerInterface;
  * The whole path a validation failure takes through a real Kernel:
  * raised while Dispatcher binds a #[Body] DTO, across the middleware
  * pipeline, into ExceptionHandlerMiddleware, and out through whichever
- * ValidationExceptionRendererInterface the application bound — or the
+ * ValidationExceptionRendererInterface the application bound, or the
  * RFC 9457 default when it bound none.
  */
 final class KernelValidationRenderingTest extends TestCase
@@ -91,7 +91,7 @@ final class KernelValidationRenderingTest extends TestCase
 
     /**
      * The document is only reached through the terminal middleware, so
-     * a controller that validates nothing still answers normally — the
+     * a controller that validates nothing still answers normally; the
      * renderer is not in the path of a successful request.
      */
     public function test_a_valid_request_is_untouched_by_the_renderer_seam(): void
@@ -164,7 +164,7 @@ final class KernelValidationRenderingTest extends TestCase
 
     /**
      * Development's diagnostic 500 reports the validation failure
-     * itself, since that is the exception the pipeline was handling —
+     * itself, since that is the exception the pipeline was handling;
      * the rendering failure travels in the log context beside it.
      */
     public function test_the_development_500_names_the_validation_failure_a_broken_renderer_could_not_render(): void
@@ -187,7 +187,7 @@ final class KernelValidationRenderingTest extends TestCase
 
     /**
      * Route middleware sits inside the terminal boundary, so it gets
-     * the failure first — the workflow that needs a live request scope
+     * the failure first, the workflow that needs a live request scope
      * (flashing errors to a session before redirecting) without
      * replacing the global renderer for every other route.
      */

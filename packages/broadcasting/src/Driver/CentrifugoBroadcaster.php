@@ -134,7 +134,7 @@ final readonly class CentrifugoBroadcaster implements BroadcasterInterface, Chan
     /**
      * centrifuge-js's `getToken` request for one channel: a JSON body
      * `{"channel": "$private:x"}` or `{"channel": "$presence:x"}`,
-     * answered with `{"token": ...}` — a subscription token whose `sub`
+     * answered with `{"token": ...}`, a subscription token whose `sub`
      * is the request's user id (`""` when anonymous), whose `channel` is
      * that channel, and, for a presence channel, whose `info` is the
      * authorizer's presence data. `401` when the authorizer needs an
@@ -199,7 +199,7 @@ final readonly class CentrifugoBroadcaster implements BroadcasterInterface, Chan
 
     /**
      * The guarded Kinetis name a `$private:`/`$presence:` channel maps
-     * from, or null for anything else — a public channel needs no token.
+     * from, or null for anything else; a public channel needs no token.
      */
     private static function kinetisChannel(string $hubChannel): ?string
     {

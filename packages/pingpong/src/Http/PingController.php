@@ -30,7 +30,7 @@ final readonly class PingController
 
     /**
      * Renders the dashboard page. The logo, stylesheet, and script are
-     * static files under public/ — only the broadcast connection details
+     * static files under public/; only the broadcast connection details
      * are actually dynamic, passed to the static dashboard.js via a
      * type="application/json" data island rather than any inline script
      * logic of the template's own.
@@ -50,7 +50,7 @@ final readonly class PingController
 
     /**
      * Extracted out of index() as its own testable seam: the smallest
-     * possible unit — a plain Config in, an int out — rather than
+     * possible unit (a plain Config in, an int out) rather than
      * needing a full controller construction (PingRepository/
      * QueueInterface/EventDispatcher, none of which this check has
      * anything to do with) just to exercise one config bound.

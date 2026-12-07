@@ -300,7 +300,7 @@ final class DocsApplicationTest extends TestCase
 
     /**
      * A line terminator belongs to the line it ends, and the last line
-     * of a page that has none keeps none — which is what lets successive
+     * of a page that has none keeps none, which is what lets successive
      * windows rebuild the page byte for byte.
      */
     public function test_a_window_preserves_crlf_blank_lines_and_a_missing_final_newline(): void
@@ -477,7 +477,7 @@ final class DocsApplicationTest extends TestCase
     /**
      * Literal and case-sensitive: a pattern character is itself, and a
      * line differing only in case does not match. Each match reports the
-     * page's own line number and the line without its terminator — a
+     * page's own line number and the line without its terminator, a
      * CRLF ending and the unterminated last line alike.
      */
     public function test_a_search_reports_each_literally_matching_line_without_its_terminator(): void
@@ -503,7 +503,7 @@ final class DocsApplicationTest extends TestCase
     /**
      * Finding nothing is an answer, not a refusal. A query carrying a
      * line terminator is compared against lines that no longer have
-     * one, so it matches nothing — the two lines it spans included.
+     * one, so it matches nothing, the two lines it spans included.
      */
     public function test_a_search_finding_nothing_is_an_empty_success_and_a_newline_matches_nothing(): void
     {
@@ -744,7 +744,7 @@ final class DocsApplicationTest extends TestCase
 
     /**
      * The one text content block a result carries, decoded, after
-     * asserting that `structuredContent` is that same document — so every
+     * asserting that `structuredContent` is that same document, so every
      * window, search and refusal asserted through here proves the parity.
      *
      * @param array<string, mixed> $frame

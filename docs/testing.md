@@ -1,7 +1,7 @@
 # Testing
 
-Kinetis tests an application through the application — the real
-container, the real discovery, the real middleware pipeline — rather than
+Kinetis tests an application through the application (the real
+container, the real discovery, the real middleware pipeline) rather than
 against a hand-assembled approximation of it. A test that passes tells
 you the request would have worked.
 
@@ -55,9 +55,9 @@ A project created from the skeleton archive arrives with `tests/`,
 `Kinetis\Linting\NoStaticPropertiesRule` ({doc}`container`),
 `Kinetis\Linting\NoBlockingIoRule` ({doc}`concurrency`) and
 `Kinetis\Linting\NoProcessGlobalsRule` ({ref}`process-globals`). Those
-three rules are guardrails over three specific mistakes — a `static`
+three rules are guardrails over three specific mistakes (a `static`
 property, a call that waits synchronously, and a reach past the PSR-7
-request and response into the process or SAPI — not a proof that the
+request and response into the process or SAPI), not a proof that the
 application keeps request isolation or stays non-blocking. The suite
 you write is the evidence, and {doc}`agent-correctness` is the review.
 
@@ -110,8 +110,8 @@ requests, `$this->app` for the booted container, and `$this->application`
 for the `TestApplication` itself.
 
 Each test's application is disposed after that test, from an `#[After]`
-hook, so an app-scoped resource a package opened at boot — the database
-link `kinetis/database-bridge` builds, for one — is closed instead of
+hook, so an app-scoped resource a package opened at boot (the database
+link `kinetis/database-bridge` builds, for one) is closed instead of
 abandoned once per test. The hook is guarded: a test whose boot failed
 is reported as that failure rather than as an uninitialized property
 during teardown. What disposal runs is [`AppScope::onDispose()`'s own
@@ -119,7 +119,7 @@ contract](container.md#ending-the-applications-lifetime).
 
 ## Overriding configuration
 
-Return whatever a test run should differ on — a test database, a fake
+Return whatever a test run should differ on: a test database, a fake
 endpoint. These win over both the real environment and `.env`:
 
 ```{code-block} php
@@ -132,8 +132,8 @@ protected function configOverrides(): array
 ## Replacing what a test should not reach
 
 Configuration only goes so far: some things a request touches are
-services, not settings — a payment gateway, a WebSocket server, a queue
-you would rather hold a job than run it. Register a replacement in
+services, not settings (a payment gateway, a WebSocket server, a queue
+you would rather hold a job than run it). Register a replacement in
 `registerTestDoubles()`, which runs after your own `bootstrap.php` and
 before the container locks, so a binding made here replaces the one the
 application made:
@@ -155,7 +155,7 @@ That window is the only one there is: `AppScope` refuses new bindings
 once `boot()` has run, so a double registered from a test body would be
 too late.
 
-`kinetis/pingpong`'s own controller test is this in practice — it
+`kinetis/pingpong`'s own controller test is this in practice: it
 replaces the broadcaster and the queue, which leaves a real MySQL
 as the only thing it needs, and the suite runs against a bare database
 rather than only inside the full compose stack.
@@ -187,7 +187,7 @@ $this->client->get('/dashboard', headers: ['Cookie' => 'kinetis_session=' . $id]
 ### Forms and raw bodies
 
 `post()`, `put()` and `patch()` always send JSON. A route that reads a
-form field — the `_token` field CSRF protection checks, for one — needs a
+form field (the `_token` field CSRF protection checks, for one) needs a
 form-encoded request:
 
 ```{code-block} php
@@ -195,7 +195,7 @@ $this->client->postForm('/login', ['email' => 'ada@example.com', 'password' => '
 $this->client->putForm('/settings', ['theme' => 'dark']);
 $this->client->patchForm('/settings', ['theme' => 'dark']);
 
-// A raw string body, sent exactly as given — a webhook payload or binary content.
+// A raw string body, sent exactly as given: a webhook payload or binary content.
 $this->client->raw('POST', '/webhooks/stripe', $rawPayload, ['Content-Type' => 'application/json']);
 ```
 
@@ -237,12 +237,12 @@ $this->client->send($request)->assertOk();
 Every line ending is a literal CRLF and the closing delimiter carries its
 trailing `--`: that is the only spelling the multipart parser reads as a
 delimiter (see {ref}`runtime-reference-multipart`). `send()` completes
-nothing for you — a request that needs cookies read sets
+nothing for you: a request that needs cookies read sets
 `withCookieParams()` alongside its `Cookie` header.
 
 ## Asserting on the response
 
-Responses come back as `Kinetis\Testing\TestResponse` — a PSR-7 response
+Responses come back as `Kinetis\Testing\TestResponse`: a PSR-7 response
 with assertions attached, so `getStatusCode()`/`getBody()` still work and
 the response can still be passed to anything expecting plain PSR-7.
 
@@ -262,9 +262,9 @@ $response->assertCreated()
 | `assertSuccessful()` | any 2xx |
 | `assertHeader(name, ?value)` | the header is present, and equals `value` when given |
 | `assertJson(array)` | the whole decoded body matches exactly |
-| `assertJsonPath(path, value)` | the value at a dot path — `order.items.0.sku` |
+| `assertJsonPath(path, value)` | the value at a dot path: `order.items.0.sku` |
 | `assertJsonPathMissing(path)` | nothing, or JSON `null`, is at that path |
-| `assertValidationError(...$path)` | the response is 422 and carries a violation at exactly that segmented path — `('items', 0, 'sku')`, or no arguments for a violation against the payload as a whole |
+| `assertValidationError(...$path)` | the response is 422 and carries a violation at exactly that segmented path: `('items', 0, 'sku')`, or no arguments for a violation against the payload as a whole |
 | `assertBodyContains(string)` | the raw body contains the text |
 
 A failed status, JSON or validation assertion prints the response body
@@ -375,7 +375,7 @@ Truncation happens *before* each test rather than after, so a failing
 test leaves its rows behind to inspect.
 
 ```{note}
-Schema creation belongs outside the trait — in a migration run once
+Schema creation belongs outside the trait, in a migration run once
 before the suite, not in a test.
 ```
 
@@ -394,7 +394,7 @@ application does (see {doc}`orm`):
   it. A manager kept across steps answers later loads from its identity
   map instead of the database.
 - **Only `flush()` persists.** A change still unflushed when its manager
-  closes — at `close()`, or when its request ends — is discarded without
+  closes (at `close()`, or when its request ends) is discarded without
   a write.
 - **Assertions read through a new manager**, so they see what the
   database holds.
@@ -468,7 +468,7 @@ factory bound by `kinetis/orm`.
 A returned `flush()` does not always mean COMMIT was acknowledged, and a
 test's assertion has to match which one ran. A standalone `flush()` with
 writes commits on return, so a test may assert its work through a new
-manager once it returns. A no-op `flush()` — nothing pending — sends no
+manager once it returns. A no-op `flush()` (nothing pending) sends no
 transaction at all. A `flush()` on a manager bound to an enclosing
 `OrmFactory::transaction()` writes provisionally: only the transaction's
 own return acknowledges COMMIT, so a test asserting mid-transaction work
@@ -489,9 +489,9 @@ sequence through a FrankenPHP worker and through PHP-FPM (see
 ## One run at a time against shared state
 
 A suite that writes to a real database, message broker or object store
-owns that state for as long as it runs. Two runs against one backend —
-a second `phpunit` started while the first is still going, a watcher
-re-running on save, two CI jobs sharing one service container — interleave
+owns that state for as long as it runs. Two runs against one backend
+(a second `phpunit` started while the first is still going, a watcher
+re-running on save, two CI jobs sharing one service container) interleave
 their writes. A truncation empties a table the other run has just filled,
 a worker pops the other run's job, an object turns up under a key a test
 asserted was free.
@@ -504,7 +504,7 @@ more than the run it came from.
 So run one at a time, or give each run state nothing else reaches: its
 own database name, its own broker virtual host, its own bucket or key
 prefix. PHPUnit's own parallel execution and any test-splitting tool are
-subject to the same rule — they are safe exactly where every process has
+subject to the same rule: they are safe exactly where every process has
 a backend to itself.
 
 {doc}`orbitron`'s context document carries the same rule, where an agent
@@ -547,7 +547,7 @@ $client = TestApplication::withRouter($router)->client();
 ## Proving a path keeps the loop responsive
 
 `Kinetis\Testing\LoopLiveness::turnedDuring()` answers whether one
-operation lets the event loop turn while it waits — the check static
+operation lets the event loop turn while it waits: the check static
 analysis cannot make (see {ref}`non-blocking-application-io`). Use it
 when a path must not block a persistent worker: an outbound call, a
 queue push, a native database query.
@@ -564,7 +564,7 @@ The operation needs something slow to wait on, such as a local upstream
 that answers after a delay; an operation that finishes faster than the
 sentinel is inconclusive rather than a pass. A database path needs the
 native driver to be observable: PHPUnit runs outside a persistent
-worker, so `DB_DRIVER=auto` selects blocking PDO — return
+worker, so `DB_DRIVER=auto` selects blocking PDO; return
 `'DB_DRIVER' => 'native'` from `configOverrides()` (see
 {doc}`persistence`).
 
@@ -583,10 +583,10 @@ adapter's run proves.
 
 ## See also
 
-- {doc}`routing-validation` — the routes and DTOs these requests target.
-- {doc}`container` — `AppScope` and the binding rules a booted
+- {doc}`routing-validation`: the routes and DTOs these requests target.
+- {doc}`container`: `AppScope` and the binding rules a booted
   application follows.
-- {doc}`persistence` — driver selection, and why a test run gets the PDO
+- {doc}`persistence`: driver selection, and why a test run gets the PDO
   drivers.
-- {doc}`appendix-testing` — request construction rules, the loop-liveness
+- {doc}`appendix-testing`: request construction rules, the loop-liveness
   procedure and the runtime conformance suite.

@@ -12,12 +12,12 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Cross-Origin Resource Sharing. Global middleware only, deliberately —
+ * Cross-Origin Resource Sharing. Global middleware only, deliberately:
  * unlike RateLimitMiddleware, this isn't usable as route middleware at
  * all: a preflight OPTIONS request to a path with no registered OPTIONS
  * route would never reach a route's own middleware in the first place.
  * Route middleware only wraps Dispatcher::dispatch(), which only runs
- * after a successful route match — a preflight to an unmatched method
+ * after a successful route match: a preflight to an unmatched method
  * fails with MethodNotAllowedException before that. Registering this on
  * AppScope intercepts the preflight before routing runs at all, the same
  * reasoning ExceptionHandlerMiddleware already relies on.
@@ -32,7 +32,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * header that already passed that validation.
  *
  * A request with no Origin header, or an Origin not on the allow list, is
- * passed through completely untouched — no CORS headers added, and no
+ * passed through completely untouched: no CORS headers added, and no
  * error status returned either. This is deliberate, not a missing branch:
  * it's the browser's own same-origin policy that actually blocks a
  * disallowed cross-origin response, once it doesn't see an
@@ -41,14 +41,14 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * `$allowedOrigins` defaults to `[]` (deny-by-default): a consumer must
  * explicitly opt in to `['*']` (or a real allow-list) before any
- * cross-origin request succeeds at all — zero-configuration use of this
+ * cross-origin request succeeds at all; zero-configuration use of this
  * middleware never grants any origin credentialed access to a response.
  * Separately, and regardless of the default,
  * `['*']` combined with `allowCredentials: true` is rejected outright at
- * construction — that combination has no correct interpretation to fall
+ * construction: that combination has no correct interpretation to fall
  * back to (the spec forbids a literal wildcard alongside credentials,
  * which is why `withCorsHeaders()` below already echoes the specific
- * origin instead — but doing that for every origin unconditionally is the
+ * origin instead, but doing that for every origin unconditionally is the
  * exact "allow everyone, with credentials" misconfiguration this guard
  * exists to catch before it ships, not paper over silently).
  */
@@ -59,20 +59,20 @@ final readonly class CorsMiddleware implements MiddlewareInterface
      * @param list<string> $allowedMethods sent back on a preflight response's
      *        Access-Control-Allow-Methods.
      * @param list<string> $allowedHeaders `['*']` reflects whatever the preflight actually
-     *        requested (Access-Control-Request-Headers) instead of a fixed list — maintaining
+     *        requested (Access-Control-Request-Headers) instead of a fixed list; maintaining
      *        an exhaustive static allow-list is brittle against a client sending one custom
      *        header more than expected; a fixed list is still supported for when that
      *        brittleness is exactly the point.
      * @param list<string> $exposedHeaders response headers a browser script may read beyond
-     *        the small always-visible set (Content-Type, ...) — empty (none) by default.
+     *        the small always-visible set (Content-Type, ...); empty (none) by default.
      * @param list<string> $allowedOriginPatterns full, delimited PCRE patterns (e.g.
      *        `#^https://[a-z0-9-]+\.example\.com$#`) checked against the Origin header when it
-     *        matches none of $allowedOrigins exactly — for "any subdomain of example.com", not
+     *        matches none of $allowedOrigins exactly, for "any subdomain of example.com", not
      *        expressible as a fixed list. Added as the last constructor parameter, not next to
      *        $allowedOrigins where it reads most naturally, specifically so no existing
      *        positional constructor call shifts which argument lands in which parameter.
      *        A pattern must compile, which is checked here, and must match the Origin in
-     *        full — a partial match is not enough, so an unanchored `example\.com` does not
+     *        full; a partial match is not enough, so an unanchored `example\.com` does not
      *        allow `https://evil-example.com.attacker.net`, a real and recurring class of
      *        CORS misconfiguration. Escaping literal dots is still yours to get right:
      *        `.+example\.com` matches `https://evilexample.com` in full, and nothing
@@ -89,7 +89,7 @@ final readonly class CorsMiddleware implements MiddlewareInterface
     ) {
         if (in_array('*', $allowedOrigins, true) && $allowCredentials) {
             throw new InvalidArgumentException(
-                "CorsMiddleware cannot allow every origin ('*') while also allowing credentials — "
+                "CorsMiddleware cannot allow every origin ('*') while also allowing credentials; "
                 . 'this would grant any origin credentialed access to every response. '
                 . 'List specific allowed origins instead, or set allowCredentials to false.',
             );
@@ -136,11 +136,11 @@ final readonly class CorsMiddleware implements MiddlewareInterface
         if ($origin === '' || !$this->originAllowed($origin)) {
             $response = $handler->handle($request);
 
-            // A disallowed (or absent) origin gets no CORS headers — but
+            // A disallowed (or absent) origin gets no CORS headers, but
             // the *presence* of an Origin header, and its value, still
             // decide which branch of this method runs at all, so the
             // response genuinely depends on Origin whenever CORS is
-            // configured to allow anything — see originVaries()'s own
+            // configured to allow anything; see originVaries()'s own
             // docblock for why this holds even for a literal "*"
             // allow-list. Only a completely unconfigured middleware,
             // where every request takes this exact branch regardless of
@@ -158,11 +158,11 @@ final readonly class CorsMiddleware implements MiddlewareInterface
 
         $response = $this->withCorsHeaders($handler->handle($request), $origin);
 
-        // For an OPTIONS request specifically (and only then — isPreflight()
+        // For an OPTIONS request specifically (and only then: isPreflight()
         // is unconditionally false for every other method, so this
         // response can never differ from one that lacked the header),
         // reaching this branch instead of preflightResponse() already
-        // depended on Access-Control-Request-Method's absence — a cache
+        // depended on Access-Control-Request-Method's absence: a cache
         // keyed only on method/URI/Origin cannot tell this response
         // apart from a preflight one without this token.
         if ($request->getMethod() === 'OPTIONS') {
@@ -179,9 +179,9 @@ final readonly class CorsMiddleware implements MiddlewareInterface
 
     /**
      * Whether Access-Control-Allow-Origin should echo the literal "*"
-     * instead of the specific requesting origin — a literal "*"
+     * instead of the specific requesting origin: a literal "*"
      * allow-list with no credentials. This governs the *value* CORS
-     * headers carry, not whether the response varies by Origin — see
+     * headers carry, not whether the response varies by Origin; see
      * originVaries() for that, a genuinely different question: even a
      * static-wildcard configuration answers a no-Origin request (no
      * Access-Control-Allow-Origin at all) differently from an
@@ -196,14 +196,14 @@ final readonly class CorsMiddleware implements MiddlewareInterface
 
     /**
      * Whether any response this middleware produces could differ based
-     * on the request's Origin header — true whenever this middleware is
+     * on the request's Origin header: true whenever this middleware is
      * configured to allow anything at all ($allowedOrigins or
      * $allowedOriginPatterns non-empty). A literal "*" allow-list is
      * origin-dependent in exactly this sense despite always producing
      * the same header *value*: a request with no Origin header takes the
      * disallowed/absent branch (no CORS headers at all), while one
      * carrying any Origin header takes the allowed branch
-     * (Access-Control-Allow-Origin: *) — two different response shapes a
+     * (Access-Control-Allow-Origin: *), two different response shapes a
      * shared cache must be able to tell apart. Only a completely
      * unconfigured middleware ($allowedOrigins === [] and
      * $allowedOriginPatterns === []), where every request takes the same
@@ -217,13 +217,13 @@ final readonly class CorsMiddleware implements MiddlewareInterface
 
     /**
      * Merges $tokens into $response's own Vary header as one canonical,
-     * deduplicated, case-insensitively-compared token set — never a
+     * deduplicated, case-insensitively-compared token set, never a
      * blind withAddedHeader('Vary', ...) append, which would duplicate a
      * token already present under different casing, split across
      * multiple header lines, or already comma-joined with an
      * application's own unrelated Vary dimensions (Accept-Encoding, for
      * one). Deduplication applies to the existing tokens themselves too,
-     * not just between them and $tokens — an application response that
+     * not just between them and $tokens: an application response that
      * already repeats a token (across lines or within one comma-separated
      * value) comes out collapsed to one occurrence, keeping whichever
      * casing appeared first. Never appends anything at all once an
@@ -299,11 +299,11 @@ final readonly class CorsMiddleware implements MiddlewareInterface
             ->withHeader('Access-Control-Max-Age', (string) $this->maxAge);
 
         // Every preflight response depends on Access-Control-Request-Method's
-        // presence — it's what routed the request here instead of the
+        // presence; it's what routed the request here instead of the
         // ordinary-OPTIONS branch, so a cache must be able to tell the two
         // apart even for the identical method/URI/Origin. Access-Control-
         // Request-Headers only actually matters when $allowedHeaders is
-        // ['*'] and this response is reflecting it back — a fixed
+        // ['*'] and this response is reflecting it back: a fixed
         // allow-list produces the exact same Access-Control-Allow-Headers
         // value no matter what was requested, so marking that dimension
         // there would be variance a cache can never actually observe.
@@ -318,16 +318,16 @@ final readonly class CorsMiddleware implements MiddlewareInterface
 
     /**
      * Per spec, Access-Control-Allow-Origin must never be the literal "*"
-     * when credentials are allowed — browsers reject that combination
-     * outright — so a credentialed response always echoes the specific
+     * when credentials are allowed (browsers reject that combination
+     * outright), so a credentialed response always echoes the specific
      * requesting origin instead of "*", whatever `$allowedOrigins` itself
      * is configured to. The one case that would need this to fall back to
      * echoing while `$allowedOrigins` is still `['*']` is rejected outright
      * at construction (see the constructor's own guard) rather than
-     * silently overridden here — so by the time this method runs,
+     * silently overridden here, so by the time this method runs,
      * `$allowCredentials` and a wildcard `$allowedOrigins` never coexist.
      * Vary: Origin is added whenever originVaries() says the response
-     * genuinely depends on the request's Origin — see that method's own
+     * genuinely depends on the request's Origin; see that method's own
      * docblock for why this holds even for a literal "*" allow-list,
      * where the header *value* never changes but reaching this method at
      * all (as opposed to the disallowed/absent branch in process()) still

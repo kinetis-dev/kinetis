@@ -8,9 +8,9 @@ use Kinetis\Cache\DiscoveryContext;
 
 /**
  * Builds an EventListenerRegistry from every class found anywhere under a
- * project's own PSR-4 root(s) — plus Kinetis\Events itself, for symmetry
+ * project's own PSR-4 root(s), plus Kinetis\Events itself, for symmetry
  * with RouteDiscovery/CommandDiscovery/McpDiscovery/GlobalMiddlewareDiscovery,
- * though nothing under Kinetis\Events carries #[Listener] today — rather
+ * though nothing under Kinetis\Events carries #[Listener] today, rather
  * than requiring an explicit bootstrap.php registration. A discovered
  * class with no #[Listener]-attributed method is a harmless no-op, the
  * same as EventListenerRegistry::register() already is for any other
@@ -32,7 +32,7 @@ final class EventListenerDiscovery
     {
         $registry = new EventListenerRegistry();
 
-        // No deduplication needed here — a class can genuinely surface
+        // No deduplication needed here: a class can genuinely surface
         // from more than one of these three passes (a project root and
         // the framework root being the same repository, for instance),
         // and EventListenerRegistry::register() is itself idempotent per

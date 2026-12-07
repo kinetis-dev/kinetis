@@ -53,13 +53,13 @@ cannot recreate a retired id. A concurrent request that calls
 `regenerate()` itself writes under a new id and is not coordinated with
 that logout.
 
-A cookie id that is wellformed but unknown to the store — fabricated,
-or expired — is never trusted as-is: the first real access rotates it
+A cookie id that is wellformed but unknown to the store (fabricated,
+or expired) is never trusted as-is: the first real access rotates it
 to a fresh id before anything can be exposed or written under it, and
 that rotation persists nothing until something needs a stable identity,
 so checking a CSRF token can never be what allocates a session.
 `Session::regenerate()` is the complementary session-fixation defense
-for a *known*, previously-issued id — call it on login. It rotates the
+for a *known*, previously-issued id; call it on login. It rotates the
 CSRF token with the id, keeping every application key, so a form
 rendered before the privilege change needs re-rendering with the new
 token. Full rules:
@@ -70,10 +70,10 @@ token. Full rules:
 Installing this package auto-registers, via `extra.kinetis`:
 
 - **A container binding** for `SessionStoreInterface`, driven by
-  `SESSION_DRIVER` — `file` (one JSON file per session, suited to
+  `SESSION_DRIVER`: `file` (one JSON file per session, suited to
   development), `redis` (the `CacheInterface` binding Kinetis already
   builds from your Redis configuration, so one client serves the whole
-  application — needs [`kinetis/cache-redis`](https://github.com/kinetis-dev/cache-redis) and `REDIS_URL`,
+  application; needs [`kinetis/cache-redis`](https://github.com/kinetis-dev/cache-redis) and `REDIS_URL`,
   `REDIS_HOST`, or `REDIS_CLUSTER` with `REDIS_CLUSTER_SEEDS`), or `sql`
   (a `kinetis_sessions` table over the persistence contracts, on the link
   [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge)
@@ -81,12 +81,12 @@ Installing this package auto-registers, via `extra.kinetis`:
   stubs shipped in `resources/migrations/`). Unset means the package
   binds nothing.
 - **One command** on `vendor/bin/kinetis`: `session:gc`, deleting
-  expired sessions from the bound store — schedule it with cron or an
+  expired sessions from the bound store; schedule it with cron or an
   equivalent for the `file` and `sql` drivers. The `redis` driver needs
   no collection: the key's own TTL expires it.
 
 Nothing else. Both middlewares are explicit opt-ins attached per route
-or controller — `SessionMiddleware` registers the request's `Session`
+or controller: `SessionMiddleware` registers the request's `Session`
 on the request scope, `CsrfMiddleware` (stacked after it) enforces a
 synchronizer token on state-changing methods via `X-CSRF-Token` or a
 form's `_token` field, with `hash_equals()` comparison.
@@ -95,11 +95,11 @@ form's `_token` field, with `hash_equals()` comparison.
 
 | Key | Default | Purpose |
 |---|---|---|
-| `SESSION_DRIVER` | — | `file`, `redis`, or `sql`; unset = inert. |
-| `SESSION_LIFETIME` | `7200` | Seconds a session stays readable from its last write — the cookie's `Max-Age` and the store's own TTL always refresh together. |
+| `SESSION_DRIVER` | none | `file`, `redis`, or `sql`; unset = inert. |
+| `SESSION_LIFETIME` | `7200` | Seconds a session stays readable from its last write; the cookie's `Max-Age` and the store's own TTL always refresh together. |
 | `SESSION_COOKIE` | `kinetis_session` | Cookie name. A `__Host-`/`__Secure-` prefix requires `SESSION_SECURE`. |
 | `SESSION_SAMESITE` | `Lax` | Cookie `SameSite` attribute: `Strict`, `Lax`, or `None`, any casing. `None` requires `SESSION_SECURE`. |
-| `SESSION_SECURE` | `true` | Cookie `Secure` attribute — `false` only for non-TLS local dev. |
+| `SESSION_SECURE` | `true` | Cookie `Secure` attribute; `false` only for non-TLS local dev. |
 | `SESSION_FILES_DIR` | system temp | The `file` driver's directory. |
 
 ## Installation
@@ -114,4 +114,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

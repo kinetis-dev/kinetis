@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\AsMiddlewareGroup;
 use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
 
 /**
- * Same group and same (default) priority as GroupedAuditMiddleware —
+ * Same group and same (default) priority as GroupedAuditMiddleware;
  * "Audit" sorting before "Tracing" alphabetically is the whole point of
  * this pair.
  */

@@ -16,7 +16,7 @@ it; installing the package registers both. The server implements the
 `2025-06-18` protocol revision, over the JSON-RPC and stdio mechanics in
 `kinetis/mcp-protocol`. {doc}`appendix-mcp` holds the wire contract
 behind this page. To give an agent Kinetis's own documentation instead,
-see {doc}`mcp-docs` — a separate package, served on its own or through
+see {doc}`mcp-docs`, a separate package served on its own or through
 {doc}`orbitron`.
 
 ## Expose a tool and a resource
@@ -72,8 +72,8 @@ bounds the scan, and production reads tools and resources from the cache
 
 A call's arguments are one JSON object with a member per parameter. The
 tool's published `inputSchema` is generated from the parameters and
-their constraint attributes — the ones an HTTP request body uses (see
-{doc}`routing-validation`) — so the agent sees `country` as one of three
+their constraint attributes (the ones an HTTP request body uses; see
+{doc}`routing-validation`), so the agent sees `country` as one of three
 strings and `grams` as an integer above zero. Values keep their JSON
 types: `grams` accepts `2500`, not `"2500"`. A class-typed parameter
 receives a JSON object hydrated and validated as that DTO; an
@@ -165,7 +165,7 @@ curl -X POST http://localhost:8080/mcp \
 
 `MCP-Protocol-Version` is the transport's one header, and an MCP client
 sets it itself. `initialize` may omit it; every later message must carry
-it, and must carry exactly `2025-06-18` — anything else is `400` (see
+it, and must carry exactly `2025-06-18`: anything else is `400` (see
 {doc}`appendix-mcp`'s "Streamable HTTP"). Configure the token as the
 client's `Authorization` header. Both authentication middleware read the
 credential from that header only, so a token never belongs in the
@@ -192,7 +192,7 @@ MCP_ALLOWED_ORIGINS=https://agent.example.com
 ```
 
 The list is comma-separated and empty by default. Requests without an
-`Origin` header — command-line clients and server-to-server calls — are
+`Origin` header (command-line clients and server-to-server calls) are
 unaffected. This check guards against DNS rebinding and is not CORS: a
 page served from another origin also needs the application's global
 `CorsMiddleware` to admit that origin and allow the `Authorization` and
@@ -202,15 +202,15 @@ The origin check runs first, your middleware next, and the identity
 check last; {doc}`appendix-mcp`'s "The `mcp` middleware group" gives the
 priorities and exact responses. A deployment that pre-warms
 `.kinetis-cache/` runs `kinetis build` whenever the group's members
-change, including a `kinetis/mcp` upgrade — see "Compiled group
-membership" there.
+change, including a `kinetis/mcp` upgrade (see "Compiled group
+membership" there).
 
 ## Each message is its own request
 
 Both transports handle every message on a fresh request scope. The tool
 class and its dependencies resolve from it, every request-scope
-initializer runs on it — so `kinetis/database-bridge`'s
-`TransactionGuard` covers a tool as it covers a controller — and it is
+initializer runs on it (so `kinetis/database-bridge`'s
+`TransactionGuard` covers a tool as it covers a controller), and it is
 disposed once the response is written. The caller's identity and
 anything else a middleware or tool registers on the scope never reach
 the next message, over stdio as over HTTP. A disposal failure is logged
@@ -254,8 +254,8 @@ token, `report()` does nothing, so a tool calls it unconditionally.
 
 A tool that runs and fails returns an ordinary result with
 `isError: true`, so an agent sees a failed tool rather than a broken
-connection. A failed validation carries every violation — path, code,
-message and parameters — for the agent to correct its call. Calling
+connection. A failed validation carries every violation (path, code,
+message and parameters) for the agent to correct its call. Calling
 `quote_shipping` with `"grams": 0` returns:
 
 ```{code-block} json
@@ -306,23 +306,23 @@ public function publish(int $id): array|ToolResult
 }
 ```
 
-Problems with the request itself — invalid JSON, an unknown method, an
-unregistered tool name or resource URI, a malformed parameter — are
+Problems with the request itself (invalid JSON, an unknown method, an
+unregistered tool name or resource URI, a malformed parameter) are
 JSON-RPC error responses. {doc}`appendix-mcp`'s "Error catalogue" lists
 each code, and "HTTP status codes" its status.
 
 ## See also
 
-- {doc}`appendix-mcp` — protocol, headers, errors, middleware order and
+- {doc}`appendix-mcp`: protocol, headers, errors, middleware order and
   scope disposal.
-- {doc}`cli` — `mcp:serve` and discovery.
-- {doc}`auth` and {doc}`auth-jwt` — identifying `/mcp` callers.
-- {ref}`neuron-remote-mcp` — a Neuron agent using a server's tools over
+- {doc}`cli`: `mcp:serve` and discovery.
+- {doc}`auth` and {doc}`auth-jwt`: identifying `/mcp` callers.
+- {ref}`neuron-remote-mcp`: a Neuron agent using a server's tools over
   HTTP.
-- {doc}`middleware` — middleware groups and `CorsMiddleware`.
-- {doc}`routing-validation` — the validation tool arguments share with
+- {doc}`middleware`: middleware groups and `CorsMiddleware`.
+- {doc}`routing-validation`: the validation tool arguments share with
   HTTP request bodies.
-- {doc}`caching` — tools and resources in the compiled cache.
-- {doc}`mcp-docs` — Kinetis's own documentation as MCP resources and
+- {doc}`caching`: tools and resources in the compiled cache.
+- {doc}`mcp-docs`: Kinetis's own documentation as MCP resources and
   bounded page windows, from that package's server or from
   {doc}`orbitron`.

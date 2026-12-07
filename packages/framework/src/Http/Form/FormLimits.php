@@ -13,7 +13,7 @@ use SensitiveParameter;
 /**
  * The one bound on how large and how complicated a request body may be.
  * Enforced in one place, {@see \Kinetis\Http\Middleware\RequestBodyMiddleware},
- * over the raw bytes every runtime adapter delivers — so a form the same
+ * over the raw bytes every runtime adapter delivers, so a form the same
  * client sends to a FrankenPHP worker, a Lambda function and a
  * RoadRunner worker is accepted by all three or refused by all three,
  * with the same status.
@@ -23,7 +23,7 @@ use SensitiveParameter;
  * one variable nested thousands deep, and a megabyte of
  * `x[]=1&x[]=1&...` is a hundred thousand of them. The counts sit below
  * PHP's own defaults (`max_input_vars` 1000, `max_file_uploads` 20) on
- * purpose, so the contract — not whichever SAPI happens to be running —
+ * purpose, so the contract (not whichever SAPI happens to be running)
  * is what a client actually meets. Where a runtime is configured *below*
  * the contract, {@see assertNamesParseable()} refuses the form rather
  * than letting that runtime's own parser quietly shorten it.
@@ -43,14 +43,14 @@ use SensitiveParameter;
  * rather than a live `getenv()` read behind a static call. One instance
  * is built at an entry point and bound in the container, and
  * {@see \Kinetis\Http\Middleware\RequestBodyMiddleware} enforces it
- * over every request body under every runtime — one object, one set of
+ * over every request body under every runtime: one object, one set of
  * ceilings, nothing to drift apart from.
  */
 final readonly class FormLimits
 {
     /**
      * Leaf values in `getParsedBody()`, however they are nested. Below
-     * PHP's own `max_input_vars` default of 1000 on purpose — see the
+     * PHP's own `max_input_vars` default of 1000 on purpose; see the
      * class docblock.
      */
     public const int MAX_INPUT_VARS = 512;
@@ -58,12 +58,12 @@ final readonly class FormLimits
     /** Leaf entries in `getUploadedFiles()`. Below `max_file_uploads`' default of 20. */
     public const int MAX_FILE_PARTS = 16;
 
-    /** Array levels a field or file name may build — `a[b][c]=1` is 3. */
+    /** Array levels a field or file name may build; `a[b][c]=1` is 3. */
     public const int MAX_NESTING_DEPTH = 8;
 
     /**
      * Parts in a `multipart/form-data` body, fields and files together,
-     * counted from the raw envelope — so an unnamed part, which builds
+     * counted from the raw envelope, so an unnamed part, which builds
      * neither a field nor a file, still costs one.
      */
     public const int MAX_MULTIPART_PARTS = 512;
@@ -78,7 +78,7 @@ final readonly class FormLimits
     /**
      * Bytes on one multipart header line. 8 KiB is what a web server
      * accepts for a request header line, so a longer line is one a
-     * deployment's own edge may already have refused — held to the same
+     * deployment's own edge may already have refused, held to the same
      * ceiling here, on every runtime.
      */
     public const int MAX_PART_HEADER_BYTES = 8_192;
@@ -102,8 +102,8 @@ final readonly class FormLimits
     /**
      * Both sizes, not just the declared one. `Content-Length` is what a
      * client claims; $actualBytes is what this process is actually
-     * holding, and a client that understates its length — or declares
-     * none at all — is bounded only by the second.
+     * holding, and a client that understates its length (or declares
+     * none at all) is bounded only by the second.
      *
      * @param ?int $declaredBytes the `Content-Length` header when it
      *     carried a non-negative integer; null when it was absent or
@@ -153,7 +153,7 @@ final readonly class FormLimits
 
     /**
      * The names a parse is about to hand `parse_str()`, checked before
-     * it runs — the one point at which what the client sent is still
+     * it runs, the one point at which what the client sent is still
      * knowable.
      *
      * `parse_str()` does not report what it refused to register. A name
@@ -166,7 +166,7 @@ final readonly class FormLimits
      *
      * - Past {@see MAX_INPUT_VARS} or {@see MAX_NESTING_DEPTH}, the form
      *   is over this framework's contract and is refused with the same
-     *   message it would get anywhere else — the contract does not move
+     *   message it would get anywhere else; the contract does not move
      *   with the runtime it happens to be running on.
      * - Past `max_input_vars` or `max_input_nesting_level` while still
      *   inside the contract, the *runtime* is configured below the
@@ -200,7 +200,7 @@ final readonly class FormLimits
             }
 
             // `max_input_nesting_level` counts bracket levels, where a
-            // depth counts the levels a name builds — one more, since
+            // depth counts the levels a name builds, one more, since
             // the name itself is the first. `a[b]` is depth 2 and one
             // bracket, and this PHP registers it at a level of 1.
             if ($ambientDepth !== null && $depth - 1 > $ambientDepth) {
@@ -232,7 +232,7 @@ final readonly class FormLimits
     /**
      * The built form, checked again after parsing: leaf counts and
      * nesting depth across both PSR-7 structures. Defense in depth behind
-     * the raw counts above — a name that nested further than it read as,
+     * the raw counts above: a name that nested further than it read as,
      * or a count the parser arrived at differently, meets a ceiling here
      * too.
      *

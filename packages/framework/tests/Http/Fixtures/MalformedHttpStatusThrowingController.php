@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Throws a real HttpStatusExceptionInterface implementation whose own
- * httpStatus() throws — for proving the real Kernel/ExceptionHandlerMiddleware
+ * httpStatus() throws, for proving the real Kernel/ExceptionHandlerMiddleware
  * boundary contains this the same way the middleware unit tests do, not
  * only when process() is invoked directly.
  */

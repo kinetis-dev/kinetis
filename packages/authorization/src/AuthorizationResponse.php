@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Authorization;
 
 /**
- * A check handed to Gate — a Policy method reference or a plain closure
- * — returns a plain `bool` for the ordinary case, or one of these when
+ * A check handed to Gate (a Policy method reference or a plain closure)
+ * returns a plain `bool` for the ordinary case, or one of these when
  * the caller should see a specific reason for a denial rather than a
  * generic fallback message. Gate normalizes a bare bool via fromBool(),
  * so both shapes end up here regardless.

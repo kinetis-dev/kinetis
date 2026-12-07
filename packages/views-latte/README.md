@@ -41,4 +41,4 @@ not write a disk cache. See the
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

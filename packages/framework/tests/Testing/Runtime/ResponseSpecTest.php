@@ -9,9 +9,9 @@ use Kinetis\Testing\Runtime\ResponseSpec;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A response spec crosses a process boundary — the conformance suite
+ * A response spec crosses a process boundary (the conformance suite
  * sends one as a header and a fixture running under a real SAPI answers
- * with it — and every response-side assertion the suite makes is only
+ * with it), and every response-side assertion the suite makes is only
  * worth anything if the handler answered with the spec the test wrote.
  * So the decode is exact, and a field that arrived missing, mistyped or
  * unreadable is a failure rather than a default.
@@ -30,7 +30,7 @@ final class ResponseSpecTest extends TestCase
         );
 
         // Every field named at the call site above, because the
-        // constructor has no defaults left to fall back on — a spec is
+        // constructor has no defaults left to fall back on; a spec is
         // compared field by field across a process boundary, and a
         // default is a value the test never wrote.
 
@@ -96,7 +96,7 @@ final class ResponseSpecTest extends TestCase
 
     /**
      * Decoded as empty bytes, an unreadable body is indistinguishable
-     * from a response with none at all — and the suite would then assert,
+     * from a response with none at all, and the suite would then assert,
      * confidently, against the wrong thing.
      */
     public function test_a_body_that_is_not_valid_base64_is_refused_rather_than_decoded_as_empty(): void

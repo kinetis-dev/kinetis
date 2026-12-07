@@ -10,31 +10,31 @@ use Kinetis\SimpleCache\NullSimpleCache;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * A cache-backed, opaque refresh token — unlike an access token, this
+ * A cache-backed, opaque refresh token. Unlike an access token, this
  * needs storage, but only touched at a dedicated refresh endpoint, not
  * on every request, so it doesn't reopen the no-storage-lookup reasoning
  * JwtIssuer/JwtAuthenticator are built around.
  *
  * Single-use: redeem() consumes a token the moment it's looked up, valid
- * or not, in one atomic operation — reading it and deleting it in two
+ * or not, in one atomic operation; reading it and deleting it in two
  * separate calls would let two concurrent redeems of the same token both
  * succeed, which is why the cache is required to implement
  * Kinetis\SimpleCache\AtomicConsumeInterface (see the constructor). A
  * refresh endpoint pairs redeem() with issuing both a fresh access token
- * (JwtIssuer) and a fresh refresh token (issue() again) — rotating both
+ * (JwtIssuer) and a fresh refresh token (issue() again), rotating both
  * together rather than reusing the old refresh token.
  *
  * A subject is the same canonical non-empty string an access token
  * carries in its `sub` claim: issue() accepts `string|int` and converts
  * it once, exactly as JwtIssuer::issue() does, so one application id
  * produces one identity across both token kinds. redeem() hands that
- * string back, ready to reissue with — JwtUser::id() on an
+ * string back, ready to reissue: JwtUser::id() on an
  * authenticated access token names the same subject its refresh token
  * was stored under. A stored record whose subject is anything else is
  * treated as unredeemable.
  *
  * Built against plain Psr\SimpleCache\CacheInterface, but requires the
- * cache to also implement AtomicConsumeInterface — NullSimpleCache is
+ * cache to also implement AtomicConsumeInterface. NullSimpleCache is
  * rejected for issuing unredeemable tokens while appearing to succeed,
  * and any other cache lacking atomic consume is rejected for advertising
  * single use while not actually enforcing it under concurrent redeems.
@@ -59,7 +59,7 @@ final readonly class RefreshTokenStore
 
     /**
      * $subject is canonicalized to a non-empty string before it is
-     * stored — see this class's own docblock.
+     * stored; see this class's own docblock.
      *
      * @param array<string, mixed> $claims
      */
@@ -94,7 +94,7 @@ final readonly class RefreshTokenStore
 
     /**
      * A record whose subject is not the canonical non-empty string
-     * issue() stores — a tampered or foreign cache entry — is
+     * issue() stores (a tampered or foreign cache entry) is
      * unredeemable rather than reinterpreted, the same null this returns
      * for a token that never existed.
      *
@@ -102,7 +102,7 @@ final readonly class RefreshTokenStore
      */
     public function redeem(#[\SensitiveParameter] string $token): ?array
     {
-        // Reads and deletes the token in one atomic operation — see the
+        // Reads and deletes the token in one atomic operation; see the
         // constructor's AtomicConsumeInterface requirement. A get() then
         // a separate delete() would let two concurrent redeems of the
         // same token both read it before either one deletes it.
