@@ -954,7 +954,8 @@
                 "queue",
                 "queue-sql",
                 "query-builder",
-                "orm"
+                "orm",
+                "migrations"
             ],
             "require": {
                 "eventsauce/eventsauce": "^3.9"

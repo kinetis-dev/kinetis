@@ -17,6 +17,7 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
+        "kinetis/migrations": "dev-main",
         "kinetis/orm": "dev-main",
         "kinetis/query-builder": "dev-main",
         "kinetis/queue": "dev-main",
@@ -59,6 +60,10 @@
         {
             "type": "path",
             "url": "../orm"
+        },
+        {
+            "type": "path",
+            "url": "../migrations"
         },
         {
             "type": "path",

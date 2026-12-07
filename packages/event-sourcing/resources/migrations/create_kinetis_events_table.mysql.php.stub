@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Migrations\Migration;
+
+// MySQL and MariaDB version. Copy this file into your own migrations/
+// directory (see kinetis/migrations), renaming it with a timestamp
+// prefix, e.g. 20261207120000_create_kinetis_events_table.php.
+// Required by Kinetis\EventSourcing\SqlMessageRepository.
+//
+// AUTO_INCREMENT/UNSIGNED are MySQL-only syntax; see the .pgsql. sibling
+// stub for the Postgres equivalent. Migrations are raw SQL by design, so
+// there is no shared, dialect-abstracted version of this file.
+//
+// The table is append-only. The unique key decides which of two writers
+// appending the same stream version wins, and serves every stream read.
+// `aggregate_type` and `aggregate_root_id` are VARBINARY: a PAD SPACE
+// collation compares 'abc' and 'abc ' as equal, which would merge two
+// streams. `payload` holds the serialized message as text.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_events (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                aggregate_type VARBINARY(255) NOT NULL,
+                aggregate_root_id VARBINARY(255) NOT NULL,
+                version INT UNSIGNED NOT NULL,
+                payload MEDIUMTEXT NOT NULL,
+                UNIQUE KEY kinetis_events_stream_version_unique (aggregate_type, aggregate_root_id, version)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_events');
+    }
+};

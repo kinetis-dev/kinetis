@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "99712c5797bdc453f3ff48ff493582a7",
+    "content-hash": "3c882e7fb524f72d82e5e02e1bd6ec14",
     "packages": [
         {
             "name": "eventsauce/clock",
@@ -3619,6 +3619,59 @@
             },
             "time": "2023-02-03T21:26:53+00:00",
             "published-time": "2023-02-03T21:33:41+00:00"
+        },
+        {
+            "name": "kinetis/migrations",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../migrations",
+                "reference": "815e886100b7b968d8a33c3a07334e7df8777d72"
+            },
+            "require": {
+                "kinetis/database-bridge": "dev-main",
+                "kinetis/framework": "dev-main",
+                "kinetis/persistence": "dev-main",
+                "php": ">=8.4 <8.6"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.15",
+                "phpstan/phpstan": "^2.2.8",
+                "phpunit/phpunit": "^13.3.3",
+                "vimeo/psalm": "^7.29.0"
+            },
+            "suggest": {
+                "ext-pdo_mysql": "Required by the migrate* commands when DB_CONNECTION=mysql; migrations always hold one PDO session, whatever DB_DRIVER says.",
+                "ext-pdo_pgsql": "Required by the migrate* commands when DB_CONNECTION=pgsql; migrations always hold one PDO session, whatever DB_DRIVER says."
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": {
+                    "scan": "Kinetis\\Migrations\\Console\\"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\Migrations\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\Migrations\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A thin database migration runner and migrate commands for Kinetis — raw SQL up()/down() migrations for the default connection and named ones, no fluent DDL builder, no schema-diffing.",
+            "transport-options": {
+                "relative": true
+            }
         },
         {
             "name": "kinetis/orm",
@@ -8491,6 +8544,7 @@
     "stability-flags": {
         "kinetis/database-bridge": 20,
         "kinetis/framework": 20,
+        "kinetis/migrations": 20,
         "kinetis/orm": 20,
         "kinetis/persistence": 20,
         "kinetis/query-builder": 20,
