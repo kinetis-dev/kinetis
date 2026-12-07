@@ -451,7 +451,8 @@ function workflowPackages(string $workflowPath): array
 }
 
 /**
- * Reads the packages sonarqube.yml generates a coverage report for.
+ * Reads the packages sonarqube.yml generates a coverage report for,
+ * across its parallel loop and its sequential one.
  *
  * @return list<string>
  */
@@ -459,11 +460,11 @@ function coverageLoopPackages(string $workflowPath): array
 {
     $contents = @file_get_contents($workflowPath);
 
-    if ($contents === false || preg_match('/for pkg in ([a-z0-9 -]+); do/', $contents, $m) !== 1) {
+    if ($contents === false || preg_match_all('/for pkg in ([a-z0-9 -]+); do/', $contents, $m) === 0) {
         return [];
     }
 
-    return array_values(array_filter(explode(' ', trim($m[1]))));
+    return array_values(array_filter(explode(' ', implode(' ', $m[1]))));
 }
 
 /**
