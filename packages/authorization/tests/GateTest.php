@@ -117,7 +117,7 @@ final class GateTest extends TestCase
     /**
      * A Policy method can type-hint a concrete CurrentUserInterface
      * implementation that carries more than an id (kinetis/auth-jwt's
-     * JwtUser, or an app's own richer user) directly — no query needed
+     * JwtUser, or an app's own richer user) directly, with no query needed
      * to read a role/claim already decoded onto that object. Gate's own
      * generic @template TUser is what lets a check typed that narrowly
      * pass static analysis at all.

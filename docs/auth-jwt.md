@@ -154,8 +154,8 @@ route it wraps publishes the requirement with nothing further to write:
 The name `bearerJwt` and the definition are fixed. They describe the
 wire mechanism this middleware enforces, not the issuer, audience,
 algorithm or keys a deployment verifies with, and a client generated
-from the document reads the name. A subclass — the one that joins a
-middleware group — publishes the same description.
+from the document reads the name. A subclass (the one that joins a
+middleware group) publishes the same description.
 
 {ref}`openapi-security` has the composition rules, and
 `#[OpenApiSecurity]` for an operation whose authentication this
@@ -331,8 +331,8 @@ claims or roles without a query" checks a claim from inside a Policy.
 ```{warning}
 Take identity only from the `JwtUser` or `CurrentUserInterface` that
 `JwtAuthMiddleware` registers, and only on routes it guards. Never decode
-a token yourself — splitting it and base64-decoding the payload, or
-reading its header — to decide who the caller is: those bytes are
+a token yourself (splitting it and base64-decoding the payload, or
+reading its header) to decide who the caller is: those bytes are
 unverified until `JwtAuthenticator` accepts the token. On a route without
 the middleware, `CurrentUserInterface` cannot be resolved, and `JwtUser`
 autowires as an empty object whose every `claim()` is `null` and whose
@@ -434,7 +434,7 @@ middleware after `JwtAuthMiddleware`.
 A short access-token lifetime needs a way to renew without logging in
 again. `RefreshTokenStore` issues an opaque, single-use refresh token
 kept in the cache. It requires a cache implementing
-`Kinetis\SimpleCache\AtomicConsumeInterface` — `RedisSimpleCache` does —
+`Kinetis\SimpleCache\AtomicConsumeInterface` (`RedisSimpleCache` does)
 and throws at construction otherwise.
 
 Login returns both tokens, with `RefreshTokenStore` injected next to the
@@ -603,11 +603,11 @@ keys stay out of stack traces.
 
 ## See also
 
-- {doc}`auth` — opaque Bearer tokens checked against your own storage,
+- {doc}`auth`: opaque Bearer tokens checked against your own storage,
   password handling, and login throttling.
-- {doc}`authorization` — checking a `JwtUser`'s claims from a Policy.
-- {doc}`middleware` — route and global middleware, groups, and
+- {doc}`authorization`: checking a `JwtUser`'s claims from a Policy.
+- {doc}`middleware`: route and global middleware, groups, and
   `CurrentUserInterface`.
-- {doc}`redis` — the cache revocation and refresh tokens require.
-- {doc}`appendix-authentication` — algorithms, token acceptance, JWK Set
+- {doc}`redis`: the cache revocation and refresh tokens require.
+- {doc}`appendix-authentication`: algorithms, token acceptance, JWK Set
   validation, and exceptions.

@@ -15,7 +15,7 @@ use Kinetis\Http\Routing\Exception\RouteMatchingException;
  * A `{name}` placeholder captures one string. Unconstrained, it matches
  * any non-empty non-`/` run. A `$where` entry replaces that with a
  * delimiterless, self-contained PCRE2 fragment the captured text must
- * match whole, which may admit `/` — so a constraint can hold a
+ * match whole, which may admit `/`, so a constraint can hold a
  * placeholder to a grammar or let it capture a path tail. A constraint
  * decides admission only: a mismatch is a route miss, and duplicate
  * detection and match ordering ignore constraints entirely. What a
@@ -23,8 +23,8 @@ use Kinetis\Http\Routing\Exception\RouteMatchingException;
  * controller parameter's type and validation attributes.
  *
  * There is no inline constraint syntax, so a `{...}` expression that
- * isn't a plain placeholder name — or one written directly against
- * another placeholder, where no boundary separates the two — is a
+ * isn't a plain placeholder name (or one written directly against
+ * another placeholder, where no boundary separates the two) is a
  * mistake in the template and is rejected at registration rather than
  * compiled into something that quietly matches the wrong requests.
  *
@@ -36,7 +36,7 @@ final class Route
      * The one, fixed PCRE delimiter every compiled route pattern uses.
      * Templates and constraint fragments both reject literal control
      * bytes, so neither can contain it and a fragment is embedded
-     * verbatim — escaping a printable delimiter inside one would change
+     * verbatim; escaping a printable delimiter inside one would change
      * what `\Q...\E` or a character class means.
      */
     private const string DELIMITER = "\x01";
@@ -61,19 +61,19 @@ final class Route
     /**
      * A normalized HTTP method token: one or more of RFC 9110's own
      * `tchar` set (`!#$%&'*+-.^_`|~`, a digit, or a letter), restricted
-     * to uppercase letters only — the deliberate normalization rule this
+     * to uppercase letters only, the deliberate normalization rule this
      * class enforces, kept even though the real token grammar itself is
      * case-sensitive and permits lowercase. `A-Z` alone would reject
      * every real extension/WebDAV method carrying a digit or token
-     * punctuation — `M-SEARCH`, `VERSION-CONTROL` — which are genuinely
+     * punctuation (`M-SEARCH`, `VERSION-CONTROL`), which are genuinely
      * valid HTTP method tokens, not malformed input.
      */
     private const string HTTP_METHOD_PATTERN = '/^[A-Z0-9!#$%&\'*+\-.^_`|~]+$/D';
 
-    /** A backslash-separated sequence of identifiers — a valid class-string shape. */
+    /** A backslash-separated sequence of identifiers, a valid class-string shape. */
     private const string CLASS_STRING_PATTERN = '/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(\\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$/D';
 
-    /** A plain PHP identifier — a valid method-name shape. */
+    /** A plain PHP identifier, a valid method-name shape. */
     private const string IDENTIFIER_PATTERN = '/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*$/D';
 
     /**
@@ -85,7 +85,7 @@ final class Route
      */
     private const string PLACEHOLDER_NAME_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
 
-    /** A `@name` middleware group reference — see Kinetis\Http\Attributes\Middleware::GROUP_PREFIX. */
+    /** A `@name` middleware group reference; see Kinetis\Http\Attributes\Middleware::GROUP_PREFIX. */
     private const string GROUP_REFERENCE_PATTERN = '/^@[A-Za-z0-9_.-]+$/D';
 
     /**
@@ -99,7 +99,7 @@ final class Route
         public readonly string $controllerClass,
         public readonly string $controllerMethod,
         public readonly int $status,
-        /** @var list<string> each entry is either a middleware class-string or a `@name` group reference — see Kinetis\Http\Attributes\Middleware */
+        /** @var list<string> each entry is either a middleware class-string or a `@name` group reference; see Kinetis\Http\Attributes\Middleware */
         public readonly array $middleware = [],
         array $where = [],
     ) {
@@ -203,12 +203,12 @@ final class Route
     /**
      * Every real `RouteAttribute` implementation already returns a
      * normalized method token and a real int status, so none of this is
-     * reachable from a genuine attribute in source code — it exists for
+     * reachable from a genuine attribute in source code; it exists for
      * data replayed from a compiled cache artifact, which carries no such
      * guarantee, and this constructor is the one place both the live
      * (`Router::register()`) and cached (`Router::fromArray()`) paths
      * funnel through. `$pathTemplate` is checked for control characters
-     * (including a NUL byte) here, before normalization — left
+     * (including a NUL byte) here, before normalization; left
      * unrejected, either would compile into a real PCRE pattern matching
      * on unexpected byte sequences rather than failing loudly.
      *
@@ -254,7 +254,7 @@ final class Route
 
     /**
      * Walks the parsed segments once, collecting each placeholder's name
-     * and rejecting a repeat — two identically-named capture groups can't
+     * and rejecting a repeat: two identically-named capture groups can't
      * compile into one working regex.
      *
      * @param list<PathSegment> $segments
@@ -282,7 +282,7 @@ final class Route
     /**
      * Identifies the structural shape this route claims: the HTTP method
      * plus the template with placeholder *names* normalized away.
-     * `GET /users/{id}` and `GET /users/{userId}` collide — which is what
+     * `GET /users/{id}` and `GET /users/{userId}` collide, which is what
      * Router::register() checks to reject a silent first-match-wins
      * conflict at registration time. Constraints are not part of the
      * key: they decide admission and never select between handlers, so
@@ -301,7 +301,7 @@ final class Route
 
     /**
      * A stable, content-only ordering for `Router::match()`'s first-
-     * match-wins scan — never dependent on registration or reflection/
+     * match-wins scan, never dependent on registration or reflection/
      * scan order, so live discovery and a compiled-cache round trip
      * always produce the identical match order for the identical set of
      * routes.
@@ -314,9 +314,9 @@ final class Route
      * a placeholder occupying the whole segment (`{id}`). If every shared
      * segment ties, the route with *more* segments is treated as more
      * specific (a deeper, more concrete path). A route that still ties on
-     * every segment falls back to a fully content-based tiebreak —
-     * httpMethod, then pathTemplate, then controllerClass/
-     * controllerMethod — so two routes can never compare equal unless
+     * every segment falls back to a fully content-based tiebreak
+     * (httpMethod, then pathTemplate, then controllerClass/
+     * controllerMethod), so two routes can never compare equal unless
      * they're the exact same route. Constraints never participate: a
      * constrained placeholder ranks exactly like an unconstrained one.
      */
@@ -343,14 +343,14 @@ final class Route
 
     /**
      * Regroups {@see parse()}'s flat literal/placeholder token list back
-     * into real, `/`-delimited URL segments — each returned group is the
+     * into real, `/`-delimited URL segments; each returned group is the
      * ordered list of tokens making up exactly one segment, e.g.
      * `report-{id}.pdf` groups a literal token, a placeholder token, and
      * another literal token together as one segment. A leading `/` (every
      * normalized template has exactly one) always produces an empty
      * leading group as a side effect of splitting on it; discarded unless
      * it's the *only* group produced, which is what the root path (`/`)
-     * reduces to — one segment, an empty one, kept so the root path still
+     * reduces to: one segment, an empty one, kept so the root path still
      * orders consistently against every other route rather than comparing
      * as zero shared segments against everything.
      *
@@ -454,10 +454,10 @@ final class Route
     /**
      * The one canonical form for a compiled path: a leading slash, no
      * trailing one, `/` itself unchanged. Applied here rather than in
-     * Router so it holds for every Route however it was built — including
+     * Router so it holds for every Route however it was built, including
      * fromArray(), and including a path assembled from a #[RoutePrefix].
      *
-     * Applied to the request path too, in matchPath() — so `/users/` and
+     * Applied to the request path too, in matchPath(), so `/users/` and
      * `/users` are one route answering one set of requests, rather than
      * one route and a 404. Public so anything comparing a request path
      * against a registered one applies this same rule rather than

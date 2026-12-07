@@ -67,7 +67,7 @@ final class JwtAuthMiddlewareTest extends TestCase
     }
 
     /**
-     * An AppScope carrying one configured JwtAuthenticator — the whole
+     * An AppScope carrying one configured JwtAuthenticator: the whole
      * application-side wiring this middleware needs, since request scope
      * autowires it from there and supplies itself.
      */
@@ -139,7 +139,7 @@ final class JwtAuthMiddlewareTest extends TestCase
 
     /**
      * A well-formed header carrying a token the authenticator refuses is
-     * the same 401 as a header that never parsed — the middleware has
+     * the same 401 as a header that never parsed; the middleware has
      * exactly one failure shape, and this is the branch that reaches it
      * from a null the authenticator answered rather than the parser.
      */
@@ -169,9 +169,9 @@ final class JwtAuthMiddlewareTest extends TestCase
 
     /**
      * Neither binding is ever registered on the request scope when
-     * authentication fails — checked directly against the scope via
+     * authentication fails, checked directly against the scope via
      * isRegistered() (not has(), which also reports true for any
-     * autowirable class — JwtUser included — regardless of whether
+     * autowirable class, JwtUser included, regardless of whether
      * anything actually registered one), not inferred from a response
      * body, since a failed request never reaches the controller that
      * response body would come from at all.
@@ -230,8 +230,8 @@ final class JwtAuthMiddlewareTest extends TestCase
     }
 
     /**
-     * An otherwise empty subclass carrying #[AsMiddlewareGroup] — the
-     * one supported reason this class is not final — resolves through
+     * An otherwise empty subclass carrying #[AsMiddlewareGroup] (the
+     * one supported reason this class is not final) resolves through
      * the request scope exactly as the base class does, inheriting the
      * same AppScope-registered authenticator.
      */
@@ -287,7 +287,7 @@ final class JwtAuthMiddlewareTest extends TestCase
 
     /**
      * CurrentUserInterface and JwtUser are documented as the two things
-     * a controller can legitimately constructor-inject — proven here
+     * a controller can legitimately constructor-inject, proven here
      * through a real Kernel request that both resolve to the identical
      * object, and that a custom claim (role) plus the standard jti claim
      * are genuinely reachable only through the concrete JwtUser.
@@ -318,7 +318,7 @@ final class JwtAuthMiddlewareTest extends TestCase
 
     /**
      * A concise grammar matrix run through the real process() entry
-     * point — the same shape of matrix core's own
+     * point, the same shape of matrix core's own
      * AuthorizationToken68ParserTest already proves at the parser level,
      * and the same cases kinetis/auth's own BearerAuthMiddlewareTest
      * proves for its middleware, run here to prove this middleware also
@@ -326,7 +326,7 @@ final class JwtAuthMiddlewareTest extends TestCase
      * result correctly. Accept cases use a real, validly-signed JWT
      * (JwtAuthenticator itself would reject an arbitrary opaque string),
      * so unlike the Bearer package's matrix, the credential can't be a
-     * fixed literal — the accept/reject expectation is what's shared.
+     * fixed literal; the accept/reject expectation is what's shared.
      * Leading/trailing whitespace around the header value is omitted for
      * the identical reason kinetis/auth's own matrix omits it:
      * nyholm/psr7 already strips it when a header is set, confirmed
@@ -338,7 +338,7 @@ final class JwtAuthMiddlewareTest extends TestCase
     public static function grammarMatrix(): iterable
     {
         $validToken = new JwtIssuer(self::signingKey())->issue('user-42');
-        // A real, validly-signed, but oversized token —
+        // A real, validly-signed, but oversized token:
         // JwtIssuer::issue() itself, not a synthetic long string, so
         // this both proves "very long is accepted" and reuses the
         // exact code path every other accept case in this matrix does.
@@ -371,7 +371,7 @@ final class JwtAuthMiddlewareTest extends TestCase
     }
 
     /**
-     * Two separate Authorization header lines are rejected —
+     * Two separate Authorization header lines are rejected,
      * the same ambiguity core's own AuthorizationToken68ParserTest
      * proves at the parser level, proven here through the real
      * middleware, with a real, validly-signed token on both lines (so a
@@ -393,7 +393,7 @@ final class JwtAuthMiddlewareTest extends TestCase
 
     /**
      * A malformed header (here, a tab separator) must be rejected before
-     * the authenticator is reached at all — proven observably rather
+     * the authenticator is reached at all, proven observably rather
      * than by mocking it: zero revocation cache lookups, neither binding
      * registered on the scope, and the inner handler never invoked.
      */

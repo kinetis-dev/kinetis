@@ -12,7 +12,7 @@ final class DuplicateRouteException extends RuntimeException
     public static function forConflict(Route $existing, Route $new): self
     {
         return new self(sprintf(
-            '%s %s is already registered by %s::%s() — %s::%s() claims exactly the same requests. '
+            '%s %s is already registered by %s::%s(); %s::%s() claims exactly the same requests. '
             . 'Matching is first-match-wins, so the second registration would silently never run.',
             $new->httpMethod,
             $new->pathTemplate,

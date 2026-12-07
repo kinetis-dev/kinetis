@@ -12,7 +12,7 @@ use LogicException;
 
 /**
  * Satisfies MigrationRunner's MysqlLink|PostgresLink constructor type for
- * tests that never actually touch a database — MigrationRunner only
+ * tests that never actually touch a database. MigrationRunner only
  * forwards $db to a Migration's up()/down() and its own GET_LOCK/
  * RELEASE_LOCK calls, and the fixture migrations used in these tests
  * don't do anything with $db either. Recognizes the two lock statements
@@ -35,7 +35,7 @@ final class FakeMysqlLink implements MysqlLink
 
     /**
      * Every execute() call's own SQL and bound params, verbatim, in
-     * order — str_contains() alone (what this fake's own dispatch
+     * order. str_contains() alone (what this fake's own dispatch
      * already uses) can't tell a correct GET_LOCK(?, ?) call apart from
      * one that dropped a bound param, so a test asserting real
      * correctness has to inspect these directly rather than only the
@@ -45,7 +45,7 @@ final class FakeMysqlLink implements MysqlLink
      */
     public array $calls = [];
 
-    /** Returned as the acquired flag's own value — an int by default, but overridable to prove a (int) cast actually matters. */
+    /** Returned as the acquired flag's own value: an int by default, but overridable to prove a (int) cast actually matters. */
     public mixed $acquiredValue = 1;
 
     public function query(string $sql): SqlResult

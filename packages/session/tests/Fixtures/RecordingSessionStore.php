@@ -7,7 +7,7 @@ namespace Kinetis\Session\Tests\Fixtures;
 use Kinetis\Session\SessionStoreInterface;
 
 /**
- * Records every call instead of talking to a real backend — used to
+ * Records every call instead of talking to a real backend, used to
  * prove exactly which id gets read and written, not just that a round
  * trip eventually works. seed() pre-populates an entry the way a real
  * store would already hold a session created by an earlier request.
@@ -32,7 +32,7 @@ final class RecordingSessionStore implements SessionStoreInterface
 
     /**
      * Every write and destroy call, in the exact order they happened
-     * and named by operation — the lists above lose that ordering once
+     * and named by operation; the lists above lose that ordering once
      * one commit() makes more than one call, which is what a
      * regenerate() ordering proof needs.
      *
@@ -42,12 +42,12 @@ final class RecordingSessionStore implements SessionStoreInterface
 
     /**
      * @param ?\Throwable $throwOnDestroy when set, destroy() throws this
-     *     instead of recording anything or mutating any entry — for
+     *     instead of recording anything or mutating any entry, for
      *     proving that a destroy() failure inside commit() leaves
      *     whatever it was about to remove untouched.
      * @param ?\Throwable $throwOnWrite when set, create() and update()
      *     throw this instead of recording anything or mutating any
-     *     entry — for proving that a write failure inside commit()
+     *     entry, for proving that a write failure inside commit()
      *     happens before any old, still-recoverable entry is destroyed.
      */
     public function __construct(

@@ -11,7 +11,7 @@ use SensitiveParameter;
 
 /**
  * What every per-request failure `SigV4SigningClient` raises has in
- * common. Not `final` — it exists to be extended, and PSR-18 splits its
+ * common. Not `final`: it exists to be extended, and PSR-18 splits its
  * failures in two, so {@see RequestFailureException} and
  * {@see NetworkFailureException} sit underneath it and the concrete,
  * `final` failures sit under those.
@@ -26,7 +26,7 @@ use SensitiveParameter;
  * parser, signer, or transport `Throwable` carries endpoint text, token
  * file contents, OpenSSL detail, or the signed request itself in its own
  * message and trace, and a chained cause reaches every ordinary error
- * channel — `(string) $e`, PSR-3 normalization, a `getPrevious()` walk.
+ * channel: `(string) $e`, PSR-3 normalization, a `getPrevious()` walk.
  * Those causes are discarded rather than stored; diagnose transport
  * problems through the transport's own logger.
  */

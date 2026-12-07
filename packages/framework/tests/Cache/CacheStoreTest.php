@@ -123,7 +123,7 @@ final class CacheStoreTest extends TestCase
     }
 
     /**
-     * A publish leaves no temporary file behind, successful or not — the
+     * A publish leaves no temporary file behind, successful or not; the
      * staged file is renamed onto the real path on success and unlinked
      * on failure, so the directory only ever holds the artifact itself.
      */
@@ -135,8 +135,8 @@ final class CacheStoreTest extends TestCase
     }
 
     /**
-     * A file whose PHP will not parse — a truncated write, disk
-     * corruption, tampering — is as unusable as no file at all, and is
+     * A file whose PHP will not parse (a truncated write, disk
+     * corruption, tampering) is as unusable as no file at all, and is
      * reported the same way rather than escaping as a ParseError.
      */
     public function test_load_returns_null_for_an_unparseable_artifact(): void
@@ -160,7 +160,7 @@ final class CacheStoreTest extends TestCase
         // The format hydration plans carried before they recorded
         // DTO-level rules and presence unions. Its parameters and plan
         // roots are missing fields this build reads, so it must never be
-        // reconstructed — only recompiled.
+        // reconstructed, only recompiled.
         yield 'the previous format version' => ['<?php return ["formatVersion" => 20];'];
     }
 
@@ -201,7 +201,7 @@ final class CacheStoreTest extends TestCase
 
     /**
      * A live object anywhere in the artifact is a defect in what was
-     * compiled, not a failure to persist it — var_export() renders it as
+     * compiled, not a failure to persist it; var_export() renders it as
      * a `::__set_state()` call most classes cannot replay. Refused by its
      * own exception type, so the runtime's compile-in-memory fallback,
      * which continues past a persistence failure, does not continue past
@@ -235,7 +235,7 @@ final class CacheStoreTest extends TestCase
 
     /**
      * A directory sitting where the artifact belongs makes rename() fail
-     * with no permission games — the one portable way to exercise the
+     * with no permission games, the one portable way to exercise the
      * publish step's own failure path.
      */
     public function test_a_failed_publish_reports_itself_and_leaves_no_staged_file(): void
@@ -270,7 +270,7 @@ final class CacheStoreTest extends TestCase
     /**
      * The one object an artifact carries: `var_export()` writes an enum
      * case as the literal `\Kinetis\...\SortDirection::Ascending`, which
-     * a reload evaluates back to the very same case — enum cases are
+     * a reload evaluates back to the very same case: enum cases are
      * process-wide singletons, so write()'s own reconstruction check,
      * which compares the required-back array against the one it
      * rendered, passes on identity.
@@ -294,7 +294,7 @@ final class CacheStoreTest extends TestCase
      * A typed collection's own plan through the real artifact: written
      * by var_export(), required back, and validated by the loader that
      * every production boot goes through. The item descriptor is plain
-     * data — class names, type names and literal rule arguments — so
+     * data (class names, type names and literal rule arguments), so
      * there is nothing in it an artifact could not carry.
      */
     public function test_a_typed_collection_plan_survives_the_artifact_round_trip(): void

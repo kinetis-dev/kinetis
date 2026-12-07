@@ -9,7 +9,7 @@ use Kinetis\McpProtocol\MessageHandler;
 
 /**
  * A handler that records every message it was given and answers with
- * whatever the test queued — the seam for asserting what the stdio loop
+ * whatever the test queued: the seam for asserting what the stdio loop
  * decodes and forwards, without the server's own rules in between.
  */
 final class RecordingHandler implements MessageHandler

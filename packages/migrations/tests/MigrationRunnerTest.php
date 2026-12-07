@@ -105,7 +105,7 @@ final class MigrationRunnerTest extends TestCase
     }
 
     /**
-     * Records $name as applied with the checksum its file has right now —
+     * Records $name as applied with the checksum its file has right now:
      * the state a database that ran that exact file would be in, and what
      * every command verifies against.
      */
@@ -228,7 +228,7 @@ final class MigrationRunnerTest extends TestCase
 
     /**
      * A migration applied again after a rollback takes the newest
-     * position, so it is what the next rollback() undoes — not whichever
+     * position, so it is what the next rollback() undoes, not whichever
      * name happens to sort last.
      */
     public function test_a_migration_applied_again_after_a_rollback_becomes_the_newest(): void
@@ -294,7 +294,7 @@ final class MigrationRunnerTest extends TestCase
 
     /**
      * The file that ran is gone, so nothing can say what SQL this
-     * database actually holds — every entry point refuses, rather than
+     * database actually holds. Every entry point refuses, rather than
      * only the one that needs a down().
      */
     public function test_a_deleted_applied_migration_fails_every_operation_without_touching_the_ledger(): void
@@ -416,7 +416,7 @@ final class MigrationRunnerTest extends TestCase
             self::fail('Expected MigrationLockTimeoutException.');
         } catch (MigrationLockTimeoutException $e) {
             self::assertSame(
-                'Could not acquire the migration lock within 10 second(s) — another process is likely '
+                'Could not acquire the migration lock within 10 second(s); another process is likely '
                 . 'already running migrate() or rollback(). Retry once it finishes, or investigate whether '
                 . 'a previous run is genuinely stuck (the lock is held only for the duration of its session, '
                 . "so it releases on its own if that process's connection ever closes).",
@@ -426,7 +426,7 @@ final class MigrationRunnerTest extends TestCase
     }
 
     /**
-     * A migration that throws must still release the lock — otherwise a
+     * A migration that throws must still release the lock; otherwise a
      * failed deploy leaves every later attempt (including a legitimate
      * retry) unable to acquire it for the rest of that session.
      */
@@ -449,7 +449,7 @@ final class MigrationRunnerTest extends TestCase
     /**
      * str_contains() (what FakeMysqlLink's own dispatch uses to route
      * these calls) can't tell a correct GET_LOCK(?, ?)/RELEASE_LOCK(?)
-     * call apart from one with a dropped or reordered bound param — this
+     * call apart from one with a dropped or reordered bound param. This
      * asserts the exact SQL and params sent for both, in the order
      * migrate() actually issues them.
      */
@@ -471,7 +471,7 @@ final class MigrationRunnerTest extends TestCase
 
     /**
      * GET_LOCK() genuinely can come back as something other than a
-     * native PHP int depending on the driver — the (int) cast in
+     * native PHP int depending on the driver; the (int) cast in
      * acquireLock() is what makes that safe. A string "1" that
      * assertSame(1, ...) would treat as identical-and-therefore-untested
      * proves the cast is load-bearing rather than incidental.
@@ -502,7 +502,7 @@ final class MigrationRunnerTest extends TestCase
     /**
      * pg_try_advisory_lock/pg_advisory_unlock's own namespace and key
      * arguments are plain concatenated integers, not bound params (see
-     * MigrationRunner's own docblock on PG_LOCK_NAMESPACE/PG_LOCK_KEY) —
+     * MigrationRunner's own docblock on PG_LOCK_NAMESPACE/PG_LOCK_KEY), so
      * str_contains() alone can't tell the right values apart from wrong
      * ones, so this asserts the exact SQL text sent for both calls.
      */
@@ -562,7 +562,7 @@ final class MigrationRunnerTest extends TestCase
      * A negative timeout has backend-specific, undocumented-here
      * semantics (MySQL's GET_LOCK() timeout parameter can mean "wait
      * indefinitely"; Postgres's own poll loop would instead treat it as
-     * an already-past deadline) — rejected at construction, before
+     * an already-past deadline), so it is rejected at construction, before
      * either backend ever sees it.
      */
     public function test_construction_rejects_a_negative_lock_timeout(): void
@@ -595,7 +595,7 @@ final class MigrationRunnerTest extends TestCase
 
     /**
      * A zero-second timeout must still succeed when the lock happens to
-     * be immediately available on the very first probe — zero means "no
+     * be immediately available on the very first probe: zero means "no
      * waiting," not "always fail."
      */
     public function test_migrate_with_a_zero_second_postgres_timeout_succeeds_when_immediately_available(): void
@@ -612,7 +612,7 @@ final class MigrationRunnerTest extends TestCase
 
     /**
      * A zero-second timeout that fails to acquire must make exactly one
-     * probe and throw immediately — never retry, never sleep, never
+     * probe and throw immediately: never retry, never sleep, never
      * hang.
      */
     public function test_migrate_with_a_zero_second_postgres_timeout_makes_exactly_one_probe(): void
@@ -637,8 +637,8 @@ final class MigrationRunnerTest extends TestCase
     /**
      * PHP's own finally semantics would otherwise make a
      * releaseLock() failure the new outer exception, chaining the
-     * migration's own already-in-flight failure beneath it as previous
-     * — obscured one level deeper, not discarded. Both fail
+     * migration's own already-in-flight failure beneath it as previous,
+     * obscured one level deeper, not discarded. Both fail
      * simultaneously; the exception that actually escapes migrate()
      * must still be the migration's own, reported directly, not the
      * release failure.

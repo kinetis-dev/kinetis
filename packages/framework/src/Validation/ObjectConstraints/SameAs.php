@@ -13,20 +13,20 @@ use Kinetis\Validation\Violation;
 use ReflectionClass;
 
 /**
- * Two of the DTO's own fields must hold the identical value — the
+ * Two of the DTO's own fields must hold the identical value, the
  * password-confirmation rule, and every other "type it twice" pair.
  *
  * The comparison itself runs only when the input supplied both members.
  * Whether either of them had to be there at all is a separate question,
  * answered by the PHP declaration (a defaultless parameter is required)
- * or by another rule such as {@see AtLeastOneProvided} — so a
+ * or by another rule such as {@see AtLeastOneProvided}, so a
  * partially-filled form reports the missing member once, as missing,
  * instead of also reporting a mismatch against a default the client
  * never sent.
  *
  * The values are read straight off the constructed object by reflection,
- * so a promoted `private`/`protected` readonly field — the ordinary
- * shape of a DTO with asymmetric visibility — is readable without the
+ * so a promoted `private`/`protected` readonly field (the ordinary
+ * shape of a DTO with asymmetric visibility) is readable without the
  * class exposing a getter and without anything bypassing its
  * constructor. Nothing reflective is retained: the lookup happens inside
  * the one call and is discarded with the rule instance.
@@ -91,7 +91,7 @@ final readonly class SameAs implements ObjectConstraint
         }
 
         // Reported on the confirming field, the one the client is asked
-        // to retype — the other is the value being confirmed.
+        // to retype; the other is the value being confirmed.
         yield new Violation(
             [$this->field],
             'same_as',

@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Thrown by {@see \Kinetis\Broadcasting\PusherProtocol}'s `assert*()`
- * methods — never echoes the value that failed validation, since a
+ * methods, and never echoes the value that failed validation, since a
  * socket ID, channel name, or presence identity is caller-supplied data
  * that can legitimately be a secret an application chose to leak into
  * one of these fields by mistake.
@@ -44,7 +44,7 @@ final class InvalidPusherProtocolValueException extends InvalidArgumentException
      * $previous carries whatever `json_encode()` itself reported (a
      * `JsonException`, e.g. "Malformed UTF-8 characters", "Type is not
      * supported", "Recursion detected", "Inf and NaN cannot be JSON
-     * encoded") for diagnostics — never surfaced in this exception's own
+     * encoded") for diagnostics, never surfaced in this exception's own
      * public message, which stays generic and stable regardless of which
      * of those triggered it.
      */

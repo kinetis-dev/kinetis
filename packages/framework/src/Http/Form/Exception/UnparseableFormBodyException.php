@@ -21,7 +21,7 @@ use RuntimeException;
  * names, charset labels and body fragments a client chose. That text
  * would then travel into every log line this exception produces, and a
  * log is read, searched, shipped and rendered somewhere. There is no
- * `previous` chain either — an attached cause carries the same text one
+ * `previous` chain either; an attached cause carries the same text one
  * `getPrevious()` away, and anything that walks a chain or serializes an
  * exception would print it.
  *
@@ -40,7 +40,7 @@ use RuntimeException;
 final class UnparseableFormBodyException extends RuntimeException
 {
     /**
-     * A short, fixed classification — the only thing an adapter logs for
+     * A short, fixed classification, the only thing an adapter logs for
      * a parse failure. Every value it can take is written in this class.
      */
     public readonly string $category;
@@ -55,7 +55,7 @@ final class UnparseableFormBodyException extends RuntimeException
 
     /**
      * `multipart/form-data` without a `boundary` parameter names no
-     * delimiter, so there is nothing to split the body on — not a body
+     * delimiter, so there is nothing to split the body on, not a body
      * that failed to parse but one that cannot be attempted.
      */
     public static function noMultipartBoundary(): self
@@ -66,7 +66,7 @@ final class UnparseableFormBodyException extends RuntimeException
     /**
      * A `multipart/form-data` content type whose parameter section names
      * the boundary twice, or carries syntax the one parameter grammar
-     * this framework reads does not cover — `boundary=A; boundary=B`,
+     * this framework reads does not cover: `boundary=A; boundary=B`,
      * `boundary="A"junk`. Each of them is a different delimiter to a
      * different parser, so the body has as many shapes as there are
      * runtimes to land on. See
@@ -105,7 +105,7 @@ final class UnparseableFormBodyException extends RuntimeException
      * an RFC 2047 encoded word, an RFC 5987 extended parameter, a quoted
      * parameter carrying an escape. Every one of them is a re-encoding
      * some multipart parser performs and another does not, so the part
-     * means two different things depending on who reads it — refused
+     * means two different things depending on who reads it, refused
      * rather than resolved in favor of one reading. See
      * {@see \Kinetis\Http\Form\MultipartEnvelope} for the contract this
      * belongs to.
@@ -129,7 +129,7 @@ final class UnparseableFormBodyException extends RuntimeException
 
     /**
      * A line that reads as a delimiter to a parser splitting on lines
-     * and not to one matching CRLF delimiters — a boundary after a bare
+     * and not to one matching CRLF delimiters: a boundary after a bare
      * LF, or one followed by a stray CR. It decides where a part ends,
      * so the two readings are two different forms, and the body is
      * refused rather than resolved in favor of either.

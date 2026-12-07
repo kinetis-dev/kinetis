@@ -1,13 +1,13 @@
 # MCP Documentation Server
 
 `kinetis/mcp-docs` owns the catalogue of this documentation and the
-fetch behind it, and serves every page as an MCP resource — plus a tool
+fetch behind it, and serves every page as an MCP resource (plus a tool
 that returns a bounded line window of a page and one that finds the
-lines of a page containing a literal string — so a coding agent
+lines of a page containing a literal string), so a coding agent
 reads Kinetis's current documentation instead of answering from
 training data. It is framework-agnostic: `kinetis/mcp-protocol` is the
-only Kinetis package it depends on — not the framework, and not
-{doc}`kinetis/mcp <mcp>` — and it knows nothing about your code. To let
+only Kinetis package it depends on (not the framework, and not
+{doc}`kinetis/mcp <mcp>`), and it knows nothing about your code. To let
 an agent call your own application, see {doc}`mcp`.
 
 ```{note}
@@ -15,7 +15,7 @@ A project that already registers {doc}`orbitron` has these pages
 already. Orbitron requires this package and publishes its
 `kinetis://docs/*` resources and both its tools from that one
 connection, so there is no second server to configure. Install and register `kinetis/mcp-docs` on
-its own when you want the documentation without the harness — beside a
+its own when you want the documentation without the harness: beside a
 client, for any project or none.
 ```
 
@@ -44,7 +44,7 @@ in the `composer:2.11` image as your own user.
 
 The script installs the package into `~/.kinetis-mcp-docs`, checks that
 the server answers through the exact command it registers, and
-registers that command as `kinetis-docs` — at user scope in Claude Code.
+registers that command as `kinetis-docs`, at user scope in Claude Code.
 Start a new session to use it. Set `KINETIS_MCP_DOCS_DIR` to install
 elsewhere; the directory must be empty or an earlier install made by
 this script. Running the script again reinstalls in place.
@@ -92,7 +92,7 @@ the list is refused.
 ## Reading a page in windows
 
 `kinetis_read_doc` returns one bounded window of a page, which is how a
-page is read — some pages run to a few thousand lines of markdown, and
+page is read. Some pages run to a few thousand lines of markdown, and
 a window keeps a read to the part the task is about:
 
 ```{code-block} sh
@@ -111,7 +111,7 @@ of one page reproduces it byte for byte, as long as each reports the
 same `ref` and that ref did not change between your calls.
 
 A window ends at `lineCount` lines or 32 KiB of content, whichever
-comes first, so `endLine` can fall short of what you asked for — read
+comes first, so `endLine` can fall short of what you asked for: read
 it rather than assuming. `hasMore` and `endLine` describe the window
 you got, and describe that call alone: no cursor or snapshot is held
 between calls.
@@ -144,7 +144,7 @@ The full argument, refusal and bound contract is in
 
 ## How a page is read
 
-Every read — a whole resource, one window or one search — works on the
+Every read (a whole resource, one window or one search) works on the
 page's MyST markdown source as published in the `kinetis-dev/kinetis`
 repository, not rendered HTML and not a summary. The page list is the
 catalogue the documentation publishes, `docs/_extra/catalogue.json`.
@@ -159,8 +159,8 @@ why. Run standalone, the server sees the packages of its own install
 directory rather than your project's, so it serves `main`;
 {doc}`orbitron` serves your project's releases.
 
-Fetched pages are cached on disk — in `$XDG_CACHE_HOME/kinetis/mcp-docs`,
-or `~/.cache/kinetis/mcp-docs` — a release's page for good and a `main`
+Fetched pages are cached on disk (in `$XDG_CACHE_HOME/kinetis/mcp-docs`,
+or `~/.cache/kinetis/mcp-docs`), a release's page for good and a `main`
 page for ten minutes. When GitHub rate-limits or fails, a cached copy is
 served with a note. A page that cannot be served answers a JSON-RPC
 error naming the URL and the reason, and the same goes to stderr. The
@@ -168,11 +168,11 @@ fetch's limits and the cache rules are in {doc}`appendix-mcp-docs`.
 
 ## See also
 
-- {doc}`agent-workflow` — where an agent should start: task routing and
+- {doc}`agent-workflow`: where an agent should start, with task routing and
   the installed-version boundary.
-- {doc}`orbitron` — the project-local harness that composes this package
+- {doc}`orbitron`: the project-local harness that composes this package
   and serves these pages alongside its own tools.
-- {doc}`mcp` — the MCP server for your own application's tools and
+- {doc}`mcp`: the MCP server for your own application's tools and
   resources.
-- {doc}`appendix-mcp-docs` — installer, update, protocol and fetch
+- {doc}`appendix-mcp-docs`: installer, update, protocol and fetch
   mechanics.

@@ -36,7 +36,7 @@ final class GlobalMiddlewareDiscoveryTest extends TestCase
         $classes = GlobalMiddlewareDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 2) . '/Cache/Fixtures'));
 
         // Both DiscoveredGlobalMiddleware and UnconventionalMiddleware
-        // default to priority 0 — their relative order must come from
+        // default to priority 0, so their relative order must come from
         // their own fully-qualified class name, not scan order, since
         // "Domain\Orders\..." sorts before "Http\...".
         self::assertSame(
@@ -118,7 +118,7 @@ final class GlobalMiddlewareDiscoveryTest extends TestCase
         $groups = GlobalMiddlewareDiscovery::discoverAll(new DiscoveryContext(dirname(__DIR__, 2) . '/Cache/Fixtures'))['groups'];
 
         // GroupedAuthMiddleware declares priority 90 in 'admin',
-        // GroupedAdminMiddleware 50 — auth runs more outer.
+        // GroupedAdminMiddleware 50, so auth runs more outer.
         self::assertSame(
             [GroupedAuthMiddleware::class, GroupedAdminMiddleware::class],
             $groups['admin'],

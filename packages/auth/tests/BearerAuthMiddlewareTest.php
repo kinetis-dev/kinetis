@@ -160,7 +160,7 @@ final class BearerAuthMiddlewareTest extends TestCase
 
     /**
      * A concise grammar matrix run through the real process() entry
-     * point — the same shape of matrix core's own
+     * point, the same shape of matrix core's own
      * AuthorizationToken68ParserTest already proves at the parser
      * level, run here to prove the middleware actually calls the parser
      * with the `Bearer` scheme and acts on its result correctly, not
@@ -172,7 +172,7 @@ final class BearerAuthMiddlewareTest extends TestCase
      * Leading/trailing whitespace around the header value is
      * deliberately not one of these cases: nyholm/psr7 (used throughout
      * Kinetis) already strips it when a header is set, per RFC 9110's
-     * own OWS-stripping guidance — confirmed directly, not assumed — so
+     * own OWS-stripping guidance (confirmed directly, not assumed), so
      * a real request built through it can never carry that whitespace
      * as far as this parser. Core's own
      * AuthorizationToken68ParserTest proves that case against the raw
@@ -215,7 +215,7 @@ final class BearerAuthMiddlewareTest extends TestCase
 
     /**
      * Two separate Authorization header lines never reach the
-     * provider at all — the same ambiguity core's own
+     * provider at all, the same ambiguity core's own
      * AuthorizationToken68ParserTest proves at the parser level, proven
      * here through the real middleware.
      */

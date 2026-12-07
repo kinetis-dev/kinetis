@@ -11,8 +11,8 @@ use RuntimeException;
  * stream. The byte counts are what say the stream is now in an ambiguous
  * state no further write can land in: a frame with no trailing newline
  * corrupts the framing of every message after it, so {@see
- * \Kinetis\McpProtocol\StdioLoop} writes nothing more — not even a second
- * protocol response describing this failure — and lets this propagate out
+ * \Kinetis\McpProtocol\StdioLoop} writes nothing more (not even a second
+ * protocol response describing this failure) and lets this propagate out
  * of the loop instead.
  */
 final class StdioWriteException extends RuntimeException

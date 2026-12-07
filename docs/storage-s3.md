@@ -29,12 +29,12 @@ optional keys:
 
 | Key | Default | Purpose |
 |---|---|---|
-| `FILESYSTEM_S3_PREFIX` | — | Key prefix for every object, so a shared bucket keeps one application's files together. |
-| `FILESYSTEM_S3_ENDPOINT` | — | An S3-compatible service such as MinIO. One origin — scheme, host and optional port — addressed path-style. |
+| `FILESYSTEM_S3_PREFIX` | None | Key prefix for every object, so a shared bucket keeps one application's files together. |
+| `FILESYSTEM_S3_ENDPOINT` | None | An S3-compatible service such as MinIO. One origin (scheme, host and optional port), addressed path-style. |
 | `FILESYSTEM_S3_PLAINTEXT` | `false` | Allows an `http://` endpoint. |
 | `FILESYSTEM_S3_TIMEOUT` | `60` | Seconds for each S3 request. |
-| `FILESYSTEM_S3_ACCESS_KEY_ID` | — | Static access key for this connection only. Set together with the secret. |
-| `FILESYSTEM_S3_SECRET_ACCESS_KEY` | — | Secret for `FILESYSTEM_S3_ACCESS_KEY_ID`. |
+| `FILESYSTEM_S3_ACCESS_KEY_ID` | None | Static access key for this connection only. Set together with the secret. |
+| `FILESYSTEM_S3_SECRET_ACCESS_KEY` | None | Secret for `FILESYSTEM_S3_ACCESS_KEY_ID`. |
 
 With `FILESYSTEM_S3_ENDPOINT` unset, requests go to AWS's regional
 endpoint, and an `AWS_ENDPOINT_URL` set in the environment for another
@@ -62,7 +62,7 @@ keys described in {doc}`storage`.
 
 `FILESYSTEM_S3_ACCESS_KEY_ID` and `FILESYSTEM_S3_SECRET_ACCESS_KEY` give
 one connection its own static keys. The connection then signs with
-exactly those keys and consults nothing else — no `AWS_*` variable, no
+exactly those keys and consults nothing else: no `AWS_*` variable, no
 file and no role. Use them for an S3-compatible service such as MinIO,
 so its keys never sit in `AWS_ACCESS_KEY_ID`, where SQS, SES and every
 other AWS client in the process would sign with them. Set both or
@@ -252,8 +252,8 @@ against it can still be refused by S3.
 
 ## See also
 
-- {doc}`storage` — using the filesystem, uploads, named connections and
+- {doc}`storage`: using the filesystem, uploads, named connections and
   common errors.
-- {doc}`appendix-storage` — S3 failure, deletion and credential
+- {doc}`appendix-storage`: S3 failure, deletion and credential
   semantics, and the browser upload policy.
-- {doc}`appendix-configuration` — every `FILESYSTEM_S3_*` key.
+- {doc}`appendix-configuration`: every `FILESYSTEM_S3_*` key.

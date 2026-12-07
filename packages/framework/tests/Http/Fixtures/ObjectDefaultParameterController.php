@@ -10,7 +10,7 @@ use Kinetis\Http\Attributes\Get;
 /**
  * A controller parameter whose default constructs an object. A binding
  * plan captures a default once and reuses it for every later request, so
- * this declaration is rejected while the plan is derived — at
+ * this declaration is rejected while the plan is derived, at
  * Router::register(), the boundary every route passes through. Kept as
  * its own never-registrable fixture to prove that.
  */

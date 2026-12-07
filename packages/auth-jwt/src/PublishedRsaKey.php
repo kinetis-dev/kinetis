@@ -7,7 +7,7 @@ namespace Kinetis\AuthJwt;
 use Kinetis\AuthJwt\Exception\JwtConfigurationException;
 
 /**
- * One RSA public key and the kid it is published under — the input
+ * One RSA public key and the kid it is published under, the input
  * JwkSet builds a JWK Set from.
  *
  * The kid is a string property rather than a position in a
@@ -33,7 +33,7 @@ final class PublishedRsaKey
 
             throw JwtConfigurationException::invalidKid(
                 'a published key\'s kid must be non-blank, valid UTF-8, and at most '
-                . JwtKeyValidator::MAXIMUM_KID_LENGTH . " bytes — got {$shown}",
+                . JwtKeyValidator::MAXIMUM_KID_LENGTH . " bytes, got {$shown}",
             );
         }
     }

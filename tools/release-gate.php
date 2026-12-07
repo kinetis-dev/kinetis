@@ -17,7 +17,7 @@ declare(strict_types=1);
  * What counts as a run for this commit is narrow, because everything
  * this gate accepts is something it publishes on. A record is evidence
  * only when it is a push to main, at this exact SHA, of one of the
- * workflow files below — identified by the path GitHub reports, since a
+ * workflow files below, identified by the path GitHub reports, since a
  * run's display name is whatever the `name:` field said at the time and
  * two workflows can carry the same one. A pull request's own runs sit at
  * the same head SHA as the push that merged it and are not accepted for
@@ -42,9 +42,9 @@ declare(strict_types=1);
  * `packages/**` or their own workflow file. In the ordinary case those
  * coincide with a release round: a version is a candidate because the
  * package's own content changed, and that content is under
- * `packages/**`. A round reached the other way — tools/release-plan.php
+ * `packages/**`. A round reached the other way (tools/release-plan.php
  * also finds a current version whose split repository carries no
- * matching tag — has no evidence from those three and publishes
+ * matching tag) has no evidence from those three and publishes
  * nothing. The version stays current in the manifest, and the next
  * commit that runs them publishes it.
  *
@@ -76,8 +76,8 @@ const REQUIRED_WORKFLOWS = [
 
 /**
  * How long the gate waits for those workflows to finish. The window has
- * to outlast the slowest one — the mutation-testing and real-backend
- * matrices, not the unit-test matrix — because a workflow still running
+ * to outlast the slowest one (the mutation-testing and real-backend
+ * matrices, not the unit-test matrix), because a workflow still running
  * at the deadline fails the round.
  */
 const GATE_TIMEOUT_SECONDS = 5400;
@@ -174,8 +174,8 @@ function runState(array $record): string
 /**
  * One workflow's state, from every run recorded for it.
  *
- * A workflow can have more than one run at a SHA — a rerun, or a
- * scheduled retry — and the API decides what order it lists them in. A
+ * A workflow can have more than one run at a SHA (a rerun, or a
+ * scheduled retry) and the API decides what order it lists them in. A
  * success settles the workflow whenever it arrives, since a rerun is the
  * ordinary way a commit turns green; otherwise an unfinished run keeps
  * the workflow open, and anything else is a failure.
@@ -327,7 +327,7 @@ function gateMain(array $argv = []): int
     $token = getenv('GH_TOKEN');
 
     if (!is_string($token) || $token === '') {
-        fwrite(STDERR, "GH_TOKEN is not set — the gate reads this repository's own results with it.\n");
+        fwrite(STDERR, "GH_TOKEN is not set: the gate reads this repository's own results with it.\n");
 
         return 1;
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Session;
 
 /**
- * The per-request session a controller works with — registered on the
+ * The per-request session a controller works with, registered on the
  * request's own RequestScope by {@see Middleware\SessionMiddleware}, so
  * constructor-injecting `Session` is all a controller does:
  *
@@ -23,41 +23,41 @@ namespace Kinetis\Session;
  * only filters out malformed cookie values before construction; on the
  * first real access, this class reads the id it was actually given and,
  * if the store has no matching entry (fabricated, or genuinely expired),
- * rotates to a fresh id before any state can be exposed or written —
+ * rotates to a fresh id before any state can be exposed or written;
  * the client never gets to choose the identifier a session ends up
  * stored under. A genuinely stored id, including one whose payload is
  * an empty array, is left exactly as presented.
  *
  * That rotation itself is lazy, the same as a brand-new no-cookie
  * session: it changes only in-memory state, and persists nothing unless
- * something afterward actually needs it to — a mutation, an explicit
+ * something afterward actually needs it to: a mutation, an explicit
  * id() request, or generating a CSRF token via csrfToken(). A read-only
  * check against a rejected cookie (get()/has()/verifyCsrfToken()) still
  * performs the one genuine store read needed to learn the cookie is
- * unknown — unlike the identical check against a brand-new session with
- * no cookie at all, which touches the store not at all — but writes and
+ * unknown (unlike the identical check against a brand-new session with
+ * no cookie at all, which touches the store not at all), but writes and
  * sets no cookie either way. This is what closes a real amplification
  * path: a submitted-but-wrong CSRF token, checked against any cookie
  * the store has never heard of, must never itself be what allocates and
  * persists a session record. verifyCsrfToken() reads a genuinely
- * existing session's own stored token the same lazy way — a *mismatch*
+ * existing session's own stored token the same lazy way; a *mismatch*
  * against a real session must leave its data, flash generations, TTL,
  * and cookie exactly as they were, not merely avoid creating a new
  * one; a *match* immediately enters the session's normal loaded state,
  * flash-generation-aging included, rather than only if some later
- * accessor happens to touch it too — see verifyCsrfToken()'s own
+ * accessor happens to touch it too; see verifyCsrfToken()'s own
  * docblock for exactly how.
  *
- * Flash data (`flash()`) survives exactly one subsequent request — set
+ * Flash data (`flash()`) survives exactly one subsequent request: set
  * during this one, readable during the next, gone after that. The
  * classic post-redirect-get companion.
  *
  * `regenerate()` gives the session a fresh id and a fresh CSRF token
- * while keeping its application data — call it whenever privilege
+ * while keeping its application data; call it whenever privilege
  * changes (login above all), so neither a session id nor a CSRF token
  * fixated before authentication carries into an authenticated session.
  *
- * regenerate() and destroy() only ever change in-memory state — neither
+ * regenerate() and destroy() only ever change in-memory state; neither
  * touches the store. The store is only ever written to from commit(),
  * which {@see Middleware\SessionMiddleware} calls after the handler has
  * returned successfully: a request that throws before then leaves both
@@ -89,14 +89,14 @@ final class Session
 
     /**
      * The id, if any, currently holding this session's real data in the
-     * store — set once, by load(), from $initialId, but only when a real
+     * store, set once, by load(), from $initialId, but only when a real
      * read() actually found something there. Distinct from $initialId
      * itself: a fabricated/expired cookie id is still $initialId (needed
      * by commit()'s "does the client's cookie already match?" check) but
      * was never found in the store, so nothing needs destroying under
      * it. regenerate() rotates $id away without touching this field, so
      * repeated regenerate() calls in one request still only ever clean
-     * up the one real artifact this session started with — never an
+     * up the one real artifact this session started with, never an
      * in-memory-only id nothing has been written under yet.
      */
     private ?string $persistedId = null;
@@ -190,24 +190,24 @@ final class Session
 
     /**
      * Constant-time comparison against whatever CSRF token this session
-     * already has — never generates one. {@see Middleware\CsrfMiddleware}
+     * already has, and never generates one. {@see Middleware\CsrfMiddleware}
      * uses this instead of csrfToken(), specifically so that checking a
-     * wrong token can never itself be what creates one — or, for a
+     * wrong token can never itself be what creates one (or, for a
      * session that doesn't exist in the store yet, what allocates and
-     * persists one merely to have something to compare against. A
+     * persists one merely to have something to compare against). A
      * session with no CSRF token at all (nothing ever called csrfToken()
      * to render a form) has nothing to match, so any submitted value is
-     * rejected — the safe default for a session that was never
+     * rejected: the safe default for a session that was never
      * bootstrapped with one. (`$submitted` is a plain `string`, never
-     * `null` — an absent token is {@see Middleware\CsrfMiddleware}'s own
+     * `null`; an absent token is {@see Middleware\CsrfMiddleware}'s own
      * concern, handled before this method is ever called.)
      *
-     * A mismatch leaves the session completely inert — $loaded stays
+     * A mismatch leaves the session completely inert: $loaded stays
      * false, nothing is scheduled, matching every other rejected-check
      * behavior in this class. A match promotes the exact snapshot this
      * method itself already read into the session's real, loaded
-     * state — data, persistedId, and the same flash-generation-aging
-     * load() would schedule — immediately, not merely once (and only
+     * state (data, persistedId, and the same flash-generation-aging
+     * load() would schedule) immediately, not merely once (and only
      * if) something else later happens to touch the session too:
      * "a following request still sees flash data" would otherwise
      * silently depend on the guarded handler's own, unrelated
@@ -215,7 +215,7 @@ final class Session
      * rather than repeated: a second, later read (via a real load()
      * call this promotion makes unnecessary) could in principle observe
      * different session data than what was actually verified, under
-     * concurrent modification of the same session — reusing the one
+     * concurrent modification of the same session; reusing the one
      * snapshot both verifies against and promotes is what closes that
      * gap, not just what avoids the extra round trip.
      */
@@ -250,10 +250,10 @@ final class Session
     }
 
     /**
-     * A fresh id and a fresh CSRF token, same application data — the
+     * A fresh id and a fresh CSRF token, same application data: the
      * session-fixation defense. The old id's stored payload is destroyed
      * at commit() time, once the replacement has been durably written
-     * under the new id — never here, and never before that replacement
+     * under the new id, never here, and never before that replacement
      * write succeeds, so a captured pre-auth id only ever stops working
      * once the fresh one is guaranteed usable.
      *
@@ -265,7 +265,7 @@ final class Session
      * discarded, and the next csrfToken() call mints a different one.
      * Any form rendered before this call carries a token that no longer
      * verifies, so a page shown across a privilege change has to be
-     * re-rendered with the new token — the post-redirect-get a login
+     * re-rendered with the new token, the post-redirect-get a login
      * already performs.
      */
     public function regenerate(): void
@@ -280,7 +280,7 @@ final class Session
      * Drops the data; the stored payload is removed and the cookie
      * expired at commit() time. Any access after this call still reads
      * the now-empty in-memory data, and a subsequent set()/flash()/etc.
-     * marks the session dirty again — but commit() checks isDestroyed()
+     * marks the session dirty again, but commit() checks isDestroyed()
      * first and always wins, so nothing written after destroy() can ever
      * be persisted, or "resurrect" a session already on its way out.
      */
@@ -293,15 +293,15 @@ final class Session
     }
 
     /**
-     * Requesting the id is itself session use — verified the same way
+     * Requesting the id is itself session use, verified the same way
      * every other accessor is, via {@see load()}, so this can never hand
      * back a client-presented id the store has never heard of.
      *
      * For a genuinely new, no-cookie session, or one whose presented
-     * cookie was rejected, load() alone leaves the session lazy — a
+     * cookie was rejected, load() alone leaves the session lazy: a
      * read-only get()/has()/verifyCsrfToken() on either persists
      * nothing and sets no cookie (though a rejected cookie's own read
-     * still genuinely reaches the store, to learn it's unknown) — but a
+     * still genuinely reaches the store, to learn it's unknown), but a
      * caller asking for the id has explicitly requested a
      * stable identity, and handing one back that then dies unpersisted
      * at the end of the request would make id() unreliable for exactly
@@ -310,7 +310,7 @@ final class Session
      * payload and report a cookie is needed, without changing behavior
      * for every other accessor.
      *
-     * Checked via $persistedId, not $initialId — the two cases id()
+     * Checked via $persistedId, not $initialId: the two cases id()
      * needs to catch (no cookie at all, and a cookie the store has
      * never heard of) both leave $persistedId null after load(), while
      * $initialId is null only for the first; keying on $persistedId
@@ -331,38 +331,38 @@ final class Session
     /**
      * Persists when anything changed, aging flash data one generation.
      * Called by the middleware only after the handler has returned
-     * successfully — this is the one place regenerate()/destroy()'s
+     * successfully; this is the one place regenerate()/destroy()'s
      * store effects actually happen, so a request that throws before
      * this runs leaves the store exactly as it already was; not part of
      * what a controller needs to touch.
      *
      * A destroyed session always wins over dirty: even if something was
-     * set() after destroy() was called, that data is never written —
+     * set() after destroy() was called, that data is never written;
      * only the original persisted id (if any) is removed.
      *
      * A regenerated id's replacement data is written before its old,
-     * persisted id is destroyed — never the other way around — so a
+     * persisted id is destroyed (never the other way around), so a
      * failure destroying the old id (the store call itself throws)
      * still leaves the new id's data recoverable, and a failure writing
      * the new id's data leaves the old, still-genuine session untouched
      * rather than already gone.
      *
      * An id this request read out of storage and did not rotate goes
-     * back through update(), which refuses once that record is gone —
+     * back through update(), which refuses once that record is gone:
      * an overlapping logout or rotation retired it, and a stale write
      * must not recreate it. A refusal reports false, so no cookie claims
-     * a session that is no longer there. Every other id — brand new, or
-     * one regenerate() just minted — is a create(), which always
+     * a session that is no longer there. Every other id (brand new, or
+     * one regenerate() just minted) is a create(), which always
      * succeeds; a rotation is therefore not coordinated with a logout
      * running alongside it.
      *
      * Every successful write reports true, even when the id itself is
-     * unchanged — $lifetimeSeconds is counted from *this* write, and
+     * unchanged; $lifetimeSeconds is counted from *this* write, and
      * SessionMiddleware's own cookie carries the browser-side half of
      * that same countdown (its Max-Age). Reporting false whenever the id
      * happened not to change would let the store's expiry keep advancing
      * on every mutation while the browser's cookie kept counting down
-     * from whenever it was first issued — a session the store still
+     * from whenever it was first issued: a session the store still
      * considers live going stale and getting silently discarded
      * client-side well before then. A request that never calls commit()
      * at all (an exception before SessionMiddleware reaches it) leaves
@@ -443,12 +443,12 @@ final class Session
         if ($stored === null) {
             // The client presented a wellformed id (SessionMiddleware
             // only filters malformed ones) the store has never heard
-            // of — fabricated, or genuinely expired. Writing anything
+            // of (fabricated, or genuinely expired). Writing anything
             // under an id the client already knows would let it read
             // back whatever gets stored there: the session-fixation
             // primitive this branch exists to close. Rotate to a fresh
             // id nothing external has ever seen, and treat this as a
-            // genuine new session — but not, itself, a reason to
+            // genuine new session, but not, itself, a reason to
             // persist one (see this class's own docblock for why):
             // $persistedId is deliberately left null here, never set to
             // the fresh id, so the "no real backing row exists yet"
@@ -466,7 +466,7 @@ final class Session
         // commit; anything still in OLD now has been readable for one
         // full request already and must not survive another commit. The
         // shift happens in commit(), so here the presence of OLD data
-        // only means this request may read it — but its removal has to
+        // only means this request may read it, but its removal has to
         // be persisted even if nothing else changes.
         if (isset($this->data[self::FLASH_OLD]) || isset($this->data[self::FLASH_NEW])) {
             $this->dirty = true;

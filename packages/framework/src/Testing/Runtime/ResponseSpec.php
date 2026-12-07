@@ -10,7 +10,7 @@ use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * What the handler under a conformance test should answer with — plain
+ * What the handler under a conformance test should answer with: plain
  * data rather than a closure, so a driver whose environment runs the
  * handler in another process (a real `php -S` fixture server for the
  * superglobals adapters) can carry it across the boundary, and the
@@ -30,8 +30,8 @@ final readonly class ResponseSpec
      *     {@see StreamedResponse} emitting these in order and $body is
      *     ignored
      * @param int $streamDelayMs a pause between chunks, so whether the
-     *     environment delivered them as they were written — or held the
-     *     whole body back until the end — shows up as elapsed time on the
+     *     environment delivered them as they were written (or held the
+     *     whole body back until the end) shows up as elapsed time on the
      *     receiving side
      */
     public function __construct(
@@ -44,7 +44,7 @@ final readonly class ResponseSpec
     ) {}
 
     /**
-     * A plain, non-streaming response — every field named, none defaulted.
+     * A plain, non-streaming response, with every field named, none defaulted.
      * The constructor takes all six because a spec is compared field by
      * field across a process boundary: a default is a value the test did
      * not write and the fixture cannot know was absent, and
@@ -94,7 +94,7 @@ final readonly class ResponseSpec
 
             return new StreamedResponse($response, static function () use ($chunks, $delayMs): void {
                 // flush() pushes the SAPI's buffer, not PHP's own output
-                // buffers — under an output_buffering ini a chunk would
+                // buffers: under an output_buffering ini a chunk would
                 // sit in one of those until the script ended. Close them
                 // first, the way any real streaming emitter has to.
                 while (ob_get_level() > 0) {
@@ -137,7 +137,7 @@ final readonly class ResponseSpec
      * every type is checked. A spec crosses a process boundary as a
      * header on a real HTTP request, so a field that arrived missing,
      * misspelled or mistyped means the two sides of that boundary
-     * disagree — and a default filled in here would hide it by turning a
+     * disagree, and a default filled in here would hide it by turning a
      * disagreement into a quietly different response the suite would
      * then assert against. Invalid base64 is refused for the same
      * reason: decoded as empty bytes it is indistinguishable from a
@@ -251,7 +251,7 @@ final readonly class ResponseSpec
 
     /**
      * A closure form for drivers whose environment takes a callable
-     * handler directly — captures the observed request on the way through.
+     * handler directly; it captures the observed request on the way through.
      *
      * @param Closure(ObservedRequest): void $observe
      */

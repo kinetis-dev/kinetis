@@ -1,6 +1,6 @@
 {
     "name": "kinetis/mcp-protocol",
-    "description": "Model Context Protocol 2025-06-18 over JSON-RPC 2.0 — envelope validation, typed tool and resource contracts, progress notifications, and checked newline-delimited stdio framing. Requires PHP only.",
+    "description": "Model Context Protocol 2025-06-18 over JSON-RPC 2.0: envelope validation, typed tool and resource contracts, progress notifications, and checked newline-delimited stdio framing. Requires PHP only.",
     "type": "library",
     "license": "MIT",
     "authors": [

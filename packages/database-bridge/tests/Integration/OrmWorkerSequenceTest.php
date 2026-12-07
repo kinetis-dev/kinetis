@@ -47,7 +47,7 @@ final class OrmWorkerSequenceTest extends TestCase
         $mysql = getenv('MYSQL_HOST');
 
         if ($host === false || $mysql === false || ($sapi !== 'frankenphp' && $sapi !== 'fpm')) {
-            self::markTestSkipped('KINETIS_ORM_WORKER_HOST, KINETIS_ORM_WORKER_SAPI and MYSQL_HOST are not all set — the worker sequence is environment-gated.');
+            self::markTestSkipped('KINETIS_ORM_WORKER_HOST, KINETIS_ORM_WORKER_SAPI and MYSQL_HOST are not all set; the worker sequence is environment-gated.');
         }
 
         $db = $this->db = SqlConnectionFactory::create(new ConnectionDefinition(

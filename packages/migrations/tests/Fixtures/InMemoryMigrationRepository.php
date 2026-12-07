@@ -7,8 +7,8 @@ namespace Kinetis\Migrations\Tests\Fixtures;
 use Kinetis\Migrations\MigrationRepositoryInterface;
 
 /**
- * A real, array-backed MigrationRepositoryInterface — no database, no
- * mocking framework — so MigrationRunner's ordering, diffing and
+ * A real, array-backed MigrationRepositoryInterface (no database, no
+ * mocking framework), so MigrationRunner's ordering, diffing and
  * integrity logic is tested against real applied() behavior instead of
  * pre-programmed return values. Insertion order stands in for
  * SqlMigrationRepository's application_order column, down to a migration

@@ -13,7 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Response security headers, registered unconditionally as the
- * outermost global middleware by Kernel — the same "costs nothing when
+ * outermost global middleware by Kernel, the same "costs nothing when
  * nothing's wrong, closes a real gap when something does" reasoning
  * RequestBodyMiddleware already uses.
  *
@@ -37,7 +37,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * A Content-Security-Policy, a Permissions-Policy, HSTS, and the three
  * cross-origin policies are sent only when configured. Each of them
- * breaks a working application when it is wrong — a policy that omits a
+ * breaks a working application when it is wrong: a policy that omits a
  * real dependency blocks it, HSTS on the wrong host is not quickly
  * reversible, and the cross-origin three each sever something the web
  * allows by default:
@@ -48,7 +48,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *   link when one of its own pages *is* the popup, which is the identity
  *   provider case.
  * - `Cross-Origin-Resource-Policy: same-origin` stops other origins
- *   embedding this application's responses — including images and fonts
+ *   embedding this application's responses, including images and fonts
  *   they legitimately embed today. It does not affect a CORS request, so
  *   an API consumed through {@see CorsMiddleware} is unaffected.
  * - `Cross-Origin-Embedder-Policy: require-corp` demands that every
@@ -80,7 +80,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
     private const string CSP = 'Content-Security-Policy';
 
     /**
-     * Any of the configurable values set to this — in any case, since
+     * Any of the configurable values set to this, in any case, since
      * the valid values of these headers are conventionally uppercase
      * and `OFF` would otherwise be sent verbatim as an invalid header,
      * silently disabling the protection while looking configured.
@@ -147,14 +147,14 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
      * Sent whenever a max-age is configured, without checking the
      * request's own scheme: a browser is required to ignore HSTS
      * received over a non-secure transport (RFC 6797), so there is
-     * nothing to guard against — and a scheme check would misfire
+     * nothing to guard against, and a scheme check would misfire
      * anyway behind a proxy that terminates TLS.
      */
     private static function hsts(Config $config): string
     {
         $maxAge = $config->intOrNull('SECURITY_HSTS_MAX_AGE');
 
-        // Absent — unset, or blank, which Config reads as unset — is the
+        // Absent (unset, or blank, which Config reads as unset) is the
         // only thing that omits the header.
         if ($maxAge === null) {
             return '';
@@ -166,7 +166,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             throw new InvalidArgumentException("SECURITY_HSTS_MAX_AGE must not be negative, got {$maxAge}.");
         }
 
-        // An explicit 0 is RFC 6797's policy withdrawal — it tells a
+        // An explicit 0 is RFC 6797's policy withdrawal: it tells a
         // browser to drop the policy it has cached for this host, which
         // it can only do if the header reaches it. A withdrawal carries
         // no directives: includeSubDomains and preload qualify a policy

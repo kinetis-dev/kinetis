@@ -11,7 +11,7 @@ use Kinetis\Queue\FailedJobRecorderInterface;
 use Kinetis\Queue\QueueContract;
 
 /**
- * Failed jobs in the `kinetis_failed_jobs` table — see
+ * Failed jobs in the `kinetis_failed_jobs` table; see
  * resources/migrations/create_kinetis_failed_jobs_table.{mysql,pgsql}.php.stub.
  *
  * Application-scoped and request-neutral: the only state is the link,

@@ -1,7 +1,7 @@
 parameters:
     level: 8
     # A compiled cache artifact's own PHPDoc shape is what a *correct*
-    # build produces — never a guarantee about what's actually on disk. A
+    # build produces, never a guarantee about what's actually on disk. A
     # hand-edited, stale-version, or otherwise corrupted file is exactly
     # what ArtifactValidation and each section's own fromArray() exist to
     # catch, so the array_is_list()/is_array()/is_string() checks guarding
@@ -13,8 +13,8 @@ parameters:
         - bin/kinetis
         - public
     ignoreErrors:
-        # Hydrator's plan cache is memoized *pure derived data* — identical
-        # for a given DTO class on every request for the process lifetime —
+        # Hydrator's plan cache is memoized *pure derived data* (identical
+        # for a given DTO class on every request for the process lifetime),
         # so it cannot bleed request state, which is what the rule below
         # exists to prevent. See Hydrator's class docblock.
         -
@@ -23,7 +23,7 @@ parameters:
         # FiberPool's residents are worker-lifetime *infrastructure*, not
         # request state: the pool exists precisely so Fiber stacks outlive
         # a single request (per-task Fiber churn serializes ZTS threads on
-        # the kernel address-space lock — see the class docblock), and a
+        # the kernel address-space lock; see the class docblock), and a
         # static on a ZTS build is per-thread, matching the one-loop-per-
         # thread model. Jobs never park mid-task, so no request data can
         # ride along in an idle Fiber.

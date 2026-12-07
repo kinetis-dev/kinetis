@@ -102,7 +102,7 @@ final class SocketTest extends TestCase
 
     public function test_connect_throws_a_clear_error_when_the_connection_is_refused(): void
     {
-        // A real port with nothing listening — bound and immediately
+        // A real port with nothing listening, bound and immediately
         // closed, so the OS still has it available but nothing will ever
         // accept a connection to it.
         $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
@@ -121,7 +121,7 @@ final class SocketTest extends TestCase
         // A Fiber that throws while resuming from inside a Revolt watcher
         // callback (rather than synchronously during ->start()) surfaces
         // through EventLoop::run() as Revolt's own UncaughtThrowable
-        // wrapper — Fiber itself has no getThrowable() method to ask
+        // wrapper; Fiber itself has no getThrowable() method to ask
         // instead.
         try {
             EventLoop::run();
@@ -156,7 +156,7 @@ final class SocketTest extends TestCase
 
     /**
      * Proves the timeout watcher is genuinely cancelled once the
-     * connection succeeds first, not left to fire later — a real
+     * connection succeeds first, not left to fire later: a real
      * PHPStan false positive on this exact cancellation line (see
      * Socket::awaitWritable()'s own comment) was only trusted as a false
      * positive after confirming this behavior directly.

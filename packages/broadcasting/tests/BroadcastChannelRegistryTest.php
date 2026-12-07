@@ -209,7 +209,7 @@ final class BroadcastChannelRegistryTest extends TestCase
 
     /**
      * The grammar rejects the same patterns whether they arrive from a
-     * live method or a cache artifact — the artifact path never reflects
+     * live method or a cache artifact; the artifact path never reflects
      * a method, so it is the only place several of these can appear.
      *
      * @return iterable<string, array{string}>
@@ -236,9 +236,9 @@ final class BroadcastChannelRegistryTest extends TestCase
 
     public function test_registering_a_non_registrable_class_directly_throws(): void
     {
-        // Discovery never reaches this — NamespaceScanner filters via
+        // Discovery never reaches this (NamespaceScanner filters via
         // AttributeScope::isRegistrable() before register() is ever
-        // called — so a bad class here can only mean a direct,
+        // called), so a bad class here can only mean a direct,
         // hand-written register() call, which should fail loudly, the
         // same as EventListenerRegistry::register()/McpRegistry::register()
         // both already do for the identical input.
@@ -305,7 +305,7 @@ final class BroadcastChannelRegistryTest extends TestCase
     /**
      * fromArray()'s CacheableDiscoveryInterface contract requires
      * throwing something implementing CacheArtifactExceptionInterface
-     * for malformed data — that is the one category BootSequence
+     * for malformed data: that is the one category BootSequence
      * classifies as "compile fresh instead", so a rejected artifact
      * recompiles rather than failing boot.
      *

@@ -25,7 +25,7 @@ API-first applications, developed in the
 Raw SQL `up()`/`down()` migrations, tracked in a `kinetis_migrations`
 table in each database, run through `migrate*` commands registered on
 `vendor/bin/kinetis`. No fluent
-DDL builder, no schema-diffing — the same "thin, not an ORM" shape as
+DDL builder, no schema-diffing: the same "thin, not an ORM" shape as
 [`kinetis/query-builder`](https://github.com/kinetis-dev/query-builder).
 
 ```php
@@ -76,7 +76,7 @@ for the naming rules, the preflight check and the failure semantics.
 
 The ledger holds one row per applied migration: its name, the SHA-256 of
 the file that ran, and the order this database applied it in. Every
-command verifies that against the connection's directory first — an
+command verifies that against the connection's directory first: an
 applied migration whose file is gone, moved to another connection's
 directory, or whose contents no longer hash to what was recorded, throws
 `Exception\MigrationIntegrityException` before any `up()`, `down()` or
@@ -84,14 +84,14 @@ ledger write, and restoring the deployed file is what clears it.
 
 ## Provides
 
-Installing this package is what opts it in — it registers the
+Installing this package is what opts it in. It registers the
 following automatically, through the `extra.kinetis` declaration in its
 `composer.json` (see
 [kinetis.dev/docs/cli.html](https://kinetis.dev/docs/cli.html)):
 
 - **Commands**: `migrate`, `migrate:rollback`, `migrate:status`, and
   `migrate:make` on `vendor/bin/kinetis`. All four run without the
-  application's bootstrap (`bootstrap: false`) — they read `DB_*` from
+  application's bootstrap (`bootstrap: false`); they read `DB_*` from
   the application's configuration (the environment and `.env` under
   `vendor/bin/kinetis`, a test's overrides under
   `TestApplication::command()`), through
@@ -107,7 +107,7 @@ following automatically, through the `extra.kinetis` declaration in its
   [kinetis.dev/docs/events.html](https://kinetis.dev/docs/events.html)
   for the full list across every package.
 
-That's the entire `extra.kinetis` surface — no service bindings,
+That's the entire `extra.kinetis` surface: no service bindings,
 routes, middleware, event listeners it registers itself, or MCP tools.
 
 ## Configuration
@@ -120,7 +120,7 @@ package's own:
 
 | Key | Default | Purpose |
 |---|---|---|
-| `MIGRATE_CONNECTION_NAME` | — | When non-empty, narrows `migrate`, `migrate:status` and `migrate:rollback` to that one connection; the `--connection=<name>` flag wins over it. Unset, `migrate` and `migrate:status` cover every connection. |
+| `MIGRATE_CONNECTION_NAME` | none | When non-empty, narrows `migrate`, `migrate:status` and `migrate:rollback` to that one connection; the `--connection=<name>` flag wins over it. Unset, `migrate` and `migrate:status` cover every connection. |
 
 Full reference across every package:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
@@ -156,4 +156,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

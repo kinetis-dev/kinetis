@@ -19,7 +19,7 @@ interface MigrationRepositoryInterface
 
     /**
      * Every applied migration's name mapped to the checksum recorded for
-     * it, ordered by when this database applied it — oldest first, so the
+     * it, ordered by when this database applied it, oldest first, so the
      * last entry is the one rollback() undoes.
      *
      * @return array<string, string>

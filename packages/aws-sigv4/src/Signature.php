@@ -15,7 +15,7 @@ use SensitiveParameter;
  * canonical request, string to sign, derived signing key, and the
  * `Authorization` header the result goes out with.
  *
- * The request handed to sign() is the one that will be sent — its URI
+ * The request handed to sign() is the one that will be sent: its URI
  * built by {@see TrustedOrigin} from a path {@see WireTarget}
  * normalized, its body already buffered. Nothing here rewrites the
  * target, so the canonical request describes the bytes on the wire.
@@ -29,7 +29,7 @@ use SensitiveParameter;
  * header is removed when the credentials carry no token.
  *
  * `X-Amz-Content-Sha256` is owned only where the caller set one: a
- * request carrying it — under any spelling, however many times — goes
+ * request carrying it (under any spelling, however many times) goes
  * out with a single value, the SHA-256 of the buffered body, so the
  * header a service reads as the payload hash names the same bytes the
  * canonical request does. A request without one stays without one.
@@ -52,7 +52,7 @@ use SensitiveParameter;
  *   internal whitespace collapsed to one space, repeated values joined
  *   with `,` in the order the request holds them.
  *
- * Only headers a transport owns are left out of the signature — see
+ * Only headers a transport owns are left out of the signature; see
  * TRANSPORT_HEADERS. `Content-Type` is signed: it decides how a service
  * reads the body.
  *
@@ -166,7 +166,7 @@ final class Signature
      * The path canonicalizes as the bytes that go out: each segment
      * percent-encoded, the separators left alone. Nothing is decoded
      * first, so a `%` already on the wire encodes to `%25` and an
-     * encoded slash reaches the canonical request as `%252F` — the text
+     * encoded slash reaches the canonical request as `%252F`, the text
      * a service derives from the target it receives, and what keeps
      * `/a%2Fb` from signing as `/a/b`.
      */
@@ -178,7 +178,7 @@ final class Signature
     /**
      * Splitting on the wire query's own `&` and first `=` keeps a
      * repeated name as the several pairs it is, and keeps a `=` or `&`
-     * inside a value — which arrives escaped — out of the split. A pair
+     * inside a value (which arrives escaped) out of the split. A pair
      * with no `=` canonicalizes with an empty value.
      *
      * @param string $query the wire query string, with no leading `?`

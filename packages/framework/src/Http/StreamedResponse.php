@@ -10,7 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
 /**
- * A PSR-7 response whose body is never read via getBody()/getContents() —
+ * A PSR-7 response whose body is never read via getBody()/getContents();
  * instead getEmitter() returns a closure that writes+flushes output
  * directly and incrementally when invoked. Composes a plain (empty-body)
  * ResponseInterface for status/headers rather than extending one, so this
@@ -65,7 +65,7 @@ final class StreamedResponse implements ResponseInterface, StreamableResponseInt
     }
 
     /**
-     * Whether $lease is the one this response settles — true for the
+     * Whether $lease is the one this response settles: true for the
      * wrapper it was issued to and for every `with*` clone of that
      * wrapper, false for any other response. This is how Kernel tells a
      * clone of its own wrapper from a stream a middleware put in its

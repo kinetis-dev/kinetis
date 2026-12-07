@@ -79,8 +79,8 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * The ordinary case — mutating an existing session with no
-     * regenerate()/destroy() involved — must still request a cookie
+     * The ordinary case (mutating an existing session with no
+     * regenerate()/destroy() involved) must still request a cookie
      * refresh, even though the id never changes. $lifetimeSeconds is
      * counted from *this* write; without a refreshed Set-Cookie the
      * browser's Max-Age would keep counting down from when the cookie
@@ -99,7 +99,7 @@ final class SessionTest extends TestCase
         $second->set('user', 43);
 
         self::assertTrue($second->commit(60), 'a real mutation must refresh the cookie even though the id is unchanged.');
-        self::assertSame($id, $second->id(), 'this is an ordinary mutation, not a regeneration — the id itself must not change.');
+        self::assertSame($id, $second->id(), 'this is an ordinary mutation, not a regeneration; the id itself must not change.');
     }
 
     public function test_an_unchanged_stored_id_is_written_back_as_an_update(): void
@@ -171,8 +171,8 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * Reading a flashed value ages it — the OLD generation has to be
-     * removed from the store at the next commit — which is a write, not
+     * Reading a flashed value ages it (the OLD generation has to be
+     * removed from the store at the next commit), which is a write, not
      * a read, and must refresh the cookie the same as an explicit set()
      * would.
      */
@@ -202,8 +202,8 @@ final class SessionTest extends TestCase
 
     /**
      * Generating the CSRF token for the first time on an already-existing
-     * session is a write — the token has to be persisted to be checked
-     * against later — so it refreshes the cookie too, even though the id
+     * session is a write (the token has to be persisted to be checked
+     * against later), so it refreshes the cookie too, even though the id
      * is unchanged and nothing was explicitly set().
      */
     public function test_generating_the_csrf_token_on_an_existing_session_still_requires_a_cookie_refresh(): void
@@ -284,10 +284,10 @@ final class SessionTest extends TestCase
      * The same fixation threat regenerate() exists for, from the CSRF
      * side: a token an attacker read out of the session it planted
      * before the privilege change must not verify against the session
-     * that comes out of that change — neither in memory nor once the
+     * that comes out of that change, neither in memory nor once the
      * replacement has been written and read back. Carrying `_csrf`
-     * across with the rest of the data — what these assertions rule
-     * out — is what lets the planted token authenticate a write as the
+     * across with the rest of the data (what these assertions rule
+     * out) is what lets the planted token authenticate a write as the
      * now-authenticated user.
      */
     public function test_regenerate_makes_the_pre_regeneration_csrf_token_stop_verifying(): void
@@ -347,7 +347,7 @@ final class SessionTest extends TestCase
         $second = new Session($this->store, $first->id());
         $second->destroy();
 
-        self::assertTrue($second->isDestroyed(), 'destroy() itself is a purely in-memory flag — set immediately.');
+        self::assertTrue($second->isDestroyed(), 'destroy() itself is a purely in-memory flag, set immediately.');
         self::assertSame(['user' => 42], $this->store->read($first->id()), 'the actual deletion is deferred to commit().');
 
         self::assertTrue($second->commit(60));
@@ -355,7 +355,7 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * regenerate() only ever changes in-memory state — a store that
+     * regenerate() only ever changes in-memory state; a store that
      * throws on every destroy() call proves this by never actually
      * throwing here at all: nothing in regenerate() ever calls destroy().
      */
@@ -374,7 +374,7 @@ final class SessionTest extends TestCase
 
     /**
      * The replacement id's data must be durably written before the old,
-     * superseded id is removed — never the other way around, which would
+     * superseded id is removed, never the other way around, which would
      * make a mid-commit failure lose the one remaining copy of the
      * session.
      */
@@ -458,7 +458,7 @@ final class SessionTest extends TestCase
 
     /**
      * The opposite failure: if the *write* fails, destroy() must never
-     * run at all — the old, still-genuine session is left exactly as it
+     * run at all; the old, still-genuine session is left exactly as it
      * was, not already gone by the time the caller learns anything failed.
      */
     public function test_a_failing_write_during_commit_after_regenerate_leaves_the_old_persisted_session_intact(): void
@@ -482,7 +482,7 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * destroy() only ever changes in-memory state — a store that throws
+     * destroy() only ever changes in-memory state; a store that throws
      * on every destroy() call proves this the same way as regenerate()'s
      * own equivalent test: nothing in destroy() ever calls the store.
      */
@@ -501,7 +501,7 @@ final class SessionTest extends TestCase
 
     /**
      * If commit() itself fails removing the persisted entry, the
-     * session's real storage is left exactly as it was — read() against
+     * session's real storage is left exactly as it was: read() against
      * the same store afterward still finds the original data, and a
      * fresh Session pointed at the same id resolves it normally, not as
      * torn down.
@@ -527,7 +527,7 @@ final class SessionTest extends TestCase
 
     /**
      * Regenerating twice in one request must still only ever clean up the
-     * one real artifact the session started with — the id from the first
+     * one real artifact the session started with; the id from the first
      * regenerate() was never itself written to the store (writes are
      * deferred to commit()), so there is nothing under it to destroy.
      */
@@ -573,7 +573,7 @@ final class SessionTest extends TestCase
     /**
      * The "no resurrection" half of destroy()'s own contract: a mutation
      * after destroy() marks the session dirty again, but commit() checks
-     * isDestroyed() first, so that mutation is never actually persisted —
+     * isDestroyed() first, so that mutation is never actually persisted;
      * only the original persisted id is removed.
      */
     public function test_destroy_then_mutate_does_not_resurrect_the_session(): void
@@ -594,7 +594,7 @@ final class SessionTest extends TestCase
     /**
      * A fabricated/expired presented id was never actually found in the
      * store (see load()'s own rejection branch), so destroying it would
-     * be a no-op at best — this proves it is never even attempted.
+     * be a no-op at best; this proves it is never even attempted.
      */
     public function test_destroy_on_a_fabricated_id_never_calls_store_destroy(): void
     {
@@ -610,7 +610,7 @@ final class SessionTest extends TestCase
     /**
      * A brand-new, no-cookie session destroyed before anything else ever
      * touched it: nothing was ever persisted, so commit() has nothing to
-     * remove — only the client-side cookie needs expiring.
+     * remove; only the client-side cookie needs expiring.
      */
     public function test_destroy_on_a_new_session_never_calls_store_destroy(): void
     {
@@ -632,7 +632,7 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * Requesting the id is an explicit request for a stable identity —
+     * Requesting the id is an explicit request for a stable identity,
      * unlike get()/has() on the same fresh session, which stay lazy, it
      * must mark the session for commit even though nothing else was set.
      */
@@ -657,7 +657,7 @@ final class SessionTest extends TestCase
 
     /**
      * A second request presenting the id id() established must resolve
-     * it without rewriting anything — the exact "does not re-persist"
+     * it without rewriting anything: the exact "does not re-persist"
      * half of the contract, proven at the store level via a real write
      * count rather than only through commit()'s own boolean return.
      */
@@ -692,7 +692,7 @@ final class SessionTest extends TestCase
      * Distinct from id() above: a read-only get()/has() on a fresh,
      * no-cookie session is ordinary lazy access to data that plainly
      * isn't there yet, and must retain the existing no-store/no-cookie
-     * behavior — it never establishes an identity on its own.
+     * behavior; it never establishes an identity on its own.
      */
     public function test_get_on_a_new_session_remains_lazy_and_uncommitted(): void
     {
@@ -711,8 +711,8 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * A wellformed cookie id the store has never heard of — fabricated,
-     * or genuinely expired — is exactly what a session-fixation attempt
+     * A wellformed cookie id the store has never heard of (fabricated,
+     * or genuinely expired) is exactly what a session-fixation attempt
      * looks like: SessionMiddleware only filters malformed values, so
      * this is the first point that can tell "wellformed" apart from
      * "real." Every one of these proves a distinct part of the required
@@ -771,7 +771,7 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * Requesting the id is itself session use — a client that presents
+     * Requesting the id is itself session use: a client that presents
      * an unknown id and only ever calls id() (never set()/get()) must
      * still get back a fresh, unexposed id, and that identity must
      * actually be persisted rather than left to silently vanish once
@@ -826,8 +826,8 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * An attacker submits a CSRF token — right or wrong is immaterial,
-     * since a rejected cookie's session has no token to match against —
+     * An attacker submits a CSRF token (right or wrong is immaterial,
+     * since a rejected cookie's session has no token to match against)
      * for a cookie the store has never heard of. Checking it must never
      * allocate and persist a session; repeating the request any number
      * of times must never grow the store.
@@ -844,7 +844,7 @@ final class SessionTest extends TestCase
 
     /**
      * The other half of the fix: making the rotation lazy must not break
-     * what it was lazy *around* — id() still explicitly requests a
+     * what it was lazy *around*: id() still explicitly requests a
      * stable identity, and must still get one persisted under the
      * already-rotated fresh id, exactly as before this fix, just no
      * longer as a side effect of load() alone.
@@ -920,7 +920,7 @@ final class SessionTest extends TestCase
      * else later touches the session. A guarded handler that never
      * otherwise uses Session must still see its pending flash aged, so
      * the success path promotes the snapshot it already read into the
-     * loaded state — with no second store read.
+     * loaded state, with no second store read.
      */
     public function test_verify_csrf_token_on_a_genuinely_existing_session_with_pending_flash_data_and_the_real_token_ages_it_immediately(): void
     {
@@ -939,7 +939,7 @@ final class SessionTest extends TestCase
     /**
      * The other half of the read-count proof directly above: reading a
      * value via flashed() *after* a successful verification must not
-     * cost a second store read either — the accessor sees the same
+     * cost a second store read either; the accessor sees the same
      * already-promoted state verifyCsrfToken() itself established.
      */
     public function test_verify_csrf_token_success_promotes_state_a_later_accessor_reuses_without_a_second_read(): void
@@ -957,8 +957,8 @@ final class SessionTest extends TestCase
 
     /**
      * The counterpart proving the fix is scoped correctly: a genuinely
-     * stored id — including one whose stored payload is an empty array
-     * — is left exactly as presented. Only an unknown id gets rotated.
+     * stored id (including one whose stored payload is an empty array)
+     * is left exactly as presented. Only an unknown id gets rotated.
      */
     public function test_a_read_only_access_to_a_genuinely_stored_id_remains_stable(): void
     {
@@ -984,7 +984,7 @@ final class SessionTest extends TestCase
 
         self::assertSame($knownId, $session->id());
         self::assertFalse($session->has('anything'));
-        self::assertSame($knownId, $session->id(), 'a real, empty session is still a real session — not rotated');
+        self::assertSame($knownId, $session->id(), 'a real, empty session is still a real session, not rotated');
         self::assertFalse($session->commit(60));
         self::assertSame([], $store->writes);
     }

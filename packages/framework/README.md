@@ -20,7 +20,7 @@
 
 This is the [Kinetis](https://kinetis.dev/) framework itself, developed
 in the [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis)
-monorepo — every satellite package below is split out of that same
+monorepo; every satellite package below is split out of that same
 monorepo into its own repository.
 
 Kinetis targets the same class of application a modern API is expected to
@@ -52,7 +52,7 @@ request in production pays reflection's cost once rather than on every
 request it serves.
 
 Kinetis is designed around [FrankenPHP](https://frankenphp.dev)'s worker
-mode — a PHP process that boots once and serves thousands of requests — as
+mode (a PHP process that boots once and serves thousands of requests) as
 its primary target, though the same application code also runs correctly
 under classic PHP-FPM, RoadRunner, and AWS Lambda (via Bref): the runtime
 is an adapter Kinetis talks to, not an assumption baked into the
@@ -60,13 +60,13 @@ framework itself.
 
 ## Highlights
 
-- **Runtime-adapter architecture** — the same `public/index.php` runs
+- **Runtime-adapter architecture**: the same `public/index.php` runs
   unmodified under FrankenPHP, PHP-FPM, RoadRunner, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
-  request-scope isolation an enforced guarantee, not a convention — backed
+  request-scope isolation an enforced guarantee, not a convention, backed
   by a PHPStan rule that bans stray `static` state.
-- **Attribute-based routing, validation, and OpenAPI** — typed DTOs
+- **Attribute-based routing, validation, and OpenAPI**: typed DTOs
   validated before your controller ever runs, with a zero-config Swagger
   UI at `/openapi`. A route's `where` map decides which text a
   placeholder admits: `where: ['page' => '.*']` lets `{page}` capture a
@@ -76,17 +76,17 @@ framework itself.
   plus Revolt-native MySQL and Postgres drivers, and a Redis transport
   ([`kinetis/redis`](https://github.com/kinetis-dev/redis)) that never
   replays a command it could not confirm.
-- **A native MCP server** ([`kinetis/mcp`](https://github.com/kinetis-dev/mcp)) — stdio and Streamable HTTP
+- **A native MCP server** ([`kinetis/mcp`](https://github.com/kinetis-dev/mcp)): stdio and Streamable HTTP
   transports, so an AI agent can call your application's own tools and
   resources the same way it calls anything else. Installing the package
   is the whole setup.
-- **A PSR-14 event dispatcher** — attribute-driven listener registration,
+- **A PSR-14 event dispatcher**: attribute-driven listener registration,
   with `ShouldQueue` for deferring a listener onto a queue instead of
   running it inline. Core dispatches `Kinetis\Console\Events\CommandFailed`
   when a `vendor/bin/kinetis` command throws; see
   [kinetis.dev/docs/events.html](https://kinetis.dev/docs/events.html)
   for the full list across every package.
-- **Production AOT caching** — routes, validation plans, commands, and
+- **Production AOT caching**: routes, validation plans, commands, and
   event listeners compiled once (`bin/kinetis build`). A boot-and-die runtime
   skips re-registering everything from scratch on every request; even a
   persistent worker skips the per-dispatch reflection cost that otherwise
@@ -111,18 +111,18 @@ in the SAPI's `php.ini`. Kinetis reads and bounds the request body itself;
 left on, PHP parses form bodies before any Kinetis code runs, truncating
 them at its own limits and leaving `php://input` empty. The bridge refuses
 to serve a request without it rather than running on a body PHP already
-consumed — see
+consumed; see
 [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html).
 
 | Key | Default | Purpose |
 |---|---|---|
-| `APP_ENV` | `production` | `development` — the exact name, ignoring case — selects live discovery; unset or any other name selects the AOT cache. |
+| `APP_ENV` | `production` | `development` (the exact name, ignoring case) selects live discovery; unset or any other name selects the AOT cache. |
 | `MAX_BODY_SIZE` | `2097152` | Request-body cap in bytes, enforced against declared `Content-Length` and actual bytes read, by the Kernel's own `RequestBodyMiddleware` for every request body. One `Kinetis\Http\Form\FormLimits` instance, built from this value once, is what it reads. |
-| `TRUSTED_PROXIES` | — | Comma-separated addresses/CIDR ranges whose `X-Forwarded-Proto`/`X-Forwarded-For` are believed. Empty means no peer is an edge and neither header is read — the safe default for a directly reachable listener. |
-| `ROUTE_DISCOVERY_PATHS` | — | Restricts the HTTP-controller scan to comma-separated sub-paths, relative to each PSR-4 base directory. |
-| `COMMAND_DISCOVERY_PATHS` | — | The same, for CLI commands. |
-| `MIDDLEWARE_DISCOVERY_PATHS` | — | The same, for global middleware and middleware groups. |
-| `LISTENER_DISCOVERY_PATHS` | — | The same, for event listeners. |
+| `TRUSTED_PROXIES` | none | Comma-separated addresses/CIDR ranges whose `X-Forwarded-Proto`/`X-Forwarded-For` are believed. Empty means no peer is an edge and neither header is read, the safe default for a directly reachable listener. |
+| `ROUTE_DISCOVERY_PATHS` | none | Restricts the HTTP-controller scan to comma-separated sub-paths, relative to each PSR-4 base directory. |
+| `COMMAND_DISCOVERY_PATHS` | none | The same, for CLI commands. |
+| `MIDDLEWARE_DISCOVERY_PATHS` | none | The same, for global middleware and middleware groups. |
+| `LISTENER_DISCOVERY_PATHS` | none | The same, for event listeners. |
 
 Two more keys follow the `*_DISCOVERY_PATHS` convention without core
 reading either: `MCP_DISCOVERY_PATHS` (`kinetis/mcp`) and
@@ -142,27 +142,27 @@ repository, and README:
 |---|---|
 | [`kinetis/auth`](https://github.com/kinetis-dev/auth) | Opaque Bearer-token authentication middleware |
 | [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt) | Stateless JWT authentication (HS256/RS256), with optional per-token revocation |
-| [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization — `Gate` wraps any callable Policy check |
-| [`kinetis/aws-sigv4`](https://github.com/kinetis-dev/aws-sigv4) | A PSR-18 decorator signing requests with AWS Signature V4 — usable standalone |
+| [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization: `Gate` wraps any callable Policy check |
+| [`kinetis/aws-sigv4`](https://github.com/kinetis-dev/aws-sigv4) | A PSR-18 decorator signing requests with AWS Signature V4, usable standalone |
 | [`kinetis/bref-adapter`](https://github.com/kinetis-dev/bref-adapter) | AWS Lambda runtime adapter for Bref and API Gateway v2 payloads |
 | [`kinetis/broadcasting`](https://github.com/kinetis-dev/broadcasting) | Real-time broadcasting through Pusher-protocol servers, a Mercure hub, or Centrifugo, with private and presence channel authorization |
 | [`kinetis/cache-redis`](https://github.com/kinetis-dev/cache-redis) | Redis-backed PSR-16 cache for single-node, Cluster, and TLS deployments |
-| [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge) | Kinetis wiring for [`kinetis/persistence`](https://github.com/kinetis-dev/persistence) and [`kinetis/orm`](https://github.com/kinetis-dev/orm) — `DB_*` connections, SQL telemetry, and a lazy request-scoped `TransactionGuard` and `EntityManager` |
+| [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge) | Kinetis wiring for [`kinetis/persistence`](https://github.com/kinetis-dev/persistence) and [`kinetis/orm`](https://github.com/kinetis-dev/orm): `DB_*` connections, SQL telemetry, and a lazy request-scoped `TransactionGuard` and `EntityManager` |
 | [`kinetis/mailer`](https://github.com/kinetis-dev/mailer) | Mail sending through Symfony Mailer, with non-blocking API transports |
 | [`kinetis/mcp`](https://github.com/kinetis-dev/mcp) | Native Model Context Protocol servers over stdio and Streamable HTTP |
-| [`kinetis/mcp-docs`](https://github.com/kinetis-dev/mcp-docs) | The Kinetis documentation as MCP resources, plus a tool for a bounded line window of a page, served on its own or composed by [`kinetis/orbitron`](https://github.com/kinetis-dev/orbitron) — framework-agnostic, with [`kinetis/mcp-protocol`](https://github.com/kinetis-dev/mcp-protocol) its only Kinetis dependency |
-| [`kinetis/migrations`](https://github.com/kinetis-dev/migrations) | A thin database migration runner — raw SQL `up()`/`down()`, no schema-diffing |
-| [`kinetis/neuron`](https://github.com/kinetis-dev/neuron) | Neuron AI agents on Kinetis — a non-blocking provider HTTP client, the application's MCP tools in process, browser streaming, and inference spans |
-| [`kinetis/orm`](https://github.com/kinetis-dev/orm) | A data mapper over [`kinetis/query-builder`](https://github.com/kinetis-dev/query-builder) — attributed entities, typed repositories, and a unit of work with change tracking and a transactional flush |
-| [`kinetis/persistence`](https://github.com/kinetis-dev/persistence) | Runtime-matched MySQL/Postgres drivers and a transaction safety net — usable standalone |
-| [`kinetis/query-builder`](https://github.com/kinetis-dev/query-builder) | A thin, parameterized SQL query builder for MySQL/Postgres — not an ORM |
-| [`kinetis/queue`](https://github.com/kinetis-dev/queue) | A backend-agnostic background job queue — every backend lives in its own separate package |
+| [`kinetis/mcp-docs`](https://github.com/kinetis-dev/mcp-docs) | The Kinetis documentation as MCP resources, plus a tool for a bounded line window of a page, served on its own or composed by [`kinetis/orbitron`](https://github.com/kinetis-dev/orbitron), framework-agnostic, with [`kinetis/mcp-protocol`](https://github.com/kinetis-dev/mcp-protocol) its only Kinetis dependency |
+| [`kinetis/migrations`](https://github.com/kinetis-dev/migrations) | A thin database migration runner: raw SQL `up()`/`down()`, no schema-diffing |
+| [`kinetis/neuron`](https://github.com/kinetis-dev/neuron) | Neuron AI agents on Kinetis: a non-blocking provider HTTP client, the application's MCP tools in process, browser streaming, and inference spans |
+| [`kinetis/orm`](https://github.com/kinetis-dev/orm) | A data mapper over [`kinetis/query-builder`](https://github.com/kinetis-dev/query-builder): attributed entities, typed repositories, and a unit of work with change tracking and a transactional flush |
+| [`kinetis/persistence`](https://github.com/kinetis-dev/persistence) | Runtime-matched MySQL/Postgres drivers and a transaction safety net, usable standalone |
+| [`kinetis/query-builder`](https://github.com/kinetis-dev/query-builder) | A thin, parameterized SQL query builder for MySQL/Postgres, not an ORM |
+| [`kinetis/queue`](https://github.com/kinetis-dev/queue) | A backend-agnostic background job queue; every backend lives in its own separate package |
 | [`kinetis/queue-rabbitmq`](https://github.com/kinetis-dev/queue-rabbitmq) | A RabbitMQ backend for [`kinetis/queue`](https://github.com/kinetis-dev/queue) |
 | [`kinetis/queue-redis`](https://github.com/kinetis-dev/queue-redis) | A Redis backend for [`kinetis/queue`](https://github.com/kinetis-dev/queue) |
 | [`kinetis/queue-sql`](https://github.com/kinetis-dev/queue-sql) | A MySQL/Postgres backend for [`kinetis/queue`](https://github.com/kinetis-dev/queue) |
-| [`kinetis/queue-sqs`](https://github.com/kinetis-dev/queue-sqs) | An Amazon SQS backend for [`kinetis/queue`](https://github.com/kinetis-dev/queue) — non-blocking via [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client) |
-| [`kinetis/redis`](https://github.com/kinetis-dev/redis) | Revolt-native Redis transport with non-replaying operations, deadlines, TLS, and Cluster routing — usable standalone |
-| [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client) | Revolt-native Symfony HTTP client transport — usable standalone |
+| [`kinetis/queue-sqs`](https://github.com/kinetis-dev/queue-sqs) | An Amazon SQS backend for [`kinetis/queue`](https://github.com/kinetis-dev/queue), non-blocking via [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client) |
+| [`kinetis/redis`](https://github.com/kinetis-dev/redis) | Revolt-native Redis transport with non-replaying operations, deadlines, TLS, and Cluster routing, usable standalone |
+| [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client) | Revolt-native Symfony HTTP client transport, usable standalone |
 | [`kinetis/roadrunner-adapter`](https://github.com/kinetis-dev/roadrunner-adapter) | Persistent-worker runtime adapter for RoadRunner's Goridge/`PSR7Worker` protocol |
 | [`kinetis/search`](https://github.com/kinetis-dev/search) | The search transport both engine packages build on, and one engine-neutral client interface over either |
 | [`kinetis/search-elasticsearch`](https://github.com/kinetis-dev/search-elasticsearch) | Non-blocking Elasticsearch client construction, on [`kinetis/search`](https://github.com/kinetis-dev/search) |
@@ -170,7 +170,7 @@ repository, and README:
 | [`kinetis/session`](https://github.com/kinetis-dev/session) | Cookie-backed sessions and CSRF protection with file, Redis, or SQL storage |
 | [`kinetis/storage`](https://github.com/kinetis-dev/storage) | File storage on League Flysystem with an Amp File-backed local adapter |
 | [`kinetis/storage-s3`](https://github.com/kinetis-dev/storage-s3) | Non-blocking S3 and S3-compatible backend for [`kinetis/storage`](https://github.com/kinetis-dev/storage) |
-| [`kinetis/telemetry`](https://github.com/kinetis-dev/telemetry) | OpenTelemetry tracing — request spans, SQL/queue instrumentation |
+| [`kinetis/telemetry`](https://github.com/kinetis-dev/telemetry) | OpenTelemetry tracing: request spans, SQL/queue instrumentation |
 | [`kinetis/views`](https://github.com/kinetis-dev/views) | Engine-neutral view rendering, safe logical names, HTML responses, and asset URLs |
 | [`kinetis/views-latte`](https://github.com/kinetis-dev/views-latte) | Latte templates for [`kinetis/views`](https://github.com/kinetis-dev/views) |
 | [`kinetis/views-php`](https://github.com/kinetis-dev/views-php) | Pure PHP templates for [`kinetis/views`](https://github.com/kinetis-dev/views) |
@@ -178,8 +178,8 @@ repository, and README:
 
 ## Documentation
 
-The full documentation is hosted at [kinetis.dev/docs](https://kinetis.dev/docs/)
-— start with the [Tutorial](https://kinetis.dev/docs/tutorial.html)
+The full documentation is hosted at [kinetis.dev/docs](https://kinetis.dev/docs/).
+Start with the [Tutorial](https://kinetis.dev/docs/tutorial.html)
 or [Core Concepts](https://kinetis.dev/docs/core-concepts.html).
 
 ## Development

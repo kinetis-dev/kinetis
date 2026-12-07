@@ -23,7 +23,7 @@ use Kinetis\Runtime\ProjectRoot;
 // Composer's generated vendor/bin/kinetis proxy sets this global before
 // including this script, and that proxy is the entry point in any project
 // that installed kinetis/framework. The bare path below resolves only
-// inside this repository itself, where the CLI is developed — an
+// inside this repository itself, where the CLI is developed: an
 // installed dependency has no vendor/ of its own. Pattern taken from the
 // real, vendored vendor/phpunit/phpunit/phpunit proxy script.
 $autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
@@ -34,7 +34,7 @@ unset($GLOBALS['_composer_autoload_path']);
 // that cannot exist in an installed project and says nothing about the
 // command to run instead.
 if (!is_file($autoloadPath)) {
-    fwrite(STDERR, "Cannot locate the Composer autoloader. Run vendor/bin/kinetis instead — "
+    fwrite(STDERR, "Cannot locate the Composer autoloader. Run vendor/bin/kinetis instead; "
         . "this script is not meant to be invoked directly.\n");
 
     exit(1);
@@ -52,22 +52,22 @@ EnvFile::safeLoad($projectRoot);
 $env = AppEnvironment::detect();
 $store = new CacheStore($projectRoot . '/.kinetis-cache');
 
-// The entire job of this binary: in production, use the cache — auto-
+// The entire job of this binary: in production, use the cache, auto-
 // generating it on the first invocation that finds none, the same
 // lazy-compile path Kinetis\Runtime\HttpStartup takes for HTTP; in
 // development, always discover commands live from source. Every command
-// this finds — including the built-in `build`/`mcp:serve`
+// this finds, including the built-in `build`/`mcp:serve`
 // (Kinetis\Console\BuildCommand/McpServeCommand, discovered the same way
-// as anything else) — goes through this exact same lookup, with no verb
+// as anything else), goes through this exact same lookup, with no verb
 // hardcoded here at all.
 if ($env->isProduction()) {
     // BootSequence::resolveCli() is the entire "use the cache, or
     // compile fresh" decision: .kinetis-cache/compiled.php has to be
     // present, the right format, and actually reconstruct into live
-    // objects — CommandRegistry/EventListenerRegistry/every plugin
-    // instance included, not just the raw DTOs — or it counts as absent
+    // objects (CommandRegistry/EventListenerRegistry/every plugin
+    // instance included, not just the raw DTOs), or it counts as absent
     // and $compile runs exactly once. See its own docblock. The OpenAPI
-    // document is never part of this — it's generated and cached
+    // document is never part of this; it's generated and cached
     // separately, see https://kinetis.dev/docs/caching.html.
     $resolved = BootSequence::resolveCli(
         $store,
@@ -126,16 +126,16 @@ $config = Config::fromEnvironment();
 $app->instance(Config::class, $config);
 
 // PluginDiscovery::bindInstances() and the discovered EventListenerRegistry
-// both have to be bound before the bootstrap chain runs — see BootSequence's
+// both have to be bound before the bootstrap chain runs; see BootSequence's
 // own docblock, the one place this ordering lives, shared with
 // Kinetis\Runtime\HttpStartup and TestApplication. $runBootstrap: false
 // for a #[Command(bootstrap: false)] command, which skips the whole
-// package-then-application bootstrap chain — every installed
+// package-then-application bootstrap chain (every installed
 // package's own PackageBootstrapInterface::register() as well as the
-// project's bootstrap.php, not just the latter — since it only operates
+// project's bootstrap.php, not just the latter), since it only operates
 // on the project's static shape and must not require the configuration
 // any of those registrations might demand (`kinetis build` in a CI
-// pipeline has no database credentials, and needs none) — while still
+// pipeline has no database credentials, and needs none), while still
 // receiving the discovered/cached plugin and listener services
 // unconditionally, the same as every other command.
 BootSequence::run(
@@ -151,7 +151,7 @@ $app->boot();
 
 // The per-command request scope, the command's failure reporting and that
 // scope's disposal (with its exit-code precedence) live in CommandRunner,
-// shared with TestApplication::command() — see its own docblock.
+// shared with TestApplication::command(); see its own docblock.
 $exitCode = new CommandRunner($app)->run(
     $definition,
     $arguments,
@@ -159,7 +159,7 @@ $exitCode = new CommandRunner($app)->run(
 );
 
 // The application scope outlives the request scope and owns whatever a
-// package opened once for this process — a connection pool, a client —
+// package opened once for this process (a connection pool, a client),
 // so it is disposed after it, on the same precedence rule.
 try {
     $app->dispose();
@@ -174,14 +174,14 @@ try {
     // Fixed text plus the throwable's class, never its message: the
     // message is arbitrary text from whatever the application scope
     // still held, and a destructor run by the scope's own state release
-    // is a real source of it — the installed AMQP client's, for one,
+    // is a real source of it: the installed AMQP client's, for one,
     // reports the broker endpoint it failed to reach, credentials
     // included. Every earlier path reports a disposal failure through a
     // live configured logger that owns its own redaction and transport;
     // this one has neither, so it names what failed and leaves the
     // detail to the logs the command itself already wrote.
     fwrite(STDERR, "Application disposal failed after command \"{$commandName}\" finished: "
-        . $appDisposalFailure::class . ". Its message is withheld — the application logger is "
+        . $appDisposalFailure::class . ". Its message is withheld: the application logger is "
         . "released by disposal, so this last-resort line has no redaction policy to route it through.\n");
 
     if ($exitCode === 0) {

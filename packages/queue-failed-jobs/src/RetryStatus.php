@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\QueueFailedJobs;
 
 /**
- * The outcome of retrying one failed-job record — see {@see RetryResult}.
+ * The outcome of retrying one failed-job record; see {@see RetryResult}.
  */
 enum RetryStatus: string
 {

@@ -27,14 +27,14 @@ use RuntimeException;
  * BootSequence::loadHttpFromCache()/loadCliFromCache() (the cache-hit
  * half), resolveHttp()/resolveCli() (the full cache-or-compile
  * decision) and assertReconstructable() (the whole artifact, which is
- * what a build publishes through) against a real published artifact —
+ * what a build publishes through) against a real published artifact,
  * proving every runtime object a boot needs (Router/CommandRegistry
  * included, not just the raw DTOs) is reconstructed exactly once, that
  * a corrupt artifact is a clean miss rather than an uncaught fatal, and
  * that a genuine defect in a plugin's own reconstruction never gets
  * misclassified as cache corruption. Every test publishes through a
  * real CacheStore, then corrupts the real file on disk before reading
- * it back — not a mock of any fromArray() method.
+ * it back, not a mock of any fromArray() method.
  */
 final class BootSequenceCacheTest extends TestCase
 {
@@ -134,7 +134,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * A format version this build does not speak makes the artifact a
-     * miss for both bundles at once — there is one file, so no bundle
+     * miss for both bundles at once; there is one file, so no bundle
      * can ever be served from a shape another one rejected.
      */
     public function test_a_wrong_format_version_is_a_miss_for_both_bundles(): void
@@ -151,7 +151,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * An artifact whose hydration plans were compiled before
-     * HydrationPlanParameter gained its `objectMap` field — a real
+     * HydrationPlanParameter gained its `objectMap` field: a real
      * `kinetis build` output from an earlier framework version, not an
      * invented corruption. Hydrator::validatePlans() exact-keys the
      * parameter shape, so the stale entry is rejected as a data-shape
@@ -171,7 +171,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * What a worker then does with that stale artifact: reject it,
-     * compile once, and publish the current shape — the live recovery
+     * compile once, and publish the current shape: the live recovery
      * contract, with no migration step in between.
      */
     public function test_a_stale_hydration_plan_makes_the_boot_compile_once_and_republish(): void
@@ -226,7 +226,7 @@ final class BootSequenceCacheTest extends TestCase
     }
 
     /**
-     * A structurally malformed event registry — a duplicate {class,
+     * A structurally malformed event registry: a duplicate {class,
      * method} pair, which EventListenerRegistry::fromArray() rejects by
      * throwing InvalidListenerException (see its own docblock). An
      * artifact carrying one must be classified as corrupt and turned
@@ -249,7 +249,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * The same classification, triggered from the plugin section
-     * instead — a package's own fromArray() rejecting its own malformed
+     * instead: a package's own fromArray() rejecting its own malformed
      * cached data (via an exception implementing
      * CacheArtifactExceptionInterface, per that interface's own
      * contract) is exactly the same class of "this artifact is corrupt"
@@ -266,9 +266,9 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * A plugin's own fromArray() throwing something that does NOT
-     * implement CacheArtifactExceptionInterface — standing in for a
+     * implement CacheArtifactExceptionInterface (standing in for a
      * genuine defect (an undefined method, a dependency failure), never
-     * a data-shape problem — must propagate uncaught, not be silently
+     * a data-shape problem) must propagate uncaught, not be silently
      * relabelled "corrupt cache" and turned into a miss.
      */
     public function test_a_plugins_own_genuine_defect_propagates_uncaught_not_classified_as_a_miss(): void
@@ -285,7 +285,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * A malformed top-level field on the HTTP section (right format
-     * version, but a field missing or wrong-typed) must also be a miss —
+     * version, but a field missing or wrong-typed) must also be a miss,
      * not an uncaught TypeError escaping from inside
      * HttpCache::fromArray(), before loadHttpFromCache()'s own try block
      * would otherwise have started.
@@ -327,8 +327,8 @@ final class BootSequenceCacheTest extends TestCase
     }
 
     /**
-     * A malformed *entry* within an otherwise well-shaped HTTP section —
-     * a route missing its own "httpMethod" — must be a miss too, not an
+     * A malformed *entry* within an otherwise well-shaped HTTP section
+     * (a route missing its own "httpMethod") must be a miss too, not an
      * uncaught TypeError from inside Router::fromArray().
      */
     public function test_a_malformed_route_entry_is_a_miss(): void
@@ -353,7 +353,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * A syntax-corrupt artifact (a truncated write, disk corruption,
-     * hand tampering — never a shape CacheStore::write() itself
+     * hand tampering, never a shape CacheStore::write() itself
      * produces) must be a clean miss: require()'s own ParseError is
      * exactly the same class of "unusable" signal as a missing file, not
      * an uncaught fatal escaping this method.
@@ -370,7 +370,7 @@ final class BootSequenceCacheTest extends TestCase
     /**
      * A rejected bundle is a pure decision, not a retry loop: the same
      * still-corrupt artifact, read twice in a row, returns null both
-     * times — never a second attempt that behaves differently, and never
+     * times, never a second attempt that behaves differently, and never
      * an exception escaping on either call.
      */
     public function test_a_rejected_bundle_returns_null_deterministically_not_a_retry_loop(): void
@@ -419,7 +419,7 @@ final class BootSequenceCacheTest extends TestCase
     /**
      * On a genuine cache miss, the compiler runs exactly once, its
      * result is published, and every plugin instance in the returned
-     * bundle was constructed exactly once too — never once to validate
+     * bundle was constructed exactly once too, never once to validate
      * and again to actually use.
      */
     public function test_resolve_http_compiles_exactly_once_on_a_miss_and_reconstructs_plugins_exactly_once(): void
@@ -463,7 +463,7 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * The other decisive proof: a fresh compiler failure is a real,
-     * uncaught error — never silently reinterpreted as "another cache
+     * uncaught error, never silently reinterpreted as "another cache
      * miss, try compiling again."
      */
     public function test_resolve_http_propagates_a_compiler_failure_without_retrying(): void
@@ -543,14 +543,14 @@ final class BootSequenceCacheTest extends TestCase
 
     /**
      * A machine that will not take the file has not made the compiled
-     * value wrong, and this process already holds it — so the boot keeps
+     * value wrong, and this process already holds it, so the boot keeps
      * its own result and reports the failure once, rather than turning
      * an unwritable directory into an outage.
      */
     public function test_a_publish_failure_still_returns_the_compiled_value_and_reports_itself_once(): void
     {
         // A directory where the artifact belongs makes rename() fail with
-        // no permission games — and a directory this test can portably
+        // no permission games, and a directory this test can portably
         // create, unlike an unwritable one under a root-run container.
         mkdir($this->directory . '/' . CacheStore::ARTIFACT_FILENAME, 0775, true);
 
@@ -578,7 +578,7 @@ final class BootSequenceCacheTest extends TestCase
     /**
      * A live object in the compiled data is a defect in the compile, not
      * a failure to persist it, so it propagates rather than being
-     * absorbed the way a publish failure is — this boot's value is the
+     * absorbed the way a publish failure is; this boot's value is the
      * wrong one to carry on with.
      */
     public function test_an_unexportable_fresh_compile_propagates(): void
@@ -612,7 +612,7 @@ final class BootSequenceCacheTest extends TestCase
      * Two commands sharing a name is the shape that separates the two
      * halves exactly: CommandCache::fromArray() accepts it and
      * CommandRegistry::fromArray() rejects it, so an HTTP boot reads
-     * such an artifact as a hit — it builds no CommandRegistry at all —
+     * such an artifact as a hit (it builds no CommandRegistry at all)
      * while the CLI misses on it. One artifact carries both entry
      * points, so a build validates both and refuses it.
      */

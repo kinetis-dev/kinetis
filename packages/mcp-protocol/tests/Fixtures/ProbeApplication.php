@@ -20,8 +20,8 @@ use stdClass;
  * tool, one that reports progress, one that refuses, one that throws a
  * protocol error, one that throws something unexpected, one that returns
  * bytes JSON cannot encode, one that raises a protocol error carrying
- * such bytes, structured results — a success, a refusal, an empty
- * document and one JSON cannot encode — an annotated tool, and resources
+ * such bytes, structured results (a success, a refusal, an empty
+ * document and one JSON cannot encode), an annotated tool, and resources
  * that do the same.
  *
  * Every call records what it received, so a test can assert the exact

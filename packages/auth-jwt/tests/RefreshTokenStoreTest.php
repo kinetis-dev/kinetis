@@ -17,7 +17,7 @@ final class RefreshTokenStoreTest extends TestCase
 {
     /**
      * A conforming PSR-16 cache may report a failed write by returning
-     * false rather than throwing — issue() must not hand back a token
+     * false rather than throwing; issue() must not hand back a token
      * that was never actually stored.
      */
     public function test_issue_throws_when_the_cache_write_fails(): void
@@ -72,7 +72,7 @@ final class RefreshTokenStoreTest extends TestCase
         $result = $store->redeem($token);
 
         // An integer application id is canonicalized once, at issue()
-        // — the same conversion JwtIssuer::issue() makes for `sub`.
+        // (the same conversion JwtIssuer::issue() makes for `sub`.
         self::assertSame(['subject' => '42', 'claims' => ['role' => 'admin']], $result);
     }
 
@@ -117,7 +117,7 @@ final class RefreshTokenStoreTest extends TestCase
     /**
      * An integer application id and the string an access token carries
      * name one subject, so a refresh token issued from either redeems
-     * back to the canonical string form — the property that lets a
+     * back to the canonical string form, the property that lets a
      * refresh endpoint reissue under JwtUser::id().
      */
     public function test_a_token_issued_from_an_int_id_redeems_to_its_canonical_string(): void
@@ -141,7 +141,7 @@ final class RefreshTokenStoreTest extends TestCase
     /**
      * A record whose subject is not the canonical non-empty string
      * issue() stores could only come from a tampered or foreign cache
-     * entry — it fails closed rather than being reinterpreted into an
+     * entry; it fails closed rather than being reinterpreted into an
      * identity revocation would then miss.
      */
     #[DataProvider('nonCanonicalStoredSubjects')]

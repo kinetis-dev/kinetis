@@ -11,7 +11,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Never calls $handler->handle() — proves a middleware can short-circuit
+ * Never calls $handler->handle(); proves a middleware can short-circuit
  * the pipeline before the controller (or any later middleware) ever runs.
  */
 final class ShortCircuitMiddleware implements MiddlewareInterface

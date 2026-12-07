@@ -10,7 +10,7 @@ use InvalidArgumentException;
  * A `TRUSTED_PROXIES` entry that cannot be used as one. Configuration,
  * not client input: it decides who is allowed to rewrite a request's
  * scheme and client address, so an entry this framework cannot read is
- * refused at construction rather than quietly matching nothing — an
+ * refused at construction rather than quietly matching nothing: an
  * unusable range that silently never matches reads, from the outside,
  * exactly like a correctly configured one that is never reached.
  */

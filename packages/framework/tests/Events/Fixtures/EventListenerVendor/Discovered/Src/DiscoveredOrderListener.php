@@ -9,7 +9,7 @@ use Kinetis\Tests\Events\Fixtures\EventListenerVendor\BootstrapOrderConfirmed;
 use Kinetis\Tests\Events\Fixtures\Recorder;
 
 /**
- * No bootstrap.php override anywhere in this fixture root — a real
+ * No bootstrap.php override anywhere in this fixture root; a real
  * dispatch reaching this listener is the whole proof that the discovered
  * registry is genuinely bound and reachable, not merely present under
  * some id nothing ever resolves.

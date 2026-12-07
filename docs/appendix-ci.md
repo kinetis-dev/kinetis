@@ -1,15 +1,15 @@
 # Appendix: Continuous Integration
 
-This project's CI runs entirely on GitHub Actions — no separate CI
+This project's CI runs entirely on GitHub Actions: no separate CI
 service to configure. A reference map of what runs on every push/PR
 and what it checks, for the CI configuration itself, not the
 framework's own code. Six workflow files under `.github/workflows/`
 answer for a push to `main` or a pull request. Three run on every one of
 them: `ci.yml`, `semgrep.yml` and `monorepo-validate.yml` (see
 {doc}`appendix-contributing` for what it enforces). Three are
-path-filtered on `packages/**` plus their own workflow file —
-`integration.yml`, `infection.yml`, and `sonarqube.yml`, which also
-watches `sonar-project.properties` — so a docs- or tooling-only change
+path-filtered on `packages/**` plus their own workflow file
+(`integration.yml`, `infection.yml`, and `sonarqube.yml`, which also
+watches `sonar-project.properties`), so a docs- or tooling-only change
 gets no result from them at all, which is what
 {doc}`appendix-contributing`'s release-gate section turns into a rule
 about when a round can publish. `.github/dependabot.yml` sits alongside
@@ -17,36 +17,36 @@ them. Two more workflows exist but are out of this page's scope, since
 neither runs on an ordinary push/PR: `deploy-docs.yml` (publishes
 `docs/` to `kinetis.dev` on a push to `main`) and `release.yml` (gates
 on the pushed commit's own results, then publishes each package's own
-release repo and tags the release here as `<key>/v<version>` — see
+release repo and tags the release here as `<key>/v<version>`; see
 {doc}`appendix-contributing`).
 
-## `ci.yml` — static checks and unit tests, per package
+## `ci.yml`: static checks and unit tests, per package
 
-One job per package — every package in `packages.manifest.json`, plus
-`tools/` — matrixed across PHP 8.4 and 8.5 (`php:8.4.27-cli-alpine` and
-`php:8.5.12-cli-alpine`) — every check below runs against both,
-not just one — each running against the exact same Docker images used
+One job per package (every package in `packages.manifest.json`, plus
+`tools/`), matrixed across PHP 8.4 and 8.5 (`php:8.4.27-cli-alpine` and
+`php:8.5.12-cli-alpine`) so every check below runs against both,
+not just one, each running against the exact same Docker images used
 for local development. Every push to `main` runs the whole matrix,
 whatever the push touched: a release round gates on this workflow having
 succeeded at the exact commit it publishes, and it can publish a version
 whose own push came earlier, so a commit that skipped the matrix would
 leave the gate proving nothing about the package code being tagged. Pull
-requests are path-filtered instead, `packages.manifest.json` included —
+requests are path-filtered instead, `packages.manifest.json` included:
 a version bump changes the manifest and nothing else, since the
 generated `composer.json` carries no version field:
 
 - `composer validate --strict`
 - `composer install`
-- `composer audit` — checks every installed dependency against the
+- `composer audit`: checks every installed dependency against the
   FriendsOfPHP security advisory database.
-- PHPUnit — every package's own existing, fake-backed unit test suite.
+- PHPUnit: every package's own existing, fake-backed unit test suite.
   `kinetis/persistence` and `kinetis/database-bridge` run their suites in
   a container that compiles `ext-sockets` first: the native Postgres
   driver refuses to construct without it, and each suite constructs one.
-  Only that step needs the extension — PHPStan and Psalm read each
+  Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
 - PHPStan, level 8.
-- Psalm, `--taint-analysis` — type checking and, in the same run,
+- Psalm, `--taint-analysis`: type checking and, in the same run,
   data-flow analysis for injection-style bugs (SQL injection, XSS, ...),
   which PHPStan does not perform. Results upload to GitHub's
   code-scanning tab as SARIF.
@@ -54,20 +54,20 @@ generated `composer.json` carries no version field:
 A separate job builds the Sphinx documentation with `-W` (warnings fail
 the build), so a broken docs page can't merge silently.
 
-## `semgrep.yml` — pattern-based security scanning
+## `semgrep.yml`: pattern-based security scanning
 
 `p/php`, `p/security-audit`, and `p/secrets` rulesets, scanning the
-whole repository once (not per package — Semgrep doesn't need to know
+whole repository once (not per package: Semgrep doesn't need to know
 about Composer package boundaries). Same SARIF upload as Psalm's.
 
 Three paths are suppressed in `.semgrepignore`, with the reasoning
 recorded there:
 
 - `packages/auth-jwt/tests/Fixtures/RsaKeyPair.php` and
-  `UndersizedRsaKeyPair.php` — synthetic RSA key pairs generated solely
+  `UndersizedRsaKeyPair.php`: synthetic RSA key pairs generated solely
   to test RS256 verification and the undersized-key refusal, not real
   credentials.
-- `packages/revolt-http-client/tests/Fixtures/reflect-server.php` — a
+- `packages/revolt-http-client/tests/Fixtures/reflect-server.php`: a
   test-only `php -S` server whose whole purpose is echoing the request
   back as JSON, so the echoed-request rule's XSS concern has no HTML
   context to apply to.
@@ -75,10 +75,10 @@ recorded there:
 `--error` gates the build on a real finding, failing the workflow rather
 than only reporting it.
 
-## `integration.yml` — real backends, not fakes
+## `integration.yml`: real backends, not fakes
 
-A fake settles what pure PHP decides — an argument rejected, an envelope
-encoded, a settlement fenced against a scripted link — and every class
+A fake settles what pure PHP decides (an argument rejected, an envelope
+encoded, a settlement fenced against a scripted link), and every class
 below carries a `ci.yml` suite for exactly that. It settles nothing
 about the backend: whether `FOR UPDATE SKIP LOCKED` holds under
 contention, whether a killed worker's lease comes back, whether a
@@ -86,7 +86,7 @@ contention, whether a killed worker's lease comes back, whether a
 against the real thing.
 
 They arrive in two shapes. A standalone PHP script under
-`tests-integration/` is the linear form — push, pop, settle, assert —
+`tests-integration/` is the linear form (push, pop, settle, assert)
 and carries the queue, mailer, OpenSearch, LocalStack and migration
 checks. An env-gated PHPUnit suite under `tests/Integration/` is the
 other, for cases that want fixtures and per-test setup: `persistence`'s
@@ -98,7 +98,7 @@ again under coverage in `sonarqube.yml`. `query-builder` uses both forms; the co
 suites are the second. The entries below name what each job covers
 rather than which form it took.
 
-- **`query-builder`** (MySQL 9.7, MariaDB 11.4, Postgres 18) —
+- **`query-builder`** (MySQL 9.7, MariaDB 11.4, Postgres 18):
   `Query::get()`/`first()`/`count()`/`insertGetId()`/`update()`/
   `delete()`/`join()`/`paginate()`/`cursorPaginate()`, the null
   predicate forms (`IS NULL`/`IS NOT NULL`), and the SQL whose acceptance
@@ -108,7 +108,7 @@ rather than which form it took.
   wait modes under contention, the MySQL-family limited `IN` refusal,
   correlated subqueries with arithmetic writes, and a `RowValues` round
   trip into a DTO.
-- **`orm`** (MySQL 9.7, MariaDB 11.4, Postgres 18) — entity reads and
+- **`orm`** (MySQL 9.7, MariaDB 11.4, Postgres 18): entity reads and
   flushes through each family's native and PDO driver: every mapped type
   from that driver's own row spelling, converted predicates, one identity
   shared by `find()`, `get()`, `paginate()` and `cursorPaginate()`, a UUID
@@ -146,30 +146,30 @@ rather than which form it took.
   conflicting row is gone, and two writers replacing one versioned
   owner's membership, where the second conflicts on that owner's version
   rather than merging into the first's.
-- **`queue-redis`** (Redis 8) — `RedisQueue`: push/pop/ack/release/fail,
+- **`queue-redis`** (Redis 8) covers `RedisQueue`: push/pop/ack/release/fail,
   attempts, priority queues, plus four dedicated scripts beside the main
-  one — ten concurrent processes racing for one delayed job, two
+  one: ten concurrent processes racing for one delayed job, two
   byte-identical payloads staying two jobs, a killed worker's lease
   reclaimed and redelivered, and delayed promotion staying inside its
   batch bound.
-- **`queue-sql`** (MySQL 9.7, MariaDB 11.4) — `SqlQueue`: the same
+- **`queue-sql`** (MySQL 9.7, MariaDB 11.4) covers `SqlQueue`: the same
   push/pop/ack/release/fail surface over `FOR UPDATE SKIP LOCKED`,
   reservation tokens, and priority ordering.
 - **`queue-failed-jobs`** (MySQL 9.7 or MariaDB 11.4, plus Postgres 18)
-  — `SqlFailedJobStore` over the shipped migration stubs on both
+  covers `SqlFailedJobStore` over the shipped migration stubs on both
   engines: record/find/list/forget/prune, keyset paging across records
   failed in the same second, the connection and queue filters, and the
   store on a named database connection distinct from `default`; then
   `tests-integration/run.php` retries a record onto a named queue
   connection backed by `kinetis/queue-sql` and pops it back.
-- **`scheduler`** (MySQL 9.7 or MariaDB 11.4, plus Postgres 18) — the
+- **`scheduler`** (MySQL 9.7 or MariaDB 11.4, plus Postgres 18) covers the
   `kinetis_schedule_claims` stubs on both engines: two schedulers on
   the native asynchronous drivers racing for the same slots end with one
   claim and one push per slot, a failed push leaves no claim, and claims
   more than a day older than a slot are deleted; then
   `tests-integration/run.php` races the two with `kinetis/queue-sql` and
   counts one queued row per slot.
-- **`queue-rabbitmq`** (RabbitMQ) — `RabbitMqQueue`: push/pop/ack/
+- **`queue-rabbitmq`** (RabbitMQ) covers `RabbitMqQueue`: push/pop/ack/
   release/fail, `maxAttempts` round-tripping through message headers,
   priority cycling across two real queues, real delays through the delay
   ladder (a three-second delay pushed behind a ten-minute one coming due
@@ -179,19 +179,19 @@ rather than which form it took.
   replacement. Its own dedicated job, never sharing a process with
   anything else.
 - **`persistence-and-cache-redis`** (MySQL 9.7, MariaDB 11.4, Postgres 18,
-  Redis 8) — `kinetis/persistence`'s `TransactionGuard`: commit/
+  Redis 8) covers `kinetis/persistence`'s `TransactionGuard`: commit/
   rollback/`rollbackDangling()`; `kinetis/cache-redis`'s
   `RedisSimpleCache`: the full PSR-16 surface, TTL expiry, and the
   conditional `replace()`; `kinetis/session`'s `SqlSessionStore` and
   `RedisSessionStore`: the terminal update rule, which rests on MySQL's
   changed-row count and Redis's `SET ... XX` refusal. None of these
-  classes lives in core — see {doc}`persistence`, {doc}`session` and
-  {doc}`appendix-packages`.
-- **`mailer`** (Mailpit) — `MailerFactory`: a real SMTP send, read back
+  classes lives in core (see {doc}`persistence`, {doc}`session` and
+  {doc}`appendix-packages`).
+- **`mailer`** (Mailpit) covers `MailerFactory`: a real SMTP send, read back
   through the mail server's own API.
 - **`search-opensearch`** (two real OpenSearch containers, one with the
   security plugin disabled and one enabled with a self-signed
-  certificate) — `OpenSearchClientFactory`: index/search/delete against
+  certificate) covers `OpenSearchClientFactory`: index/search/delete against
   the first, reached over `http` with `SEARCH_OPENSEARCH_PLAINTEXT=true`,
   and the same five `SearchClient` calls the Elasticsearch job runs, so
   the engine-neutral contract is proven on a live cluster of each engine,
@@ -203,8 +203,8 @@ rather than which form it took.
 - **`search-elasticsearch`** (two real Elasticsearch containers per
   matrix leg, one with security disabled and one enabled; legs for
   clusters 9.x and 8.19, each with the matching client major, since a
-  9.x client's `compatible-with=9` is rejected by an 8.x cluster) —
-  `ElasticsearchClientFactory`: index/search/delete, the `SearchClient`
+  9.x client's `compatible-with=9` is rejected by an 8.x cluster)
+  covers `ElasticsearchClientFactory`: index/search/delete, the `SearchClient`
   calls, and a real download abandoned past
   `SEARCH_ELASTICSEARCH_MAX_RESPONSE_BYTES` against the first; against the second, an
   unauthenticated request and a wrong password both rejected, Basic auth
@@ -213,14 +213,14 @@ rather than which form it took.
   opt-in belong to `kinetis/search`'s transport and are covered by the
   `search-opensearch` job's self-signed cluster rather than a second
   time here.
-- **`migrations`** (MySQL 9.7, MariaDB 11.4, Postgres 18) —
+- **`migrations`** (MySQL 9.7, MariaDB 11.4, Postgres 18) covers
   `MigrationRunner`/`SqlMigrationRepository`: migrate/status/rollback
   against a real fixture migration file, and the
   `migrate`/`migrate:status`/`migrate:rollback` commands run the way `bin/kinetis`
-  runs them — output and events — against MySQL, and with a
+  runs them (output and events) against MySQL, and with a
   `migrations/reporting/` partition on Postgres beside the MySQL default,
   neither database receiving the other's migrations or ledger rows.
-- **`localstack`** (LocalStack: SQS + S3) — `SqsQueue`: push/pop/ack/
+- **`localstack`** (LocalStack: SQS + S3) covers `SqsQueue`: push/pop/ack/
   release/fail, `maxAttempts`, priority queues; `S3FilesystemFactory`:
   write/read/exists/list/copy/move/delete/deleteDirectory over the
   plain-HTTP endpoint its opt-in covers; `DirectUploads`: a multipart
@@ -228,8 +228,8 @@ rather than which form it took.
   over-range body and a tampered key refused. LocalStack does not
   verify a POST signature, so the signature rests on the unit suite's
   AWS test vector.
-- **`redis-cluster`** (`grokzen/redis-cluster`, 3 masters + 3 replicas) —
-  `kinetis/redis`'s `ClusterClient`: keys routed to the master that owns
+- **`redis-cluster`** (`grokzen/redis-cluster`, 3 masters + 3 replicas)
+  covers `kinetis/redis`'s `ClusterClient`: keys routed to the master that owns
   them, `nodes()` against the live topology, and forced migrations
   exercising `-MOVED`, `-ASK`, an `ASK`-redirected script, and a
   `MOVED`-then-`ASK` sequence inside one operation. `kinetis/cache-redis`
@@ -238,7 +238,7 @@ rather than which form it took.
   slots it changes. The job runs the suite twice against one cluster to
   enforce that isolation.
 - **`runtime-conformance`** (matrix: a `dunglas/frankenphp` worker behind
-  Caddy; `php:8.4.27-fpm-alpine` behind `nginx:alpine`) — the shared runtime
+  Caddy; `php:8.4.27-fpm-alpine` behind `nginx:alpine`) runs the shared runtime
   adapter conformance suite (`Kinetis\Testing\Runtime`, see
   {doc}`testing`) against each real SAPI, where the committed framework
   suite can only spawn `php -S`. The same shape as the local
@@ -249,32 +249,32 @@ rather than which form it took.
   mounting the checkout at `/app` so the fixture's state directory is
   one path on every side. Readiness is the fixture's own
   `/__conformance/ready` answering 204 through the full adapter path,
-  not a TCP accept — nginx listens before the FPM pool behind it does. Exercises each SAPI's own superglobal population, header
+  not a TCP accept: nginx listens before the FPM pool behind it does. Exercises each SAPI's own superglobal population, header
   folding, client address, request identity, form/binary bodies (under
   the `enable_post_data_reading=0` the Kinetis SAPI adapters require, so
   the body each parses is the client's own), the `400` for a body it
   cannot parse and the `413` for one past a `Kinetis\Http\Form\FormLimits`
-  ceiling, and — timed on the wire —
+  ceiling, and, timed on the wire,
   incremental streaming, which is why the nginx fixture sets
   `fastcgi_buffering off`: with the default on, the stream arrives as
   one lump and the case fails, as verified.
-- **`roadrunner-conformance`** — the same shared suite against
+- **`roadrunner-conformance`** runs the same shared suite against
   `Kinetis\RoadRunnerAdapter\RoadRunnerAdapter`, structurally simpler
   than `runtime-conformance` above: `RoadRunnerDriver` spawns a real
   `rr serve` process (which spawns the PHP worker as its own child)
   directly from inside the test run, so this job needs no separate SAPI
-  container or Docker network — one runner, `shivammathur/setup-php`
+  container or Docker network: one runner, `shivammathur/setup-php`
   providing a real, prebuilt `ext-sockets` (it compiles under Alpine
-  too, just not worth doing here — see {doc}`runtime-adapters`), a real
+  too, just not worth doing here; see {doc}`runtime-adapters`), a real
   binary fetched via `roadrunner/cli`'s `vendor/bin/rr get-binary`,
   and the suite itself. The whole suite runs, unfiltered: the one
-  behavior this environment cannot deliver — cookie order, lost to a Go
-  map — is declared by `RoadRunnerDriver` and asserted in both
+  behavior this environment cannot deliver (cookie order, lost to a Go
+  map) is declared by `RoadRunnerDriver` and asserted in both
   directions by the shared suite, so it is covered here rather than
   skipped. It is disclosed in `RoadRunnerAdapter`'s own docblock and
   {doc}`runtime-adapters`.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.4.27-fpm-alpine`
-  behind `nginx:alpine`; MySQL 9.7 as a service) — `kinetis/database-bridge`'s
+  behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
   which puts the bridge's `PackageBootstrap` behind a `Kernel` under the
   detected adapter. The first request loads a row through its
@@ -288,8 +288,8 @@ rather than which form it took.
   fresh script per request, the PDO client and a sentinel that did not
   turn. Each PHP container installs `mysqli` and `pdo_mysql` before its
   server starts, and the test runs inside it.
-- **`pingpong`** — not a package's own real-backend script like every
-  job above; the real `docker compose up --build` stack (`app`, `mysql`,
+- **`pingpong`** is not a package's own real-backend script like every
+  job above but the real `docker compose up --build` stack (`app`, `mysql`,
   `redis`, `soketi`, `migrate`, `queue-worker`, `scheduler`) brought up from
   cold and exercised over real HTTP/SQL. `COMPOSE_FILE` puts this
   repo's `docker-compose.monorepo.yml` on top of the package's own
@@ -304,24 +304,25 @@ rather than which form it took.
   HTTP request involved at all, polled the same way.
 
 `query-builder`, `orm`, `queue-sql`, `queue-failed-jobs`, `scheduler`,
-`persistence-and-cache-redis`, and `migrations` each run twice — once against MySQL, once against
-MariaDB — via a matrix over the database image, not separate jobs or
+`persistence-and-cache-redis`, and `migrations` each run twice (once against MySQL, once against
+MariaDB) via a matrix over the database image, not separate jobs or
 duplicated scripts. Only the service container's image and health-check
 command (`mysqladmin` vs. `mariadb-admin`) differ between the two matrix
 entries.
 
 Every job above except `pingpong`, `runtime-conformance`, `orm-runtime`,
-and `roadrunner-conformance` (each exercises a real multi-container stack,
-or in `roadrunner-conformance`'s case a fixed PHP version chosen to
-match the `ext-sockets` requirement — not a bare per-package PHP
-matrix) also runs across PHP 8.4 and 8.5, the same matrix `ci.yml`
-uses — real-backend correctness is checked against both, not just one.
+and `roadrunner-conformance` also runs across PHP 8.4 and 8.5, the same
+matrix `ci.yml` uses, so real-backend correctness is checked against
+both, not just one. Those four each exercise a real multi-container
+stack or, in `roadrunner-conformance`'s case, a fixed PHP version chosen
+to match the `ext-sockets` requirement rather than a bare per-package
+PHP matrix.
 Jobs on the bare runner get PHP from `shivammathur/setup-php`, which
 selects a minor version, not a patch release; the container images are
 pinned to exact patch releases.
 
 `redis-cluster` is the one job that runs the job itself inside a
-`container:` rather than on the bare runner — a real multi-node Redis
+`container:` rather than on the bare runner: a real multi-node Redis
 Cluster advertises each node's own container-internal address for both
 inter-node gossip and client MOVED-redirects, and only a job attached to
 the same Docker network as the service container can reach that address
@@ -330,11 +331,11 @@ than through a nested `docker run` the way every other job here invokes
 them, since a job container has no Docker-in-Docker socket available by
 default.
 
-## `infection.yml` — mutation testing
+## `infection.yml`: mutation testing
 
 Mutates source code (flipping a comparison, removing a statement,
 incrementing a constant, ...) and re-runs the covering tests per
-mutant — a mutant the suite doesn't catch ("escaped") is a gap in
+mutant: a mutant the suite doesn't catch ("escaped") is a gap in
 assertion rigor, not just a coverage gap.
 
 One matrix job per package carrying its own `infection.json5`. The
@@ -343,11 +344,11 @@ framework (`core`) is split into `core-*` shards along its top-level
 to exactly one shard, and an unassigned entry fails every shard. Each
 shard runs the framework's whole PHPUnit suite for coverage and mutates
 only its own directories.
-`kinetis/pingpong` has none — it is a demo application, read as example
-code rather than called as an API — and `tools/` is the monorepo's own
+`kinetis/pingpong` has none (it is a demo application, read as example
+code rather than called as an API), and `tools/` is the monorepo's own
 tooling rather than a published package. Each job runs
 `composer install`, then Infection with PCOV as the coverage driver,
-gated on `--min-msi`/`--min-covered-msi` — a real, non-zero threshold per
+gated on `--min-msi`/`--min-covered-msi`: a real, non-zero threshold per
 package, set with a margin below that package's own measured score.
 `kinetis/persistence` and `kinetis/database-bridge` compile `ext-sockets`
 into that container first, for the same requirement their `ci.yml`
@@ -362,7 +363,7 @@ a whole shard's, mutant set and are only meaningful against it, so a
 changed-lines subset is never scored against them. Every push to `main`
 runs the same full suite.
 
-Thresholds, as declared in `infection.yml` — which is the authority; a
+Thresholds are as declared in `infection.yml`, which is the authority. A
 package's current score is whatever its own job last reported, and sits
 above the number here by design:
 
@@ -417,7 +418,7 @@ above the number here by design:
 `infection.json5` excludes anything, so both mutate all of `src` and
 each floor is what that whole set measured.
 
-## `sonarqube.yml` — SonarQube Cloud
+## `sonarqube.yml`: SonarQube Cloud
 
 A repo-wide static-analysis and coverage pass via the official
 `SonarSource/sonarqube-scan-action`, configured by
@@ -426,7 +427,7 @@ core's `src/` plus every satellite package's own `src/`).
 
 Runs PHPUnit with PCOV coverage for core and every satellite package
 with a PHPUnit suite, feeding the resulting Clover reports into the
-scan via `sonar.php.coverage.reportPaths` — on PHP 8.4 only, not
+scan via `sonar.php.coverage.reportPaths`, on PHP 8.4 only, not
 matrixed across 8.4/8.5 like `ci.yml`/`integration.yml`. This job brings
 up MySQL, Postgres, a single Redis and a Redis Cluster of its own, for
 one reason: `kinetis/persistence`'s and `kinetis/cache-redis`'s
@@ -437,16 +438,16 @@ Without them those tests skip and that code reads as uncovered.
 `sonar.coverage.exclusions` names the classes whose behavior a real
 backend decides: `RedisQueue`, `SqlQueue`, `SqsQueue` and its
 `SqsQueueException`, `RabbitMqQueue`, `RedisSessionStore`, plus the thin
-wiring around them — `kinetis/queue`'s and `kinetis/database-bridge`'s
+wiring around them: `kinetis/queue`'s and `kinetis/database-bridge`'s
 `PackageBootstrap`, `queue:work`, and `kinetis/migrations`'
 `migrate*` console commands. Each still carries its own PHPUnit suite for the part pure PHP
 can decide; what the exclusion keeps out of the metric is the rest,
 which `integration.yml` proves against a live container and no
 line-coverage number here can speak for.
 
-One pair of files with known, structural duplication — the mysqli and
+One pair of files with known, structural duplication (the mysqli and
 pgsql drivers, whose pooling logic isn't trait-compatible without
-widening production connection-handling signatures — is excluded from
+widening production connection-handling signatures) is excluded from
 duplication detection via `sonar.cpd.exclusions`, with the reasoning
 recorded inline in `sonar-project.properties` itself.
 
@@ -467,10 +468,10 @@ the entry belongs in the same change as the package.
 
 ## See also
 
-- {doc}`appendix` — the same reference map for core, by namespace.
-- {doc}`appendix-packages` — the same reference map for every satellite
+- {doc}`appendix`: the same reference map for core, by namespace.
+- {doc}`appendix-packages`: the same reference map for every satellite
   package, by namespace.
-- {doc}`appendix-contributing` — how to run these checks locally before
+- {doc}`appendix-contributing`: how to run these checks locally before
   pushing, and how `monorepo-validate.yml`'s enforcement actually works.
-- {doc}`testing` — `TestClient`, for exercising a `Kernel` end-to-end in
+- {doc}`testing`: `TestClient`, for exercising a `Kernel` end-to-end in
   a consumer's own test suite.

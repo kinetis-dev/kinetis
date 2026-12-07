@@ -11,7 +11,7 @@ use Kinetis\Http\Attributes\AsMiddlewareGroup;
  * The one supported reason JwtAuthMiddleware is not final: an attribute
  * attaches to a class only by being declared on one, so joining a
  * middleware group needs a class to carry #[AsMiddlewareGroup]. Nothing
- * else is added — the keys, revocation store and claim constraints all
+ * else is added; the keys, revocation store and claim constraints all
  * belong to the JwtAuthenticator this inherits from AppScope.
  */
 #[AsMiddlewareGroup('jwt')]

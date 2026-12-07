@@ -16,7 +16,7 @@ interface MessageHandler
 {
     /**
      * Answers one structurally decoded JSON-RPC message, or null when
-     * there is nothing to send — a notification, or a message this server
+     * there is nothing to send: a notification, or a message this server
      * ignores.
      *
      * $emit sends one complete JSON-RPC notification message, and is

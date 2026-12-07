@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * A controller class is registered a second time under a different
  * global-middleware context than the one its already-committed routes
- * were built under — see `Router::register()`'s own doc comment for why
+ * were built under; see `Router::register()`'s own doc comment for why
  * silently no-opping this would be a lie about which context actually
  * produced the routes currently in the router.
  */

@@ -42,7 +42,7 @@ final class PluginDiscoveryTest extends TestCase
     }
 
     /**
-     * reconstruct() has no fallback of its own — whatever a class's own
+     * reconstruct() has no fallback of its own; whatever a class's own
      * fromArray() throws for malformed data propagates unchanged. A
      * cache-bundle load (BootSequence) is the caller that turns this
      * into "treat the artifact as corrupt, compile fresh instead";
@@ -87,7 +87,7 @@ final class PluginDiscoveryTest extends TestCase
 
     /**
      * bindInstances() binds already-live objects with zero
-     * reconstruction — the seam BootSequence::run() uses so an instance
+     * reconstruction, the seam BootSequence::run() uses so an instance
      * resolveHttp()/resolveCli() already built is bound once, not
      * rebuilt a second time.
      */

@@ -8,18 +8,18 @@ use RuntimeException;
 use Throwable;
 
 /**
- * An entity operation outside the unit-of-work lifecycle — an unmapped
+ * An entity operation outside the unit-of-work lifecycle: an unmapped
  * class, an object the EntityManager does not hold, an incomplete entity,
  * an embeddable that would load back as null,
  * a relationship target the EntityManager does not hold, a conflicting or
  * changed identifier, a changed or exhausted version, a
  * call while flush() runs, a locking read outside a transaction session, a
  * nested session, a session's transaction ended or nested through its
- * SessionTransaction, a call after a session's flush or failure — an owned
+ * SessionTransaction, a call after a session's flush or failure; an owned
  * relationship whose two sides disagree, whose database state the manager
  * never loaded, or that holds a row this manager already deleted, an owning
  * join collection the manager never loaded or holding one row twice, a
- * reference loop no statement order writes — or a flush whose rows
+ * reference loop no statement order writes; or a flush whose rows
  * disagree with the entities it writes. A message names the class and
  * property, never an identifier or version value: an identifier can be a
  * secret.

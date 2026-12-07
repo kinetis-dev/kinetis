@@ -10,7 +10,7 @@ use Kinetis\Validation\ValidationContext;
 
 /**
  * An object rule that contributes whatever object-level keyword its
- * declaration names — pointed at one the PHP declaration owns, or at one
+ * declaration names, pointed at one the PHP declaration owns, or at one
  * a second rule already claimed, it is the declaration JsonSchema has to
  * refuse for the same reason a field rule restating `type` is refused.
  *

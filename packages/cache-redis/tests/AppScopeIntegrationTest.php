@@ -15,7 +15,7 @@ use ReflectionProperty;
 
 /**
  * The "kinetis/cache-redis is actually installed" half of
- * AppScope::boot()'s CacheInterface wiring — the counterpart to core's
+ * AppScope::boot()'s CacheInterface wiring, the counterpart to core's
  * own AppScopeTest tests proving the class_exists()-gated
  * SimpleCacheUnavailableException fires correctly when this package is
  * *not* installed. Only this package has both AppScope and

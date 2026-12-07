@@ -24,7 +24,7 @@ use Psr\Http\Message\ResponseInterface;
 /**
  * Closed documentation is a route table without the documentation
  * routes, so every method on either path answers exactly as a path that
- * was never registered — no 405 and `Allow` header that confirms the
+ * was never registered, with no 405 and `Allow` header that confirms the
  * route exists, and no `openapi` group middleware that could answer
  * first. Kernels here come from TestApplication, which applies the
  * configured access the way HttpStartup does.

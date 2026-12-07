@@ -17,16 +17,16 @@ use RuntimeException;
  * Drives the superglobals adapters through a real server serving
  * Fixtures/index.php. Two ways to get one:
  *
- * - {@see spawn()} starts `php -S` itself on a free port — the committed
- *   suite. A real server is not a preference here: `php://input` cannot
+ * - {@see spawn()} starts `php -S` itself on a free port (the committed
+ *   suite). A real server is not a preference here: `php://input` cannot
  *   be fed from inside the test process, and the settings the bridge
- *   holds an environment to — `enable_post_data_reading`,
- *   `max_input_vars`, `arg_separator.input` — are `PHP_INI_PERDIR`, so
+ *   holds an environment to (`enable_post_data_reading`,
+ *   `max_input_vars`, `arg_separator.input`) are `PHP_INI_PERDIR`, so
  *   the only way to serve a request under another value is to start a
  *   process with it. RuntimeDetector picks FpmAdapter under the CLI
  *   server, so this is the bridge plus FpmAdapter::run(), under
  *   `php -S`'s superglobal population.
- * - {@see against()} targets a server something else started — the
+ * - {@see against()} targets a server something else started: the
  *   integration job's FrankenPHP worker and nginx+PHP-FPM containers,
  *   the real SAPIs. The fixture writes each observed request to a
  *   directory both sides can see, named by the per-dispatch id.
@@ -34,7 +34,7 @@ use RuntimeException;
  * Requests go out as hand-written HTTP/1.1 over a socket rather than
  * through the `http://` stream wrapper, so a repeated header and a
  * binary body reach the server byte-exact, repeated `Set-Cookie` lines
- * come back as separate lines — and the body can be timed as it
+ * come back as separate lines, and the body can be timed as it
  * arrives, which is how a streamed response is told apart from one a
  * proxy held back until the end.
  */
@@ -42,7 +42,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
 {
     /**
      * The proxy policy a spawned fixture is served under. Loopback only
-     * — exactly the peer this driver connects from, and nothing else —
+     * (exactly the peer this driver connects from, and nothing else),
      * so the shared forwarded-identity case runs against a real trusted
      * edge rather than against a policy that trusts everything.
      * `SuperglobalsConformanceTest` spawns its own servers with other
@@ -68,7 +68,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
      * @param string $trustedProxies the `TRUSTED_PROXIES` the fixture is
      *     served under
      * @param bool $postDataReading `enable_post_data_reading`, which the
-     *     bridge requires to be off — spawnable as `true` only so the
+     *     bridge requires to be off, spawnable as `true` only so the
      *     refusal that produces can be proven
      * @param ?int $maxInputVars this server's own `max_input_vars`.
      *     Null leaves PHP's default (1000, above the contract's own
@@ -104,7 +104,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
 
     /**
      * @param string $stateDir the directory the running server's fixture
-     *     writes to — as this process sees it, which may be a different
+     *     writes to, as this process sees it, which may be a different
      *     path from the one the server was given
      * @param string $clientIp the address the server reports as
      *     REMOTE_ADDR for connections from this process
@@ -134,7 +134,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
     /**
      * @param bool $waitForReady poll `/__conformance/ready` until the
      *     whole adapter path answers 204. False only for a server
-     *     configured, on purpose, so that no request can succeed — where
+     *     configured, on purpose, so that no request can succeed, where
      *     never becoming ready is the behavior under test, not a
      *     failure to wait for.
      */
@@ -145,7 +145,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
                 [
                     'php',
                     // The same values Fixtures/php-conformance.ini gives the
-                    // containers — see that file for why.
+                    // containers; see that file for why.
                     '-d', 'enable_post_data_reading=' . ($this->postDataReading ? '1' : '0'),
                     '-d', 'output_buffering=0',
                     ...($this->maxInputVars === null ? [] : ['-d', 'max_input_vars=' . $this->maxInputVars]),
@@ -258,7 +258,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
      * Sends $raw and reads the whole response, timing the body: the
      * seconds between the read that delivered the first body byte and
      * the read that delivered the last one. Not "until the connection
-     * closed" — a server that buffers the whole body and then sits on
+     * closed": a server that buffers the whole body and then sits on
      * the FIN would look like a slow stream by that measure; the last
      * *body-bearing* read is what says when the bytes actually arrived.
      *
@@ -320,8 +320,8 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
     }
 
     /**
-     * A socket write can be partial — a 1 MiB request body will not go
-     * out in one fwrite() — so keep writing until every byte has, or say
+     * A socket write can be partial (a 1 MiB request body will not go
+     * out in one fwrite()), so keep writing until every byte has, or say
      * so rather than let a truncated request masquerade as an adapter
      * failure.
      *
@@ -472,7 +472,7 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
     }
 
     /**
-     * Ready means the fixture answers through the whole path — not that
+     * Ready means the fixture answers through the whole path, not that
      * something accepted a TCP connection, which nginx does before the
      * PHP-FPM pool behind it is up (a 502 for the first real request).
      * Polls the fixture's own /__conformance/ready until it says 204.

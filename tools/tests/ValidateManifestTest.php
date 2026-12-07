@@ -250,7 +250,7 @@ final class ValidateManifestTest extends TestCase
 
     /**
      * A file moved from one package to another reaches this check as two
-     * paths, one under each package — changedPackagePaths() turns git's
+     * paths, one under each package: changedPackagePaths() turns git's
      * rename detection off precisely so the source package is still
      * named. Both need their own bump: the source's next release drops
      * that file.
@@ -308,7 +308,7 @@ final class ValidateManifestTest extends TestCase
     {
         $problems = checkWorkflowCoverage(['packages' => ['demo' => []]], [], ['demo']);
 
-        self::assertSame(['demo has no job in ci.yml — add one to its matrix.'], $problems);
+        self::assertSame(['demo has no job in ci.yml: add one to its matrix.'], $problems);
     }
 
     public function test_a_package_missing_from_infection_is_named(): void
@@ -386,7 +386,7 @@ final class ValidateManifestTest extends TestCase
     {
         self::assertSame(
             ['packages/skeleton/.gitattributes must read exactly, and only: /.gitattributes export-ignore, '
-                . '/composer.lock export-ignore, /docker-compose.monorepo.yml export-ignore — a generated '
+                . '/composer.lock export-ignore, /docker-compose.monorepo.yml export-ignore. A generated '
                 . 'application needs everything else, tests, phpunit.xml and phpstan.neon included.'],
             checkSkeletonArchive(self::gitattributes(
                 '/composer.lock export-ignore',
@@ -424,8 +424,8 @@ final class ValidateManifestTest extends TestCase
             . "        tags:\n            - phpstan.rules.rule\n";
 
         self::assertSame(
-            ['packages/demo/phpstan.neon registers a Kinetis\\Linting rule but not Kinetis\\Linting\\NoBlockingIoRule '
-                . '— register every rule in defaults.phpstanRules.'],
+            ['packages/demo/phpstan.neon registers a Kinetis\\Linting rule but not Kinetis\\Linting\\NoBlockingIoRule'
+                . ': register every rule in defaults.phpstanRules.'],
             checkPhpstanRules(
                 ['Kinetis\\Linting\\NoStaticPropertiesRule', 'Kinetis\\Linting\\NoBlockingIoRule'],
                 ['demo' => $neon],

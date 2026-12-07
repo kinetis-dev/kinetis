@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Body;
 use Kinetis\Http\Attributes\Post;
 
 /**
- * An empty #[Body] root — never registrable, a fixture to prove
+ * An empty #[Body] root, never registrable, a fixture to prove
  * Dispatcher::derivePlan() rejects it.
  */
 final readonly class EmptyBodyRootController

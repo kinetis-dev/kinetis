@@ -19,7 +19,7 @@ use RuntimeException;
  * Streamed responses whose emitters resolve from the request's own
  * scope, in the three shapes the deferred-disposal contract has to
  * separate: emission succeeding, disposal failing under a successful
- * emission, and both failing at once — plus an event stream whose
+ * emission, and both failing at once, plus an event stream whose
  * source records when its `finally` runs.
  */
 #[Middleware(StreamTagMiddleware::class)]

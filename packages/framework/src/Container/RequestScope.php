@@ -17,10 +17,10 @@ use Throwable;
  *
  * Resolution order for an id with no local binding:
  *   1. Delegate to AppScope, but only if AppScope has an *explicit*
- *      registration for it — never an implicit one.
+ *      registration for it, never an implicit one.
  *   2. Otherwise, autowire it locally. The instance is cached only for the
  *      remainder of this request (in this container's own binding table,
- *      which is wiped on dispose()) — it is never promoted to AppScope.
+ *      which is wiped on dispose()); it is never promoted to AppScope.
  *
  * This is what keeps an accidental `$container->get(SomeUnregisteredClass::class)`
  * from turning into a persistent, cross-request singleton.
@@ -63,7 +63,7 @@ final class RequestScope implements ContainerInterface
     }
 
     /**
-     * Whether something actually registered this id — a local binding,
+     * Whether something actually registered this id: a local binding,
      * or an explicit one on AppScope.
      *
      * has() cannot answer that question: it also reports true for any
@@ -86,7 +86,7 @@ final class RequestScope implements ContainerInterface
     }
 
     /**
-     * Registers a callback to run when this scope is disposed — the
+     * Registers a callback to run when this scope is disposed, the
      * generic hook mechanism the request lifecycle/reset protocol (DB
      * transaction rollback, releasing pooled connections, Fiber GC, ...)
      * is meant to attach to, without RequestScope needing to know about
@@ -102,7 +102,7 @@ final class RequestScope implements ContainerInterface
 
     /**
      * Runs every registered dispose callback, marks this scope disposed,
-     * then discards all request-scoped bindings and instances — all of
+     * then discards all request-scoped bindings and instances, all of
      * it regardless of whether a callback failed or a released
      * instance's own destructor threw. A hook or a destructor throwing
      * must never leave this scope un-disposed, or its bindings would
@@ -171,7 +171,7 @@ final class RequestScope implements ContainerInterface
     }
 
     /**
-     * The application scope this request scope belongs to — for the
+     * The application scope this request scope belongs to, for the
      * consumer that mints further per-unit-of-work scopes itself (a
      * queue worker creating a fresh scope per job, via
      * AppScope::createRequestScope()). Not a bypass for ordinary
@@ -218,7 +218,7 @@ final class RequestScope implements ContainerInterface
             unset($this->resolving[$id]);
         }
 
-        // See the identical note in AppScope::resolve() — $binding is
+        // See the identical note in AppScope::resolve(); $binding is
         // genuinely nullable here; the nullsafe is required, not redundant.
         // @phpstan-ignore-next-line nullsafe.neverNull
         $shared = $binding?->shared ?? true;

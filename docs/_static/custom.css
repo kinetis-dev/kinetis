@@ -1,7 +1,7 @@
 /* Benchmark tables and cards. Every neutral color comes from a
    pydata-sphinx-theme variable (--pst-color-*, --pst-font-family-*)
    rather than a literal, so the light and dark palettes both resolve
-   without a second set of declarations — except the two accents, which
+   without a second set of declarations, except the two accents, which
    are the logo colors the theme also uses for headings. */
 
 .bench-cards {
@@ -186,7 +186,7 @@ table.bench-table td.ratio-flat {
 }
 
 /* Inline win/loss badge for a percentage figure in prose, outside any
-   table — same green/red as td.ratio-up/td.ratio-down above, in a small
+   table: same green/red as td.ratio-up/td.ratio-down above, in a small
    pill so only the figure itself is marked, not the surrounding words. */
 .bench-stat-win,
 .bench-stat-loss {

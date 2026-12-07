@@ -23,7 +23,7 @@ use League\Flysystem\Visibility;
  * per-object S3 option, `ACL` included, is not this package's to pass
  * through. Public objects are a bucket policy's to grant.
  *
- * $connection selects a named connection via Config::scopedKey() —
+ * $connection selects a named connection via Config::scopedKey(),
  * plugged into Kinetis\Storage\FilesystemFactory's own dispatch when
  * FILESYSTEM_DRIVER=s3, never resolved automatically by type.
  */

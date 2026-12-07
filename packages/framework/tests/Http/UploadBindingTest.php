@@ -24,8 +24,8 @@ use Psr\Http\Message\UploadedFileInterface;
  * Two facts drive every case here. A browser submits an *empty* file
  * control as a present UPLOAD_ERR_NO_FILE part whose stream throws, so
  * "the user picked no file" has to become ordinary omission before any
- * plan sees it. And a multipart form parses into two trees — text
- * values and files — that a DTO declares as one set of fields, so the
+ * plan sees it. And a multipart form parses into two trees (text
+ * values and files) that a DTO declares as one set of fields, so the
  * two have to be merged at every depth the form nests.
  */
 final class UploadBindingTest extends TestCase
@@ -377,7 +377,7 @@ final class UploadBindingTest extends TestCase
 
     /**
      * A branch naming both a sub-branch and a file is one the client
-     * shaped ambiguously — `photos[0][thumb]` beside `photos[1]` — and
+     * shaped ambiguously (`photos[0][thumb]` beside `photos[1]`), and
      * pruning the empty sub-branch away leaves a lone file behind.
      * Closing that up would move the file the client attached at `1`
      * onto position `0`, which named something else entirely, so the

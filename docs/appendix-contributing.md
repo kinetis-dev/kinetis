@@ -7,12 +7,12 @@ is real and runnable, using the same Docker-only toolchain throughout.
 
 ## The monorepo, in one paragraph
 
-This repository is not a single Composer package — it's a monorepo
+This repository is not a single Composer package: it's a monorepo
 hosting the framework core and every satellite package as independent,
 separately-installable Composer packages, each with its own
 `composer.json`, test suite, and static-analysis config. `packages/framework/`
 is the framework itself (`kinetis/framework`); everything else under
-`packages/` — `auth`, `queue`, `query-builder`, `storage`, and so on — is
+`packages/` (`auth`, `queue`, `query-builder`, `storage`, and so on) is
 optional, depends on `kinetis/framework` (and sometimes on each other) via
 a Composer **path repository** pointing at a sibling directory, and can be
 worked on and tested in isolation. `docs/` (this site) and `.github/`
@@ -24,7 +24,7 @@ one package.
 
 kinetis/
 ├── packages/
-│   ├── framework/          # kinetis/framework — the core
+│   ├── framework/          # kinetis/framework: the core
 │   ├── persistence/        # kinetis/persistence
 │   ├── database-bridge/    # kinetis/database-bridge
 │   ├── redis/              # kinetis/redis
@@ -33,14 +33,14 @@ kinetis/
 │   ├── queue/                # kinetis/queue
 │   └── ...                   # every other satellite package
 ├── docs/                     # this documentation site (Sphinx/MyST)
-├── tools/                    # the manifest-driven release tooling — see below
+├── tools/                    # the manifest-driven release tooling (see below)
 ├── packages.manifest.json    # canonical source of truth for every composer.json
 └── .github/workflows/        # CI
 ```
 
 A satellite package's `composer.json` declares every sibling it actually
 depends on, and `composer install` inside that package's own directory
-resolves and tests against exactly that declared set — the same
+resolves and tests against exactly that declared set: the same
 guarantee a real, separately-installed consumer gets. An undeclared
 cross-package dependency fails to install here, inside this repo, rather
 than only surfacing once someone installs the split package on its own.
@@ -48,7 +48,7 @@ than only surfacing once someone installs the split package on its own.
 ```{warning}
 Composer path repositories are **not transitive**. If package `C`
 depends on `B`, and `B` depends on `A`, `C`'s own `composer.json` must
-still declare `A` directly (with its own `path` entry) — Composer won't
+still declare `A` directly (with its own `path` entry): Composer won't
 walk `B`'s `repositories` array to find it. Keep this in mind when adding
 a new cross-package dependency by hand rather than through the manifest
 tooling below.
@@ -61,8 +61,8 @@ consumes, and `A` reaches an installation through `B`.
 
 ## Setting up a development environment
 
-Nothing to install beyond Docker. Every command in this guide — and
-every command CI runs — goes through
+Nothing to install beyond Docker. Every command in this guide, and
+every command CI runs, goes through
 `docker run --rm -v "$PWD":/app -w /app/<dir> <image> <command>`, so
 local results match CI regardless of what PHP version is on your
 machine, or whether one is installed at all.
@@ -79,7 +79,7 @@ docker run --rm -v "$PWD":/app -w /app/packages/framework php:8.4.27-cli-alpine 
 ```
 
 That's the whole setup. Each package's `vendor/` is gitignored and
-independent — installing one package doesn't affect any other. There's
+independent: installing one package doesn't affect any other. There's
 no repo-wide `composer.json`; install each package separately, from its
 own directory.
 
@@ -92,18 +92,18 @@ docker run --rm -v "$PWD":/app -w /app/packages/queue composer:2.11 install
 
 Composer resolves `kinetis/framework`, and any other sibling `queue`
 declares, via the `path` repository entries already in
-`packages/queue/composer.json` — `../framework`, `../persistence`, and
+`packages/queue/composer.json`: `../framework`, `../persistence`, and
 so on. Those sibling directories always exist, since every package lives
 in the same monorepo.
 
 ```{note}
 If `composer install`/`update` fails with a network error talking to
-`repo.packagist.org` or `api.github.com`, re-run the same command — it's
+`repo.packagist.org` or `api.github.com`, re-run the same command: it's
 safe to retry.
 
 If it fails on "detected dubious ownership" instead, the container is
 running as a different user than the host checkout it bind-mounts, and
-git — which Composer invokes to resolve a `path` repository's version —
+git (which Composer invokes to resolve a `path` repository's version)
 refuses that by default. Add the same triple `ci.yml` passes every
 Composer step: `-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory
 -e GIT_CONFIG_VALUE_0='*'`.
@@ -125,16 +125,16 @@ docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.4.27-cli-alpine php
 docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.4.27-cli-alpine php vendor/bin/psalm --taint-analysis --no-progress
 ```
 
-`RedisQueue`, `SqlQueue`, `SqsQueue` and `RabbitMqQueue` — one per
+`RedisQueue`, `SqlQueue`, `SqsQueue` and `RabbitMqQueue`, one per
 backend package (`kinetis/queue-redis`, `kinetis/queue-sql`,
 `kinetis/queue-sqs`, `kinetis/queue-rabbitmq`; `kinetis/queue` itself
-holds no backend) — carry ordinary PHPUnit coverage for what pure PHP
+holds no backend), carry ordinary PHPUnit coverage for what pure PHP
 can decide: argument validation, envelope encoding and its round trip,
 settlement fencing against a scripted link. `kinetis/session`'s
 `RedisSessionStore` and `kinetis/persistence`'s native driver clients are
-the same. What a fake cannot decide is whether the backend behaves —
-`FOR UPDATE SKIP LOCKED` under contention, a lease a killed worker
-leaves behind, a `MOVED` redirect — so that half runs against real
+the same. What a fake cannot decide is whether the backend behaves
+(`FOR UPDATE SKIP LOCKED` under contention, a lease a killed worker
+leaves behind, a `MOVED` redirect), so that half runs against real
 containers in `integration.yml` and is excluded from the coverage metric
 in `sonar-project.properties`, which is what keeps a real gap from
 hiding behind a number those tests would otherwise inflate. See
@@ -143,7 +143,7 @@ real-backend half locally for an ordinary change; CI does it on every
 push that touches a package.
 
 ````{tip}
-`tools/` — the release tooling itself — has its own `composer.json` and
+`tools/`, the release tooling itself, has its own `composer.json` and
 PHPUnit suite. Install its dependencies, then run it with one addition:
 the suite drives real git, including `git subtree split`, which is a
 separate Alpine package, and neither ships in the base
@@ -166,21 +166,21 @@ they prove is what git does with the commands the publication builds.
 2. Change the one package your work actually touches. Most changes stay
    entirely within a single `packages/<name>/` directory.
 3. Run that package's own PHPUnit + PHPStan + Psalm (above) until clean.
-4. If your change adds or changes a dependency — see the next section;
-   this is the one case that isn't "just edit the code."
+4. If your change adds or changes a dependency (see the next section;
+   this is the one case that isn't "just edit the code.")
 5. If your change is user-facing, update the relevant `docs/*.md` page
-   in the same PR — a new public method, a new config key, a new piece
+   in the same PR: a new public method, a new config key, a new piece
    of middleware, all get a docs update alongside the code.
 6. Push, open a PR against `main`.
 
 For a change confined to one file inside one package, that's the whole
 process. The sections below cover the two things that reach outside a
-single package — changing a dependency, and cutting a release — plus how
+single package (changing a dependency, and cutting a release) plus how
 a change gets verified before it's pushed.
 
 ## AI-assisted development
 
-Kinetis's own development — core and every satellite package — is done
+Kinetis's own development (core and every satellite package) is done
 using Claude Code and other AI tools working directly in this
 repository, not as a caveat but as the actual engineering practice: the
 same PHPUnit/PHPStan/Psalm/manifest verification described throughout
@@ -191,11 +191,11 @@ change lands, not from who typed it.
 `.claude/skills/push-ready/` is a concrete result of that practice, not
 just a description of it: a project-scoped
 [Claude Code skill](https://docs.claude.com/en/docs/claude-code/skills)
-encoding the exact pre-push checklist this repo runs by hand — scope
+encoding the exact pre-push checklist this repo runs by hand (scope
 from the diff against the integration base, bump versions, regenerate
 `composer.json`, lint, test and analyse every affected package (not just
-the one touched — it walks the manifest's dependency graph), rebuild the
-docs if touched, validate the manifest — stopping at the first failure
+the one touched, since it walks the manifest's dependency graph), rebuild the
+docs if touched, validate the manifest), stopping at the first failure
 and never staging, committing, or pushing on its own. Any Claude Code
 session working in this repo picks it up automatically; ask it whether a
 change is ready to push, or run `/push-ready` directly. A human
@@ -209,9 +209,9 @@ Every package moves along its own SemVer line, and every one of them
 stays on `1.x` for the duration of incubation. Two bump sizes cover
 every change:
 
-- **Patch** — a fix, a maintenance pass, a no-behavior-change constraint
+- **Patch**: a fix, a maintenance pass, a no-behavior-change constraint
   tightening, a comment or README edit.
-- **Minor** — a new capability, or a breaking change. Both land as a
+- **Minor**: a new capability, or a breaking change. Both land as a
   single minor bump.
 
 No package is bumped to `2.0.0` during incubation. Folding breaking
@@ -234,10 +234,10 @@ The comparison is made end to end across everything being merged, not
 commit by commit, so two bumps spread over two commits on one branch
 read as the single jump they are and fail.
 
-## Changing a package's dependencies — the manifest tooling
+## Changing a package's dependencies: the manifest tooling
 
 **Never hand-edit a `packages/*/composer.json` for anything the manifest
-controls** — `require`, `require-dev`, `autoload`, `bin`, and so on.
+controls**: `require`, `require-dev`, `autoload`, `bin`, and so on.
 Every one of those files is generated from `packages.manifest.json` at
 the repo root; the next `tools/generate-composer.php` run overwrites a
 hand edit, and CI's drift check fails if the two disagree. Fix it in the
@@ -246,7 +246,7 @@ manifest instead.
 `packages.manifest.json` has a `defaults` block (supported PHP range,
 license, uniform dev-tooling versions, the shared PHPStan rule set) plus
 one entry per package: `requires`/`requiresDev` name *sibling package
-keys* (not full Composer names — `"framework"`, not `"kinetis/framework"`),
+keys* (not full Composer names: `"framework"`, not `"kinetis/framework"`),
 `require` lists real third-party dependencies, and a handful of
 per-package fields (`bin`, `autoloadFiles`, `namespace`/`testNamespace`,
 `requireDevExtra`/`requireDevOverride`) cover the differences between
@@ -254,7 +254,7 @@ packages.
 
 `bin` and `autoloadFiles` are package-relative paths, and the manifest
 checks hold them to one spelling that every supported platform reads the
-same way — these values ship in the published `composer.json` and are
+same way: these values ship in the published `composer.json` and are
 resolved by whichever machine installs the package. Forward slashes
 only, no leading separator, no `.` or `..` segment, no drive letter and
 no backslash (a separator on Windows, an ordinary character elsewhere).
@@ -265,9 +265,9 @@ space, since Windows strips those and turns one spelling into another.
 
 The full flow:
 
-1. Edit `packages.manifest.json` — change whatever entry needs to
+1. Edit `packages.manifest.json`: change whatever entry needs to
    change.
-2. Bump that package's `version` field in the same edit — required
+2. Bump that package's `version` field in the same edit, required
    whenever any other field in its manifest entry changes; CI's
    version-bump-completeness check fails a PR that doesn't. Pick the
    size from the version policy above.
@@ -276,14 +276,14 @@ The full flow:
    docker run --rm -v "$PWD":/app -w /app php:8.4.27-cli-alpine php tools/generate-composer.php
    ```
    Only the package(s) you actually touched will show a diff.
-4. Refresh the lock file with a **scoped** `composer update` — never a
+4. Refresh the lock file with a **scoped** `composer update`, never a
    bare one, which would drag in unrelated version bumps across that
    package's whole dependency tree:
    ```sh
    docker run --rm -v "$PWD":/app -w /app/packages/<name> composer:2.11 update <dep1> <dep2> ... --with-all-dependencies
    ```
    Name every entry the package's `require` *and* `require-dev` now
-   list, not just what changed — unchanged entries are a harmless no-op,
+   list, not just what changed: unchanged entries are a harmless no-op,
    and this resolves everything jointly and consistently rather than as
    separate updates.
 5. `composer validate --strict` in that package's directory, to confirm
@@ -294,7 +294,7 @@ The full flow:
 
 ```{tip}
 `tools/generate-composer.php --check` regenerates every package in
-memory and diffs against what's committed without writing anything —
+memory and diffs against what's committed without writing anything:
 run it any time to confirm nothing's drifted, exactly what CI runs on
 every PR.
 ```
@@ -302,7 +302,7 @@ every PR.
 ### Forcing a version bump with no other change
 
 Sometimes a package's *code* changed but nothing in its manifest entry
-did — there's still a real release to cut. `tools/generate-composer.php`
+did: there's still a real release to cut. `tools/generate-composer.php`
 has a dedicated mode for exactly this, writing *only* the `version`
 field(s):
 
@@ -335,26 +335,26 @@ tooling-only change never triggers them. See {doc}`appendix-ci` for the
 full reference of what each one checks. The ones most relevant while
 you're actively working on a change:
 
-- **`ci.yml`** — `composer validate --strict`, install, `composer
+- **`ci.yml`**: `composer validate --strict`, install, `composer
   audit`, PHPUnit, PHPStan, and Psalm, one job per package (matrixed
   across PHP 8.4 and 8.5), plus a separate job building the Sphinx docs
   with `-W` (a broken docs page fails the build the same as broken code).
-- **`monorepo-validate.yml`** — the `packages.manifest.json` checks
+- **`monorepo-validate.yml`**: the `packages.manifest.json` checks
   (manifest schema, cycle detection, cross-manifest version consistency,
   generated-file drift, version-bump completeness, content-bump
-  completeness — a changed file under a package requires a version
-  change in the same commit — and workflow coverage, which requires
+  completeness (a changed file under a package requires a version
+  change in the same commit) and workflow coverage, which requires
   every package to have a `ci.yml` and `infection.yml` job, and
   `sonarqube.yml`'s coverage loop to name the same packages as
   `sonar-project.properties` reads reports for, and the skeleton archive
-  policy — `packages/skeleton/.gitattributes` must read exactly, and
+  policy: `packages/skeleton/.gitattributes` must read exactly, and
   only, the three publication artifacts a generated application has no
   use for, since that file decides what `composer create-project` hands
   a user and an `export-ignore` reaching `tests/`, `phpunit.xml` or
   `phpstan.neon` would ship an application with no test suite and no
   static analysis) plus `composer validate --strict` across every
   package. This is the one that enforces everything in the "changing a
-  package's dependencies" section above — skip a version bump, forget to
+  package's dependencies" section above: skip a version bump, forget to
   regenerate, or introduce a dependency cycle, and this is what catches
   it. On a pull request it compares
   against the PR's base commit, so the branch is judged as one change.
@@ -371,17 +371,17 @@ you're actively working on a change:
   Two states are reported as skips that name themselves: a full checkout
   whose HEAD has no parent, and a ref's first push.
 - **`integration.yml`**, **`infection.yml`**, **`sonarqube.yml`**,
-  **`semgrep.yml`** — real-backend verification, mutation testing,
+  **`semgrep.yml`**: real-backend verification, mutation testing,
   SonarQube Cloud static analysis, and pattern-based security scanning.
   There's no equivalent one-line local invocation for most of them (they
-  need live service containers) — trust CI for these rather than trying
+  need live service containers): trust CI for these rather than trying
   to reproduce them locally.
   `integration.yml` is matrixed across PHP 8.4 and 8.5 too, the same as
   `ci.yml`; `infection.yml`/`sonarqube.yml` run on 8.4 only. See
   {doc}`appendix-ci` for the exact breakdown per workflow.
 
 `monorepo-validate.yml`'s check is registered as a GitHub branch
-protection **required status check** on `main` — a manifest/composer.json
+protection **required status check** on `main`: a manifest/composer.json
 inconsistency blocks the merge button, not just a warning.
 
 ```{note}
@@ -389,12 +389,12 @@ GitHub branch protection rules are only enforced on a **public**
 repository, or a private one on a paid plan. This repo's normal working
 state is a free private repo, so the required-status-check rule is
 configured but not currently able to take effect. Every check above
-still runs and reports pass/fail on every PR regardless — treat a red
+still runs and reports pass/fail on every PR regardless: treat a red
 check as blocking.
 ```
 
 Squash-merge, rebase-merge, and a regular merge commit all work
-identically here — every check in this pipeline (the manifest diff, the
+identically here: every check in this pipeline (the manifest diff, the
 version-bump trigger) compares `packages.manifest.json` between two
 *commits* directly, never anything derived from individual commit
 messages, so there's nothing merge-strategy-specific to worry about.
@@ -408,7 +408,7 @@ trigger is the `version` field in `packages.manifest.json` changing on
 `main`.
 
 `tools/release-plan.php` computes what this round's push would look at,
-without writing, tagging, or pushing anything — it's a read-only report:
+without writing, tagging, or pushing anything: it's a read-only report:
 
 ```sh
 docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
@@ -416,8 +416,8 @@ docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_
   sh -c "apk add --no-cache git >/dev/null 2>&1 && php tools/release-plan.php"
 ```
 
-It diffs the manifest at `HEAD` against the comparison base — what
-`main` pointed to before this push on CI, `HEAD^` locally — and adds
+It diffs the manifest at `HEAD` against the comparison base (what
+`main` pointed to before this push on CI, `HEAD^` locally) and adds
 every package whose split repository does not yet carry its current
 version as a finished release: no tag, no `main` branch, or a `main`
 pointing somewhere other than the tagged commit. That second source is
@@ -432,7 +432,7 @@ Each candidate also has to be the next version its own repository may
 publish: one step above the highest version tagged there, or `1.0.0`
 when it carries no version tag. The release workflow keeps at most one
 pending run per group, so a version pushed onto `main` while an earlier
-version's run is still waiting can lose its run entirely — and the
+version's run is still waiting can lose its run entirely, and the
 manifest, which states one version per package, has no way to say that
 the version underneath was never tagged. This is where that is caught: a
 package whose published line would gain a hole stops the round and names
@@ -443,7 +443,7 @@ working.
 The plan validates the manifest before any of that and proves its own
 publish order contains every candidate it found. A cycle, a sibling
 reference to a package that isn't there, or any other graph fault stops
-the run and says so — a nonempty candidate set never becomes an empty
+the run and says so: a nonempty candidate set never becomes an empty
 plan that reads as "nothing to release". A ref lookup answers "absent"
 only when `ls-remote` reached the remote and matched nothing; a refused
 connection, a failed authentication or a stalled read ends the run,
@@ -461,13 +461,13 @@ order: plan, gate, publish.
 **One publication at a time.** The workflow groups on a constant, not on
 the workflow-and-ref pair every other workflow uses, and never cancels a
 run. Two pushes to `main` are two runs of one workflow on one ref, so a
-per-ref group would still let them publish side by side — and the older
+per-ref group would still let them publish side by side, and the older
 round finishing its push last is how a split repository ends up with
 `main` behind its own tag.
 
 **A gate for the exact commit.** `tools/release-gate.php` requires CI,
-Integration, Infection, SonarQube Cloud, Semgrep and Monorepo Validate —
-every workflow that judges the package content a round tags — each
+Integration, Infection, SonarQube Cloud, Semgrep and Monorepo Validate
+(every workflow that judges the package content a round tags) each
 proven by a run of that workflow *file*, triggered by a push to `main`,
 at this exact head SHA. A run belonging to another commit proves nothing
 about this one, so a green branch is not evidence and neither is a rerun
@@ -489,15 +489,15 @@ Integration, Infection and SonarQube Cloud are path-filtered on
 neither has no evidence from them. In the ordinary case those coincide
 with a release round: a version is a candidate because the package's own
 content changed, and that content is under `packages/**`. A round
-reached the other way — the plan also finds a current version whose
-split repository carries no matching tag — publishes nothing. The
+reached the other way (the plan also finds a current version whose
+split repository carries no matching tag) publishes nothing. The
 version stays current in the manifest, and the next commit that runs
 those workflows publishes it.
 
 **Release metadata built in the runner, never committed here.** For each
 candidate, `tools/release-publish.php` writes that package's release-mode
-`composer.json` — sibling requirements resolved to `^X.Y.Z` constraints,
-no `repositories` key — and removes its tracked `composer.lock`, then
+`composer.json` (sibling requirements resolved to `^X.Y.Z` constraints,
+no `repositories` key) and removes its tracked `composer.lock`, then
 commits that in the runner's own disposable checkout. The monorepo keeps
 its dev-mode files: path repositories and `dev-main` are what make a
 local checkout work, and are exactly what a consumer installing from
@@ -511,14 +511,14 @@ left holding one without the other. Packages publish in dependency
 order, each after every sibling it requires.
 
 `main` moves under an explicit lease on the commit the round read for it
-a moment earlier — a split repository's history is derived, so a round
+a moment earlier: a split repository's history is derived, so a round
 is entitled to replace the `main` it looked at and to nothing else. A
 `main` that changed in between fails the push, and `--atomic` means the
 tag does not land without it. The tag itself is never forced.
 
 **A monorepo tag per package release.** Once a package's split
 repository carries the release, the publication tags this repository as
-`<key>/v<version>` — `framework/v1.5.3`, for example — at the monorepo
+`<key>/v<version>` (`framework/v1.5.3`, for example) at the monorepo
 commit the release was split from, never at the runner's own
 release-metadata commit, which exists nowhere else. The tag is
 lightweight, like the split repositories' own, and is pushed after the
@@ -536,7 +536,7 @@ repository's `main`.
 **Reruns finish what an interrupted round started.** Each split is
 `git subtree split` over the monorepo's own history, and every commit
 the publication makes carries the author, committer and dates of the
-monorepo commit being released — so one source commit and one plan
+monorepo commit being released, so one source commit and one plan
 always produce the same split commits, and a rerun recognizes what it
 already published instead of offering a second commit for a published
 version. A repository whose `main` and tag both already resolve to this
@@ -546,12 +546,12 @@ split repository and the monorepo tag. Anything else is pushed again: an
 absent tag is published, a tag whose branch never landed has its branch
 repaired, and a branch without its tag is completed. A tag already
 naming a different commit is a hard failure that names the repository,
-the version and both commits — someone decides what that repository
+the version and both commits: someone decides what that repository
 should carry, rather than a rerun deciding for them.
 
 **A credential with one place to be.** `RELEASE_DEPLOY_TOKEN` is
-provided to the publish step alone. Every other step — the plan, the
-gate, the checkout — runs without it, over unauthenticated reads, and
+provided to the publish step alone. Every other step (the plan, the
+gate, the checkout) runs without it, over unauthenticated reads, and
 the checkout is told not to persist a credential of its own. Inside the
 publish step it narrows again: the publisher takes the token out of its
 own environment before it starts a child process, so the generator, the
@@ -567,9 +567,9 @@ none are followed and every 3xx fails the gate.
 
 ## See also
 
-- {doc}`appendix-ci` — the full reference for every CI workflow, what it
+- {doc}`appendix-ci`: the full reference for every CI workflow, what it
   checks, and what real backends `integration.yml` runs against.
-- {doc}`appendix` — reference map for `kinetis/framework` itself, by
+- {doc}`appendix`: reference map for `kinetis/framework` itself, by
   namespace.
-- {doc}`appendix-packages` — the same reference map for every satellite
+- {doc}`appendix-packages`: the same reference map for every satellite
   package.

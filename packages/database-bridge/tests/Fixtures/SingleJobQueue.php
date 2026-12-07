@@ -10,10 +10,10 @@ use Kinetis\Queue\QueuedJob;
 use Kinetis\Queue\QueueInterface;
 
 /**
- * A minimal, single-slot QueueInterface — this suite only ever needs to
+ * A minimal, single-slot QueueInterface. This suite only ever needs to
  * push exactly one job and have QueueWorker::processNext() pop it once,
  * so there is no reason to duplicate kinetis/queue's own richer
- * InMemoryQueue fixture (unreachable here regardless — a dependency's
+ * InMemoryQueue fixture (unreachable here regardless: a dependency's
  * autoload-dev mapping is never available to a consumer package, see
  * InMemoryLogger's own docblock for the same note).
  */

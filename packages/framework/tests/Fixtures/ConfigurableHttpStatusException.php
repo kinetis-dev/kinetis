@@ -11,8 +11,8 @@ use Throwable;
 /**
  * A broken (or, at the boundaries, exactly-valid) HttpStatusExceptionInterface
  * implementation, for proving ExceptionHandlerMiddleware contains every
- * way this contract can be violated — httpStatus() throwing, or
- * returning something outside the 400-599 range — rather than assuming
+ * way this contract can be violated (httpStatus() throwing, or
+ * returning something outside the 400-599 range) rather than assuming
  * a well-behaved implementer.
  */
 final class ConfigurableHttpStatusException extends RuntimeException implements HttpStatusExceptionInterface

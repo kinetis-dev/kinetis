@@ -8,14 +8,14 @@ use Kinetis\Config\Exception\InvalidConfigValueException;
 use Kinetis\Config\Exception\MissingConfigException;
 
 /**
- * Typed access to environment configuration — not scattered `getenv()`
+ * Typed access to environment configuration, not scattered `getenv()`
  * calls sprinkled through business logic. A plain snapshot taken once at
  * construction, not live `getenv()` reads on every access: environment
  * variables are worker-lifetime configuration, not per-request state, so
  * there's nothing to keep re-reading for.
  *
  * `AppScope::boot()` registers one of these automatically (see that
- * class) unless the consumer already registered their own — resolvable
+ * class) unless the consumer already registered their own, resolvable
  * anywhere via constructor injection like any other AppScope service,
  * including through `RequestScope`'s existing delegation rule (it's an
  * explicit AppScope registration, so no new resolution logic was needed
@@ -25,11 +25,11 @@ final readonly class Config
 {
     /**
      * A plain decimal integer: an optional sign, then one or more decimal
-     * digits — nothing else. Leading zeroes are accepted (`"007"` is
+     * digits, nothing else. Leading zeroes are accepted (`"007"` is
      * unambiguously seven in this grammar; there is no octal-literal
      * concept here to make them surprising), but fractions, exponents,
      * surrounding whitespace, alternate bases (`0x1A`), and grouping
-     * separators (`1_000`) are not — see {@see intOrNull()}.
+     * separators (`1_000`) are not; see {@see intOrNull()}.
      */
     private const string INT_PATTERN = '/^([+-]?)([0-9]+)$/D';
 
@@ -37,11 +37,11 @@ final readonly class Config
      * Ordinary decimal notation (`5`, `5.`, `.5`, `5.5`) with an optional
      * scientific-notation exponent (`5e3`, `5.5e-3`). A leading `+`,
      * leading zeroes, a trailing dot with nothing after it (`5.`), and a
-     * leading dot with nothing before it (`.5`) are all accepted — the
+     * leading dot with nothing before it (`.5`) are all accepted; the
      * same "unambiguous, so no reason to reject it" reasoning as the
      * integer grammar's leading zeroes. Whitespace, a locale-specific
      * decimal separator (`1,5`), and a malformed/partial form (`1.2.3`,
-     * `1e`, `e5`) are not — see {@see float()}.
+     * `1e`, `e5`) are not; see {@see float()}.
      */
     private const string FLOAT_PATTERN = '/^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/D';
 
@@ -53,7 +53,7 @@ final readonly class Config
     ) {}
 
     /**
-     * Snapshots the real process environment — after Kinetis\Config\EnvFile::safeLoad()
+     * Snapshots the real process environment, after Kinetis\Config\EnvFile::safeLoad()
      * has had a chance to populate it from `.env`, if this is called after
      * that, which is how both Kinetis\Runtime\HttpStartup and bin/kinetis
      * sequence it.
@@ -67,7 +67,7 @@ final readonly class Config
     }
 
     /**
-     * The raw value, an empty one included — the untyped escape hatch
+     * The raw value, an empty one included: the untyped escape hatch
      * for a caller that needs to tell `KEY=` apart from an absent key.
      */
     public function get(string $key, ?string $default = null): ?string
@@ -87,13 +87,13 @@ final readonly class Config
     }
 
     /**
-     * An empty value is treated as unset, not as "configured but blank" —
+     * An empty value is treated as unset, not as "configured but blank";
      * the same "REDIS_HOST= is how a value gets turned off" convention
      * already established for named-connection config elsewhere. Anything
      * not matching {@see INT_PATTERN}, or outside the platform's
      * representable integer range, throws InvalidConfigValueException
      * rather than silently taking whatever a lossy cast would produce
-     * from it — "5abc" becoming 5, "1.9" truncating to 1, or a huge digit
+     * from it: "5abc" becoming 5, "1.9" truncating to 1, or a huge digit
      * string saturating to PHP_INT_MAX are all exactly the kind of
      * plausible-but-wrong value this exists to catch before it reaches
      * whatever the number configures.
@@ -105,7 +105,7 @@ final readonly class Config
 
     /**
      * Unlike int(), no literal default: null (unset, or explicitly
-     * cleared) is itself a real, distinct value some callers need —
+     * cleared) is itself a real, distinct value some callers need:
      * SqlConnectionFactory's DB_CONNECT_TIMEOUT means "no timeout" only
      * when genuinely absent, not some literal integer standing in for
      * it.
@@ -113,7 +113,7 @@ final readonly class Config
      * Never casts before range validity is proven: a plain `(int)` cast
      * of a decimal string that overflows the platform's integer range
      * silently *saturates* toward PHP_INT_MAX/PHP_INT_MIN rather than
-     * erroring — a wrong, plausible-looking number is worse than no
+     * erroring: a wrong, plausible-looking number is worse than no
      * number at all for something that ends up sizing a pool or bounding
      * a request body. One edge case a saturating cast still gets wrong
      * even *after* range-checking is handled explicitly: a string whose
@@ -152,18 +152,18 @@ final readonly class Config
     }
 
     /**
-     * Ordinary decimal or scientific notation only — see
+     * Ordinary decimal or scientific notation only; see
      * {@see FLOAT_PATTERN} for the exact grammar, including which
      * boundary forms it accepts. Beyond the syntax check, two more
      * things a syntactically valid string can still get wrong:
      *
      * - **Overflow to infinity**: a huge exponent (`1e9999`) is
      *   syntactically a real number, but casting it produces `INF`, not
-     *   a number — `is_finite()` catches this (and the symmetric `NAN`
+     *   a number; `is_finite()` catches this (and the symmetric `NAN`
      *   case, though the grammar itself can never actually produce one).
      * - **Underflow to exact zero**: a genuinely nonzero value whose
      *   magnitude is smaller than a float can represent (`1e-400`) casts
-     *   to exactly `0.0` — indistinguishable, once cast, from a
+     *   to exactly `0.0`, indistinguishable, once cast, from a
      *   deliberately-configured zero. {@see isZeroMantissa()} tells the
      *   two apart from the *string* (every digit character is literally
      *   `0`, independent of any exponent) before the cast ever throws
@@ -193,7 +193,7 @@ final readonly class Config
     }
 
     /**
-     * Whether $raw — already confirmed to match {@see FLOAT_PATTERN} —
+     * Whether $raw (already confirmed to match {@see FLOAT_PATTERN})
      * is mathematically zero regardless of any exponent, checked from
      * the string itself rather than the (potentially already-lossy) cast
      * result: strip the exponent (a zero mantissa times any power of ten
@@ -211,7 +211,7 @@ final readonly class Config
     /**
      * FILTER_NULL_ON_FAILURE is what makes this distinguishable from a
      * value FILTER_VALIDATE_BOOLEAN genuinely recognizes as false
-     * ("0"/"false"/"off"/"no") — without it, an unrecognized value like
+     * ("0"/"false"/"off"/"no"); without it, an unrecognized value like
      * "purple" would silently produce the identical `false` a real "no"
      * does, with nothing telling the two apart.
      */
@@ -233,7 +233,7 @@ final readonly class Config
     }
 
     /**
-     * For config with no sane default — a missing DB password should fail
+     * For config with no sane default: a missing DB password should fail
      * fast and clearly, not silently proceed as null/empty and fail later
      * somewhere far less obvious.
      *
@@ -249,7 +249,7 @@ final readonly class Config
      * connection builder (RedisSimpleCache, Kinetis\Persistence\SqlConnectionFactory,
      * and any future one): 'default' reads the env var under its own plain
      * name, unchanged; any other name inserts itself, uppercased, as a new
-     * segment right after the key's own prefix — REDIS_HOST + "cache2"
+     * segment right after the key's own prefix: REDIS_HOST + "cache2"
      * becomes REDIS_CACHE2_HOST, DB_HOST + "db2" becomes DB_DB2_HOST.
      */
     public static function scopedKey(string $key, string $connection = 'default'): string

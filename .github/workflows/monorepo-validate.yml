@@ -10,8 +10,8 @@ on:
 # run outright; on main nothing is cancelled, but stacked pushes queue
 # as at most one pending run instead of piling their whole job matrix
 # behind each other's. release.yml groups on a constant instead of this
-# per-ref pair, and never cancels — see that file for why a publication
-# needs both.
+# per-ref pair, and never cancels (see that file for why a publication
+# needs both).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -26,20 +26,20 @@ jobs:
           # The version-bump and content-bump checks diff the manifest
           # against a base commit: the PR's own base on a pull request,
           # GITHUB_EVENT_BEFORE (what main pointed to before this push) on
-          # a push — see tools/validate-manifest.php. Either can land
+          # a push (see tools/validate-manifest.php). Either can land
           # arbitrarily far back on a multi-commit branch or push (this
           # project's own normal workflow, not an edge case), so full
           # history is needed here, matching sonarqube.yml's own
           # fetch-depth: 0 for the same class of need. A base the
           # checkout can't reach fails the run rather than skipping those
-          # two checks, so a shallow fetch here would not fail quietly —
+          # two checks, so a shallow fetch here would not fail quietly:
           # it would just fail.
           fetch-depth: 0
 
       - name: Validate packages.manifest.json
         # php:*-cli-alpine has no git binary, and the version and content
-        # checks need it (git show <ref>:packages.manifest.json, git diff)
-        # — same gotcha already documented in the redis-cluster job above.
+        # checks need it (git show <ref>:packages.manifest.json, git diff);
+        # same gotcha already documented in the redis-cluster job above.
         # GIT_CONFIG_* works around "detected dubious ownership": the
         # container runs as a different UID than the host checkout it
         # bind-mounts.
@@ -66,12 +66,12 @@ jobs:
       - name: Validate docs/_extra/catalogue.json
         # The page list kinetis/mcp-docs serves: schema, every path a
         # real page, every docs/*.md page listed, every package in the
-        # manifest — see tools/validate-docs-catalogue.php.
+        # manifest (see tools/validate-docs-catalogue.php).
         run: |
           docker run --rm -v "$PWD":/app -w /app php:8.4.27-cli-alpine php tools/validate-docs-catalogue.php
 
       - name: composer validate --strict (every package)
-        # Not matrixed — each check is near-instant and there's no build
+        # Not matrixed: each check is near-instant and there's no build
         # step to parallelize, so one job looping over every package is simpler
         # than spinning up a separate runner job per package. Collects every
         # failure before exiting, matching validate-manifest.php's own

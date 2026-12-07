@@ -20,7 +20,7 @@ use Kinetis\OpenApi\SecurityDescriberInterface;
  * On a method it governs that operation; on a controller class, every
  * operation of that class, and a method declaration replaces the class
  * one. Both are read from the controller the route was registered on,
- * never from a parent — see {@see \Kinetis\Reflection\AttributeScope}.
+ * never from a parent; see {@see \Kinetis\Reflection\AttributeScope}.
  *
  * The declaration is the whole published security of the operation: it
  * does not combine with global or route inference.

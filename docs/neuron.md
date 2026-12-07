@@ -958,8 +958,8 @@ library.
 
 ## See also
 
-- {doc}`revolt-http-client` — the `Http` client: base URLs, deadlines,
+- {doc}`revolt-http-client`: the `Http` client, with base URLs, deadlines,
   byte ceilings and failure categories.
-- {doc}`concurrency` — running several calls at once.
-- {doc}`container` — application and request scope.
-- {doc}`mcp` — declaring `#[McpTool]` tools.
+- {doc}`concurrency`: running several calls at once.
+- {doc}`container`: application and request scope.
+- {doc}`mcp`: declaring `#[McpTool]` tools.

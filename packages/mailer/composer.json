@@ -1,6 +1,6 @@
 {
     "name": "kinetis/mailer",
-    "description": "Non-blocking mail sending for Kinetis — Symfony\\Component\\Mailer over any DSN-selected transport, with API-based transports going through kinetis/revolt-http-client instead of blocking.",
+    "description": "Non-blocking mail sending for Kinetis: Symfony\\Component\\Mailer over any DSN-selected transport, with API-based transports going through kinetis/revolt-http-client instead of blocking.",
     "type": "library",
     "license": "MIT",
     "authors": [

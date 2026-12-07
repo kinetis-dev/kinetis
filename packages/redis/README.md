@@ -28,7 +28,7 @@ Usable by any Revolt-based project: it depends on `amphp/redis`,
 
 `amphp/redis`'s own `ReconnectingRedisLink` re-sends every queued command
 after a connection loss, so a command whose outcome is unknown can be
-applied twice — a double `INCR`, a queue job pushed twice. This package
+applied twice: a double `INCR`, a queue job pushed twice. This package
 replaces that transport and adds Redis Cluster routing on top of it.
 
 - **A command is never re-sent after a connection failure.** A failure
@@ -88,4 +88,4 @@ Requires PHP 8.4 or 8.5. Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

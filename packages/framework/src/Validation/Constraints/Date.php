@@ -21,7 +21,7 @@ use Attribute;
  *
  * No PHP date parser runs here. One would accept `2024-1-1`, roll
  * `2023-02-29` forward into March, and read a local timezone the request
- * never mentioned — three ways for the value a client sent to differ
+ * never mentioned: three ways for the value a client sent to differ
  * from the value this rule admitted.
  */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]

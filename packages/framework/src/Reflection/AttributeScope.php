@@ -14,7 +14,7 @@ use ReflectionMethod;
  * McpRegistry, EventListenerRegistry, and GlobalMiddlewareDiscovery.
  *
  * The rule is PHP's own: an attribute applies to the class it is written
- * on and nowhere else. PHP already declines to inherit class attributes —
+ * on and nowhere else. PHP already declines to inherit class attributes:
  * ReflectionClass::getAttributes() on a subclass never returns a parent's.
  * Methods are the half PHP does not settle for you, because
  * ReflectionClass::getMethods() returns inherited methods flattened in
@@ -49,7 +49,7 @@ final class AttributeScope
     }
 
     /**
-     * Whether a class can be registered at all — the silent counterpart to
+     * Whether a class can be registered at all, the silent counterpart to
      * reflect(), for discovery, which walks whole directories and must skip
      * an abstract base rather than fail the application over it.
      *

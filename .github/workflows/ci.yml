@@ -14,15 +14,15 @@ permissions:
 # run outright; on main nothing is cancelled, but stacked pushes queue
 # as at most one pending run instead of piling their whole job matrix
 # behind each other's. release.yml groups on a constant instead of this
-# per-ref pair, and never cancels — see that file for why a publication
-# needs both.
+# per-ref pair, and never cancels (see that file for why a publication
+# needs both).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # The cache above removes almost every download; this covers what is
-  # left — a cold cache, or a lock file that just changed. The job's own
+  # left: a cold cache, or a lock file that just changed. The job's own
   # ephemeral token lifts the anonymous codeload.github.com rate limit
   # that a run hit while fetching php-fig/log. No secret to provision.
   COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
@@ -38,7 +38,7 @@ jobs:
       # dorny/paths-filter needs a real checkout for a push trigger (it
       # diffs against the previous commit on the branch via plain git
       # commands there, unlike pull_request, which uses the GitHub API
-      # instead) — fetch-depth: 0 so that previous commit is always
+      # instead), so fetch-depth: 0 keeps that previous commit always
       # present, even for a multi-commit push.
       - uses: actions/checkout@v7
         if: github.event_name == 'push'
@@ -68,7 +68,7 @@ jobs:
     # Every push to main runs the whole package matrix, whatever the push
     # touched. release-gate.php requires this workflow to have succeeded
     # at the exact commit being published, and a release round can publish
-    # a version whose own push predates the current one — a docs-only push
+    # a version whose own push predates the current one: a docs-only push
     # that skipped the matrix would leave the gate proving nothing about
     # the package code it is about to tag. Pull requests keep the path
     # filter: nothing publishes from one.
@@ -78,8 +78,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # PHP 8.4 is the supported minimum; dunglas/frankenphp — the
-        # documented primary deployment target — ships PHP 8.5. The
+        # PHP 8.4 is the supported minimum; dunglas/frankenphp (the
+        # documented primary deployment target) ships PHP 8.5. The
         # include below pins each leg's image to an exact patch release.
         php-version: ['8.4', '8.5']
         package:
@@ -90,12 +90,12 @@ jobs:
           - { name: redis, dir: packages/redis, phpunit: true }
           - { name: cache-redis, dir: packages/cache-redis, phpunit: true }
           - { name: bref-adapter, dir: packages/bref-adapter, phpunit: true }
-          # ext-sockets — a real, hard `require` of roadrunner/worker
-          # — compiles under Alpine fine, but needs `linux-headers` on top
+          # ext-sockets (a real, hard `require` of roadrunner/worker)
+          # compiles under Alpine fine, but needs `linux-headers` on top
           # of the usual `$PHPIZE_DEPS` (confirmed directly; see
           # docs/runtime-adapters.md), and every step below is its own
-          # separate, stateless container — installing/PHPStan/Psalm/
-          # PHPUnit — so compiling it from source four times per PHP
+          # separate, stateless container (installing/PHPStan/Psalm/
+          # PHPUnit), so compiling it from source four times per PHP
           # version, on every push, for an extension nothing this
           # package's own code, PHPStan, Psalm, or its committed (real-
           # binary-free) unit suite ever loads, is real wasted cost with
@@ -103,7 +103,7 @@ jobs:
           # bypassed here instead. RoadRunnerConformanceTest (the real-rr-
           # binary suite) needs both a real binary and a genuinely loaded
           # ext-sockets, and runs in integration.yml's dedicated job
-          # instead, on a native runner via shivammathur/setup-php — a
+          # instead, on a native runner via shivammathur/setup-php: a
           # prebuilt extension there, not a from-source Alpine compile;
           # it skips itself cleanly here with neither present.
           - { name: roadrunner-adapter, dir: packages/roadrunner-adapter, phpunit: true, composerFlags: "--ignore-platform-req=ext-sockets" }
@@ -175,7 +175,7 @@ jobs:
           restore-keys: composer-
 
       - name: Validate composer.json
-        # GIT_CONFIG_* env vars work around "detected dubious ownership" —
+        # GIT_CONFIG_* env vars work around "detected dubious ownership":
         # the container runs as a different UID than the host checkout it
         # bind-mounts, which git (invoked internally by Composer for
         # path-repo version resolution) refuses by default.
@@ -191,7 +191,7 @@ jobs:
         if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash && !matrix.package.needsIntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/phpunit
 
-      - name: PHPUnit (needs ext-sockets — linux-headers on top of $PHPIZE_DEPS under Alpine)
+      - name: PHPUnit (needs ext-sockets, which needs linux-headers on top of $PHPIZE_DEPS under Alpine)
         if: matrix.package.phpunit && matrix.package.needsSockets
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null && php vendor/bin/phpunit"
 
@@ -205,14 +205,14 @@ jobs:
       # setup.sh is a bash script - it builds the docker command as an
       # array - and mcp-docs' suite runs it against stand-in binaries.
       # Alpine ships no bash.
-      - name: PHPUnit (needs bash — mcp-docs' suite drives setup.sh)
+      - name: PHPUnit (needs bash, since mcp-docs' suite drives setup.sh)
         if: matrix.package.phpunit && matrix.package.needsBash
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache bash >/dev/null && php vendor/bin/phpunit"
 
       # git-subtree is its own Alpine package. The publication splits
       # each package out with `git subtree split`, and this suite runs
       # that command against a scratch repository.
-      - name: PHPUnit (needs a real git binary — tools/'s own suite shells out to it)
+      - name: PHPUnit (needs a real git binary, since tools/'s own suite shells out to it)
         if: matrix.package.phpunit && matrix.package.needsGit
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache git git-subtree >/dev/null 2>&1 && php vendor/bin/phpunit"
 
@@ -231,7 +231,7 @@ jobs:
 
       - name: Upload Psalm SARIF to code scanning
         # Requires GitHub Code Security enabled on the repo to work while
-        # private (free automatically once public) — soft-fails until
+        # private (free automatically once public): soft-fails until
         # then rather than reddening every run over a dashboard step.
         if: always()
         continue-on-error: true

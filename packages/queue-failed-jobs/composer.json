@@ -1,6 +1,6 @@
 {
     "name": "kinetis/queue-failed-jobs",
-    "description": "Retained failed jobs for kinetis/queue — every job the worker gives up on is recorded in a MySQL/Postgres table before the backend deletes it, with commands to list, retry, forget and prune the records.",
+    "description": "Retained failed jobs for kinetis/queue: every job the worker gives up on is recorded in a MySQL/Postgres table before the backend deletes it, with commands to list, retry, forget and prune the records.",
     "type": "library",
     "license": "MIT",
     "authors": [

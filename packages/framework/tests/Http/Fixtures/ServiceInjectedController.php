@@ -67,7 +67,7 @@ final readonly class ServiceInjectedController
     }
 
     /**
-     * Optional, but registered and failing to construct — also a
+     * Optional, but registered and failing to construct, also a
      * defect rather than an absent value.
      *
      * @return array<string, mixed>

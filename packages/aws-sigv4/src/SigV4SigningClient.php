@@ -39,13 +39,13 @@ use Throwable;
  *
  * $origin is mandatory and names the only scheme/host/port a signature
  * from this client may reach, and the only path prefix it may reach it
- * under — see {@see TrustedOrigin} for the grammar it must satisfy and
+ * under; see {@see TrustedOrigin} for the grammar it must satisfy and
  * how origins are compared. A relative request is resolved against it;
- * an absolute request must already name it. Every target that does not
- * — a different host, a different port, an `http` target under an
+ * an absolute request must already name it. Every target that does not name it
+ * (a different host, a different port, an `http` target under an
  * `https` origin, a `//host/path` network-path reference, userinfo, a
  * control character or backslash, a malformed percent escape, a path
- * outside the base path — is rejected with `UntrustedOriginException`
+ * outside the base path) is rejected with `UntrustedOriginException`
  * before the credential provider is called, before the body is read,
  * and before the transport is touched.
  *
@@ -56,8 +56,8 @@ use Throwable;
  * built here from the origin's own canonical authority rather than
  * carried over from the caller's. An HTTP client that resolves `/a/../b`
  * or decodes `/%7Efoo` after signing would otherwise send a target the
- * signature was never computed over, and dot segments — spelled `..` or
- * `%2E%2E` — would reach past the configured base path with a signature
+ * signature was never computed over, and dot segments, spelled `..` or
+ * `%2E%2E`, would reach past the configured base path with a signature
  * that says nothing about where they landed. Origin and base path are
  * both checked against that final form.
  *
@@ -70,7 +70,7 @@ use Throwable;
  * `Location`. A 3xx is returned as the response. Nothing is re-signed
  * and no second request is made, so a `Location` cannot carry an
  * `Authorization` or `X-Amz-Security-Token` header off the configured
- * origin. The default credential chain — the ECS/EKS/IMDS lookups —
+ * origin. The default credential chain (the ECS/EKS/IMDS lookups)
  * runs on that same transport, so a pod-identity or metadata token
  * cannot follow a `Location` either.
  *
@@ -84,19 +84,19 @@ use Throwable;
  *
  * Every failure this class raises is one of the fixed-message types in
  * `Kinetis\AwsSigV4\Exception`, with no cause chained and the caller's
- * own request — never a resolved, normalized or signed one — behind
+ * own request, never a resolved, normalized or signed one, behind
  * `getRequest()`. A transport failure is converted too: Symfony's PSR-18
  * adapter reports one through an exception holding the signed request.
- * PSR-18's own split survives the conversion — a connection that could
+ * PSR-18's own split survives the conversion: a connection that could
  * not be made, was lost or timed out stays a `NetworkExceptionInterface`
- * and everything else stays a `RequestExceptionInterface` — because a
+ * and everything else stays a `RequestExceptionInterface`, because a
  * caller decides whether to retry on exactly that distinction.
  *
  * ## What is synchronous
  *
  * A request through the transport, and every credential lookup that
- * reaches the network — STS assume-role, web identity, ECS, EKS pod
- * identity, IMDS — suspend the calling Fiber rather than blocking it:
+ * reaches the network (STS assume-role, web identity, ECS, EKS pod
+ * identity, IMDS) suspend the calling Fiber rather than blocking it:
  * all of them run on {@see SignedTransport}, which is AMPHP-backed.
  * Everything else is synchronous PHP work on the calling thread: the
  * shared credentials and config files, an SSO cache file, and a web
@@ -144,14 +144,14 @@ final class SigV4SigningClient implements ClientInterface
     private readonly ClientInterface $client;
 
     /**
-     * $now fixes the clock for every request this instance signs — a
+     * $now fixes the clock for every request this instance signs, a
      * testability hook, since `sendRequest()`'s signature is fixed by
      * `ClientInterface` and the AWS-published SigV4 test vectors are
      * pinned to a fixed date. Real usage leaves it null.
      *
      * $transport is what the signed request travels on:
-     * `SignedTransport::create()` carrying default options — a timeout,
-     * headers the endpoint always needs — or one answering from a
+     * `SignedTransport::create()` carrying default options (a timeout,
+     * headers the endpoint always needs) or one answering from a
      * function under test. Its type is that class rather than
      * `HttpClientInterface` because every way of building one performs
      * one delegate call per request with `max_redirects => 0` and no
@@ -198,7 +198,7 @@ final class SigV4SigningClient implements ClientInterface
      * it can throw into one fixed-message exception naming that step,
      * dropping the cause; the transport call is wrapped the same way,
      * since Symfony's PSR-18 adapter would otherwise hand the caller the
-     * signed request through `getRequest()` — and its own split between a
+     * signed request through `getRequest()`, and its own split between a
      * network failure and a request failure is preserved across that
      * conversion.
      */
@@ -275,7 +275,7 @@ final class SigV4SigningClient implements ClientInterface
      * PSR-7 implementations disagree on what those mean, and a target
      * whose authority one parser reads differently from another cannot
      * be checked against an origin at all. What remains is
-     * unambiguous — a target with a host must name the configured origin
+     * unambiguous: a target with a host must name the configured origin
      * exactly (which a network-path reference, having no scheme, never
      * does), and a target without one must have no scheme or port of its
      * own before its path is joined onto the base path.
@@ -283,7 +283,7 @@ final class SigV4SigningClient implements ClientInterface
      * The path and query are then put into wire form, and the base-path
      * check runs on that form rather than on what arrived: `/prod/../..`
      * and `/prod/%2E%2E/%2E%2E` are the same target as `/`, and only the
-     * normalized spelling says so. A fragment is dropped — it never
+     * normalized spelling says so. A fragment is dropped; it never
      * reaches an HTTP request line, so signing over one would sign
      * something that is not sent.
      *

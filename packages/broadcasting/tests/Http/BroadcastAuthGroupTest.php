@@ -34,8 +34,8 @@ use Symfony\Component\HttpClient\MockHttpClient;
  * what an anonymous authorizer gets without one, and where
  * BroadcastOriginMiddleware settles a request before either runs.
  *
- * OrderChannelAuthorizer carries both cases — `orders.{orderId}` takes a
- * CurrentUserInterface, `lobby` takes nothing — so one registry serves
+ * OrderChannelAuthorizer carries both cases (`orders.{orderId}` takes a
+ * CurrentUserInterface, `lobby` takes nothing), so one registry serves
  * the identity tests and the anonymous ones.
  */
 final class BroadcastAuthGroupTest extends TestCase
@@ -168,7 +168,7 @@ final class BroadcastAuthGroupTest extends TestCase
      * Production boot: the fixture project compiled and published as the
      * real `compiled.php` artifact, then read back. Both members reach
      * it in order, the route's own `@broadcasting` reference survives
-     * with them, and the reconstructed group serves a request — so a
+     * with them, and the reconstructed group serves a request, so a
      * cached boot resolves the same identity a discovered one does.
      */
     public function test_the_compiled_artifact_carries_the_group_and_serves_the_route(): void

@@ -22,21 +22,21 @@ Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
 API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
-`JwtAuthenticator` holds the whole verification decision — a token in, a
-`JwtUser` or `null` out — and a PSR-15 route middleware reads the
+`JwtAuthenticator` holds the whole verification decision (a token in, a
+`JwtUser` or `null` out), and a PSR-15 route middleware reads the
 `Authorization: Bearer <token>` header, hands the credential over, and
 registers the result on the current request as both
 `CurrentUserInterface` and the concrete `JwtUser` (the identical object
-either way — inject `JwtUser` directly when you need a claim beyond the
+either way; inject `JwtUser` directly when you need a claim beyond the
 subject, `roles` or `jti` for instance). Plus an issuer for signing
 tokens. Verification via
 [`firebase/php-jwt`](https://github.com/googleapis/php-jwt)
-(HS256/RS256) — no required user or database lookup; the signed claims
+(HS256/RS256), with no required user or database lookup; the signed claims
 are the authentication decision on their own. Configuring a revocation
 store adds one optional per-token cache lookup.
 
 ```php
-// bootstrap.php — one configured authenticator, shared by every request.
+// bootstrap.php: one configured authenticator, shared by every request.
 use Kinetis\AuthJwt\JwtAuthenticator;
 use Kinetis\AuthJwt\JwtVerificationKeys;
 
@@ -75,7 +75,7 @@ material where it is written rather than on the first request.
 Rotating signing keys: `JwkSet` publishes `PublishedRsaKey` values as an
 RFC 7517 JWK Set for a `.well-known/jwks.json` route, and
 `JwtVerificationKeys::jwks()` reads that document back into the keys a
-token's own `kid` selects among — kids carried and matched as the exact
+token's own `kid` selects among, kids carried and matched as the exact
 strings the document published, every key validated before the value
 exists.
 
@@ -99,4 +99,4 @@ Requires PHP 8.4 or 8.5 and [`kinetis/framework`](https://github.com/kinetis-dev
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

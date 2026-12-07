@@ -23,7 +23,7 @@ final class UnresolvableParameterException extends RuntimeException
         return new self(
             "Cannot resolve controller parameter \"\${$name}\". A parameter is filled from "
             . '#[Body], #[Query], a path placeholder of the same name, the request container '
-            . '(class-typed parameters only), or its own default value — this one matched none '
+            . '(class-typed parameters only), or its own default value. This one matched none '
             . 'of them. Add the missing attribute, rename it to match the route placeholder, '
             . 'give it a class type, or give it a default.'
         );
@@ -32,8 +32,8 @@ final class UnresolvableParameterException extends RuntimeException
     /**
      * A class-typed parameter nothing can supply, on a signature that
      * offers no default and no nullable type to stand in for it. Points
-     * at the likely cause — the middleware that registers the value is
-     * not on this route — rather than at the container's own vocabulary,
+     * at the likely cause (the middleware that registers the value is
+     * not on this route) rather than at the container's own vocabulary,
      * which the underlying exception (kept as `previous`) already
      * carries.
      */
@@ -55,7 +55,7 @@ final class UnresolvableParameterException extends RuntimeException
      * string or path segment carries text only, so `null`, `true`,
      * `false`, `object` and `callable` have no value a request could
      * ever send. Thrown from `Dispatcher::derivePlan()`, called eagerly
-     * from `Kinetis\Http\Routing\Router::register()` — the one boundary
+     * from `Kinetis\Http\Routing\Router::register()`, the one boundary
      * every route passes through regardless of deployment shape, so such
      * a route is rejected before it can register, be advertised by
      * OpenApiGenerator, or accept traffic.
@@ -63,7 +63,7 @@ final class UnresolvableParameterException extends RuntimeException
     public static function forUnsupportedBuiltinType(string $name, string $source, string $type): self
     {
         return new self(
-            "Controller parameter \"\${$name}\" is a {$source} parameter typed \"{$type}\" — no {$source} "
+            "Controller parameter \"\${$name}\" is a {$source} parameter typed \"{$type}\"; no {$source} "
             . 'value can satisfy that type. Kinetis binds ' . implode(', ', Hydrator::SUPPORTED_BUILTIN_TYPES)
             . ' from a query or path value; move the parameter to #[Body] if it needs another type.'
         );
@@ -72,7 +72,7 @@ final class UnresolvableParameterException extends RuntimeException
     /**
      * A union- or intersection-typed `#[Query]`/path parameter. One
      * request value has one shape, so a parameter declaring several has
-     * no binding a document could describe — and the one union Kinetis
+     * no binding a document could describe, and the one union Kinetis
      * does accept, `T|Kinetis\Validation\Absent`, is a DTO constructor
      * field's presence contract, filled from the member a JSON object
      * either carries or omits. A query string and a path segment have no
@@ -85,7 +85,7 @@ final class UnresolvableParameterException extends RuntimeException
     {
         return new self(
             "Controller parameter \"\${$name}\" is a {$source} parameter declaring a union or intersection "
-            . 'type — a single request value cannot be bound to more than one type. Declare a single named '
+            . 'type; a single request value cannot be bound to more than one type. Declare a single named '
             . 'type, or move the parameter to #[Body], where a DTO field may declare a T|Absent presence union.'
         );
     }
@@ -103,7 +103,7 @@ final class UnresolvableParameterException extends RuntimeException
     public static function forUnsupportedClassType(string $name, string $source, string $class): self
     {
         return new self(
-            "Controller parameter \"\${$name}\" is a {$source} parameter typed \"{$class}\" — a {$source} value "
+            "Controller parameter \"\${$name}\" is a {$source} parameter typed \"{$class}\"; a {$source} value "
             . 'is text, and only a backed enum has cases written as a scalar a request can send. Use a backed '
             . 'enum or a supported builtin type, or move the parameter to #[Body], where a DTO field may declare '
             . 'a class type.'
@@ -113,8 +113,8 @@ final class UnresolvableParameterException extends RuntimeException
     /**
      * A second `#[Body]` parameter on one controller method. A request
      * carries one document, and every `#[Body]` parameter validates that
-     * document's outer object as its own — under JSON a rooted one
-     * refuses each member but its root — so two of them could never
+     * document's outer object as its own (under JSON a rooted one
+     * refuses each member but its root), so two of them could never
      * accept the same request. Thrown from the same `Router::register()`-time boundary
      * as forUnsupportedBuiltinType().
      */
@@ -143,12 +143,12 @@ final class UnresolvableParameterException extends RuntimeException
     }
 
     /**
-     * An `array`/`iterable`-typed path parameter — genuinely unsatisfiable,
+     * An `array`/`iterable`-typed path parameter, genuinely unsatisfiable,
      * unconditionally, unlike a `#[Query]` array (`?tags=a&tags=b` works
      * there, see {doc}`routing-validation`'s "Query and path values are
      * raw strings" section): `Route::matchPath()` captures a route
-     * placeholder as one string — one that may contain `/` under a
-     * `where` constraint, but never more than one value — and there is no
+     * placeholder as one string (one that may contain `/` under a
+     * `where` constraint, but never more than one value), and there is no
      * repetition, comma, or any other convention that could ever let a
      * path value become an array. Thrown from the same
      * `Router::register()`-time boundary as
@@ -157,7 +157,7 @@ final class UnresolvableParameterException extends RuntimeException
     public static function forImpossiblePathArray(string $name): self
     {
         return new self(
-            "Controller parameter \"\${$name}\" is an array/iterable-typed path parameter — "
+            "Controller parameter \"\${$name}\" is an array/iterable-typed path parameter; "
             . 'this can never be satisfied: a path placeholder always captures one string, '
             . 'never an array, and there is no serialization convention that could make it one. '
             . 'Change its type, move it to #[Query] (where an array-style parameter is representable), '

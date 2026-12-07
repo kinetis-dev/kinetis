@@ -163,7 +163,7 @@ final readonly class WelcomeController
                 <div class="features">
                     <div class="feature">
                         <h3>Zero configuration</h3>
-                        <p>Add a new controller and it's live on the next request — nothing to register by hand.</p>
+                        <p>Add a new controller and it's live on the next request, with nothing to register by hand.</p>
                     </div>
                     <div class="feature">
                         <h3>API docs, for free</h3>
@@ -179,7 +179,7 @@ final readonly class WelcomeController
                     </div>
                     <div class="feature">
                         <h3>Catches mistakes early</h3>
-                        <p>Describe your data as plain PHP classes — bad input is rejected before your code ever runs.</p>
+                        <p>Describe your data as plain PHP classes, and bad input is rejected before your code ever runs.</p>
                     </div>
                     <div class="feature">
                         <h3>Runs anywhere</h3>

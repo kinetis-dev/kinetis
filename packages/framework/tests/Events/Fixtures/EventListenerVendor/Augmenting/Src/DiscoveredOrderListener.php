@@ -9,7 +9,7 @@ use Kinetis\Tests\Events\Fixtures\EventListenerVendor\BootstrapOrderConfirmed;
 use Kinetis\Tests\Events\Fixtures\Recorder;
 
 /**
- * Discovered the same way Discovered/src's own copy is — this root's own
+ * Discovered the same way Discovered/src's own copy is; this root's own
  * bootstrap.php only augments the registry with one more listener, so
  * this one must still run alongside it.
  */

@@ -8,8 +8,8 @@ namespace Kinetis\OpenApi;
  * One provider's OpenAPI security metadata: the schemes it defines, and
  * what a request must satisfy to pass it.
  *
- * `$requirements` is disjunctive normal form. The outer list is OR — a
- * request satisfying any one entry passes — and the schemes named inside
+ * `$requirements` is disjunctive normal form. The outer list is OR (a
+ * request satisfying any one entry passes) and the schemes named inside
  * one entry are AND. Each value is the scopes that scheme is required
  * with, empty for a scheme that has none. An entry naming no scheme at
  * all is the anonymous alternative: the provider states that it admits a

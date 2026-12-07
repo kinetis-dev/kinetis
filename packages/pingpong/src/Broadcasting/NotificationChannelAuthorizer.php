@@ -8,7 +8,7 @@ use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 use Kinetis\Http\CurrentUserInterface;
 
 /**
- * Authorizes the `private-notifications` channel — discovered by
+ * Authorizes the `private-notifications` channel, discovered by
  * kinetis/broadcasting's own BroadcastChannelDiscovery, the same
  * attribute-scan every other Kinetis discovery mechanism uses. Any
  * request reaching here already has a CurrentUserInterface (DemoVisitor,

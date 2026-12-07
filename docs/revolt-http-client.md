@@ -88,8 +88,8 @@ The base URL's path is a prefix: `get('/shipments')` above requests
 `https://api.carrier.example/v2/shipments`.
 
 Every `with*` method returns a new client and leaves the original
-unchanged, so a shared client can be adjusted for one call —
-`$this->http->withTimeout(30)->get('/reports')` — without affecting
+unchanged, so a shared client can be adjusted for one call
+(`$this->http->withTimeout(30)->get('/reports')`) without affecting
 other callers. `Http` holds no request state, so an `AppScope` instance
 is safe in a persistent worker, and it keeps its connection pool and
 keep-alive connections across requests. An autowired `Http` is built
@@ -208,8 +208,8 @@ return new StreamedResponse(
 
 ## Credentials stay on one origin
 
-A client carrying an `Authorization` or `Cookie` header — from
-`withToken()`, `withBasicAuth()` or `withHeaders()` — requires a base
+A client carrying an `Authorization` or `Cookie` header (from
+`withToken()`, `withBasicAuth()` or `withHeaders()`) requires a base
 URL, and every request URL is then a path relative to it:
 
 ```{code-block} php
@@ -483,9 +483,9 @@ transport must uphold.
 
 ## See also
 
-- {doc}`appendix-http-client` — URL and header rules, deadline, retry
+- {doc}`appendix-http-client`: URL and header rules, deadline, retry
   and byte-ceiling mechanics, failures, transports and standalone use.
-- {doc}`concurrency` — running tasks concurrently.
-- {doc}`telemetry` — a span for every outgoing request.
-- {doc}`aws-sigv4` — signing requests to AWS endpoints.
-- {doc}`neuron` — running Neuron AI providers over this client.
+- {doc}`concurrency`: running tasks concurrently.
+- {doc}`telemetry`: a span for every outgoing request.
+- {doc}`aws-sigv4`: signing requests to AWS endpoints.
+- {doc}`neuron`: running Neuron AI providers over this client.

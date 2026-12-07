@@ -23,8 +23,8 @@ the precise delivery, worker and backend contracts behind this guide.
 | `sqs` | `kinetis/queue-sqs` | You run on AWS, or another AWS account or service consumes the jobs | {doc}`queue-sqs` |
 | `rabbitmq` | `kinetis/queue-rabbitmq` | You already route work through a RabbitMQ broker | {doc}`queue-rabbitmq` |
 
-The Redis backend connects to one Redis node, not to a Redis Cluster —
-see {doc}`queue-redis`.
+The Redis backend connects to one Redis node, not to a Redis Cluster
+(see {doc}`queue-redis`).
 
 ```{code-block} text
 QUEUE_CONNECTION=redis
@@ -42,8 +42,8 @@ selector and the package.
 
 The backend built that way owns the connection its factory opened, and
 this package closes it once the worker ends. A backend you build
-yourself carries the same `dispose()` and its registration is yours —
-see {doc}`appendix-queue`'s "Connection ownership".
+yourself carries the same `dispose()` and its registration is yours
+(see {doc}`appendix-queue`'s "Connection ownership").
 
 ### Named connections
 
@@ -64,7 +64,7 @@ DB_LEDGER_HOST=ledger.internal
 connection above and needs `QUEUE_LEDGER_CONNECTION`; `QUEUE_CONNECTION`
 alone does not select it. Code that builds a connection by name calls
 `Kinetis\Queue\QueueFactory::fromConfig($config, 'ledger')`, and a
-worker runs one with `--connection` — see [Run a worker](#run-a-worker).
+worker runs one with `--connection` (see [Run a worker](#run-a-worker)).
 {doc}`appendix-queue`'s "Named connections" is the contract, and its
 "Multiple backends" wires several connections into one application;
 {doc}`config` lists every queue key.
@@ -99,7 +99,7 @@ final readonly class SendWelcomeEmail implements Job
 ```
 
 `MailerInterface` is bound by `kinetis/mailer` (`composer require
-kinetis/mailer`) once `MAILER_DSN` is set — see {doc}`mailer`.
+kinetis/mailer`) once `MAILER_DSN` is set (see {doc}`mailer`).
 `handle()`'s parameters are resolved from the container when the job
 runs, the way a controller method's are, and each must be class-typed.
 The constructor holds only the data the job needs, because the job is
@@ -129,7 +129,7 @@ exact rules.
 When a job is given up on, the worker logs its arguments. Mark any
 parameter holding a token, an address or customer data
 `Kinetis\Queue\Attributes\Sensitive`, and it is logged as `[redacted]`
-— in the log line, in `JobFailedPermanently`, and in what
+in the log line, in `JobFailedPermanently`, and in what
 `queue:failed` prints:
 
 ```{code-block} php
@@ -217,8 +217,8 @@ run beside other I/O through {doc}`concurrency`'s `concurrently()`.
 - `InvalidQueueArgumentException`, `UnserializableJobException`, or a
   backend's delay-limit `InvalidArgumentException` is raised before the
   backend is contacted. Nothing was queued; fix the call.
-- Any other exception — a lost connection, an expired timeout, an
-  unconfirmed RabbitMQ publish — can follow a write the backend already
+- Any other exception (a lost connection, an expired timeout, an
+  unconfirmed RabbitMQ publish) can follow a write the backend already
   applied. Treat the job as possibly queued. Do not report that it was
   not sent, and push it again only when its handler tolerates running
   twice ([A job can run more than once](#a-job-can-run-more-than-once)).
@@ -240,8 +240,8 @@ whose `handle()` takes a `TransactionGuard` (see {doc}`persistence`) and
 leaves a transaction open has it rolled back when its scope is disposed,
 before the next job runs.
 
-Without options, the worker runs the queue `QueueInterface` resolves to
-— the bootstrap's connection or your own binding. `--connection=<name>`
+Without options, the worker runs the queue `QueueInterface` resolves to:
+the bootstrap's connection or your own binding. `--connection=<name>`
 runs that named connection instead, built from its own selector;
 `--connection=default` runs the connection `QUEUE_CONNECTION` selects
 even when your `bootstrap.php` binds another queue:
@@ -263,7 +263,7 @@ A job whose `handle()` throws is logged, and the worker moves on to the
 next job. `maxAttempts` is the total number of attempts: once a job's
 attempt count reaches it, that failure is final and the job is removed.
 A job pushed without `maxAttempts` uses the worker's `QUEUE_MAX_ATTEMPTS`,
-which defaults to `0` — **with no cap set anywhere, a job that fails once
+which defaults to `0`: **with no cap set anywhere, a job that fails once
 is given up on.**
 
 ```{code-block} text
@@ -287,9 +287,9 @@ The base accepts `0` through `900`; `0` selects immediate retries. The
 
 The worker never sleeps and holds nothing while a job waits: each
 backend holds a delayed retry with the same durable mechanism a delayed
-`push()` uses — a later `available_at` on SQL, a due score in Redis's
+`push()` uses (a later `available_at` on SQL, a due score in Redis's
 delayed set, an SQS visibility timeout, a RabbitMQ delay-ladder
-publication — and the worker goes straight back to polling. Like a
+publication) and the worker goes straight back to polling. Like a
 delayed `push()`, the delay is a floor rather than a wall-clock
 schedule.
 
@@ -326,14 +326,14 @@ stderr or PHP's error log unless the application binds a durable logger
 `Kinetis\Queue\Events\JobFailedPermanently` once the backend has deleted
 the job, with the same redacted data and the failed-job record's id, so
 a listener can alert someone. `JobSucceeded` and `JobReleased` report
-the other outcomes — see {doc}`events`. All four worker events carry
+the other outcomes (see {doc}`events`). All four worker events carry
 `durationMs`, the job handler's wall-clock time in this worker in
 milliseconds, excluding pop and settlement. A throwing listener, telemetry backend or logger never
 changes a job's outcome
 ([observers](appendix-queue.md#observers-never-decide-or-rewrite-the-outcome)).
 
-A stored message that cannot be decoded — hand-edited, or written by
-another producer — is deleted and logged as a warning instead of being
+A stored message that cannot be decoded (hand-edited, or written by
+another producer) is deleted and logged as a warning instead of being
 retried ([malformed messages](appendix-queue.md#malformed-stored-messages)).
 
 ### Delayed jobs
@@ -355,7 +355,7 @@ vendor/bin/kinetis queue:work --queue=high,default
 
 Priority is list order, not a per-job score: this worker takes every job
 on `high` before it takes one from `default`. A queue name absent from
-`--queue` is invisible to that worker — jobs pushed to `reports` wait
+`--queue` is invisible to that worker: jobs pushed to `reports` wait
 until some worker watches `reports`. Omitting `--queue` watches
 `default` only.
 
@@ -369,7 +369,7 @@ defines sweep order and timeouts on each backend.
 
 `SIGTERM` and `SIGINT` stop the worker after the job in flight: it
 settles that job, exits `0`, and leaves nothing reserved. Those two are
-the only signals it handles — any other one ends the process where it
+the only signals it handles: any other one ends the process where it
 stands, mid-job included. Decide four things:
 
 - **The signal the supervisor actually sends.** Docker, systemd and
@@ -377,9 +377,9 @@ stands, mid-job included. Decide four things:
   declare its own `STOPSIGNAL` and the official PHP FPM images declare
   `SIGQUIT`. A worker image built `FROM php:8.4.27-fpm` inherits that, and
   `docker compose stop` then kills the worker mid-job while every
-  default in the stack still says `SIGTERM`. Put it back explicitly —
-  `STOPSIGNAL SIGTERM` in the image, or `stop_signal: SIGTERM` on the
-  Compose service — and read back what the running container will get
+  default in the stack still says `SIGTERM`. Put it back explicitly
+  (`STOPSIGNAL SIGTERM` in the image, or `stop_signal: SIGTERM` on the
+  Compose service) and read back what the running container will get
   rather than assuming the default survived the base image:
 
   ```{code-block} sh
@@ -415,7 +415,7 @@ stands, mid-job included. Decide four things:
 Delivery is at least once: while workers are running and the backend
 holds a job, the job is delivered until a worker settles it, and it can
 be delivered more than once. That is not a promise the job eventually
-runs — nothing is delivered while the backend is unavailable, and a job
+runs: nothing is delivered while the backend is unavailable, and a job
 the backend deletes, such as an SQS message outliving its retention
 period, is gone.
 
@@ -427,23 +427,23 @@ again when:
 
 - a worker dies after the job's work and before the backend records the
   result;
-- a job outlives its visibility timeout — because its worker died, or
-  because it never yielded long enough to be renewed — and a second
+- a job outlives its visibility timeout (because its worker died, or
+  because it never yielded long enough to be renewed) and a second
   worker starts it;
 - a RabbitMQ retry stops between publishing the replacement and
   discarding the original;
 - you push again after a `push()` whose outcome was unknown;
 - with {doc}`queue-failed-jobs` installed, a job given up on is recorded
-  and then not deleted — the worker dies in between, or the delete fails
-  or is lost — so it runs again and can leave more than one record, even
+  and then not deleted (the worker dies in between, or the delete fails
+  or is lost), so it runs again and can leave more than one record, even
   for a job that later succeeds; an interrupted `queue:retry` pushes the
   job again on the next retry ([duplicate records](queue-failed-jobs.md#duplicate-records)).
 
 Write every handler so that running it twice, or twice at once, has no
 duplicate effect:
 
-- Pass an identifier for the work — an order ID, or a key generated when
-  you push — and record it in the same atomic operation as the job's effect.
+- Pass an identifier for the work (an order ID, or a key generated when
+  you push) and record it in the same atomic operation as the job's effect.
   In a database, use a unique constraint in the same transaction. When one
   Redis node owns both values, use one Lua script that writes the marker and
   effect together; {doc}`appendix-redis` shows the `script()` transport call.
@@ -481,8 +481,8 @@ delivery instead of being handed to a second worker. Nothing is
 configured and nothing is exposed to a job: renewal is the worker's, and
 a job never sees its own receipt.
 
-`kinetis/queue-rabbitmq` needs none — the channel holds the
-unacknowledged delivery for as long as the connection lives — and
+`kinetis/queue-rabbitmq` needs none (the channel holds the
+unacknowledged delivery for as long as the connection lives), and
 `SyncQueue` has no reservation.
 
 Delivery is still at least once. Renewal stops when:
@@ -497,11 +497,11 @@ Delivery is still at least once. Renewal stops when:
   receive rather than from the last renewal.
 
 A renewal the backend refuses does not fail the job, settle it, or stop
-the worker. The worker keeps trying for the rest of the job — a refused
-call says nothing about whether the next one will be refused — and, once
+the worker. The worker keeps trying for the rest of the job (a refused
+call says nothing about whether the next one will be refused) and, once
 it has attempted the job's own settlement, logs one `error` naming how
 many renewals failed and the last exception. Read it as "this job may
-have been handed to another worker as well" — the same thing an
+have been handed to another worker as well": the same thing an
 idempotent handler already tolerates.
 
 A renewal the worker cannot *wait out* before settling is the one that
@@ -516,17 +516,17 @@ per-backend operations, the fences and the worker's watcher rules.
 ### When a settlement is lost
 
 Redis and SQL tell a worker when the delivery it is settling is already
-over — its timeout passed and another worker took the job. The worker
+over: its timeout passed and another worker took the job. The worker
 writes nothing, dispatches `Kinetis\Queue\Events\JobSettlementLost`
 instead of the success or failure event, logs a warning, and continues.
 Read it as "another worker may be running, or may already have run, this
 job". An idempotent handler needs nothing more; frequent occurrences mean
-renewal is not keeping up — a handler that never yields, or workers
+renewal is not keeping up: a handler that never yields, or workers
 being killed. SQS and RabbitMQ settle without that check, so a lost
 delivery there is not reported as one.
 
-Any other exception from settling a job — a dropped connection, a
-backend refusing writes — stops the worker, and its supervisor should
+Any other exception from settling a job (a dropped connection, a
+backend refusing writes) stops the worker, and its supervisor should
 restart it. Whether that settlement was applied is unknown, so the job
 may run again. The [failure vocabulary](appendix-queue.md#failure-vocabulary)
 lists each exception and event and what it proves.
@@ -563,8 +563,8 @@ exactly the jobs waiting on a queue:
 | `kinetis/queue-redis` | Yes |
 | `kinetis/queue-sql` | Yes |
 | `kinetis/queue-rabbitmq` | Yes |
-| `Kinetis\Queue\SyncQueue` | Yes — always `0`, since nothing is stored |
-| `kinetis/queue-sqs` | No — see {doc}`queue-sqs` for emptying an SQS queue |
+| `Kinetis\Queue\SyncQueue` | Yes: always `0`, since nothing is stored |
+| `kinetis/queue-sqs` | No (see {doc}`queue-sqs` for emptying an SQS queue) |
 
 `queue:clear` discards waiting jobs, delayed ones included, and requires
 `--force` because there is no copy to restore from:
@@ -615,18 +615,18 @@ anything to pop from it.
 
 ## See also
 
-- {doc}`appendix-queue` — delivery, worker and backend contracts.
+- {doc}`appendix-queue`: delivery, worker and backend contracts.
 - {doc}`queue-redis`, {doc}`queue-sql`, {doc}`queue-sqs` and
-  {doc}`queue-rabbitmq` — backend setup.
-- {doc}`queue-failed-jobs` — keeping, listing and retrying jobs given up
+  {doc}`queue-rabbitmq`: backend setup.
+- {doc}`queue-failed-jobs`: keeping, listing and retrying jobs given up
   on.
-- {doc}`scheduler` — pushing jobs and commands on a recurring schedule.
-- {doc}`persistence` — connecting to MySQL and Postgres.
-- {doc}`redis` — the Redis transport under `kinetis/queue-redis`.
-- {doc}`migrations` — running the SQL backend's migration.
-- {doc}`events` — lifecycle events, and listeners marked `ShouldQueue`.
+- {doc}`scheduler`: pushing jobs and commands on a recurring schedule.
+- {doc}`persistence`: connecting to MySQL and Postgres.
+- {doc}`redis`: the Redis transport under `kinetis/queue-redis`.
+- {doc}`migrations`: running the SQL backend's migration.
+- {doc}`events`: lifecycle events, and listeners marked `ShouldQueue`.
   [Queued event listeners](appendix-queue.md#queued-event-listeners)
   covers how those run on a worker, and
   [Multiple backends](appendix-queue.md#multiple-backends) covers running
   different queues on different backends.
-- {doc}`telemetry` — traces that follow a job from push to worker.
+- {doc}`telemetry`: traces that follow a job from push to worker.

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // The front controller the conformance suite runs the superglobals
-// adapters through — under `php -S` (spawned by SuperglobalsDriver), a
+// adapters through, whether under `php -S` (spawned by SuperglobalsDriver), a
 // real FrankenPHP worker, or PHP-FPM behind nginx (the integration job).
 // RuntimeDetector picks the adapter the way HttpStartup does, so
 // each environment runs its real adapter's run() loop: FrankenPhpAdapter
@@ -14,8 +14,8 @@ declare(strict_types=1);
 // The handler records what it received and answers with whatever the
 // driver asked for.
 //
-// The response must leave the wire untouched — its status, headers,
-// cookies and bytes are what the suite asserts on — so the observed
+// The response must leave the wire untouched (its status, headers,
+// cookies and bytes are what the suite asserts on), so the observed
 // request cannot ride in the response. It goes to a file instead, named
 // by the per-dispatch id the driver sends, under the directory the
 // driver passed in through the environment (the same shape as
@@ -49,14 +49,14 @@ $config = Config::fromEnvironment();
 
 // The adapter delivers a raw request; RequestBodyMiddleware is what
 // bounds and parses its body. A real application reaches it through the
-// Kernel's global pipeline — there is no Kernel here, so the one
+// Kernel's global pipeline; there is no Kernel here, so the one
 // middleware the body contract lives in is wired directly, which is what
 // keeps this fixture's answers the ones a real deployment gives.
 $pipeline = new MiddlewarePipeline(
     [new RequestBodyMiddleware(FormLimits::fromConfig($config))],
     new CallableRequestHandler(static function (ServerRequestInterface $request): ResponseInterface {
-        // Readiness, through the whole path — RuntimeDetector, the adapter's
-        // run() loop, the bridge, this handler — rather than a TCP accept,
+        // Readiness, through the whole path (RuntimeDetector, the adapter's
+        // run() loop, the bridge, this handler) rather than a TCP accept,
         // which a proxy answers before the SAPI behind it is up. The driver
         // and the integration job both poll this before the first dispatch.
         if ($request->getUri()->getPath() === '/__conformance/ready') {

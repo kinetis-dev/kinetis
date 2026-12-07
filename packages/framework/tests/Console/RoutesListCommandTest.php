@@ -88,7 +88,7 @@ final class RoutesListCommandTest extends TestCase
         $lines = self::lines($this->runCommand());
 
         // HighPriorityMiddleware (priority 10) must print before
-        // DiscoveredGlobalMiddleware (priority 0) — the same order
+        // DiscoveredGlobalMiddleware (priority 0), the same order
         // GlobalMiddlewareDiscoveryTest already proves at the discovery
         // level, now proven end to end through the printed command output.
         $highPriorityLine = self::lineIndexContaining($lines, HighPriorityMiddleware::class);
@@ -116,8 +116,8 @@ final class RoutesListCommandTest extends TestCase
 
     public function test_a_routes_middleware_prints_class_level_then_method_level_in_order(): void
     {
-        // Each middleware gets its own line — "->" trailing every line but
-        // the last — rather than one long joined line, so a route stacking
+        // Each middleware gets its own line ("->" trailing every line but
+        // the last) rather than one long joined line, so a route stacking
         // several classes never forces an unreasonably wide table.
         $lines = self::lines($this->runCommand());
         $firstLine = self::lineIndexContaining($lines, '/fixture-with-middleware');
@@ -332,7 +332,7 @@ final class RoutesListCommandTest extends TestCase
         ]));
 
         // #[AsGlobalMiddleware] on a class that bootstrap.php *also*
-        // registers explicitly — the exact scenario GlobalMiddlewareOrder
+        // registers explicitly, the exact scenario GlobalMiddlewareOrder
         // exists to dedupe.
         file_put_contents($root . '/src/Http/SharedMiddleware.php', <<<'PHP'
             <?php

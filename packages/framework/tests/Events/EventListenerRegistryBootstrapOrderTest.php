@@ -21,11 +21,11 @@ use PHPUnit\Framework\TestCase;
 /**
  * The discovered EventListenerRegistry must be bound before the
  * package/application bootstrap chain runs, the same precedence
- * the plugin instances already get — otherwise a bootstrap.php
+ * the plugin instances already get; otherwise a bootstrap.php
  * override (or a $beforeBoot test double) is silently clobbered by a
  * later, unconditional rebind. `Kinetis\Cache\BootSequence` is the one
  * place this ordering lives, shared by every framework-managed entry
- * point (Kinetis\Runtime\HttpStartup, bin/kinetis, TestApplication) —
+ * point (Kinetis\Runtime\HttpStartup, bin/kinetis, TestApplication);
  * every test here either calls it directly or goes through
  * TestApplication, which itself delegates to it, never a
  * hand-reimplementation of the sequence that could silently diverge from
@@ -33,7 +33,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Every case dispatches a real event through a real EventDispatcher and
  * reads a real Recorder, rather than settling for
- * EventListenerRegistry::listenersFor() or isRegistered() — a listener
+ * EventListenerRegistry::listenersFor() or isRegistered(): a listener
  * list can be "correct" on paper while EventDispatcher still resolves it
  * from a disconnected scope, so only an actual dispatch proves the
  * wiring end-to-end.
@@ -60,7 +60,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
         }
     }
 
-    // --- HTTP / live discovery, via TestApplication — which itself
+    // --- HTTP / live discovery, via TestApplication, which itself
     // delegates to BootSequence::run(), so these exercise the real shared
     // seam, not a copy of its logic. ---
 
@@ -73,7 +73,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
 
     /**
      * Augmenting/bootstrap.php resolves the already-bound
-     * EventListenerRegistry and registers one more listener on it — this
+     * EventListenerRegistry and registers one more listener on it; this
      * only proves anything if the discovered registry was already bound
      * when that bootstrap.php ran, so both the discovered and the
      * augmented listener fire.
@@ -90,7 +90,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
 
     /**
      * Overriding/bootstrap.php replaces EventListenerRegistry outright
-     * with a fresh instance holding only ReplacementListener — this only
+     * with a fresh instance holding only ReplacementListener; this only
      * proves anything if the discovered registry was already bound when
      * that bootstrap.php ran, so it had something real to overwrite
      * rather than being silently reasserted after.
@@ -104,7 +104,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
 
     /**
      * $beforeBoot must win over both discovery and a bootstrap.php
-     * override — run against Overriding, whose own bootstrap.php already
+     * override, run against Overriding, whose own bootstrap.php already
      * replaces the registry once, so this proves $beforeBoot's own
      * replacement wins over that too, not merely over live discovery.
      */
@@ -123,12 +123,12 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
         self::assertSame(['before-boot'], $this->dispatchAndRecord($application->app));
     }
 
-    // --- BootSequence::run() called directly — the shape public/index.php's
+    // --- BootSequence::run() called directly, the shape public/index.php's
     // production branch and bin/kinetis both actually use: a
     // fromArray()-reconstructed registry (never live discovery), and (for
     // bin/kinetis specifically) $runBootstrap toggled per #[Command(bootstrap:
     // ...)]. TestApplication never exercises either of these, since it
-    // always discovers live and always runs the bootstrap chain — these
+    // always discovers live and always runs the bootstrap chain; these
     // four tests are what closes that gap, against the real seam, not a
     // reimplementation of it. ---
 
@@ -145,7 +145,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
      * cache's own array data, reconstructed via fromArray() exactly the
      * way the compiled artifact's event section feeds it, with the
      * bootstrap chain
-     * enabled — proving the identical augment precedence TestApplication
+     * enabled, proving the identical augment precedence TestApplication
      * already proved for live discovery also holds for a
      * cache-reconstructed registry.
      */
@@ -169,7 +169,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
      * The CLI #[Command(bootstrap: true)] / live-discovery shape: the
      * same BootSequence::run() call bin/kinetis's development branch
      * makes, with a live-discovered registry and $runBootstrap left at
-     * its default (true) — proving the augment precedence directly
+     * its default (true), proving the augment precedence directly
      * against the seam CLI commands actually call, independent of
      * TestApplication's own HTTP-shaped wiring.
      */
@@ -189,16 +189,16 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
 
     /**
      * The CLI #[Command(bootstrap: false)] / live-discovery shape: the
-     * discovered registry must still be bound and dispatchable — a
+     * discovered registry must still be bound and dispatchable (a
      * bootstrap:false command still resolves a discovered listener
-     * normally — but the *entire* bootstrap chain must never run, not
+     * normally), but the *entire* bootstrap chain must never run, not
      * just the application's own bootstrap.php. Run against Augmenting
      * with a real PackageBootstrap given as $packageBootstraps (rather
      * than an empty list, which would give this nothing to skip): if bootstrap:
      * false only gated the application half of the chain, this package
      * bootstrap would still run and "package" would leak into the
      * result. Augmenting/bootstrap.php itself must never run either, so
-     * its own "augmented" is absent too — only the discovered listener
+     * its own "augmented" is absent too; only the discovered listener
      * fires.
      */
     public function test_boot_sequence_with_bootstrap_disabled_still_binds_a_live_discovered_registry_but_skips_the_whole_chain(): void
@@ -223,7 +223,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
     /**
      * The CLI #[Command(bootstrap: false)] shape: the same
      * guarantee as the live case above, but for a fromArray()-
-     * reconstructed registry — the discovered/cached listener still
+     * reconstructed registry: the discovered/cached listener still
      * fires, and neither the given PackageBootstrap nor
      * Augmenting/bootstrap.php's own override ever runs, proving the
      * whole chain is skipped for a cache-reconstructed registry too, not
@@ -250,7 +250,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
         self::assertSame(['discovered'], $this->dispatchAndRecord($app));
     }
 
-    // --- $packageBootstraps — a real PackageBootstrapInterface class,
+    // --- $packageBootstraps: a real PackageBootstrapInterface class,
     // the way an installed package's own extra.kinetis.bootstrap
     // registration actually runs (RoutesFile::loadBootstrap()'s own
     // `new $class()`, package bootstraps first, then the project's own
@@ -264,7 +264,7 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
 
     /**
      * Discovered (no application-level bootstrap.php at all) plus one
-     * package bootstrap that augments — proving a package bootstrap can
+     * package bootstrap that augments, proving a package bootstrap can
      * resolve and add to the discovered registry the same way an
      * application's own bootstrap.php can, and that this only works
      * because BootSequence::run() bound the registry before running it.
@@ -291,12 +291,12 @@ final class EventListenerRegistryBootstrapOrderTest extends TestCase
     }
 
     /**
-     * Overriding — whose own bootstrap.php replaces the registry outright
-     * with ReplacementListener — plus the same package bootstrap that
+     * Overriding (whose own bootstrap.php replaces the registry outright
+     * with ReplacementListener) plus the same package bootstrap that
      * augments first. The package bootstrap runs first and adds its
      * listener to the discovered set; the application's own
      * bootstrap.php then runs last and replaces the registry entirely,
-     * so only "replaced" survives — proving the application still wins
+     * so only "replaced" survives, proving the application still wins
      * last, over a package bootstrap's own change, not merely over
      * discovery alone.
      */

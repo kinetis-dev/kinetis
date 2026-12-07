@@ -1,6 +1,6 @@
 {
     "name": "kinetis/revolt-http-client",
-    "description": "A Revolt-native, Fiber-suspending implementation of Symfony's HttpClientInterface — usable standalone by any project (AsyncAws or otherwise), not only Kinetis.",
+    "description": "A Revolt-native, Fiber-suspending implementation of Symfony's HttpClientInterface, usable standalone by any project (AsyncAws or otherwise), not only Kinetis.",
     "type": "library",
     "license": "MIT",
     "authors": [

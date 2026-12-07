@@ -16,8 +16,8 @@ use SplFileInfo;
  * directory it installs into, so which directories it accepts is a
  * destructive boundary. Ownership is the marker file's content: a
  * regular file holding exactly the line the script writes. These tests
- * pin what it refuses — no marker, the wrong bytes, a symlink, a
- * directory under that name — against a target holding somebody else's
+ * pin what it refuses (no marker, the wrong bytes, a symlink, a
+ * directory under that name) against a target holding somebody else's
  * Composer project, and the two it allows: an empty directory, and one
  * this script marked itself.
  *
@@ -90,7 +90,7 @@ final class SetupScriptTest extends TestCase
 
         // `docker info` is the prerequisite check and answers on its
         // own. Otherwise docker's own arguments end at the image name,
-        // and what follows is the command the container runs — recorded
+        // and what follows is the command the container runs, recorded
         // on one line, then run in the install directory the mount
         // stands for.
         $this->stub('docker', <<<'SH'
@@ -171,7 +171,7 @@ final class SetupScriptTest extends TestCase
 
         self::assertSame(0, $this->runSetup());
 
-        // Two containers: the install, then the handshake — and what
+        // Two containers: the install, then the handshake, and what
         // the handshake ran is the whole of what gets registered, past
         // the image name.
         $containers = $this->containerCommands();

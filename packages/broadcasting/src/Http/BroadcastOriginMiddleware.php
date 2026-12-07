@@ -17,7 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Origin validation for `POST /broadcasting/auth` and
  * `POST /broadcasting/connection-token`, which a browser posts to on the
  * subscriber's behalf with whatever session cookie or
- * `Authorization` header the page already carries — so an origin that
+ * `Authorization` header the page already carries, so an origin that
  * was never allowed to ask is refused before any authentication
  * middleware or authorizer in the `broadcasting` group runs.
  *
@@ -28,8 +28,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * equality: an `Origin` is `scheme://host[:port]` with no path, trailing
  * slash, userinfo or default port, the same normalized form
  * `UriInterface::getScheme()`/`getAuthority()` produce, so a value
- * differing in any of those — including the `null` a sandboxed frame
- * sends — matches only by being configured verbatim. This is the route's
+ * differing in any of those (including the `null` a sandboxed frame
+ * sends) matches only by being configured verbatim. This is the route's
  * own guard, not a CORS policy: a browser's cross-origin request still
  * has to be admitted by the application's global `CorsMiddleware` too.
  *
@@ -59,8 +59,8 @@ final readonly class BroadcastOriginMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Null when the URI carries no authority — a request built by hand
-     * from a path alone — so the same-origin allowance is skipped rather
+     * Null when the URI carries no authority (a request built by hand
+     * from a path alone), so the same-origin allowance is skipped rather
      * than reduced to a bare `scheme://` nothing should match.
      */
     private static function requestOrigin(UriInterface $uri): ?string

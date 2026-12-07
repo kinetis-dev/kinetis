@@ -2,7 +2,7 @@
 
 ## Boot-and-die and persistent workers
 
-A boot-and-die runtime — PHP-FPM here — runs one request per script
+A boot-and-die runtime, PHP-FPM here, runs one request per script
 execution, not one per process. An FPM worker process serves many
 requests in sequence, but PHP discards the request's userland state at
 request shutdown and re-enters `public/index.php` from a clean slate for
@@ -13,7 +13,7 @@ re-runs, and the container is constructed from scratch. OPcache keeps
 those files' compiled bytecode between requests; what executing them
 builds does not survive.
 
-A persistent worker — FrankenPHP's worker mode, RoadRunner — runs
+A persistent worker (FrankenPHP's worker mode, RoadRunner) runs
 `public/index.php` once and feeds that one execution request after
 request. Bootstrap runs once per worker and everything it built stays in
 memory. That makes one class of bug possible that boot-and-die cannot
@@ -30,7 +30,7 @@ gets a turn in the meantime.
 by a Revolt event loop, let a request that's waiting on one slow
 operation hand control back so the worker makes progress on something
 else instead of sitting idle. `concurrently()` uses this to run several
-independent operations — a database query, an HTTP call, a cache read —
+independent operations (a database query, an HTTP call, a cache read)
 side by side, completing in roughly the time of the slowest one rather
 than their sum. See {doc}`concurrency` for the full picture.
 
@@ -49,7 +49,7 @@ Kinetis\Runtime\HttpStartup::run(__DIR__);
 
 `Kinetis\Runtime\HttpStartup` is the startup program itself, owned by the
 framework rather than copied into each project. Everything it does runs
-once per execution of that entry script — once per FrankenPHP worker
+once per execution of that entry script: once per FrankenPHP worker
 thread, for that thread's whole life, and once per request under PHP-FPM,
 which re-enters the script every time. Nothing in it is request-specific;
 the `Kernel` it builds is what handles requests. In order, it:
@@ -60,27 +60,27 @@ the `Kernel` it builds is what handles requests. In order, it:
 2. Resolves routes, middleware and event listeners. Development
    discovers them live from source on every boot; production reads the
    `.kinetis-cache/compiled.php` artifact, falling back to one fresh
-   compile when there is none this build can use — see {doc}`caching`.
+   compile when there is none this build can use (see {doc}`caching`).
 3. Binds `FormLimits` and `TrustedProxies`, then runs the package and
    application bootstrap chain and calls `AppScope::boot()`. Both
    bindings land before the chain, so `bootstrap.php` can replace either
    one; the last write before `boot()` locks the container wins.
 4. Detects the runtime adapter, handing it the proxy policy read back
-   out of the booted container rather than the one built in step 3 — so
+   out of the booted container rather than the one built in step 3, so
    a `bootstrap.php` that narrowed it decides this request's scheme and
    client address.
 5. Constructs the `Kernel` with the adapter's own `isPersistent()` and
    `clientConnection()`, and hands `Kernel::handle()` to the adapter's request loop.
-6. Disposes the application once that loop returns — a worker shutting
-   down, or the end of the one request a boot-per-request SAPI served —
+6. Disposes the application once that loop returns (a worker shutting
+   down, or the end of the one request a boot-per-request SAPI served),
    so an app-scoped resource opened at boot is closed rather than
    abandoned. A loop that throws ends the worker with that exception
    instead; nothing here intercepts it. See {doc}`container`.
 
 The request body takes no part in this. An adapter hands the body on as
 raw PSR-7 bytes, and `RequestBodyMiddleware` bounds and parses it inside
-the Kernel under whatever `FormLimits` the container holds — see
-{doc}`middleware`.
+the Kernel under whatever `FormLimits` the container holds (see
+{doc}`middleware`).
 
 A deployment that wants one specific adapter instead of detection calls
 `HttpStartup::assemble()` with its own factory and serves from the
@@ -97,7 +97,7 @@ instead of reflecting the application. A persistent worker reads it once
 for its whole life; PHP-FPM reads it on each request, without scanning
 any source. See {doc}`caching`.
 
-## The `Kernel` — runtime-agnostic by design
+## The `Kernel`: runtime-agnostic by design
 
 Everything in Kinetis's request-handling path converges on one class:
 
@@ -119,7 +119,7 @@ final class Kernel
 `Kernel::handle()` takes a pure [PSR-7](https://www.php-fig.org/psr/psr-7/)
 `ServerRequestInterface` and returns a pure `ResponseInterface`. It never
 touches `$_GET`, `$_SERVER`, `frankenphp_handle_request()`, or any other
-runtime-specific primitive — that boundary is deliberate and total. Every
+runtime-specific primitive: that boundary is deliberate and total. Every
 execution environment bridges in through a small
 `RuntimeAdapterInterface` (see {doc}`runtime-adapters`), and `Kernel`
 neither knows nor cares which one is driving it.
@@ -128,7 +128,7 @@ This matters for more than just testability. It means the same `Kernel`,
 constructed identically, behaves identically whether it's handling the
 one request a PHP-FPM script execution serves or request #40,000 of a
 FrankenPHP worker that's been running for three days. Nothing in `Kernel`
-itself is aware of which situation it's in — except one flag,
+itself is aware of which situation it's in, except one flag,
 `$isPersistent`, which exists for exactly one purpose: deciding whether to
 force a `gc_collect_cycles()` call at the end of the request (see
 [below](#the-request-lifecycle)).
@@ -141,7 +141,7 @@ Every call to `Kernel::handle()` follows the same shape:
    Kernel is released, before anything of this request runs.
 2. The global PSR-15 middleware pipeline runs, resolved from `AppScope`.
    It wraps everything below, so a global middleware that answers
-   outright — a CORS preflight, an over-limit body, a rate limit — never
+   outright (a CORS preflight, an over-limit body, a rate limit), never
    reaches step 3 and no `RequestScope` is created for it. See
    {doc}`middleware`.
 3. The pipeline's innermost handler creates a fresh `RequestScope` from
@@ -161,13 +161,13 @@ Every call to `Kernel::handle()` follows the same shape:
 5. The router matches the request; the matched route's own
    `#[Middleware]` pipeline runs, resolved from that `RequestScope`; a
    `Dispatcher` resolves the controller's parameters and invokes it.
-6. The `RequestScope` is disposed — whether the request succeeded,
+6. The `RequestScope` is disposed: whether the request succeeded,
    threw, or hit a 404/405.
 7. If `$isPersistent` is true, `gc_collect_cycles()` runs.
 
 A response that streams its own body is the one exception to steps 6 and
 7. Its body is written after `handle()` has returned, by an adapter,
-against code that resolves from that same scope — so disposal is deferred
+against code that resolves from that same scope, so disposal is deferred
 onto a lease the response carries, and runs on whichever settlement
 reaches that lease first: the emitter finishing, the response being
 abandoned by an adapter that cannot stream it, the wrapper being replaced
@@ -175,8 +175,8 @@ by something else on the way out of the global pipeline, or the next
 request finding it still pending. See {doc}`container`.
 
 PHP's garbage collector reclaims most memory through reference counting,
-but **circular references** — two objects each holding a reference to the
-other, a `Fiber` caught in one included — need the cycle collector to run
+but **circular references** (two objects each holding a reference to the
+other, a `Fiber` caught in one included) need the cycle collector to run
 before they are freed, and that collector runs on its own heuristic
 schedule rather than per request. Under boot-and-die that does not
 matter: PHP releases the request's memory at request shutdown,
@@ -189,7 +189,7 @@ wholesale.
 
 ## Why state isolation is enforced rather than advised
 
-The classic singleton — a `private static ?self $instance` property — is
+The classic singleton (a `private static ?self $instance` property) is
 the shape of code that leaks state, and it is safe under boot-and-die: a
 static property PHP discards at the end of the request is
 indistinguishable from a request-scoped variable. The same property in a
@@ -219,16 +219,16 @@ catches.
 
 ## See also
 
-- {doc}`container` — `AppScope`, `RequestScope`, and the enforcement
+- {doc}`container`: `AppScope`, `RequestScope`, and the enforcement
   mechanism behind everything above.
-- {doc}`concurrency` — `concurrently()`, `Async\Socket`, and the
+- {doc}`concurrency`: `concurrently()`, `Async\Socket`, and the
   non-blocking database/Redis clients that make a warm process pay off
   during I/O, not just at boot.
-- {doc}`middleware` — the two PSR-15 pipelines wrapping every request
+- {doc}`middleware`: the two PSR-15 pipelines wrapping every request
   through this lifecycle, and the built-in `ExceptionHandlerMiddleware`
   that guarantees an uncaught exception still becomes a response.
-- {doc}`runtime-adapters` — exactly how `Kernel` gets driven by
+- {doc}`runtime-adapters`: exactly how `Kernel` gets driven by
   FrankenPHP, PHP-FPM, RoadRunner, and AWS Lambda, and what each one is
   actually responsible for.
-- {doc}`caching` — what the production AOT artifact holds, and what it
+- {doc}`caching`: what the production AOT artifact holds, and what it
   changes about this lifecycle.

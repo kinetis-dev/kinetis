@@ -137,7 +137,7 @@ final class BroadcastAuthKernelTest extends TestCase
     }
 
     /**
-     * No Content-Length header at all — the declared-length check in
+     * No Content-Length header at all; the declared-length check in
      * RequestBodyMiddleware cannot catch this; only the byte count it
      * takes while staging the body can, and it takes that before this
      * controller runs at all.
@@ -156,7 +156,7 @@ final class BroadcastAuthKernelTest extends TestCase
 
     /**
      * A Content-Length header present but understating the real body
-     * size below the configured cap — the fast path passes this
+     * size below the configured cap; the fast path passes this
      * through, so only the backstop closes it.
      */
     public function test_an_oversized_form_body_with_an_understated_content_length_is_rejected_with_413(): void

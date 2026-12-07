@@ -16,20 +16,20 @@ use Throwable;
 
 /**
  * Pushes recorded failed jobs back onto the queue they failed on, then
- * forgets each record — what `queue:retry` runs, for application code.
+ * forgets each record: what `queue:retry` runs, for application code.
  * Bound application-scoped by {@see PackageBootstrap}.
  *
  * A record's target is resolved the way `queue:work` resolves its own: a
  * null connection pushes onto the bound QueueInterface, and a named one
- * onto that connection built through QueueFactory — once per connection
+ * onto that connection built through QueueFactory, once per connection
  * for this service's lifetime, with a disposable backend's dispose()
  * registered on the application scope. The job is reconstructed from the
  * stored class and arguments and pushed with its stored queue and
  * maxAttempts.
  *
- * A retry that fails — a class that no longer autoloads or no longer
+ * A retry that fails (a class that no longer autoloads or no longer
  * accepts the stored arguments, a connection no longer configured, a push
- * the backend refuses — is a Failed result and keeps its record; a batch
+ * the backend refuses) is a Failed result and keeps its record; a batch
  * goes on to the next one. A failure of the store itself propagates.
  */
 final class FailedJobRetrier
@@ -49,7 +49,7 @@ final class FailedJobRetrier
      * The push comes before the forget, so a failed push keeps the record,
      * and an interruption between the two leaves it too: retrying it
      * again pushes the job a second time. A store refusing the forget
-     * after a successful push propagates rather than returning Failed —
+     * after a successful push propagates rather than returning Failed:
      * the job is on its queue again.
      */
     public function retry(string $id): RetryResult
@@ -71,10 +71,10 @@ final class FailedJobRetrier
     }
 
     /**
-     * Retries the records `queue:failed` selects with the same filters —
-     * $connection in {@see SqlFailedJobStore::list()}'s terms: false for
+     * Retries the records `queue:failed` selects with the same filters
+     * ($connection in {@see SqlFailedJobStore::list()}'s terms: false for
      * any connection, null for the bound queue only, or a connection
-     * name — oldest first in keyset pages. Stops at the first record that
+     * name), oldest first in keyset pages. Stops at the first record that
      * failed after this call started, so a job failing again meanwhile is
      * left for the next call, and after $limit records when one is given.
      *

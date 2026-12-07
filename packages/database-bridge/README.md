@@ -66,7 +66,7 @@ final readonly class OrderController
 
 ## Provides
 
-Installing this package is what opts it in — it registers the
+Installing this package is what opts it in. It registers the
 following automatically, through the `extra.kinetis` declaration in its
 `composer.json` (see
 [kinetis.dev/docs/cli.html](https://kinetis.dev/docs/cli.html)):
@@ -85,8 +85,8 @@ following automatically, through the `extra.kinetis` declaration in its
   connection is bound for SQL only by your own `bootstrap.php`, with
   `Kinetis\DatabaseBridge\ConnectionFactory::fromConfig($config, 'reporting')`;
   the ORM wiring below builds the ones entities name.
-- **Lazy transaction cleanup**: every request scope — an HTTP request, a
-  queued job, an MCP message, a command — receives a lazy
+- **Lazy transaction cleanup**: every request scope (an HTTP request, a
+  queued job, an MCP message, a command) receives a lazy
   `Kinetis\Persistence\TransactionGuard` binding. Resolving it builds the
   guard and registers `rollbackDangling()` on that scope's disposal; a
   scope that never resolves it builds no guard and registers no cleanup.
@@ -146,18 +146,18 @@ scoped.
 | `DB_PASSWORD` | *(required)* | Password. |
 | `DB_DRIVER` | `auto` | `auto` (native under FrankenPHP worker mode or RoadRunner, PDO otherwise), `native`, or `pdo`. |
 | `DB_CHARSET` | `utf8mb4` (MySQL) | Connection charset. |
-| `DB_COLLATION` | — | MySQL collation (`SET NAMES ... COLLATE`). |
-| `DB_SSLMODE` | — | `disable`/`require`/`verify-ca`/`verify-full` on every driver; libpq additionally accepts `allow`/`prefer`. |
-| `DB_SSL_CA` | — | CA bundle path for the verify modes. |
-| `DB_SSL_CERT` | — | Client certificate for mutual TLS; requires `DB_SSL_KEY`. |
-| `DB_SSL_KEY` | — | Client private key; requires `DB_SSL_CERT`. Postgres requires `0600` permissions. |
-| `DB_CONNECT_TIMEOUT` | — | Seconds. |
-| `DB_APP_NAME` | — | Postgres `application_name`. |
-| `DB_COMPRESSION` | — | MySQL protocol compression. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width — per worker thread under FrankenPHP, per worker process under RoadRunner. |
-| `DB_WARM_CONNECTIONS` | `0` | Connections opened at boot instead of first use — load-bearing for the mysqli driver under worker mode. |
+| `DB_COLLATION` | none | MySQL collation (`SET NAMES ... COLLATE`). |
+| `DB_SSLMODE` | none | `disable`/`require`/`verify-ca`/`verify-full` on every driver; libpq additionally accepts `allow`/`prefer`. |
+| `DB_SSL_CA` | none | CA bundle path for the verify modes. |
+| `DB_SSL_CERT` | none | Client certificate for mutual TLS; requires `DB_SSL_KEY`. |
+| `DB_SSL_KEY` | none | Client private key; requires `DB_SSL_CERT`. Postgres requires `0600` permissions. |
+| `DB_CONNECT_TIMEOUT` | none | Seconds. |
+| `DB_APP_NAME` | none | Postgres `application_name`. |
+| `DB_COMPRESSION` | none | MySQL protocol compression. |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per worker thread under FrankenPHP, per worker process under RoadRunner. |
+| `DB_WARM_CONNECTIONS` | `0` | Connections opened at boot instead of first use; load-bearing for the mysqli driver under worker mode. |
 
-Scoped keys follow the named-connection convention — the connection
+Scoped keys follow the named-connection convention: the connection
 name inserts after the first segment: `DB_HOST` + `reporting` →
 `DB_REPORTING_HOST`. Full reference across every package:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
@@ -177,4 +177,4 @@ documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

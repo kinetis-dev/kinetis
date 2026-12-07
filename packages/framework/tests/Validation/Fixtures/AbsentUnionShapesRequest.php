@@ -10,8 +10,8 @@ use Kinetis\Validation\ObjectMap;
 
 /**
  * One presence union around each value shape a DTO field can otherwise
- * declare — a scalar, a nested DTO, a #[ListOf] list and an #[ObjectMap]
- * — so `T|Absent` is shown to be exactly as expressive as `T`.
+ * declare (a scalar, a nested DTO, a #[ListOf] list and an #[ObjectMap]),
+ * so `T|Absent` is shown to be exactly as expressive as `T`.
  */
 final readonly class AbsentUnionShapesRequest
 {

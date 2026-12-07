@@ -30,9 +30,9 @@ use function Amp\Socket\createSocketPair;
  *
  * Each test plants a sentinel in a routing key, a value, a script or a
  * password, fails the operation at a point where the frames holding it
- * are live, and then follows the whole exception chain — messages,
+ * are live, and then follows the whole exception chain (messages,
  * rendered traces, trace arguments, the properties of the objects among
- * them, and the variables their closures captured — looking for it.
+ * them, and the variables their closures captured), looking for it.
  *
  * The suite runs with `zend.exception_ignore_args=0`, the setting that
  * puts call arguments into traces. Left at its default, every one of
@@ -309,7 +309,7 @@ final class TraceSecrecyTest extends TestCase
 
     /**
      * create() refuses a non-zero database before it has constructed
-     * anything, so the options it was handed — password and all — are
+     * anything, so the options it was handed (password and all) are
      * the live frame's own argument.
      */
     #[Test]

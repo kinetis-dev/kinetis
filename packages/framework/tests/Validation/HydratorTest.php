@@ -426,7 +426,7 @@ final class HydratorTest extends TestCase
     {
         // Mirrors what Dispatcher does for a multipart UploadedFileInterface
         // field merged directly into the data array as an object, never an
-        // array — nested hydration must not attempt to touch it.
+        // array; nested hydration must not attempt to touch it.
         $address = new \Kinetis\Tests\Http\Fixtures\Address(street: '1 Infinite Loop', city: 'Cupertino');
         $dto = Hydrator::hydrate(CreateOrderRequest::class, [
             'customerName' => 'Alon',
@@ -673,7 +673,7 @@ final class HydratorTest extends TestCase
 
     /**
      * #[ListOf]'s own JSON Schema claims `{type: 'array', items: ...}`
-     * exactly like a plain array field's — the same map-shaped-JSON-object
+     * exactly like a plain array field's, the same map-shaped-JSON-object
      * bypass applies here too, not just to a bare array/iterable field.
      */
     public function test_a_map_shaped_value_for_a_listof_field_is_rejected_not_silently_iterated(): void
@@ -742,12 +742,12 @@ final class HydratorTest extends TestCase
     }
 
     /**
-     * A plain `array` field's own JSON Schema claims `{type: 'array'}` —
+     * A plain `array` field's own JSON Schema claims `{type: 'array'}`:
      * a real JSON *array*, not any array-shaped PHP value. This
      * particular call is a *direct* Hydrator::hydrate() call with a
-     * hand-built PHP map — never JSON-decoded through Dispatcher/
+     * hand-built PHP map, never JSON-decoded through Dispatcher/
      * McpServer's own JsonTree pipeline at all, so there is no
-     * JsonObject marking involved here — the same map-shaped PHP array a
+     * JsonObject marking involved here: the same map-shaped PHP array a
      * `json_decode(..., associative: true)` call, or a form-decoded
      * body, would also produce for a genuine JSON object. See
      * JsonTreeTest for how a real request's own JSON object is
@@ -767,7 +767,7 @@ final class HydratorTest extends TestCase
 
     public function test_an_empty_array_value_for_a_plain_array_field_hydrates_normally(): void
     {
-        // A hand-built, empty PHP array passed directly to hydrate() —
+        // A hand-built, empty PHP array passed directly to hydrate(),
         // not a real JSON-decoded value at all, so there is nothing
         // ambiguous about it: a genuinely empty JSON *object* reaching
         // this same field through the real HTTP/MCP decode pipeline is
@@ -795,7 +795,7 @@ final class HydratorTest extends TestCase
 
     /**
      * `{}` is exactly the value a plain `array` property must reject and
-     * an #[ObjectMap] one must accept — the pair that makes provenance,
+     * an #[ObjectMap] one must accept, the pair that makes provenance,
      * not shape, the deciding rule.
      */
     public function test_an_empty_json_object_fills_an_object_map_property(): void
@@ -807,7 +807,7 @@ final class HydratorTest extends TestCase
 
     /**
      * A JSON object nested inside the map reaches the property as a
-     * plain array, exactly like a `mixed` property's own contents — no
+     * plain array, exactly like a `mixed` property's own contents, so no
      * JsonObject marker leaks into application code.
      */
     public function test_object_maps_nested_json_objects_arrive_unwrapped(): void
@@ -968,7 +968,7 @@ final class HydratorTest extends TestCase
     /**
      * The nullable variant of the shape: `?array` takes an explicitly
      * null value as the property's value, exactly like every other
-     * nullable declaration — the object map's own shape check never
+     * nullable declaration; the object map's own shape check never
      * reaches it.
      */
     public function test_null_hydrates_a_nullable_object_map_property(): void
@@ -1007,8 +1007,8 @@ final class HydratorTest extends TestCase
 
     /**
      * The provenance rule stated as a behavior: a hand-built PHP map
-     * passed straight to hydrate() — the shape a form-decoded body or a
-     * `json_decode(..., associative: true)` call also produces — carries
+     * passed straight to hydrate() (the shape a form-decoded body or a
+     * `json_decode(..., associative: true)` call also produces) carries
      * no object/array distinction to read, so it cannot fill an
      * #[ObjectMap] property.
      */
@@ -1102,7 +1102,7 @@ final class HydratorTest extends TestCase
     /**
      * The bound applies to the hydrated #[ListOf] elements, so it is
      * counted after each one has been built, not against the raw wire
-     * value — and an element that fails its own validation stops the
+     * value, and an element that fails its own validation stops the
      * property before the bound runs, rather than being counted as
      * present.
      */
@@ -1121,7 +1121,7 @@ final class HydratorTest extends TestCase
     // Hydrator::SUPPORTED_BUILTIN_TYPES is the closed set a request value
     // may be bound to. resolveScalar() is the one path shared by #[Body]
     // fields here, #[Query]/path parameters via Dispatcher, and MCP tool
-    // arguments via McpDispatcher — proving it here proves it everywhere.
+    // arguments via McpDispatcher, so proving it here proves it everywhere.
     // Which spellings each source admits is InputSourceTest's.
 
     public function test_iterable_gets_the_identical_array_check_as_plain_array(): void
@@ -1163,8 +1163,8 @@ final class HydratorTest extends TestCase
 
     /**
      * A builtin outside the supported set fails as a definition, while
-     * the plan is compiled — at build time for an AOT plan, on the first
-     * hydrate() call for a live one — never as a per-request branch that
+     * the plan is compiled (at build time for an AOT plan, on the first
+     * hydrate() call for a live one), never as a per-request branch that
      * every supported field pays for.
      *
      * @param class-string $class
@@ -1486,7 +1486,7 @@ final class HydratorTest extends TestCase
 
     /**
      * A file that did not arrive is one fact, reported once. Its rules
-     * never run — the double here throws from every content operation,
+     * never run: the double here throws from every content operation,
      * and its filename would fail #[FileExtension] if one had.
      */
     public function test_a_failed_upload_field_reports_its_status_and_no_rule(): void
@@ -1729,8 +1729,8 @@ final class HydratorTest extends TestCase
     }
 
     /**
-     * The live path — a first hydrate() with no compiled plan, which is
-     * how development runs — refuses the identical declaration the build
+     * The live path (a first hydrate() with no compiled plan, which is
+     * how development runs) refuses the identical declaration the build
      * refuses, at the same point in the same words.
      */
     public function test_the_live_path_rejects_an_object_default_the_same_way(): void

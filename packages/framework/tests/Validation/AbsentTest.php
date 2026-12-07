@@ -56,7 +56,7 @@ final class AbsentTest extends TestCase
      * Omitted, sent as a value, and sent as `null` are three answers, and
      * the field holds a different one for each. `title` declares no
      * `null`, so the third answer is a violation there rather than a
-     * value — presence and nullability stay independent.
+     * value; presence and nullability stay independent.
      */
     public function test_an_update_field_distinguishes_omitted_a_value_and_an_explicit_null(): void
     {
@@ -90,7 +90,7 @@ final class AbsentTest extends TestCase
     }
 
     /**
-     * A supplied value is checked exactly as `T` alone would be — the
+     * A supplied value is checked exactly as `T` alone would be; the
      * union widens presence, never the admitted value domain.
      */
     public function test_a_supplied_value_is_resolved_strictly_as_the_value_type(): void
@@ -107,7 +107,7 @@ final class AbsentTest extends TestCase
     /**
      * Rules describe a value the client sent. An omitted member binds an
      * application-owned default instead, which no wire rule has anything
-     * to say about — #[NotBlank] would reject the marker outright if it
+     * to say about: #[NotBlank] would reject the marker outright if it
      * ran.
      */
     public function test_an_omitted_presence_field_skips_its_own_constraints(): void
@@ -241,7 +241,7 @@ final class AbsentTest extends TestCase
 
     /**
      * A union naming no Absent member is still the plain composite-type
-     * rejection it always was — the presence union is an addition, not a
+     * rejection it always was; the presence union is an addition, not a
      * relaxation.
      */
     public function test_a_union_without_absent_is_still_rejected_as_a_composite_type(): void
@@ -255,7 +255,7 @@ final class AbsentTest extends TestCase
     /**
      * The published schema describes what a client can send: T, widened
      * with `null` only where the union names it, and never the marker.
-     * The member is optional because the declaration carries a default —
+     * The member is optional because the declaration carries a default,
      * the same rule every other defaulted field follows.
      */
     public function test_a_presence_field_publishes_its_value_type_and_never_the_marker(): void

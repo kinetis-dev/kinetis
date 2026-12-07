@@ -10,8 +10,8 @@ namespace Kinetis\McpProtocol;
  *
  * `json_decode()` never needs this: it produces a `stdClass` for a JSON
  * object and a plain array for a JSON array, distinguishable even when
- * both are empty. A hand-written PHP array literal has no such pair —
- * `[]` is the only spelling for both an empty object and an empty list —
+ * both are empty. A hand-written PHP array literal has no such pair
+ * (`[]` is the only spelling for both an empty object and an empty list),
  * and the named-object members this protocol validates (`params`,
  * `_meta`, `capabilities`, `clientInfo`, `arguments`) admit only the
  * first. Wrapping a value here says "treat this as an object even with no

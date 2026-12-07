@@ -14,9 +14,9 @@ use Kinetis\Cache\DiscoveryContext;
  * plus Kinetis's own `Broadcasting` framework segment for symmetry (no
  * framework-internal class carries `#[BroadcastChannel]` today), plus
  * every installed package's own declared scan roots. Three passes can
- * find the same class twice — most concretely when developing this
+ * find the same class twice (most concretely when developing this
  * monorepo itself, where the framework root and the project root are the
- * same repository — so results are deduplicated by class name before
+ * same repository), so results are deduplicated by class name before
  * `register()` ever runs, the fix every other Discovery class in this
  * project already carries for the identical reason.
  */

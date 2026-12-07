@@ -33,7 +33,7 @@ final class SessionExpiryTest extends TestCase
 
     /**
      * time() + PHP_INT_MAX leaves PHP's integer range, and an
-     * overflowing addition promotes to float — rejected before the sum
+     * overflowing addition promotes to float, rejected before the sum
      * is computed, so no store ever encodes one.
      */
     public function test_a_lifetime_that_would_overflow_the_timestamp_is_rejected(): void

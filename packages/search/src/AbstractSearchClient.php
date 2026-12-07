@@ -13,7 +13,7 @@ use Kinetis\Search\Exception\SearchRequestException;
  * the parameters each of the five calls is made with, and the absence
  * rule the two calls that name one document share.
  *
- * An adapter supplies the other half — one {@see SearchCall} sent
+ * An adapter supplies the other half: one {@see SearchCall} sent
  * through its own engine client, and that engine's failures mapped to
  * this package's. Nothing here names either engine's library, which is
  * what lets both engine packages depend on this one and neither the

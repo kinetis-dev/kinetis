@@ -8,7 +8,7 @@ trust boundary. Read {doc}`orbitron` first for the short path; use this
 page as reference, not start to finish.
 
 `composer require --dev kinetis/orbitron` registers one scan root and
-nothing else — no bootstrap, no route, no listener, no runtime service,
+nothing else: no bootstrap, no route, no listener, no runtime service,
 no configuration key. Application production code never depends on it,
 and `composer remove --dev kinetis/orbitron` changes nothing an
 application does. Its MCP server is a binary a client launches, not a
@@ -46,7 +46,7 @@ and the project's own test suite are the evidence for that.
 vendor/bin/kinetis orbitron:inspect
 ```
 
-JSON only — this document exists to be parsed. Omitting `--format` and
+JSON only: this document exists to be parsed. Omitting `--format` and
 writing `--format=json` are the same invocation.
 
 ```json
@@ -66,14 +66,14 @@ writing `--format=json` are the same invocation.
 
 `projectRoot` is the canonical absolute physical path of the detected
 project root: every symlink segment is resolved. It is the root this
-process reads, never a path a caller chose — the command takes no
+process reads, never a path a caller chose: the command takes no
 argument and `orbitron_inspect` takes no member that could name one. A
 detected root that does not resolve fails the command instead of being
 reported as written.
 
 `checkoutRoot` names the checkout in the view of whatever launched the
 process. The command runs in its own process view and reports its
-`projectRoot` again — `/app` when it runs inside the skeleton's
+`projectRoot` again: `/app` when it runs inside the skeleton's
 container. Over MCP, a launcher that runs the server in a container sets
 `KINETIS_ORBITRON_CHECKOUT_ROOT` to the checkout's absolute physical
 path on the host, and `orbitron_inspect` reports that value exactly as
@@ -93,13 +93,13 @@ ordered by name, one entry per name. A name Composer lists only because
 an installed package *replaces* or *provides* it carries no version and
 no install path, and is not reported; install paths are read only to
 make that distinction and never reach the output. The Composer root
-project is left out too — a root under the `kinetis/` vendor
+project is left out too: a root under the `kinetis/` vendor
 (`kinetis/skeleton`, or `kinetis/orbitron` itself while it is developed)
 is the project being developed, not something it installed.
 `orbitronVersion` is the detected `kinetis/orbitron` package version
 rather than a constant maintained beside it, read internally from the
 same retained set, so it still names the version when Orbitron is the
-root project it leaves out of `packages` — `dev-main` in the Kinetis
+root project it leaves out of `packages`: `dev-main` in the Kinetis
 monorepo.
 
 This is what {doc}`agent-workflow`'s installed-version boundary needs:
@@ -132,7 +132,7 @@ fixed key and check order:
 
 `schemaVersion` is `1`, and moves only when the document's shape
 changes. `status` is `error` when any check failed and `pass`
-otherwise — the command exits `3` in the first case. `code` is the
+otherwise: the command exits `3` in the first case. `code` is the
 stable machine value to branch on: it names an outcome, and never
 echoes the manifest, an exception message, or a path. `namespaces` is
 reported only when the whole layout is the admitted one; a
@@ -147,7 +147,7 @@ half-recognized project reports `null` rather than one known half.
 - each prefix a non-empty PSR-4 namespace ending in `\`.
 
 This is the skeleton layout. Any other mapping in either map is left
-alone, array-valued ones included — a project declares whatever else it
+alone, array-valued ones included: a project declares whatever else it
 needs. Two prefixes pointing at the same fixed path, or an array-valued
 mapping that reaches it, are rejected rather than guessed at.
 
@@ -164,14 +164,14 @@ rather than `error`: the layout was never seen, so nothing about it is
 claimed either way.
 
 **What it proves, and what it does not.** It proves one thing: that
-this project's Composer layout is the narrow one Orbitron supports —
-narrower than anything Kinetis itself demands, and a deliberate
+this project's Composer layout is the narrow one Orbitron supports. It
+is narrower than anything Kinetis itself demands, and a deliberate
 prerequisite for the scaffolding built on it, since a fixed pair of
 namespaces is what lets a generated class be placed without guessing.
 
 Discovery asks for much less. `Kinetis\Cache\NamespaceScanner` walks
 every string prefix under `autoload.psr-4`, at any directory, accepting
-array-valued mappings, and never reads `autoload-dev` at all — so an
+array-valued mappings, and never reads `autoload-dev` at all, so an
 `error` here does not mean discovery is broken. A project with three
 production prefixes, or with its tests under a path this rejects, still
 has every route, command, tool and listener discovered as usual; see
@@ -179,7 +179,7 @@ has every route, command, tool and listener discovered as usual; see
 what the production check catches, though: a project with no usable
 `autoload.psr-4` map has no root to scan at all, so discovery finds
 nothing and says so through a single `error_log()` line, and that
-project reports `psr4_map_missing` or `path_unmapped` here instead — in
+project reports `psr4_map_missing` or `path_unmapped` here instead, in
 a document an agent can read.
 
 It proves nothing else: not request isolation, not non-blocking I/O,
@@ -216,24 +216,24 @@ written, with nothing touched on disk.
 
 `mode` is `preview` or `apply`. `status` is `ready`, `created`,
 `refused` or `failed`. `codes` are the stable machine values to branch
-on, in a fixed order, and they name outcomes only — never a file's
+on, in a fixed order, and they name outcomes only, never a file's
 contents, an exception message, or an absolute path. `targets` is the
 complete write set, always both paths and always in this order.
 `remainingFiles` is empty unless a rollback could not put the project
 back.
 
-**The two files.** Nothing about them is configurable — no scaffold
+**The two files.** Nothing about them is configurable: no scaffold
 name, custom path, template, source body, saved plan or plugin registry:
 
 - `src/Http/HealthController.php`, under the production namespace the
   layout check found, declaring `#[Get('/health')]` and returning
   `['status' => 'ok']`. The dispatcher encodes an array return as JSON
-  with the route's status, so the response is `{"status":"ok"}` — see
-  {doc}`routing-validation`.
+  with the route's status, so the response is `{"status":"ok"}` (see
+  {doc}`routing-validation`).
 - `tests/Http/HealthControllerTest.php`, under the test namespace,
   extending `Kinetis\Testing\ApplicationTestCase` and issuing two
   sequential `GET /health` requests against one booted application,
-  asserting the same success response both times — the second request
+  asserting the same success response both times; the second request
   is the point: a persistent worker answers it from whatever the first
   left behind. See {doc}`testing`.
 
@@ -248,7 +248,7 @@ working.
   directories, none of them a symlink, each resolving inside the project
   root;
 - neither target occupied. A regular file, a directory, a symlink and a
-  symlink pointing at nothing all count as occupied — `file_exists()`
+  symlink pointing at nothing all count as occupied: `file_exists()`
   answers `false` for the last of those, and the path is taken all the
   same.
 
@@ -271,11 +271,11 @@ not filled in.
 does not consume the preview that came before it: it re-reads the
 manifest, the four directories, their symlink state and both targets
 immediately before it writes, so a file that appeared in between is a
-refusal rather than an overwrite. `--apply` carries no value —
+refusal rather than an overwrite. `--apply` carries no value:
 `--apply=yes` is a rejected invocation, like an unsupported `--format`.
 
-Each file is created with `fopen($path, 'x+b')` — a create that fails
-rather than truncating whatever is already there — and every byte goes
+Each file is created with `fopen($path, 'x+b')` (a create that fails
+rather than truncating whatever is already there) and every byte goes
 out in a loop that treats a failed write, or one that accepts nothing,
 as the end of the attempt. A flush and a close that fail are failures
 too; the handle closes on every path out. When the second file cannot
@@ -289,7 +289,7 @@ project-relative paths that may remain.
 runs no discovery, so a conflicting route does not stop the plan or the
 apply. Over MCP, {ref}`orbitron_app_inspect <orbitron-app-inspect>`
 lists the discovered routes before you apply. The generated test also
-surfaces the conflict — route discovery refuses two controllers claiming
+surfaces the conflict: route discovery refuses two controllers claiming
 one path, and the first run of the suite after the scaffold says so. See
 {doc}`routing-validation`.
 
@@ -298,15 +298,15 @@ one path, and the first run of the suite after the scaffold says so. See
 Four tools reach an installed package's own source, MCP-only: reading
 `vendor/<vendor>/<package>` directly is the shell equivalent, so no
 command duplicates them. Each re-reads the exact source this project
-has installed, live on every call — a guide served from `main` can be
+has installed, live on every call: a guide served from `main` can be
 newer than the release, but these read the exact source this project
 has installed, at the version it is installed at.
 
 Any real installed, non-root package is admitted, whatever its vendor.
 `orbitron_inspect` names the `kinetis/*` packages; the project's own
 `composer.lock` names every other, which is where a third-party name
-comes from. Kinetis stays the first place to look — this is bounded
-evidence of an exact dependency, not a file browser — and the Composer
+comes from. Kinetis stays the first place to look (this is bounded
+evidence of an exact dependency, not a file browser) and the Composer
 root project, meaning the application itself, is never readable.
 
 (read-installed-package-source)=
@@ -325,15 +325,15 @@ Returns one bounded line window of one file.
 autoload map points at the root itself, `src/`, `lib/`, a generated or
 classmap directory, the package's own tests, `composer.json` and
 `README.md` alike. It is relative and `/`-separated, with no empty
-segment, no segment beginning with `.` — which refuses `.`, `..` and a
-hidden name such as `.git` or `.env` — and no first segment of `vendor`,
+segment, no segment beginning with `.` (which refuses `.`, `..` and a
+hidden name such as `.git` or `.env`) and no first segment of `vendor`,
 which keeps the read inside the named package rather than its
 dependency tree; a `vendor` directory deeper down is that package's own
-content. The resolved target — a symlink included, re-admitted against
-those same rules — must stay under that root, must be a regular file,
+content. The resolved target (a symlink included, re-admitted against
+those same rules) must stay under that root, must be a regular file,
 must be at most 1 MiB, and must be UTF-8 text with no NUL byte. A call
-outside the schema — an unknown argument, a wrong type, or a value out
-of range — is a JSON-RPC `-32602` protocol error before any lookup
+outside the schema (an unknown argument, a wrong type, or a value out
+of range) is a JSON-RPC `-32602` protocol error before any lookup
 runs, not a refusal document.
 
 A success reports `status: "ok"`, `package`, `version`, `path`,
@@ -368,7 +368,7 @@ paged through window by window.
 `package` and `path` are admitted exactly as
 {ref}`orbitron_read_package_source <read-installed-package-source>`
 admits them, by the same code, and every `code` in that refusal table is a
-refusal here too — a `startLine` past the last line, or an empty file,
+refusal here too: a `startLine` past the last line, or an empty file,
 is `line_out_of_range`. A call outside the schema is the same JSON-RPC
 `-32602` before any lookup runs.
 
@@ -433,7 +433,7 @@ file or line matches as well, and the caller narrows `query` or `path`.
 
 Two bounds hold before any file is opened. A tree holding more than 512
 reportable regular files, skipped files included, or more than 8 MiB
-across the files it would search, is refused whole — no partial match
+across the files it would search, is refused whole: no partial match
 list comes back. Narrow `path`, most commonly to `src`.
 
 | `code` | Meaning |
@@ -459,19 +459,19 @@ itself is what the task needs. A guessed path is `source_missing`.
 
 `path` is any directory under that package's install root, under the
 same syntax the window takes, or the single literal `.` for the root
-itself — which is where to start when the layout is unknown. There is
+itself, which is where to start when the layout is unknown. There is
 no recursion, pattern, filter or paging argument: a subdirectory is
 listed by naming it in the next call, and a call outside the schema is
 the same JSON-RPC `-32602` before any lookup runs.
 
 A success reports `status: "ok"`, `package`, `version`, `path` and
 `entries`. `entries` is the direct children, each as exactly a `name`
-and a `type` of `"file"` or `"directory"`, in bytewise name order —
+and a `type` of `"file"` or `"directory"`, in bytewise name order:
 uppercase before lowercase, never a locale's order. An empty directory
 is a success with `entries: []`, not a refusal. A child is reported
 only when its own name and the target it resolves to are both admitted
-under the same install root — the rule a read of that name would apply
-— so a hidden entry, the package's own top-level `vendor/`, a link onto
+under the same install root (the rule a read of that name would apply),
+so a hidden entry, the package's own top-level `vendor/`, a link onto
 either of those, a link out of the package, a dangling link, and a
 socket, device or fifo are absent rather than offered as something to
 read next. No resolved path is reported either way.
@@ -492,13 +492,13 @@ directory under `vendor/<vendor>/<package>` when one is that large.
 
 **Finding the file:**
 
-1. Read the selected package's own `composer.json` — an admitted path —
+1. Read the selected package's own `composer.json` (an admitted path)
    for its description, requirements, PSR-4 roots and `extra.kinetis`.
 2. For a known class or symbol, derive its file from the class name and
    that autoload map, then search the file and read a window around a
    reported line.
-3. For a known package but an unknown file, search the package — or the
-   directory the task is about — with
+3. For a known package but an unknown file, search the package (or the
+   directory the task is about) with
    `orbitron_search_package_source_tree`, then read a window around a
    reported match. `hasMore: true` means narrow the query or the path;
    `package_search_oversize` means narrow the path, most commonly to
@@ -521,7 +521,7 @@ run. The one environment variable it reads,
 `KINETIS_ORBITRON_CHECKOUT_ROOT`, is set by a containerized launcher;
 see {ref}`orbitron-inspect`. {ref}`Equip an existing project <equip-an-existing-project>`
 is the same registration checked in, so every developer on the project
-gets it without running anything — and that is where the per-client
+gets it without running anything, and that is where the per-client
 configuration paths and discovery differences are.
 
 | Tool or resource | What it returns |
@@ -534,9 +534,9 @@ configuration paths and discovery differences are.
 | `orbitron_search_package_source` | See {ref}`orbitron_search_package_source <search-installed-package-source>`. Read-only. |
 | `orbitron_search_package_source_tree` | See {ref}`orbitron_search_package_source_tree <search-installed-package-tree>`. Read-only. |
 | `orbitron_list_package_source` | See {ref}`orbitron_list_package_source <list-installed-package-source>`. Read-only. |
-| `orbitron_app_inspect` | The framework's `app:inspect` document — see {ref}`orbitron_app_inspect <orbitron-app-inspect>`. Read-only. |
-| `kinetis_read_doc` | One line window of one page of this documentation — see {ref}`The documentation resources <the-documentation-resources>`. Read-only, and one of the two tools that reach the network. |
-| `kinetis_search_doc` | The lines of one page of this documentation that contain a literal string — see {ref}`The documentation resources <the-documentation-resources>`. Read-only, and the other tool that reaches the network. |
+| `orbitron_app_inspect` | The framework's `app:inspect` document (see {ref}`orbitron_app_inspect <orbitron-app-inspect>`). Read-only. |
+| `kinetis_read_doc` | One line window of one page of this documentation (see {ref}`The documentation resources <the-documentation-resources>`). Read-only, and one of the two tools that reach the network. |
+| `kinetis_search_doc` | The lines of one page of this documentation that contain a literal string (see {ref}`The documentation resources <the-documentation-resources>`). Read-only, and the other tool that reaches the network. |
 | `kinetis://orbitron/context` | The `orbitron:context` document, as Markdown. |
 | `kinetis://docs/<page>` | One page of this documentation, as Markdown. `resources/list` names every page; `kinetis://docs/agent-workflow` is where a task starts. |
 
@@ -544,21 +544,21 @@ configuration paths and discovery differences are.
 `orbitron_scaffold_apply` writes to the project. Selecting it *is* the
 mutation request: it takes no argument, and your MCP client's own
 approval policy is what decides whether it runs. It is annotated
-`destructiveHint: true` and `idempotentHint: false` — a second apply
+`destructiveHint: true` and `idempotentHint: false`: a second apply
 refuses, because the targets exist by then.
 ```
 
 Five tools publish a closed, empty input schema and refuse a call that
 carries any argument at all. `orbitron_read_package_source`,
 `orbitron_search_package_source`, `orbitron_search_package_source_tree`
-and `orbitron_list_package_source` take `package`, `path` — optional
-for the tree search — and, except for the listing, either a line window
+and `orbitron_list_package_source` take `package`, `path` (optional
+for the tree search) and, except for the listing, either a line window
 or a literal query: each schema is validated in full before the package
 lookup, and `path` is then admitted by its syntax under that package's
 install root, with the resolved target re-admitted, before anything
 reaches the filesystem. `kinetis_read_doc` and `kinetis_search_doc` take a page URI
 from the fixed catalogue and an optional line window or a literal query,
-and {doc}`mcp-docs` publishes, validates and answers both — Orbitron
+and {doc}`mcp-docs` publishes, validates and answers both: Orbitron
 surfaces those tools unchanged rather than restating any of it. No
 message can otherwise name a project root, a source body, a URL, a
 template or a command: the project root comes
@@ -570,9 +570,9 @@ listener or bootstrap.
 (orbitron-app-inspect)=
 ### `orbitron_app_inspect`
 
-Reports the application's discovered structure — its routes, commands,
+Reports the application's discovered structure (its routes, commands,
 event listeners, attribute-declared middleware and installed packages'
-discovery sections — as the document {ref}`kinetis app:inspect
+discovery sections) as the document {ref}`kinetis app:inspect
 <cli-app-inspect>` prints, which also documents its schema. Each call
 runs `PHP_BINARY vendor/bin/kinetis app:inspect` as a new process in the
 project root, so source edited since the last call is seen and no
@@ -609,7 +609,7 @@ or uses installed package facts, so a completed `composer require`,
 reconnect is involved. One operation reads it once, so the versions a
 document reports and the source a read opens cannot come from two
 different inventories, and the snapshot is discarded with the
-response — nothing is watched, polled or cached between calls. An
+response: nothing is watched, polled or cached between calls. An
 inventory that is absent or not the generated shape fails an operation
 that needs it rather than producing an answer from an older one. Every
 other document, and the file content and directory entries the four
@@ -623,7 +623,7 @@ nothing about one call survives into the next.
 search tools. Orbitron requires it, holds a `DocsApplication` and hands
 every `kinetis://docs/*` read and every `kinetis_read_doc` and
 `kinetis_search_doc` call straight to it, composing that server rather
-than copying it — so a page added to the published catalogue appears here without a change in Orbitron, and
+than copying it, so a page added to the published catalogue appears here without a change in Orbitron, and
 registering Orbitron is the whole registration. The package stays
 framework-agnostic and separately installable: a project that wants the
 documentation without the harness registers `vendor/bin/kinetis-mcp-docs`
@@ -632,7 +632,7 @@ on its own instead.
 A page is read a window at a time with `kinetis_read_doc`: that tool
 takes the page URI plus an optional `startLine` and `lineCount`, returns
 at most 200 lines and 32 KiB of content per call, and reports the
-`endLine` it reached and whether the page continues — so a page is read
+`endLine` it reached and whether the page continues, so a page is read
 in order, without a cursor, and its windows concatenate back into the
 page exactly while each reports the same `ref`.
 Take the next window only while the section you were routed to, or a
@@ -656,7 +656,7 @@ the reason in `warnings`.
 Reading or searching a page is the one Orbitron operation that leaves
 the machine. The page comes from a fixed GitHub origin, at a ref
 resolved from the installed set and a path from the published
-catalogue — nothing in a message chooses an origin, a ref or a path:
+catalogue: nothing in a message chooses an origin, a ref or a path:
 
 - TLS verifies the peer and the host name;
 - no redirect is followed;
@@ -677,8 +677,8 @@ the complete pinning, fetch, cache and protocol contract.
 
 A page served from `main` can describe behavior newer than this project
 has installed. `orbitron_inspect` and the matching source under
-`vendor/` stay the authority for anything version-sensitive — see
-{doc}`agent-workflow`.
+`vendor/` stay the authority for anything version-sensitive (see
+{doc}`agent-workflow`).
 
 (equip-an-existing-project)=
 ## Equip an existing project
@@ -704,7 +704,7 @@ In a monorepo that resolves siblings through `path` repositories, add
 `kinetis/mcp-docs` and `kinetis/mcp-protocol` to `require-dev` as well,
 with a `path` repository for each. Orbitron requires both, and a root
 whose `minimum-stability` is `stable` will not accept a sibling's
-`dev-main` from Packagist — naming them is the smallest fix, and it
+`dev-main` from Packagist: naming them is the smallest fix, and it
 beats loosening the whole project's stability.
 
 ### 2. The launcher
@@ -714,7 +714,7 @@ and the vendor directory are on the host, the launcher is the binary
 itself, `./vendor/bin/kinetis-orbitron-mcp`, and this step is already
 done.
 
-When the project runs in Docker — the skeleton's case — the server lives
+When the project runs in Docker (the skeleton's case), the server lives
 next to the code it reports on, in a disposable container derived from
 the application service rather than inside it, and a one-file bridge
 relays it:
@@ -770,7 +770,7 @@ of it is load-bearing:
 - `--entrypoint sh` bypasses the application entrypoint, whose
   unconditional `composer install` would run on every launch. The
   container installs only when the vendor volume has never been
-  populated — a fresh clone — and under `vendor/.install.lock`, so the
+  populated (a fresh clone) and under `vendor/.install.lock`, so the
   application entrypoint must take the same lock (the skeleton's runs
   `flock vendor/.install.lock composer install`) for the two never to
   write the tree at once. Composer's output goes to stderr, because
@@ -788,7 +788,7 @@ A fresh clone therefore needs no setup before its first launch:
 Compose builds the image when it is absent, and the launcher installs
 the dependencies. That first launch is as slow as the build and the
 install, and a client whose server start-up timeout is shorter reports
-the server as unavailable — the agent is expected to say so rather than
+the server as unavailable: the agent is expected to say so rather than
 proceed. `docker compose up --build -d` beforehand avoids it.
 
 Name the service to match your own Compose file if it is not `app`.
@@ -800,7 +800,7 @@ One file, `AGENTS.md` at the project root, is the whole agent contract.
 It is what makes the harness load-bearing rather than optional: the
 documents exist either way, and this is what says when they must be
 read. Require a check, at the start of every turn, of whether the
-`orbitron` tools and resources are listed — `AGENTS.md` cannot act
+`orbitron` tools and resources are listed: `AGENTS.md` cannot act
 between turns, so it cannot initialize the moment the connection
 appears, only when a turn next runs. On the earliest turn they are
 listed, whichever turn of the session that turns out to be, require the
@@ -818,8 +818,8 @@ preconditions under {ref}`Start it, in this order
 
 Then require one of two outcomes, and nothing in between. On success,
 with `orbitron_verify` reporting `"status": "pass"`, a single readiness
-line beginning `Orbitron ready` — naming the installed framework version
-and the verified namespaces — and then the user's actual request. On any
+line beginning `Orbitron ready` (naming the installed framework version
+and the verified namespaces) and then the user's actual request. On any
 step that is unavailable, disconnected or failing, no application change
 at all: the exact failing step and its error or document `code`, the
 matching diagnostic from the project's README, and then a wait for the
@@ -838,8 +838,8 @@ checkout its client was launched from, for the whole session, so after
 the handshake no application work switches to or creates another
 checkout or worktree: a different checkout is a different Orbitron
 project. Working there means ending the session, launching the client
-from that checkout, and repeating the handshake — context, inspect,
-verify — before any edit. `orbitron_inspect` is the check: before
+from that checkout, and repeating the handshake (context, inspect,
+verify) before any edit. `orbitron_inspect` is the check: before
 editing, its `checkoutRoot` must equal `pwd -P` in the checkout being
 edited. A mismatch means the session is reading another checkout: stop,
 launch the MCP client and its server from the intended checkout, and
@@ -866,7 +866,7 @@ Three checked-in files, one per client, each naming the same server and
 the same launcher:
 
 ```{code-block} json
-:caption: .mcp.json — Claude Code and compatible clients
+:caption: .mcp.json for Claude Code and compatible clients
 
 {
     "mcpServers": {
@@ -880,7 +880,7 @@ the same launcher:
 ```
 
 ```{code-block} toml
-:caption: .codex/config.toml — Codex
+:caption: .codex/config.toml for Codex
 
 [mcp_servers.orbitron]
 command = "./bin/orbitron-mcp"
@@ -888,7 +888,7 @@ args = []
 ```
 
 ```{code-block} json
-:caption: .gemini/settings.json — Gemini CLI
+:caption: .gemini/settings.json for Gemini CLI
 
 {
     "mcpServers": {
@@ -918,7 +918,7 @@ there.
 These files register a server and change no policy: they carry no
 credential, no trust override and no preapproval, so whatever
 trust and approval policy the developer's client already runs under
-stays authoritative. Keep it that way — a repository that preapproves
+stays authoritative. Keep it that way: a repository that preapproves
 its own tools has moved a decision from the developer to whoever can
 open a pull request.
 
@@ -960,7 +960,7 @@ is the handshake.
    docker compose up --build -d
    ```
 
-2. **Reload, restart or reconnect the client** — when the MCP
+2. **Reload, restart or reconnect the client**: when the MCP
    configuration arrived or changed after the session started, or when
    an earlier launch failed before the stack's initial setup
    completed. Docker itself stopping, and the client ending this
@@ -970,7 +970,7 @@ is the handshake.
    that guarantee either way: on Compose v5.5.1, a live session keeps
    the project network in use, so `down` can remove `app`, leave the
    session alive, and still exit nonzero over that network being in
-   use — end the session first when you need a complete
+   use; end the session first when you need a complete
    teardown.
 3. **Approve the project-local `orbitron` server**, under the client's
    own policy above.
@@ -1035,7 +1035,7 @@ Kinetis version.
 | `0` | The document was written; the verification reports no error, and the scaffold preview is ready or its apply completed. |
 | `2` | An unsupported `--format`, a bare `--format` naming nothing, an `--apply` carrying a value, or a positional argument. STDERR names the accepted invocation; STDOUT stays empty. |
 | `3` | `orbitron:verify` and `orbitron:scaffold` only: the operation completed, and the document it wrote reports an error, a refusal, or a failed write. |
-| `1` | A launcher or uncaught failure, from `vendor/bin/kinetis` itself — see {doc}`cli`. |
+| `1` | A launcher or uncaught failure, from `vendor/bin/kinetis` itself (see {doc}`cli`). |
 | `70` | The command finished and disposing the request scope afterwards failed, which is the framework binary's own behavior, not Orbitron's. |
 
 The MCP server reports the same outcomes differently: a refusal or a
@@ -1055,13 +1055,13 @@ changed to reject one.
 ## Trust boundary
 
 Orbitron reads three things on this machine: Composer's
-installed-package metadata, the project's own `composer.json`, and — for
-`orbitron:scaffold` — the existence and symlink state of four fixed
+installed-package metadata, the project's own `composer.json`, and, for
+`orbitron:scaffold`, the existence and symlink state of four fixed
 directories and two fixed paths. Over MCP only, it also reads a bounded
 line window of any file under one real installed, non-root package's
 install root, searches one such file or one bounded directory tree
 under that root for a literal string, and lists any directory under
-that same root — never the Composer root project,
+that same root: never the Composer root project,
 meaning the application itself, a hidden name, or that package's own
 top-level `vendor/`. No application source, no configuration, no
 credentials. The one process it starts is
@@ -1074,19 +1074,19 @@ It writes two files: the scaffold's fixed targets, only on
 `orbitron:scaffold --apply` or `orbitron_scaffold_apply`, each through a
 create that refuses an occupied path and never truncates one. That is the
 whole write set. Neither a command line nor an MCP message supplies a
-path to either write target — the root comes from
+path to either write target (the root comes from
 `Kinetis\Runtime\ProjectRoot::detect()` and every name below it is a
-constant — and nothing creates a directory.
+constant) and nothing creates a directory.
 `orbitron_read_package_source`, `orbitron_search_package_source`,
 `orbitron_search_package_source_tree` and `orbitron_list_package_source`
 are the only calls that take a caller-supplied path, and only for
-reading — admitted by the syntax above
+reading, admitted by the syntax above
 against that one install root, with the resolved target re-admitted,
 before anything reaches the filesystem.
 
 One operation leaves this machine, and only over MCP: reading a
-documentation page — as a `kinetis://docs/*` resource, a
-`kinetis_read_doc` window or a `kinetis_search_doc` search — which
+documentation page (as a `kinetis://docs/*` resource, a
+`kinetis_read_doc` window or a `kinetis_search_doc` search), which
 `kinetis/mcp-docs` fetches over HTTPS
 from its own fixed origin, at the installed release, under the bounds
 described in
@@ -1104,7 +1104,7 @@ The installed metadata is the one generated file
 `vendor/composer/installed.php`, so the invocation does touch a file
 inside `vendor/`: a command reads it through `Composer\InstalledVersions`,
 which loads it itself, and the MCP server evaluates that same fixed path
-under the detected project root — no message can name it. Beyond that one
+under the detected project root; no message can name it. Beyond that one
 file, the commands and every MCP tool but five reach nothing else under
 `vendor/`; `orbitron_app_inspect`'s child runs the project's own
 `vendor/bin/kinetis` and loads its autoloader, and only `orbitron_read_package_source`,
@@ -1133,16 +1133,16 @@ remains belongs to the framework launcher rather than to Orbitron (the
 MCP binary loads no `.env` and compiles no cache):
 `vendor/bin/kinetis` loads `.env` before it dispatches any command, and
 under `APP_ENV=production` it compiles `.kinetis-cache/compiled.php`
-when no valid artifact is present — see {doc}`caching`. `bootstrap:
+when no valid artifact is present (see {doc}`caching`). `bootstrap:
 false` prevents neither.
 
 ## See also
 
-- {doc}`orbitron` — the human guide: what Orbitron is, the skeleton's
+- {doc}`orbitron`: the human guide to what Orbitron is, the skeleton's
   short path, and where to start.
-- {doc}`agent-workflow` — where a task goes after the context is read.
-- {doc}`mcp-docs` — the package Orbitron composes for the
+- {doc}`agent-workflow`: where a task goes after the context is read.
+- {doc}`mcp-docs`: the package Orbitron composes for the
   `kinetis://docs/*` resources, and the way to serve this documentation
   on its own, without the harness.
-- {doc}`cli` — how commands are discovered and what the binary does
+- {doc}`cli`: how commands are discovered and what the binary does
   around them.

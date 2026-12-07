@@ -18,11 +18,11 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * The endpoints a subscriber's client library calls before it may
- * receive a `private-*` or `presence-*` channel — discovered as ordinary
+ * receive a `private-*` or `presence-*` channel, discovered as ordinary
  * routes by installing `kinetis/broadcasting` (`extra.kinetis.scan`
  * names this class's own `Http` segment), never hand-registered.
  *
- * Takes the bound {@see BroadcasterInterface} —
+ * Takes the bound {@see BroadcasterInterface};
  * {@see \Kinetis\Broadcasting\PackageBootstrap} binds that one id for
  * whichever driver `BROADCAST_DRIVER` names, so both routes resolve
  * under every driver, `"null"` included. Each driver's client protocol
@@ -41,7 +41,7 @@ use Psr\Http\Message\ServerRequestInterface;
  * That middleware joins the `broadcasting` group with
  * `#[AsMiddlewareGroup('broadcasting')]`, keeping authentication on
  * these routes. {@see BroadcastOriginMiddleware} is the group's permanent
- * member, so the reference resolves wherever this package is installed —
+ * member, so the reference resolves wherever this package is installed,
  * including for an application whose authorizers are all anonymous,
  * which needs no member of its own.
  */

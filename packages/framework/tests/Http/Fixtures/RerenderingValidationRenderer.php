@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * An application renderer that re-renders the submitted page with the
- * violations inline and deliberately keeps a 200 — the other end of
+ * violations inline and deliberately keeps a 200, the other end of
  * the status range the default 422 sits in. It reads segmented paths
  * and codes rather than messages, which is what a page owning its own
  * wording needs.

@@ -1,6 +1,6 @@
 {
     "name": "kinetis/storage",
-    "description": "File storage for Kinetis, built on League\\Flysystem — local storage through an Amp\\File-backed adapter whose driver calls suspend the Fiber; remote backends (S3, etc.) live in kinetis/storage-s3.",
+    "description": "File storage for Kinetis, built on League\\Flysystem: local storage through an Amp\\File-backed adapter whose driver calls suspend the Fiber; remote backends (S3, etc.) live in kinetis/storage-s3.",
     "type": "library",
     "license": "MIT",
     "authors": [

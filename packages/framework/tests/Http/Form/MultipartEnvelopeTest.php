@@ -63,7 +63,7 @@ final class MultipartEnvelopeTest extends TestCase
 
     /**
      * A body containing the boundary bytes inside a part must not be
-     * split there — only a real delimiter (CRLF, `--`, the boundary, end
+     * split there; only a real delimiter (CRLF, `--`, the boundary, end
      * of line) ends a part.
      */
     public function test_a_part_body_containing_the_boundary_text_is_not_split_on_it(): void
@@ -90,7 +90,7 @@ final class MultipartEnvelopeTest extends TestCase
 
     /**
      * An unnamed part builds neither a field nor a file, so it appears
-     * nowhere in the parsed result — and a ceiling counted from that
+     * nowhere in the parsed result, and a ceiling counted from that
      * result cannot see it. It is still a part.
      */
     public function test_an_unnamed_part_is_counted_and_reported_with_a_null_name(): void
@@ -189,7 +189,7 @@ final class MultipartEnvelopeTest extends TestCase
 
     /**
      * Each rule with the fixed category it is refused under, so a
-     * category cannot quietly change into another one — an operator
+     * category cannot quietly change into another one: an operator
      * triages on exactly this string, and it is the only thing an
      * adapter logs.
      *
@@ -215,8 +215,8 @@ final class MultipartEnvelopeTest extends TestCase
 
     /**
      * The root `Content-Type` is parsed whole, so a header naming the
-     * delimiter more than once — or naming it and then carrying syntax
-     * no parameter grammar covers — is refused before any parser reads
+     * delimiter more than once (or naming it and then carrying syntax
+     * no parameter grammar covers) is refused before any parser reads
      * it. Each of these resolves to a different boundary depending on
      * which parser is asked, and a body split at a different place is a
      * different form.

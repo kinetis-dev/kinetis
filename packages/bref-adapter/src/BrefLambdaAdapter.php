@@ -26,7 +26,7 @@ use Throwable;
  * next event, converts it to PSR-7, and posts the Kernel's response back
  * as the function's return payload. Supports the API Gateway HTTP API
  * (payload format 2.0) event shape used by Bref-style Lambda functions;
- * ALB/REST API (1.0) payloads aren't handled yet — see
+ * ALB/REST API (1.0) payloads aren't handled yet; see
  * {doc}`runtime-adapters` for the complete supported/unsupported feature
  * list, including cookies, REMOTE_ADDR, and binary body handling.
  *
@@ -40,8 +40,8 @@ use Throwable;
  * deployment target is one most consumers never use, and core carries
  * only the two adapters that must always work.
  *
- * This adapter decides what a Lambda event *is* — identity, headers,
- * cookies, the base64 envelope — and nothing about what its body
+ * This adapter decides what a Lambda event *is* (identity, headers,
+ * cookies, the base64 envelope) and nothing about what its body
  * contains. The body is handed on as raw PSR-7 bytes, and the Kernel's
  * own `RequestBodyMiddleware` bounds and parses it under
  * `Kinetis\Http\Form`'s ceilings, the same ones the SAPI bridge and
@@ -59,17 +59,17 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
 {
     private const RUNTIME_HEADER_PREFIX = 'lambda-runtime-aws-request-id:';
 
-    /** assertOptionalScalar()'s own $description for an is_string predicate — reused across every optional string field it validates. */
+    /** assertOptionalScalar()'s own $description for an is_string predicate, reused across every optional string field it validates. */
     private const string DESCRIPTION_STRING = 'a string';
 
     /**
      * AWS's Runtime API reference is explicit: "Do not set a timeout on
-     * the GET request as the response may be delayed" — the long poll
+     * the GET request as the response may be delayed": the long poll
      * only answers once an invocation exists or the execution
      * environment is about to be reclaimed, which can be arbitrarily far
      * in the future while the environment sits idle. A finite stand-in,
      * however large, is still a timeout AWS's own contract says not to
-     * set — -1.0 is PHP's real, documented "no timeout at all" sentinel
+     * set. -1.0 is PHP's real, documented "no timeout at all" sentinel
      * for the http stream wrapper's `timeout` context option (php.net's
      * filesystem/streams configuration reference: a negative
      * `default_socket_timeout` value means an infinite timeout, and this
@@ -79,7 +79,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * forced down to 1 second via `-d` and a real server delaying its
      * response by 2.5 seconds, a request using `timeout: -1.0` still
      * waited the full 2.5 seconds and succeeded, on both PHP 8.4 and
-     * PHP 8.5 — proving this genuinely disables the timeout rather than
+     * PHP 8.5, proving this genuinely disables the timeout rather than
      * silently falling back to the (here, deliberately shrunk) ini
      * default.
      */
@@ -87,7 +87,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
 
     /**
      * The response/error POSTs are a loopback call to the Runtime API
-     * sidecar within the same execution environment — nothing like the
+     * sidecar within the same execution environment, nothing like the
      * next-invocation long poll, which can legitimately sit idle for a
      * long time. A short, finite, explicit timeout here is what turns a
      * genuinely stuck sidecar into a fast, diagnosable failure instead of
@@ -109,7 +109,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     public function run(callable $handler): void
     {
         // Intentionally infinite: this loop *is* the Lambda execution
-        // model — the runtime freezes/kills the process between
+        // model: the runtime freezes/kills the process between
         // invocations rather than this method ever returning normally.
         // @phpstan-ignore-next-line while.alwaysTrue
         while (true) {
@@ -121,7 +121,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
                 // comes from a response header, never the body), so a
                 // malformed event is a per-invocation failure the Runtime
                 // API can be told about via postError() below, not an
-                // uncaught exception that kills the whole worker loop —
+                // uncaught exception that kills the whole worker loop,
                 // and not silently downgraded into an empty, plausible-
                 // looking GET / that reaches application routing either.
                 $event = self::decodeInvocationEvent($rawBody);
@@ -159,8 +159,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * One invocation, from a decoded event to the payload to post back:
      * the Lambda counterpart of SuperglobalsBridge::handle(), and like it
      * the one place a failure that happens *before* $handler is turned
-     * into a response. A body this adapter cannot decode — a
-     * `isBase64Encoded` payload that is not valid base64 — is the
+     * into a response. A body this adapter cannot decode (a
+     * `isBase64Encoded` payload that is not valid base64) is the
      * client's mistake, answered with the same 400 every other adapter
      * gives, not an invocation error, which API Gateway renders as a
      * 502 and for which run() logs one type-only line. Anything else
@@ -168,7 +168,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      *
      * What a body *contains* is not judged here at all: the request goes
      * on raw, and the Kernel's own RequestBodyMiddleware bounds and
-     * parses it under the application's own FormLimits — the same
+     * parses it under the application's own FormLimits: the same
      * ceilings, the same `413` and the same `400` every other runtime
      * applies to the same bytes.
      *
@@ -184,7 +184,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         try {
             $request = self::requestFromEvent($event);
         } catch (MalformedRequestBodyException) {
-            // A fixed classification, never a message — see
+            // A fixed classification, never a message; see
             // UnparseableFormBodyException for why a decoder's own text
             // can never reach a log line.
             error_log('Malformed request body: invalid-base64');
@@ -196,8 +196,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * The event as a PSR-7 request. Identity — scheme, host, port, path,
-     * raw query, protocol version — is settled first and in one place
+     * The event as a PSR-7 request. Identity (scheme, host, port, path,
+     * raw query, protocol version) is settled first and in one place
      * (see {@see LambdaRequestIdentity}), so the URI, the `Host` header
      * and the request target cannot disagree; a contradictory or
      * malformed event is refused here rather than dispatched as a
@@ -212,7 +212,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         $identity = LambdaRequestIdentity::fromEvent($event, $headers);
 
         // requestContext.http.sourceIp is API Gateway's own record of the
-        // real client address — the closest thing to what REMOTE_ADDR
+        // real client address, the closest thing to what REMOTE_ADDR
         // would be under a real TCP connection, which nothing here has:
         // every invocation arrives over the Runtime API, not a socket PHP
         // itself accepted. Without this, every request looks identical to
@@ -235,7 +235,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             $request = $request->withHeader((string) $name, $value);
         }
 
-        // One authority, the identity's — a host header the event
+        // One authority, the identity's: a host header the event
         // carried has already been checked against it, and one it did
         // not carry has to exist all the same for anything downstream
         // that reads it.
@@ -255,7 +255,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
 
     /**
      * The event's headers, lowercased into the map the rest of this
-     * adapter reads — and refused outright when two spellings of one
+     * adapter reads, and refused outright when two spellings of one
      * name arrive.
      *
      * A canonical payload-v2 event carries each header once, already
@@ -264,7 +264,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * `Host` and `host`. Lowercasing them into one map makes the second
      * silently win, so an event can name two authorities, two forwarded
      * schemes or two content lengths while {@see LambdaRequestIdentity}
-     * validates only the survivor — an ambiguity resolved by key order
+     * validates only the survivor; an ambiguity resolved by key order
      * is not an identity anything downstream can rely on.
      *
      * Names and values are checked here too, not only counted: a name
@@ -296,7 +296,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         foreach ($raw as $name => $value) {
             // (string) $name, not the raw array key: a canonical JSON
             // object key like "123" is a real, RFC 9110-valid header name
-            // (a token, which includes digits) — but json_decode(...,
+            // (a token, which includes digits), but json_decode(...,
             // associative: true) coerces a purely-numeric string array
             // key to a genuine PHP int, and PSR-7's own withHeader()
             // requires a string, throwing InvalidArgumentException on an
@@ -334,13 +334,13 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * Payload format 2.0 never puts cookies in $headers at all — they
+     * Payload format 2.0 never puts cookies in $headers at all; they
      * arrive as their own top-level list, one "name=value" pair per
      * entry, specifically so API Gateway never has to fold multiple
      * cookies into one header the way it does for ordinary multi-value
      * headers. Reconstructing the Cookie header here (and parsing it
      * into cookieParams) is what makes cookie/session authentication
-     * reachable at all under this adapter — see kinetis/session's
+     * reachable at all under this adapter; see kinetis/session's
      * SessionMiddleware, which reads cookieParams first.
      *
      * @param array<string,mixed> $event
@@ -353,7 +353,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             return $request;
         }
 
-        // Not filtered — validated. array_filter('is_string') on this
+        // Not filtered: validated. array_filter('is_string') on this
         // public boundary would drop a malformed entry and hand on the
         // rest as though the client had sent only those, which is the
         // silently-shortened shape this framework refuses everywhere
@@ -389,7 +389,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         // fallback. Without strict mode base64_decode() accepts invalid
         // base64 as best-effort garbage instead of reporting it; with a
         // falsy fallback a decoded "" or "0" body reads as the same
-        // "empty" outcome a decode failure does — three situations that
+        // "empty" outcome a decode failure does: three situations that
         // must stay distinct.
         $decoded = base64_decode($body, strict: true);
 
@@ -407,7 +407,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     {
         // The Lambda Runtime API's poll/respond contract is strictly one
         // invocation → one response payload. Lambda response streaming
-        // needs Function URLs with InvokeMode: RESPONSE_STREAM — a
+        // needs Function URLs with InvokeMode: RESPONSE_STREAM, a
         // different invocation model this next/response-polling adapter
         // doesn't implement. Abandoned before the refusal is raised: this
         // invocation never writes the body, so the request scope the
@@ -449,7 +449,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             'cookies' => $cookies,
             // The whole payload is JSON-encoded before being posted back
             // (see postResponse()), and json_encode() rejects a string
-            // that isn't valid UTF-8 outright — a binary body (an image,
+            // that isn't valid UTF-8 outright; a binary body (an image,
             // a PDF) would otherwise turn every such response into a
             // thrown JsonException instead of being served correctly.
             'body' => $isBase64Encoded ? base64_encode($body) : $body,
@@ -515,11 +515,11 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      */
     private static function decodeInvocationEvent(string $body): array
     {
-        // Decoded without associative: true — the only way to preserve
+        // Decoded without associative: true, the only way to preserve
         // the real JSON object/list distinction at *every* level, not
         // just the top one. json_decode(..., associative: true) maps
-        // both {} and [] to the identical plain PHP array, and — the
-        // sharper version of the same gap — maps an object-valued field
+        // both {} and [] to the identical plain PHP array, and (the
+        // sharper version of the same gap) maps an object-valued field
         // like {"a":["x","y"]} and a genuinely string-valued one like
         // {"a":"x"} into shapes an is_array() check alone can't tell
         // apart either. Under associative: false, a JSON object always
@@ -535,7 +535,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         self::assertValidPayloadV2Event($decoded);
 
         // Only decoded as a plain array afterward, once validation above
-        // has already confirmed the real shape — requestFromEvent()'s
+        // has already confirmed the real shape; requestFromEvent()'s
         // own array<string,mixed> contract is unaffected by any of this.
         /** @var array<string,mixed> */
         return json_decode($body, associative: true, flags: JSON_THROW_ON_ERROR);
@@ -544,8 +544,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     /**
      * The half of the protocol boundary that only the raw JSON can
      * answer: is this a payload-v2 event at all, and are its collection
-     * fields the shapes that format defines? The other half — whether
-     * the request it describes has a coherent identity — is
+     * fields the shapes that format defines? The other half (whether
+     * the request it describes has a coherent identity) is
      * {@see LambdaRequestIdentity}'s, and runs inside
      * requestFromEvent() so every caller of that method gets it,
      * including the runtime conformance suite's own driver, which never
@@ -557,12 +557,12 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * requestContext.http-shaped object of its own construction (whether
      * by coincidence or by a caller deliberately crafting one), and a
      * direct Lambda invocation can carry arbitrary JSON regardless of
-     * what API Gateway itself would ever actually send — checking only
+     * what API Gateway itself would ever actually send; checking only
      * requestContext.http's shape, without the version discriminator,
      * would accept both.
      *
      * $decoded is whatever json_decode(..., associative: false) produced
-     * — a JSON object is stdClass, a JSON array/list is a plain PHP
+     * (a JSON object is stdClass, a JSON array/list is a plain PHP
      * array, a scalar is itself, at every level. Every read goes through
      * objectGet() rather than direct property access, since nothing here
      * can assume $decoded, or any nested value under it, is actually an
@@ -572,13 +572,13 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     {
         if (!$decoded instanceof stdClass) {
             throw BrefAdapterException::malformedInvocationEvent(
-                'the decoded event is not a JSON object — API Gateway v2 events are always objects, never a list, string, number, boolean, or null.',
+                'the decoded event is not a JSON object; API Gateway v2 events are always objects, never a list, string, number, boolean, or null.',
             );
         }
 
         if (self::objectGet($decoded, 'version') !== '2.0') {
             throw BrefAdapterException::malformedInvocationEvent(
-                'the decoded event has no "version": "2.0" — only the API Gateway HTTP API / Lambda Function URL (payload format 2.0) event shape is supported.',
+                'the decoded event has no "version": "2.0"; only the API Gateway HTTP API / Lambda Function URL (payload format 2.0) event shape is supported.',
             );
         }
 
@@ -596,7 +596,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     /**
      * Reads $decoded->$key, tolerating $decoded not being a JSON object
      * at all (a JSON array, a scalar, or null) rather than assuming it
-     * is one — every caller already handles a null result as "absent",
+     * is one; every caller already handles a null result as "absent",
      * the same tolerance a missing key gets.
      */
     private static function objectGet(mixed $decoded, string $key): mixed
@@ -610,7 +610,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
 
     /**
      * Throws unless $decoded->$field is either absent/null (every field
-     * this validates is optional — payload-v2 events don't always carry
+     * this validates is optional; payload-v2 events don't always carry
      * every one of them) or satisfies $predicate.
      *
      * @param callable(mixed): bool $predicate
@@ -625,13 +625,13 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * A JSON object with string values — the real payload-v2 shape of
+     * A JSON object with string values, the real payload-v2 shape of
      * `headers`/`queryStringParameters`. Checked against the
      * associative: false decode specifically because that's what makes
      * a JSON object become stdClass rather than a plain array: it's the
      * only way to reject an array-valued header/query-parameter value
      * (payload-v2 comma-joins a multi-value header into one string
-     * instead — see this class's own top docblock) or a genuinely
+     * instead; see this class's own top docblock) or a genuinely
      * list-shaped value passed where an object was required, neither of
      * which a plain is_array() check on the associative: true decode
      * could ever tell apart from a valid string-valued object.
@@ -663,7 +663,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * A JSON list of strings — `cookies`' real payload-v2 shape. Checked
+     * A JSON list of strings, `cookies`' real payload-v2 shape. Checked
      * against the associative: false decode for the same reason as
      * assertOptionalStringMap(): only that decode mode makes a JSON
      * object become stdClass rather than a plain array, which is what
@@ -720,7 +720,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
 
         // A failure here (connection refused, a timeout, ...) is checked
         // immediately below and turned into a clean, typed
-        // BrefAdapterException — the same "@ + clean-exception, not raw
+        // BrefAdapterException, the same "@ + clean-exception, not raw
         // warning noise beside it" treatment this project already gives
         // mysqli's/pgsql's own connection failures.
         $result = @file_get_contents($url, context: $context);
@@ -732,8 +732,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         $responseHeaders = $http_response_header ?? [];
 
         // A transport failure (the Runtime API sidecar unreachable, a
-        // reset connection, ...) is fatal for a Lambda worker — there's
-        // no invocation to serve and nothing left to fall back to — so
+        // reset connection, ...) is fatal for a Lambda worker (there's
+        // no invocation to serve and nothing left to fall back to), so
         // this throws rather than returning an empty string, which would
         // be indistinguishable from a genuinely empty, successful body.
         if ($result === false) {

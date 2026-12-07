@@ -38,7 +38,7 @@ final class JsonRpcException extends RuntimeException
      * Valid JSON that is not a well-formed JSON-RPC 2.0 message: a
      * missing or wrong `jsonrpc`, a missing or empty `method`, an `id`
      * outside the string/integer domain this revision admits, or a
-     * top-level array — batching, which this server does not implement.
+     * top-level array, meaning batching, which this server does not implement.
      *
      * $message replaces the default only where a transport has a more
      * precise reason of its own, which today is the Streamable HTTP

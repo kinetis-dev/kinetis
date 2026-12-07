@@ -10,7 +10,7 @@ use Kinetis\Session\Middleware\CsrfMiddleware;
 
 /**
  * Deliberately has CsrfMiddleware with no SessionMiddleware ahead of it
- * anywhere — the declaration-order mistake CsrfMiddleware's own
+ * anywhere: the declaration-order mistake CsrfMiddleware's own
  * isRegistered() check exists to catch cleanly, rather than a request
  * failing deep inside Session's own constructor trying to autowire
  * SessionStoreInterface, which has no binding here at all.

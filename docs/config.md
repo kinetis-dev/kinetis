@@ -14,7 +14,7 @@ DB_PORT=3306
 DEBUG=false
 ```
 
-A missing `.env` is not an error — loading it does nothing and startup
+A missing `.env` is not an error: loading it does nothing and startup
 continues. A real environment variable that is already set always wins
 over the file, so a checked-in `.env.example` copied to `.env` locally
 cannot override a production secret set through Docker, systemd, or a
@@ -24,10 +24,10 @@ entry points load it, and when, relative to environment detection.
 Both are read once, at boot: a persistent worker builds `Config` from
 them when it starts and never rereads either afterward, so a changed
 `.env` value or environment variable takes effect only once the worker
-restarts — a new deploy, a supervisor restart, or equivalent.
+restarts (a new deploy, a supervisor restart, or equivalent).
 
 ```{note}
-No `AppEnvironment` check gates this — `.env` loading runs in every
+No `AppEnvironment` check gates this: `.env` loading runs in every
 environment. Shared hosting and FPM-only deployments often give you file
 access and no way to set a real process environment variable at all. For
 that shape of deployment `.env` is the way to configure the application
@@ -66,13 +66,13 @@ variables are worker-lifetime configuration, not per-request state.
 | `get(string $key, ?string $default = null): ?string` | The raw value, or `$default` when the key is absent |
 | `string(string $key, string $default): string` | The value, or `$default` when unset or empty |
 | `int(string $key, int $default): int` | The value as `int`, or `$default` when unset or empty |
-| `intOrNull(string $key): ?int` | The value as `int`, or `null` when unset or empty — no default to fall back to |
+| `intOrNull(string $key): ?int` | The value as `int`, or `null` when unset or empty: no default to fall back to |
 | `float(string $key, float $default): float` | The value as `float`, or `$default` when unset or empty |
 | `bool(string $key, bool $default): bool` | The value as `bool`, or `$default` when unset or empty |
 | `required(string $key): string` | The raw value, or throws `Kinetis\Config\Exception\MissingConfigException` when the key is absent |
 
-The typed accessors — `string()`, `int()`, `intOrNull()`, `float()`,
-`bool()` — treat an explicitly empty value (`DB_PORT=`) the same as an
+The typed accessors (`string()`, `int()`, `intOrNull()`, `float()`,
+`bool()`) treat an explicitly empty value (`DB_PORT=`) the same as an
 unset one and fall back to the default. That is the convention a
 named-connection setting uses to turn itself off, and it keeps a Compose
 passthrough such as `APP_X: ${APP_X:-}` from replacing a default with
@@ -85,7 +85,7 @@ back as the empty string. `DB_PASSWORD=` satisfies
 `required('DB_PASSWORD')` and yields `''`. Only an absent key throws.
 
 `int()`/`intOrNull()` accept an optional sign followed by decimal digits
-only — leading zeroes (`"007"`) are fine, but a fraction, an exponent,
+only: leading zeroes (`"007"`) are fine, but a fraction, an exponent,
 surrounding whitespace, an alternate base (`"0x1A"`), or a grouping
 separator (`"1_000"`) all throw, as does anything outside the platform's
 representable integer range (a huge digit string that would otherwise
@@ -109,14 +109,14 @@ than letting an unrecognized value like `"purple"` become `false`.
 a key means a TCP port, a positive duration, or a ratio between 0 and 1.
 That domain knowledge belongs to whichever factory or middleware reads
 the key: `kinetis/database-bridge`'s `ConnectionFactory` rejects a
-`DB_PORT` outside 1–65535,
+`DB_PORT` outside 1 to 65535,
 `FormLimits` rejects a non-positive `MAX_BODY_SIZE`, `TracerFactory`
-rejects an `OTEL_TRACES_SAMPLER_ARG` outside 0–1, and so on — each with
+rejects an `OTEL_TRACES_SAMPLER_ARG` outside 0 to 1, and so on (each with
 an `InvalidArgumentException` naming the key, rather than clamping into
-range. {doc}`appendix-configuration` records each key's own bound.
+range). {doc}`appendix-configuration` records each key's own bound.
 
 `intOrNull()` exists for config that means something different when it is
-absent than when it is zero — `DB_CONNECT_TIMEOUT` means "no timeout at
+absent than when it is zero: `DB_CONNECT_TIMEOUT` means "no timeout at
 all" only when unset, not `0` standing in for it.
 
 `required()` is for config with no sane default. A database password
@@ -132,14 +132,14 @@ $password = $this->config->required('DB_PASSWORD');
 
 Redis, a SQL database, and a few other storage technologies can each be
 configured more than once under a name, alongside the usual unnamed
-**default** connection — see {doc}`appendix-configuration`'s "Named
+**default** connection (see {doc}`appendix-configuration`'s "Named
 connections" for the naming convention, every selector key it applies
-to, and how to register one from `bootstrap.php`.
+to, and how to register one from `bootstrap.php`).
 
 ## Resolving `Config`
 
 `Config` is injected automatically: `AppScope::boot()` registers one
-shared instance — `Config::fromEnvironment()` — unless you've already
+shared instance (`Config::fromEnvironment()`) unless you've already
 registered your own, and it resolves anywhere via constructor injection,
 including through `RequestScope`, which delegates to that same
 `AppScope`-registered instance (see {doc}`container`) the same as any
@@ -152,14 +152,14 @@ generally.
 
 ## See also
 
-- {doc}`bootstrapping` — registering an application service or global
+- {doc}`bootstrapping`: registering an application service or global
   middleware from `bootstrap.php`, and the package/application boot
   order.
-- {doc}`container` — `AppScope`'s registration-lock discipline, and how
+- {doc}`container`: `AppScope`'s registration-lock discipline, and how
   `RequestScope` delegates to a `Config` it never explicitly registered
   itself.
-- {doc}`appendix-configuration` — every key Kinetis and its packages read,
+- {doc}`appendix-configuration`: every key Kinetis and its packages read,
   grouped by subsystem, the named-connection naming algorithm, and why
   `.env` sits outside the AOT cache.
-- {doc}`caching` — the AOT cache Kinetis builds for production.
-- {doc}`appendix` — the `Kinetis\Config` namespace in the full system map.
+- {doc}`caching`: the AOT cache Kinetis builds for production.
+- {doc}`appendix`: the `Kinetis\Config` namespace in the full system map.

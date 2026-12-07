@@ -311,7 +311,7 @@ final class McpServerTest extends TestCase
      * protocol error's own message, and any of them can be a valid PHP
      * string JSON refuses. Encoding those where the frame is written ends
      * a persistent process on one bad message, so every envelope is
-     * settled here instead — as the generic internal error, never the
+     * settled here instead, as the generic internal error, never the
      * bytes and never a repaired version of them.
      *
      * @param array<string, mixed> $message
@@ -346,8 +346,8 @@ final class McpServerTest extends TestCase
     /**
      * The one case the generic error cannot survive on its own: an id is
      * echoed verbatim, and a caller building a message in PHP can supply
-     * one JSON refuses. A decoded message never can — JSON input is valid
-     * UTF-8 by definition — so this is reachable only from a direct
+     * one JSON refuses. A decoded message never can (JSON input is valid
+     * UTF-8 by definition), so this is reachable only from a direct
      * caller, and it answers under a null id rather than a frame nothing
      * can write.
      */
@@ -371,7 +371,7 @@ final class McpServerTest extends TestCase
 
     /**
      * The structural check answers before any consumer is reached, and
-     * its envelope echoes the id it could read — so that path needs the
+     * its envelope echoes the id it could read, so that path needs the
      * same guard the dispatched ones have. A direct caller can supply an
      * id that is a valid PHP string and not encodable JSON, and the
      * rejection would otherwise carry those bytes to a transport that

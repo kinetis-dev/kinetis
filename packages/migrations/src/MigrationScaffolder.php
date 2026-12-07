@@ -9,7 +9,7 @@ use DateTimeImmutable;
 
 /**
  * Writes a new, timestamped migration file with the up()/down() stubs
- * already filled in — the boilerplate every migration file needs (the
+ * already filled in: the boilerplate every migration file needs (the
  * anonymous-class shape, the MysqlLink|PostgresLink import) so nobody
  * hand-writes it, and the timestamp prefix so nobody computes it by hand
  * either.
@@ -26,7 +26,7 @@ final class MigrationScaffolder
         if (!is_dir($migrationsPath) && !@mkdir($migrationsPath, 0755, recursive: true) && !is_dir($migrationsPath)) {
             // The is_dir() recheck after a failed mkdir() is what tells
             // apart a genuine failure from a benign race against another
-            // process creating the same directory concurrently — the
+            // process creating the same directory concurrently, the
             // same discipline this project's AOT cache directory
             // creation already uses.
             throw MigrationScaffoldException::couldNotCreateDirectory($migrationsPath);
@@ -36,7 +36,7 @@ final class MigrationScaffolder
         $slug = self::slugify($description);
 
         for ($attempt = 0; $attempt < self::MAX_COLLISION_ATTEMPTS; $attempt++) {
-            // Only the retry attempts add a random suffix — the first
+            // Only the retry attempts add a random suffix; the first
             // attempt keeps the plain, readable "timestamp_slug" name,
             // since a same-second collision on the same description is
             // rare enough not to pay entropy for by default.
@@ -50,7 +50,7 @@ final class MigrationScaffolder
 
             if ($handle === false) {
                 if (file_exists($path)) {
-                    // A genuine collision — try again with entropy added.
+                    // A genuine collision: try again with entropy added.
                     continue;
                 }
 
@@ -58,7 +58,7 @@ final class MigrationScaffolder
             }
 
             // Both effects always run, in this exact order, regardless of
-            // which one (or both) fails — fclose() always runs before any
+            // which one (or both) fails: fclose() always runs before any
             // unlink(), since unlinking a file PHP still has open is not
             // portable (POSIX permits it; other platforms don't). fclose()
             // can itself fail to flush buffered data to disk even when
@@ -84,11 +84,11 @@ final class MigrationScaffolder
     /**
      * fwrite() may return a positive byte count smaller than the given
      * string's own length under real I/O pressure (PHP's own
-     * documentation names a full disk or an interrupting signal) — a
+     * documentation names a full disk or an interrupting signal), so a
      * single fwrite() call succeeding isn't proof every byte actually
      * landed. Loops until the whole string is written, stopping only
      * once the offset reaches the end or a call makes zero forward
-     * progress at all (false, or a literal 0 — a genuine failure, not a
+     * progress at all (false, or a literal 0: a genuine failure, not a
      * partial success worth looping on further).
      *
      * @param resource $handle

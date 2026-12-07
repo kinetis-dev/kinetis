@@ -68,7 +68,7 @@ final class Autowire
      * isRegistered() on a request scope, whose has() also answers true
      * for any autowirable class. An enum is declared and is never a
      * container's to build, so an unregistered one is absent alongside
-     * an unregistered interface — the types an optional dependency is
+     * an unregistered interface, the types an optional dependency is
      * written against. Anything else is resolved, and every failure that
      * resolution meets propagates.
      *

@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The rule is the same in every registry that reflects a class for
- * attributes, not just the router — otherwise #[Command] and #[Listener]
+ * attributes, not just the router; otherwise #[Command] and #[Listener]
  * would keep honouring a parent's attributes while the registered class's
  * own went unread.
  */

@@ -1,6 +1,6 @@
 {
     "name": "kinetis/session",
-    "description": "Cookie-backed sessions and CSRF protection for Kinetis — file, Redis, and SQL storage behind one store interface.",
+    "description": "Cookie-backed sessions and CSRF protection for Kinetis: file, Redis, and SQL storage behind one store interface.",
     "type": "library",
     "license": "MIT",
     "authors": [

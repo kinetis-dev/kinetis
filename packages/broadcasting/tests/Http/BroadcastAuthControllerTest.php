@@ -86,7 +86,7 @@ final class BroadcastAuthControllerTest extends TestCase
 
     /**
      * The authorizer's own return value, not the client's request, is
-     * what's malformed here — never signed, treated the same as any
+     * what's malformed here: never signed, treated the same as any
      * other "Not authorized" outcome.
      */
     public function test_a_presence_authorizer_returning_data_with_no_user_id_is_rejected_with_403(): void
@@ -106,7 +106,7 @@ final class BroadcastAuthControllerTest extends TestCase
     /**
      * A valid `user_id` alongside a value `json_encode()` itself cannot
      * encode (invalid UTF-8 here) must be rejected the same way as any
-     * other malformed presence result — a `403`, never an uncaught
+     * other malformed presence result: a `403`, never an uncaught
      * `JsonException` escaping as a `500`.
      */
     public function test_a_presence_authorizer_returning_non_encodable_data_is_rejected_with_403(): void
@@ -199,7 +199,7 @@ final class BroadcastAuthControllerTest extends TestCase
 
     /**
      * The 422 fires before the request even reaches the point of
-     * looking up a registered authorizer — proven by using a channel
+     * looking up a registered authorizer, proven by using a channel
      * name whose bare form (`tracked.1`) genuinely has one registered,
      * so a 422 here can only come from the grammar check itself, not
      * from "no authorizer found."
@@ -233,7 +233,7 @@ final class BroadcastAuthControllerTest extends TestCase
 
     /**
      * An authorizer that declares no CurrentUserInterface authorizes
-     * from whatever context it takes instead — reached on a request
+     * from whatever context it takes instead, reached on a request
      * scope carrying no identity at all, so a `private-` prefix by
      * itself never imposes an application login.
      */

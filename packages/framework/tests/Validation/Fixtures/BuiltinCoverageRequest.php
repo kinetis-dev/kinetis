@@ -6,8 +6,8 @@ namespace Kinetis\Tests\Validation\Fixtures;
 
 /**
  * The builtin categories a #[Body] DTO field may declare beyond the
- * numeric and string scalars — array, iterable, mixed, and a bool whose
- * wire spelling differs between a JSON and a form-encoded body — in one
+ * numeric and string scalars (array, iterable, mixed, and a bool whose
+ * wire spelling differs between a JSON and a form-encoded body) in one
  * DTO, used end to end through both OpenApiGeneratorTest (the generated
  * schema) and DispatcherTest (real request dispatch).
  */

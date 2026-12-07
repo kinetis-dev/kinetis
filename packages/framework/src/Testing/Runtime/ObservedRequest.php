@@ -8,7 +8,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
- * What the handler actually received — the PSR-7 request an adapter
+ * What the handler actually received: the PSR-7 request an adapter
  * built, flattened to plain data so it can be captured inside a fixture
  * process and read back in the test process (see the superglobals
  * driver), or filled directly from the live object by an in-process
@@ -18,7 +18,7 @@ use Psr\Http\Message\UploadedFileInterface;
  * envelope survives JSON: the suite sends genuinely binary bodies, and
  * `json_encode()` rejects anything that isn't valid UTF-8.
  *
- * The last five fields are the request's identity — the scheme, host and
+ * The last five fields are the request's identity: the scheme, host and
  * optional port of its URI, the protocol version it arrived on, and the
  * request target as sent. They are recorded separately from `path` and
  * `query` because an adapter can rebuild a plausible path and query
@@ -28,7 +28,7 @@ use Psr\Http\Message\UploadedFileInterface;
 final readonly class ObservedRequest
 {
     /**
-     * @param array<array-key, mixed> $queryParams keys may be int — PHP
+     * @param array<array-key, mixed> $queryParams keys may be int; PHP
      *     coerces a numeric-string array key, on every adapter alike
      * @param array<array-key, array<string>> $headers
      * @param array<string, string> $cookieParams
@@ -92,8 +92,8 @@ final readonly class ObservedRequest
     }
 
     /**
-     * `getUploadedFiles()` is a tree, not a list — `docs[]` twice nests
-     * two files under one key, `user[avatar]` nests one under two — and
+     * `getUploadedFiles()` is a tree, not a list: `docs[]` twice nests
+     * two files under one key, `user[avatar]` nests one under two, and
      * the suite has to be able to tell those apart to check that every
      * adapter builds the same tree. Each file is reported under the
      * dotted path it actually sits at.
@@ -137,7 +137,7 @@ final readonly class ObservedRequest
     }
 
     /**
-     * Header lookup by name, case-insensitively — the PSR-7 map keeps
+     * Header lookup by name, case-insensitively; the PSR-7 map keeps
      * whatever case the adapter stored, which differs per environment.
      *
      * @return list<string>
@@ -146,8 +146,8 @@ final readonly class ObservedRequest
     {
         foreach ($this->headers as $stored => $values) {
             // (string): a purely-numeric header name is an int key here
-            // on every adapter — the JSON round trip and PHP's own array
-            // key coercion both see to that — but the name is a string.
+            // on every adapter (the JSON round trip and PHP's own array
+            // key coercion both see to that), but the name is a string.
             if (strcasecmp((string) $stored, $name) === 0) {
                 return array_values($values);
             }
@@ -193,8 +193,8 @@ final readonly class ObservedRequest
      * The exact inverse of {@see toArray()}: every field required, every
      * type checked, every base64 payload decoded strictly.
      *
-     * An observation crosses a process boundary — a fixture running under
-     * a real SAPI writes it, the test process reads it back — and every
+     * An observation crosses a process boundary (a fixture running under
+     * a real SAPI writes it, the test process reads it back), and every
      * conformance assertion in the suite is made against what comes out
      * of here. A cast would turn a field that arrived as the wrong type
      * into a plausible value, and a lenient base64 decode would turn a
@@ -322,8 +322,8 @@ final readonly class ObservedRequest
     }
 
     /**
-     * The PSR-7 header map, whose keys may be int — a purely-numeric
-     * header name takes that route on every adapter — and whose values
+     * The PSR-7 header map, whose keys may be int (a purely-numeric
+     * header name takes that route on every adapter) and whose values
      * are always lists of strings.
      *
      * @param array<string, mixed> $data

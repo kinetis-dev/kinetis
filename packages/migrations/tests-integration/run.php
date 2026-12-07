@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Real-backend regression coverage for MigrationRunner/SqlMigrationRepository
- * — migrate()/status()/rollback() against a real fixture migration file,
+ * Real-backend regression coverage for MigrationRunner/SqlMigrationRepository:
+ * migrate()/status()/rollback() against a real fixture migration file,
  * for both MySQL and Postgres.
  */
 

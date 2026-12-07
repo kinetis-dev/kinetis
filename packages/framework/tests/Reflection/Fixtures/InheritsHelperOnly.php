@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Get;
 
 /**
  * Inherits only a plain, unrouted helper alongside declaring its own
- * route — the shape that has to stay legal.
+ * route, the shape that has to stay legal.
  */
 final class InheritsHelperOnly extends AbstractHelperBase
 {

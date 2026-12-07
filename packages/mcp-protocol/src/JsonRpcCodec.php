@@ -9,7 +9,7 @@ use stdClass;
 
 /**
  * The one JSON-RPC 2.0 decode and structural-validation path every entry
- * point shares — the stdio loop, an HTTP controller, and {@see
+ * point shares: the stdio loop, an HTTP controller, and {@see
  * McpServer::handle()} itself for a message an embedder built directly.
  * Each feeds a message through here before anything dispatches on
  * `method`, so a malformed envelope gets identical code and id semantics
@@ -19,8 +19,8 @@ use stdClass;
  * becomes a `stdClass` and a JSON array becomes a plain PHP array, never
  * both the same PHP shape. That fidelity is kept in the message returned
  * rather than flattened, because `{}` and `[]` are different values on
- * the wire — an empty object is a valid `params`/`_meta`/
- * `arguments`, an empty array is not — and PHP's associative decode mode
+ * the wire (an empty object is a valid `params`/`_meta`/
+ * `arguments`, an empty array is not), and PHP's associative decode mode
  * collapses both to the identical `[]`. A tool's `arguments` reaches its
  * consumer still carrying that distinction at every depth.
  *
@@ -31,7 +31,7 @@ use stdClass;
  */
 final class JsonRpcCodec
 {
-    // Never instantiated — every method here is static.
+    // Never instantiated; every method here is static.
     private function __construct() {}
 
     /**
@@ -70,7 +70,7 @@ final class JsonRpcCodec
     public static function validate(mixed $message): array
     {
         if (!self::isJsonObject($message)) {
-            // A bare scalar, null, or a top-level array — which object
+            // A bare scalar, null, or a top-level array, which object
             // mode has already made a plain PHP array, so this one check
             // covers a batch too. Batching is not part of this revision,
             // and a batch carries no id to answer under regardless.
@@ -114,13 +114,13 @@ final class JsonRpcCodec
             'jsonrpc' => '2.0',
             'method' => $method,
             ...($idPresent ? ['id' => $id] : []),
-            // Deliberately not flattened — see this class's own docblock.
+            // Deliberately not flattened; see this class's own docblock.
             ...(self::objectHas($message, 'params') ? ['params' => self::objectGet($message, 'params')] : []),
         ]];
     }
 
     /**
-     * A message with no `method` is a response to a request — which this
+     * A message with no `method` is a response to a request, which this
      * server never sends, so a well-formed one is ignored rather than
      * answered. "Well-formed" is a valid id plus exactly one of `result`
      * and `error`; anything else is an invalid request.
@@ -160,8 +160,8 @@ final class JsonRpcCodec
 
     /**
      * The JSON-RPC id domain MCP 2025-06-18 admits: a string or an
-     * integer. Null is excluded — the revision states an id MUST NOT be
-     * null — and so are booleans, floats and structured values, which are
+     * integer. Null is excluded (the revision states an id MUST NOT be
+     * null), and so are booleans, floats and structured values, which are
      * rejected rather than coerced.
      *
      * @phpstan-assert-if-true string|int $value
@@ -175,7 +175,7 @@ final class JsonRpcCodec
      * True only for a value that unambiguously represents a JSON object: a
      * `stdClass`, a {@see JsonObject}, or a non-empty PHP array that is
      * not a list (a real string key makes it unambiguous on its own). A
-     * bare `[]` is not accepted — see this class's own docblock.
+     * bare `[]` is not accepted; see this class's own docblock.
      */
     public static function isJsonObject(mixed $value): bool
     {
@@ -187,8 +187,8 @@ final class JsonRpcCodec
     }
 
     /**
-     * Reads $key off $node — a `stdClass`, a {@see JsonObject} or a plain
-     * array — or null when $node is none of those or does not carry $key.
+     * Reads $key off $node (a `stdClass`, a {@see JsonObject} or a plain
+     * array), or null when $node is none of those or does not carry $key.
      */
     public static function objectGet(mixed $node, string $key): mixed
     {
@@ -204,7 +204,7 @@ final class JsonRpcCodec
     }
 
     /**
-     * True when $node carries $key at all — `property_exists()`/
+     * True when $node carries $key at all, with `property_exists()`/
      * `array_key_exists()` semantics, not a non-null check, so a
      * present-but-null value is detected as present and still rejected
      * wherever an object is required.

@@ -18,13 +18,13 @@ use Psr\SimpleCache\CacheInterface;
 /**
  * Declared via `extra.kinetis`: with `SESSION_DRIVER` set, binds
  * {@see SessionStoreInterface} so {@see Middleware\SessionMiddleware}
- * autowires with nothing else to register. Unset means inert — the same
+ * autowires with nothing else to register. Unset means inert, the same
  * convention as kinetis/database-bridge's own bootstrap and DB_CONNECTION.
  *
  * The bindings are factories, resolved on first use rather than here:
  * the `redis` driver consumes the CacheInterface binding
  * AppScope::boot() registers, and the `sql` driver the link
- * kinetis/database-bridge's bootstrap binds — neither of which need exist
+ * kinetis/database-bridge's bootstrap binds, neither of which need exist
  * yet at package-bootstrap time, since boot() and sibling bootstraps are
  * not guaranteed to have run first. By first *use*, they have.
  */
@@ -50,7 +50,7 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
             'redis' => self::redisFactory(...),
             'sql' => self::sqlFactory(...),
             default => throw new SessionException(
-                "Unknown SESSION_DRIVER \"{$driver}\" — valid values: file, redis, sql.",
+                "Unknown SESSION_DRIVER \"{$driver}\"; valid values: file, redis, sql.",
             ),
         };
 
@@ -58,9 +58,9 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
     }
 
     /**
-     * Takes the application's own cache binding — AppScope::boot()
+     * Takes the application's own cache binding (AppScope::boot()
      * resolves RedisSimpleCache when Redis is configured, and a consumer
-     * that bound its own wins — and requires it to be the concrete
+     * that bound its own wins) and requires it to be the concrete
      * optional class, since update() needs its conditional replace().
      */
     private static function redisFactory(ContainerInterface $container): RedisSessionStore
@@ -75,7 +75,7 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
 
         if (!$cache instanceof RedisSimpleCache) {
             throw new SessionException(
-                'SESSION_DRIVER=redis found no Redis cache binding — configure Redis (REDIS_URL, REDIS_HOST, '
+                'SESSION_DRIVER=redis found no Redis cache binding; configure Redis (REDIS_URL, REDIS_HOST, '
                 . 'or REDIS_CLUSTER with REDIS_CLUSTER_SEEDS) so AppScope::boot() binds RedisSimpleCache, or '
                 . 'bind one in bootstrap.php.',
             );
@@ -102,7 +102,7 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
         }
 
         throw new SessionException(
-            'SESSION_DRIVER=sql found no database binding — install kinetis/database-bridge and set '
+            'SESSION_DRIVER=sql found no database binding; install kinetis/database-bridge and set '
             . 'DB_CONNECTION so it binds a connection, or bind a link in bootstrap.php.',
         );
     }

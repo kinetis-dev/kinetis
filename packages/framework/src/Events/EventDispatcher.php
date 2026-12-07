@@ -11,7 +11,7 @@ use Throwable;
 use Psr\EventDispatcher\StoppableEventInterface;
 
 /**
- * Never explicitly registered anywhere — autowired fresh per request
+ * Never explicitly registered anywhere; autowired fresh per request
  * through RequestScope. Constructor-inject the concrete EventDispatcher
  * class, not Psr\EventDispatcher\EventDispatcherInterface: interfaces
  * can't be autowired by reflection (there's no way to know which
@@ -57,7 +57,7 @@ final readonly class EventDispatcher implements EventDispatcherInterface
 
                 try {
                     if ($listener['queued']) {
-                        // Never resolved here — the registry's own
+                        // Never resolved here; the registry's own
                         // metadata already says this listener is
                         // ShouldQueue, so nothing about it is
                         // constructed in this process at all until the

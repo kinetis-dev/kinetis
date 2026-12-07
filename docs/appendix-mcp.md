@@ -3,17 +3,17 @@
 The contracts behind {doc}`mcp`: the protocol revision and its request
 grammar, Streamable HTTP and its status codes, the error catalogue,
 progress streaming, the `mcp` middleware group, request scope and
-disposal, and argument binding. For the task-first path — tools,
-resources, stdio and HTTP setup — see {doc}`mcp`.
+disposal, and argument binding. For the task-first path (tools,
+resources, stdio and HTTP setup) see {doc}`mcp`.
 
 ## Ownership
 
 `kinetis/mcp-protocol` owns the wire: JSON-RPC 2.0 envelopes, the one MCP
 revision, typed tool and resource descriptions, progress notifications,
 and the checked newline-delimited stdio loop. `kinetis/mcp` owns
-everything Kinetis-specific around it — the attributes, discovery and
+everything Kinetis-specific around it (the attributes, discovery and
 registry, schema generation, hydration and validation, telemetry,
-middleware, request scopes, the `/mcp` route and the package bootstrap —
+middleware, request scopes, the `/mcp` route and the package bootstrap)
 and adapts them to that wire through `Kinetis\Mcp\KinetisMcpApplication`.
 `kinetis/mcp-docs` and `kinetis/orbitron` are the other two consumers of
 the same protocol package, and Orbitron composes `kinetis/mcp-docs` to
@@ -33,7 +33,7 @@ other. A session opens with the ordinary lifecycle handshake:
 `protocolVersion` must be a non-empty string, `capabilities` an object,
 and `clientInfo` an object with non-empty string `name` and `version`;
 anything else is `-32602`. The answer always selects `2025-06-18`,
-whatever the client asked for — the specification's rule is that a server
+whatever the client asked for: the specification's rule is that a server
 responds with a version it supports and the client decides whether to
 continue, so a single-version server has no unsupported-version error to
 raise. A repeat `initialize` returns the identical result: the server
@@ -49,7 +49,7 @@ keeps no negotiated state.
 `capabilities` carries `tools` only when the application registered at
 least one tool, and `resources` only when it registered at least one
 resource, so a server never invites a call it cannot answer.
-`instructions` is present only when the consumer supplied it — `kinetis/mcp`
+`instructions` is present only when the consumer supplied it: `kinetis/mcp`
 supplies none.
 
 The server answers six methods: `initialize`, `ping`, `tools/list`,
@@ -60,7 +60,7 @@ server never gave it and is `-32602`.
 
 Notifications are never answered and never dispatch anything.
 `notifications/initialized` is a no-op, and every other valid
-notification is suppressed — including a `tools/call` without an `id`,
+notification is suppressed, including a `tools/call` without an `id`,
 which runs no tool, because nothing this revision defines from client to
 server asks this server to act. A structurally valid *response* message
 (an `id` plus exactly one of `result` and `error`, and no `method`) is
@@ -95,7 +95,7 @@ an earlier `initialize` never excuses a missing header on a later one.
 
 Sessions are optional in this revision and this server issues none: no
 `Mcp-Session-Id` is ever sent, and none is ever required. `GET /mcp` and
-`DELETE /mcp` answer the router's own `405` with `Allow: POST` — GET
+`DELETE /mcp` answer the router's own `405` with `Allow: POST`. GET
 opens a server-initiated stream and DELETE terminates a session, and
 neither is implemented.
 
@@ -124,8 +124,8 @@ before the guard.
 
 ## Malformed requests
 
-Every message — over HTTP, over stdio, or handed to
-`McpServer::handle()` directly — passes the same structural validation in
+Every message (over HTTP, over stdio, or handed to
+`McpServer::handle()` directly) passes the same structural validation in
 `Kinetis\McpProtocol\JsonRpcCodec` before `method` is dispatched.
 Invalid JSON is `-32700 Parse error` under `id: null`. Valid JSON that is
 not a well-formed message is `-32600 Invalid Request`: a missing or wrong
@@ -158,8 +158,8 @@ strings. A well-formed name or URI the consumer does not publish is
 refused before anything runs: `-32602` for a tool, `-32002` for a
 resource.
 
-A caller building a message in PHP — a test, or an embedder bypassing
-both transports — cannot write `{}` and `[]` differently in an array
+A caller building a message in PHP (a test, or an embedder bypassing
+both transports) cannot write `{}` and `[]` differently in an array
 literal. `Kinetis\McpProtocol\JsonObject` marks a value as an object:
 `new JsonObject()` is accepted exactly like a decoded `{}`, and
 `JsonRpcCodec::toObjectTree()` converts a tree holding markers back into
@@ -183,7 +183,7 @@ A tool that runs and fails is not in this table.
 
 - A `ValidationException` carries its violations as
   `{"errors": [...]}` in the text content, each entry with a segmented
-  `path`, a stable `code`, a `message` and its `parameters` — the
+  `path`, a stable `code`, a `message` and its `parameters`: the
   structure the HTTP renderer puts in its RFC 9457 document, never that
   document itself. Invalid UTF-8 in a violation is substituted rather
   than failing the encode. `KinetisMcpApplication::validationFeedback()`
@@ -195,7 +195,7 @@ A tool that runs and fails is not in this table.
 A read has no error result of its own: a resource method that throws
 becomes `-32603` with the fixed message `Internal error.`. Every
 unexpected exception the protocol server catches is redacted the same
-way, and its text is discarded rather than reported — a consumer that
+way, and its text is discarded rather than reported: a consumer that
 wants diagnostics writes them before letting the exception reach that
 boundary. A resource method's string return value is its `text`;
 anything else is JSON-encoded.
@@ -205,8 +205,8 @@ it. A consumer chooses the bytes in a tool result, a resource's text, and
 a protocol error's own message and data, and any of them can be a string
 PHP accepts and JSON refuses. The protocol server checks every envelope
 before returning it and answers the same generic `-32603` under the
-request's own id when it cannot be encoded — never the bytes, and never a
-repaired version of them, since altered content under a successful result
+request's own id when it cannot be encoded (never the bytes, and never a
+repaired version of them), since altered content under a successful result
 would be a worse answer than an honest failure. Encoding those bytes
 where the frame is written would instead end a persistent stdio process
 and lose every message queued behind the bad one.
@@ -234,7 +234,7 @@ event loop until the stream has written the event. Without
 calls it unconditionally.
 
 Each report becomes one notification. `total` and `message` are omitted
-when not given, rather than written as `null` — an absent optional and an
+when not given, rather than written as `null`: an absent optional and an
 explicit null are different values, and only the first means "not
 reported":
 
@@ -253,11 +253,11 @@ JSON-RPC response. A client that leaves ends the stream; the tool runs
 to its end, its later notifications and its result are discarded, and
 the request scope is disposed after it returns. The status is `200` because headers are sent before
 the tool runs, so a JSON-RPC error arrives in that final event. Every
-other request gets one buffered JSON response — including one whose
+other request gets one buffered JSON response, including one whose
 `progressToken` has the wrong type, which is rejected as `-32602` rather
 than streamed.
 
-A `tools/call` notification — `id` absent — never opens a stream and
+A `tools/call` notification (`id` absent) never opens a stream and
 never runs the tool. It gets `202` with no body.
 
 ## The `mcp` middleware group
@@ -309,8 +309,8 @@ A middleware group's membership is compiled into
 `.kinetis-cache/compiled.php` (see {doc}`caching`), and a published
 artifact is superseded only by a rebuild or a cache format change. A
 deployment that pre-warms the cache runs `kinetis build` in every deploy
-that changes the group's members — adding an authentication middleware,
-or upgrading `kinetis/mcp` — or it keeps serving `/mcp` with the
+that changes the group's members (adding an authentication middleware,
+or upgrading `kinetis/mcp`), or it keeps serving `/mcp` with the
 membership it was built with. Development's live discovery, and a
 production deployment that compiles lazily against an empty
 `.kinetis-cache/`, pick up the change with nothing extra to do.
@@ -319,9 +319,9 @@ production deployment that compiles lazily against an empty
 
 **Over HTTP**, `/mcp` is an ordinary route and gets the full request
 lifecycle: a fresh `RequestScope` per request, every
-`AppScope::onRequestScopeCreated()` initializer run on it — including
-`kinetis/database-bridge`'s lazy `TransactionGuard` binding (see
-{doc}`container`) — the tool or resource class and its dependencies
+`AppScope::onRequestScopeCreated()` initializer run on it (including
+`kinetis/database-bridge`'s lazy `TransactionGuard` binding; see
+{doc}`container`), the tool or resource class and its dependencies
 resolved from it, and disposal once the response is written. A tool
 constructor-injecting `RequestScope` receives that live scope, and
 whatever an `mcp`-group middleware registered on it.
@@ -329,8 +329,8 @@ whatever an `mcp`-group middleware registered on it.
 A progress-streamed call runs on the same scope. `Kernel` keeps a
 streaming response's scope alive until the stream is settled and then
 disposes it (see {doc}`container`), so everything the middleware
-published — `CurrentUserInterface`, a concrete class alongside it such
-as `JwtUser`, anything else request-scoped — is still there when the
+published (`CurrentUserInterface`, a concrete class alongside it such
+as `JwtUser`, anything else request-scoped) is still there when the
 tool runs. A disposal failure there is contained and logged rather than
 raised.
 
@@ -338,7 +338,7 @@ raised.
 `Kinetis\Mcp\ScopedMessageHandler`, which is where every lifecycle rule
 lives: each decoded message gets a scope from
 `AppScope::createRequestScope()` with every initializer run, and the
-scope is disposed — followed by `gc_collect_cycles()` — in a `finally`
+scope is disposed (followed by `gc_collect_cycles()`) in a `finally`
 once the response has been computed and before the loop writes its frame.
 Disposal never throws: a failure is logged through `AppScope`'s logger,
 since the message's own scope is already disposed, and the loop moves on
@@ -349,8 +349,8 @@ scope.
 
 On both transports, a disposal failure never suppresses a response that
 was written and never produces a second JSON-RPC message. A write
-failure — a closed or broken stdout, or, on the streamed HTTP transport,
-an output-buffer handler throwing during the flush — propagates as the
+failure (a closed or broken stdout, or, on the streamed HTTP transport,
+an output-buffer handler throwing during the flush) propagates as the
 primary failure, with the scope still disposed underneath it. The data
 being written was already encoded once inside the server, so a tool's
 result cannot cause it. Nothing about disposal timing changes when
@@ -366,7 +366,7 @@ across messages.
 `Kinetis\McpProtocol\StdioLoop` is the transport: one JSON-RPC message
 per line on stdin, one frame per response on stdout, synchronous and one
 message at a time, which is the backpressure. EOF ends the loop and
-returns normally — a client closing the pipe is how a stdio server is
+returns normally: a client closing the pipe is how a stdio server is
 stopped.
 
 Input is read in bounded chunks, never a whole-line `fgets()`, and a
@@ -378,12 +378,12 @@ no terminator is not oversized on that ground alone: only the accumulated
 payload decides, and a final line at EOF with no terminator is a complete
 message.
 
-Only `\r` and `\n` are stripped before decoding — never a bare `trim()`,
+Only `\r` and `\n` are stripped before decoding, never a bare `trim()`,
 which would also remove NUL and vertical-tab bytes and turn invalid input
 into accepted input. A line holding only spaces or tabs is skipped as a
 blank.
 
-Every frame — a progress notification or a response — is written whole:
+Every frame (a progress notification or a response) is written whole:
 the loop repeats `fwrite()` until the encoded message and its newline are
 written, because `fwrite()` may accept fewer bytes than given when the
 reader of a pipe falls behind. A write that stops making progress (a
@@ -395,8 +395,8 @@ a partial frame.
 A failed progress write is never allowed to reach the tool, where it
 would be caught as an ordinary tool failure and that failure then written
 into the corrupted stream. The loop records it, skips every later
-notification for that message, and re-throws it once the handler returns
-— before any final response is attempted.
+notification for that message, and re-throws it once the handler returns,
+before any final response is attempted.
 
 There is no output cap. A tool result has no universal safe size, so each
 consumer bounds its own.
@@ -404,7 +404,7 @@ consumer bounds its own.
 ## Argument binding
 
 A tool call's arguments are one decoded JSON object, read under
-`Kinetis\Validation\InputSource::Json` — the vocabulary of a JSON HTTP
+`Kinetis\Validation\InputSource::Json`: the vocabulary of a JSON HTTP
 body, and the one the tool's `inputSchema` promises. A parameter typed
 `int` takes the JSON number `42`, not the string `"42"`; see
 {doc}`routing-validation`'s "Scalar type checking".
@@ -427,12 +427,12 @@ body, and the one the tool's `inputSchema` promises. A parameter typed
   `additionalProperties: false` says: a key naming no parameter is
   `unexpected_field` on its own path. A DTO-typed argument's object is
   closed one level in, and so is every DTO nested inside it.
-- Every failure a call has — unknown, missing, wrong-typed, or refused
-  by a rule — arrives together in one result.
+- Every failure a call has (unknown, missing, wrong-typed, or refused
+  by a rule) arrives together in one result.
 
 A tool parameter declares a single named type. A union or intersection
 has no truthful `inputSchema`, so it is refused when the tool is
-registered — including the `T|Absent` presence union, which belongs to a
+registered, including the `T|Absent` presence union, which belongs to a
 DTO constructor field (see {doc}`routing-validation`'s "Required,
 optional, and absent fields"); a DTO-typed argument may use it on its
 own fields. Deriving the binding plan refuses the same declaration in
@@ -445,8 +445,8 @@ constraint attributes, as for an HTTP request body. `#[Regex]` and
 runtime only; see {doc}`routing-validation`'s "Validation constraints".
 
 Registration reads public methods. A tool name and a resource URI are
-each unique across every registered class: two methods claiming one —
-in the same class or in two packages — throw
+each unique across every registered class: two methods claiming one
+(in the same class or in two packages) throw
 `Kinetis\Mcp\Exception\DuplicateDefinitionException` naming both
 `Class::method()` pairs, so the schema from `tools/list` is always the
 one `tools/call` invokes. Registering the same class twice is a no-op.
@@ -458,9 +458,9 @@ into the cache (see {doc}`caching`).
 
 ## See also
 
-- {doc}`mcp` — the task-first guide.
-- {doc}`appendix-packages` — `kinetis/mcp-protocol` and its three
+- {doc}`mcp`: the task-first guide.
+- {doc}`appendix-packages`: `kinetis/mcp-protocol` and its three
   consumers in the package map.
-- {doc}`appendix-configuration` — every `MCP_*` key.
-- {doc}`middleware` — middleware groups and `CorsMiddleware`.
-- {doc}`container` — request scopes and disposal.
+- {doc}`appendix-configuration`: every `MCP_*` key.
+- {doc}`middleware`: middleware groups and `CorsMiddleware`.
+- {doc}`container`: request scopes and disposal.

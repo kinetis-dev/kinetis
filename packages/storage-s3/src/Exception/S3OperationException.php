@@ -12,7 +12,7 @@ use RuntimeException;
  * these methods raise and rethrows it as the matching Flysystem
  * UnableTo* exception, so callers see the ordinary Flysystem contract.
  *
- * A message names the S3 operation and nothing else — no object key, no
+ * A message names the S3 operation and nothing else: no object key, no
  * ACL, and nothing S3 returned. The Flysystem exception wrapping it
  * already carries the path, and the rest is bucket content that has no
  * business in a log line.

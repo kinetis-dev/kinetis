@@ -28,8 +28,8 @@ use RuntimeException;
  * default first.
  *
  * These commands declare `bootstrap: false`: they read DB_* from the
- * Config the entry point bound — the environment and .env under
- * bin/kinetis, the test's overrides under TestApplication::command() —
+ * Config the entry point bound (the environment and .env under
+ * bin/kinetis, the test's overrides under TestApplication::command())
  * and need none of the application's own wiring, so they run in bare
  * contexts (CI, an init container) with nothing but environment
  * variables.
@@ -40,7 +40,7 @@ final readonly class MigrationContext
 {
     /**
      * No uppercase and no underscore, so no two names derive the same
-     * DB_{NAME}_* keys — kinetis/orm's connection-name grammar.
+     * DB_{NAME}_* keys, following kinetis/orm's connection-name grammar.
      */
     private const string CONNECTION = '/^[a-z][a-z0-9]*$/D';
 
@@ -60,7 +60,7 @@ final readonly class MigrationContext
     {
         // One session for the whole run, whatever DB_DRIVER says: the
         // advisory lock is scoped to that session, so a client that
-        // pooled — or that replaced a discarded session — would run
+        // pooled, or that replaced a discarded session, would run
         // migrations without holding it. These commands are strictly
         // serial, and blocking on a query costs them nothing.
         return new self(
@@ -82,7 +82,7 @@ final readonly class MigrationContext
 
     /**
      * Connection name => migrations directory for every partition the
-     * command covers: the selected one, or all of them — default first,
+     * command covers: the selected one, or all of them, default first,
      * then the named directories in byte order.
      *
      * @return non-empty-array<string, string>

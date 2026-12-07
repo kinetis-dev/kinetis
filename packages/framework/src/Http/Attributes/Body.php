@@ -18,8 +18,8 @@ use Attribute;
  *
  * The supported media types are `application/json`, any
  * `application/*+json` subtype, `application/x-www-form-urlencoded` and
- * `multipart/form-data`. A nonblank body sent under any other — or under
- * no `Content-Type` at all — is refused with a 415 before hydration; a
+ * `multipart/form-data`. A nonblank body sent under any other (or under
+ * no `Content-Type` at all) is refused with a 415 before hydration; a
  * blank body is a document with no members. A route that has to
  * accept arbitrary bytes takes a `ServerRequestInterface` parameter
  * instead of this attribute.

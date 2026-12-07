@@ -12,8 +12,8 @@ use RuntimeException;
  * did not read back as what was written, or the rename onto the live
  * path failed.
  *
- * Always a property of this machine — permissions, a full disk, a
- * read-only mount — never of what was compiled, which is
+ * Always a property of this machine (permissions, a full disk, a
+ * read-only mount), never of what was compiled, which is
  * {@see UnexportableArtifactException}. `kinetis build` fails on it;
  * the runtime's compile-in-memory fallback logs it once and serves the
  * request from the value it already holds.

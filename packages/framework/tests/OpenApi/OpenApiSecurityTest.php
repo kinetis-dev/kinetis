@@ -66,7 +66,7 @@ final class OpenApiSecurityTest extends TestCase
     {
         $spec = self::generate([SecuredController::class], [TokenAuthMiddleware::class]);
 
-        // Both run, in that order, so both are required — one
+        // Both run, in that order, so both are required: one
         // alternative naming both schemes, not two alternatives.
         self::assertSame(
             [['adminKey' => [], 'token' => []]],

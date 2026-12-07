@@ -7,9 +7,9 @@ is installed as a development dependency so that you can read this
 project's own facts instead of assuming them: the Kinetis context
 document, the `kinetis/*` versions actually installed here, a
 deterministic check of the project layout, and the Kinetis
-documentation for the releases installed here on that same connection — as `kinetis://docs/*`
+documentation for the releases installed here on that same connection, as `kinetis://docs/*`
 resources, and as bounded line windows through `kinetis_read_doc`.
-Orbitron is the whole registration — there is no second documentation
+Orbitron is the whole registration; there is no second documentation
 server to set up.
 
 This file is the whole agent contract for this project. `CLAUDE.md` and
@@ -18,9 +18,9 @@ This file is the whole agent contract for this project. `CLAUDE.md` and
 ## Initialize Orbitron on the earliest turn it is available
 
 Check, at the start of every turn, whether the `orbitron` tools and
-resources are listed. This file cannot act between turns — it cannot
+resources are listed. This file cannot act between turns (it cannot
 initialize the moment the connection appears, only when a turn next
-runs — so the earliest turn on which they are listed is the trigger,
+runs), so the earliest turn on which they are listed is the trigger,
 whichever turn of the session that turns out to be: the first, or a
 later one, once the user has finished the stack's setup, reconnected
 the client, or granted approval. Do this before anything else on that
@@ -30,7 +30,7 @@ While they are not yet listed, a request for setup help or to read
 these instructions may still be answered from this file and the
 project's `README.md`; every other request, and all application work,
 stays blocked, and the next turn checks again before going any
-further — do not assume a prior turn's absence still holds.
+further. Do not assume a prior turn's absence still holds.
 
 The order matters, because starting the server has one: it runs in a
 disposable container derived from this project's `app` service, the
@@ -65,7 +65,7 @@ hold, say so and wait rather than working around it.
    v5.5.1, a live session keeps the project network in use, so `down`
    can remove `app`, leave the session alive, and still exit nonzero
    over that network being in use. End the client session before
-   running a complete `down` — you cannot reconnect the server process
+   running a complete `down`: you cannot reconnect the server process
    you are running inside, and reading this file adds no server to a
    session that is already running.
 
@@ -93,11 +93,11 @@ hold, say so and wait rather than working around it.
    user asked for:
 
    ```
-   Orbitron ready — kinetis/framework <installed-version>, layout pass (App\, App\Tests\).
+   Orbitron ready: kinetis/framework <installed-version>, layout pass (App\, App\Tests\).
    ```
 
-When any step is unavailable, disconnected, or fails — including an
-`orbitron_verify` document whose `status` is `error` — do not begin the
+When any step is unavailable, disconnected, or fails (including an
+`orbitron_verify` document whose `status` is `error`), do not begin the
 application change. Instead:
 
 - name the step that failed and quote the exact error or the document's
@@ -117,8 +117,8 @@ The `orbitron` server reads the checkout its client was launched from,
 for the whole session. After the handshake, do not switch to or create
 another checkout or worktree for application work: a different checkout
 is a different Orbitron project. To work there, end the session, launch
-the client from that checkout, and repeat the handshake — context,
-inspect, verify — before editing. The `checkoutRoot` `orbitron_inspect`
+the client from that checkout, and repeat the handshake (context,
+inspect, verify) before editing. The `checkoutRoot` `orbitron_inspect`
 reports is the physical host path of the checkout whose
 `bin/orbitron-mcp` started the server, and it must equal `pwd -P` in the
 checkout you are editing; when they differ, the session is reading
@@ -134,12 +134,12 @@ Once Orbitron is ready, every task runs the same way:
 1. Route the task through the Orbitron documentation page that covers
    it. `kinetis://docs/agent-workflow` names the routes;
    `resources/list` names every page. Prefer `kinetis_read_doc` for a
-   page's content — it takes the same `uri` and returns at most 200
-   lines and 32 KiB per call, continuing from `endLine + 1` — and read
+   page's content (it takes the same `uri` and returns at most 200
+   lines and 32 KiB per call, continuing from `endLine + 1`), and read
    the `kinetis://docs/*` resource when you want the page whole and the
    client can take it.
-2. Call the installed-source tools for anything version-sensitive — a
-   signature, a default, a config key, a failure code — rather than
+2. Call the installed-source tools for anything version-sensitive (a
+   signature, a default, a config key, a failure code) rather than
    searching for the same fact under `vendor/`. Those pages are served
    at the release this project has installed; a page served from
    Kinetis `main` instead says so in its `ref` and `warnings` and can
@@ -163,8 +163,8 @@ Once Orbitron is ready, every task runs the same way:
      match it reports. Its `hasMore: true` means narrow the query or the
      path; its `package_search_oversize` refusal means narrow the path,
      most commonly to `src`.
-   - **Layout.** Call `orbitron_list_package_source` — `.` for the
-     package's install root — when the directory layout itself is what
+   - **Layout.** Call `orbitron_list_package_source` (`.` for the
+     package's install root) when the directory layout itself is what
      you need.
    - For a window or a file search, a success reporting `hasMore: true`
      is not a refusal. Continue with `startLine` set to `endLine + 1`
@@ -173,8 +173,8 @@ Once Orbitron is ready, every task runs the same way:
      `false`.
    - Read `vendor/<vendor>/<package>` inside the container only
      when no step above yields a file, or
-     when a call returns an exact refusal —
-     a `status: error` result naming why, such as `package_unknown` —
+     when a call returns an exact refusal
+     (a `status: error` result naming why, such as `package_unknown`)
      that cannot serve the needed evidence; when that happens, record
      what you tried and why before falling back.
 3. Make the smallest change that satisfies the task. Call
@@ -199,14 +199,14 @@ Once Orbitron is ready, every task runs the same way:
    and call `isGone()`; "When the client leaves" in
    `kinetis://docs/runtime-adapters` lists what each runtime reports.
    They are guardrails over three specific mistakes, not a
-   proof that the change is correct on a persistent worker — step 5 is
+   proof that the change is correct on a persistent worker; step 5 is
    still yours to do.
 5. Close the change out concisely: request-scoped state stays
    request-scoped, waits yield rather than block, credentials stay where
    they belong, and the documentation still matches the behavior.
 
-At a material milestone — a feature finished, a dependency added, a
-route or contract changed — re-read this project's `README.md` framing
+At a material milestone (a feature finished, a dependency added, a
+route or contract changed), re-read this project's `README.md` framing
 and correct application-specific claims the work made demonstrably false,
 such as its routes, dependencies or runtime behavior. Preserve the
 reusable Kinetis and Orbitron setup reference unless the implementation
@@ -228,8 +228,8 @@ pull-request text.
 ## Scaffolding
 
 `orbitron_scaffold_apply` is the only Orbitron tool that writes. It
-creates two fixed files — `src/Http/HealthController.php` and
-`tests/Http/HealthControllerTest.php` — and nothing about them is
+creates two fixed files, `src/Http/HealthController.php` and
+`tests/Http/HealthControllerTest.php`, and nothing about them is
 configurable.
 
 Call `orbitron_scaffold_plan` first and show the user the plan it
@@ -244,7 +244,7 @@ application code.
 
 - Production code is `App\` in `src/`; tests are `App\Tests\` in
   `tests/`. Controllers, commands, listeners and MCP tools are
-  discovered from their attributes — there is no registry to edit.
+  discovered from their attributes; there is no registry to edit.
 - The application runs in Docker. Run commands inside the container:
   `docker compose exec app vendor/bin/phpunit`,
   `docker compose exec app vendor/bin/kinetis`.

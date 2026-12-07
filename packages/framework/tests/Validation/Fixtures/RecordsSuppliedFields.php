@@ -12,7 +12,7 @@ use Kinetis\Validation\Violation;
 /**
  * Reports which of the named fields the context said were supplied,
  * as the violation's own `fields` parameter. Its subject is the
- * ValidationContext a rule actually receives, not the object — so a test
+ * ValidationContext a rule actually receives, not the object, so a test
  * can assert on presence itself rather than on some other rule's verdict.
  */
 #[Attribute(Attribute::TARGET_CLASS)]

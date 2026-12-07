@@ -19,7 +19,7 @@ final class InvalidRoutePathException extends RuntimeException
     public static function forRoute(string $class, string $method, string $path): self
     {
         return new self(sprintf(
-            '"%s::%s()" declares the path "%s" — a route path must start with "/". Use "/" itself for the root, or for the path a #[RoutePrefix] already names.',
+            '"%s::%s()" declares the path "%s"; a route path must start with "/". Use "/" itself for the root, or for the path a #[RoutePrefix] already names.',
             $class,
             $method,
             $path,
@@ -37,7 +37,7 @@ final class InvalidRoutePathException extends RuntimeException
 
     /**
      * A path or prefix containing a control character (including a NUL
-     * byte) — never a real attribute-literal value, but a real risk once
+     * byte), never a real attribute-literal value, but a real risk once
      * either can come from a compiled cache artifact. Left unrejected,
      * a NUL byte or other control character would compile into a real
      * PCRE pattern that matches on unexpected byte sequences rather than
@@ -54,7 +54,7 @@ final class InvalidRoutePathException extends RuntimeException
     public static function duplicatePlaceholderName(string $pathTemplate, string $name): self
     {
         return new self(sprintf(
-            'Route "%s" declares the placeholder "{%s}" more than once — every placeholder in one path template needs a distinct name, since two identically-named capture groups can\'t compile into one working regex.',
+            'Route "%s" declares the placeholder "{%s}" more than once; every placeholder in one path template needs a distinct name, since two identically-named capture groups can\'t compile into one working regex.',
             $pathTemplate,
             $name,
         ));
@@ -69,7 +69,7 @@ final class InvalidRoutePathException extends RuntimeException
     public static function adjacentPlaceholders(string $pathTemplate, string $first, string $second): self
     {
         return new self(sprintf(
-            'Route "%s" declares "{%s}{%s}" — two placeholders with nothing between them have no boundary, so a segment matching both can only be split arbitrarily. Separate them with literal text, or capture the whole segment as one placeholder.',
+            'Route "%s" declares "{%s}{%s}"; two placeholders with nothing between them have no boundary, so a segment matching both can only be split arbitrarily. Separate them with literal text, or capture the whole segment as one placeholder.',
             $pathTemplate,
             $first,
             $second,
@@ -84,7 +84,7 @@ final class InvalidRoutePathException extends RuntimeException
     public static function malformedPlaceholder(string $pathTemplate, string $expression): self
     {
         return new self(sprintf(
-            'Route "%s" declares "%s", which is not a placeholder — a placeholder is "{name}", where name is a plain identifier. Constrain what a placeholder admits with the route attribute\'s where: map.',
+            'Route "%s" declares "%s", which is not a placeholder; a placeholder is "{name}", where name is a plain identifier. Constrain what a placeholder admits with the route attribute\'s where: map.',
             $pathTemplate,
             $expression,
         ));
@@ -107,7 +107,7 @@ final class InvalidRoutePathException extends RuntimeException
     public static function invalidConstraint(string $pathTemplate, int|string $key): self
     {
         return new self(sprintf(
-            'Route "%s" declares an invalid where: entry at key %s — each entry maps a placeholder name to a non-empty PCRE fragment with no control characters.',
+            'Route "%s" declares an invalid where: entry at key %s; each entry maps a placeholder name to a non-empty PCRE fragment with no control characters.',
             $pathTemplate,
             is_string($key) ? "\"{$key}\"" : (string) $key,
         ));
@@ -145,7 +145,7 @@ final class InvalidRoutePathException extends RuntimeException
     }
 
     /**
-     * Every fragment compiles alone, but the finished route does not —
+     * Every fragment compiles alone, but the finished route does not:
      * for example, two fragments define the same group name.
      * $pcreError is `preg_last_error_msg()` from the construction probe.
      *

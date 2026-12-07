@@ -11,7 +11,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Every hook throws immediately — a deliberately broken backend. The
+ * Every hook throws immediately: a deliberately broken backend. The
  * exception message is configurable so a test can prove `Telemetry`'s
  * own diagnostic never leaks it (a backend's exception message can
  * legitimately carry SQL, a job's metadata, a credential, or a

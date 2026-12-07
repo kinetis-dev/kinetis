@@ -6,7 +6,7 @@
 # Here composer.json still carries the `path` repositories the monorepo
 # develops against (the released package has none), and a path
 # repository resolves relative to the composer.json's own directory. The
-# project is /app in every mode, so `../orbitron` is /orbitron — and
+# project is /app in every mode, so `../orbitron` is /orbitron, and
 # mounting the four declared siblings at those paths is the entire
 # difference between the two modes. Every container path stays exactly what the
 # released package uses, so the Dockerfile, nginx.conf and the base

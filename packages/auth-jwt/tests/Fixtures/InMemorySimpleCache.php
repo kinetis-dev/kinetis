@@ -11,7 +11,7 @@ use Psr\SimpleCache\CacheInterface;
 
 /**
  * Array-backed Psr\SimpleCache\CacheInterface with real TTL expiry
- * tracking (checked on read, not swept proactively) — fast, network-free
+ * tracking (checked on read, not swept proactively), a fast, network-free
  * stand-in for RedisSimpleCache. Mirrors Kinetis\Tests\Fixtures\InMemorySimpleCache
  * from core's own test suite; duplicated here since satellite packages'
  * autoload-dev can't reach into core's tests/ directory.

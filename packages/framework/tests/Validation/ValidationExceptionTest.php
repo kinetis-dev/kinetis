@@ -94,7 +94,7 @@ final class ValidationExceptionTest extends TestCase
     /**
      * grouped() is a convenience, not the wire shape: what a renderer
      * that needs codes, parameters, or an unambiguous path reads is the
-     * violations themselves — which is what a dotted key cannot give
+     * violations themselves, which is what a dotted key cannot give
      * back, since a member name may contain a dot of its own.
      */
     public function test_grouped_is_lossy_where_a_member_name_contains_a_dot(): void

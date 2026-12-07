@@ -11,8 +11,8 @@ use Kinetis\Validation\ValidationContext;
 use Kinetis\Validation\Violation;
 
 /**
- * At least one of the named fields must have been supplied by the input
- * — the rule an update DTO needs so an empty body is a client error
+ * At least one of the named fields must have been supplied by the input:
+ * the rule an update DTO needs so an empty body is a client error
  * rather than a silent no-op write.
  *
  * Presence is the whole question: the values themselves are never read,
@@ -22,8 +22,8 @@ use Kinetis\Validation\Violation;
  * {@see ValidationContext}.
  *
  * The field list is checked at construction rather than trusted,
- * because it leaves this class twice — as the `fields` parameter of a
- * violation and as the `anyOf` of a generated schema. An empty list
+ * because it leaves this class twice (as the `fields` parameter of a
+ * violation and as the `anyOf` of a generated schema). An empty list
  * states nothing; an empty name matches no constructor parameter; a
  * repeated name would publish a duplicated `anyOf` branch that narrows
  * nothing.
@@ -59,7 +59,7 @@ final readonly class AtLeastOneProvided implements ObjectConstraint
      * Every name this rule was given: each is a field it asks presence
      * about and publishes a `required` clause for, so
      * {@see \Kinetis\Validation\Hydrator} rejects one the DTO's
-     * constructor does not declare — an unsatisfiable `anyOf` under a
+     * constructor does not declare: an unsatisfiable `anyOf` under a
      * closed object would turn every valid request into a client failure.
      *
      * @return non-empty-list<string>
@@ -80,7 +80,7 @@ final readonly class AtLeastOneProvided implements ObjectConstraint
         }
 
         // The payload as a whole is what fell short, not any one of the
-        // fields — none of them is individually required.
+        // fields; none of them is individually required.
         yield new Violation(
             [],
             'at_least_one_provided',

@@ -37,7 +37,7 @@ final class ClusterIntegrationTest extends TestCase
     protected function setUp(): void
     {
         if (self::seeds() === []) {
-            self::markTestSkipped('REDIS_CLUSTER_SEEDS is not set — real-cluster tests are environment-gated.');
+            self::markTestSkipped('REDIS_CLUSTER_SEEDS is not set; real-cluster tests are environment-gated.');
         }
     }
 

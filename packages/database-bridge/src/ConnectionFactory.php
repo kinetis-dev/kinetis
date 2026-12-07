@@ -19,11 +19,11 @@ use Kinetis\Persistence\SqlConnectionFactory;
  *
  * `DB_DRIVER` (`auto`, the default, `native` or `pdo`) selects the
  * driver as {@see SqlConnectionFactory} describes. Connection options
- * come from discrete keys — `DB_CHARSET`, `DB_COLLATION`, `DB_SSLMODE`,
+ * come from discrete keys (`DB_CHARSET`, `DB_COLLATION`, `DB_SSLMODE`,
  * `DB_SSL_CA`, `DB_SSL_CERT`, `DB_SSL_KEY`, `DB_CONNECT_TIMEOUT`,
- * `DB_APP_NAME`, `DB_COMPRESSION` — into {@see ConnectionOptions}.
+ * `DB_APP_NAME`, `DB_COMPRESSION`) into {@see ConnectionOptions}.
  *
- * $connection selects a named connection via Config::scopedKey() —
+ * $connection selects a named connection via Config::scopedKey():
  * 'default' reads the plain DB_* keys; any other name reads DB_{NAME}_*,
  * every key included.
  *
@@ -34,7 +34,7 @@ use Kinetis\Persistence\SqlConnectionFactory;
  * $poolOptions['maxConnections'] (or `DB_MAX_CONNECTIONS`) caps the
  * async drivers' fan-out width. $poolOptions['warmConnections'] (or
  * `DB_WARM_CONNECTIONS`) opens that many connections at construction
- * instead of on first use — see each driver's warmUp() for why a
+ * instead of on first use; see each driver's warmUp() for why a
  * persistent worker should warm its mysqli pool at boot. An explicit
  * pool option wins over its key.
  *
@@ -104,8 +104,8 @@ final class ConnectionFactory
 
         if ($driver !== 'auto' && $driver !== 'native' && $driver !== 'pdo') {
             throw new InvalidArgumentException(
-                'The database driver must be "auto", "native", or "pdo", got "' . $driver . '" — from the '
-                . '$driver argument or ' . Config::scopedKey('DB_DRIVER', $connection) . '.',
+                'The database driver must be "auto", "native", or "pdo", got "' . $driver . '" (from the '
+                . '$driver argument or ' . Config::scopedKey('DB_DRIVER', $connection) . ').',
             );
         }
 
@@ -142,8 +142,8 @@ final class ConnectionFactory
     }
 
     /**
-     * A $poolOptions override is declared array<string, mixed> — real
-     * consumer code, not a Config-parsed string — so an int-typed pool
+     * A $poolOptions override is declared array<string, mixed> (real
+     * consumer code, not a Config-parsed string), so an int-typed pool
      * setting given the wrong shape (a string, a float, an object) must
      * be a clear, owning-factory configuration error naming the actual
      * type given, not an incidental TypeError several calls deeper once

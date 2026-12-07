@@ -1,6 +1,6 @@
 {
     "name": "kinetis/tools",
-    "description": "Internal monorepo build tooling — not a published package, no autoload of its own; generates and validates every packages/*/composer.json from packages.manifest.json.",
+    "description": "Internal monorepo build tooling, not a published package, no autoload of its own; generates and validates every packages/*/composer.json from packages.manifest.json.",
     "type": "project",
     "license": "MIT",
     "authors": [

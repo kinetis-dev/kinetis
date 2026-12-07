@@ -19,8 +19,8 @@ on:
 # run outright; on main nothing is cancelled, but stacked pushes queue
 # as at most one pending run instead of piling their whole job matrix
 # behind each other's. release.yml groups on a constant instead of this
-# per-ref pair, and never cancels — see that file for why a publication
-# needs both.
+# per-ref pair, and never cancels (see that file for why a publication
+# needs both).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -609,7 +609,7 @@ jobs:
 
       - name: Start TLS-configured MySQL and Postgres
         # TlsTest needs servers presenting certificates the runner also
-        # holds the CA for, plus a wrong CA for the fail-closed checks —
+        # holds the CA for, plus a wrong CA for the fail-closed checks:
         # service containers can't mount runner files at job start, so
         # these two run as plain containers after generating the PKI.
         run: |
@@ -814,7 +814,7 @@ jobs:
 
       - name: Run the migrate command integration tests
         # migrate, migrate:status and migrate:rollback the way bin/kinetis
-        # runs them — output and events — against the MySQL service, and
+        # runs them, output and events, against the MySQL service, and
         # a migrations/reporting/ partition against the Postgres one.
         working-directory: packages/migrations
         run: vendor/bin/phpunit tests/Integration/MigrationCommandsTest.php
@@ -966,7 +966,7 @@ jobs:
     name: kinetis/pingpong (real demo, end-to-end)
     runs-on: ubuntu-latest
     # Brings up the real Docker Compose stack, hits the real routes,
-    # polls the real database — a permanent regression check, rather
+    # polls the real database: a permanent regression check, rather
     # than something verified once by hand and never re-checked.
     # Deliberately its own job, not part of the per-package matrix
     # above: this exercises the whole compose stack (app, mysql, redis,
@@ -974,8 +974,8 @@ jobs:
     # own composer dependencies in isolation.
     env:
       # A checkout of this repo resolves the kinetis/* siblings through
-      # `path` repositories, which the released package has no trace of
-      # — so the monorepo override goes on top of the package's own
+      # `path` repositories, which the released package has no trace of,
+      # so the monorepo override goes on top of the package's own
       # standalone compose file, for the reason its header gives. Every
       # step below is then the command it would be against the released
       # package, unchanged.
@@ -1003,7 +1003,7 @@ jobs:
           exit 1
 
       - name: The application's own PHPUnit suite, inside the stack
-        # Runs where the database actually is — ApplicationTestCase boots
+        # Runs where the database actually is: ApplicationTestCase boots
         # the real app and DatabaseTruncation empties the tables each
         # test touched, so this leaves ping_messages as it found it. Not part of
         # ci.yml's per-package matrix, which has no database.
@@ -1077,7 +1077,7 @@ jobs:
     # suite spawns: a FrankenPHP worker loop behind Caddy, and PHP-FPM
     # behind nginx. Each SAPI populates superglobals, folds repeated
     # headers, reports the client address, and streams a response through
-    # its own code — this is the only place that code is exercised.
+    # its own code: this is the only place that code is exercised.
     #
     # The same shape as the local verification: the SAPI under test (one
     # FrankenPHP container; nginx plus a PHP-FPM container for the FPM
@@ -1104,7 +1104,7 @@ jobs:
           FIXTURES=/app/packages/framework/tests/Runtime/Conformance/Fixtures
           # The policy the SAPI is served under: the private ranges a
           # container on this network connects from, so the shared
-          # forwarded-identity case runs against a real trusted edge —
+          # forwarded-identity case runs against a real trusted edge;
           # SuperglobalsDriver::against() declares the same thing. The
           # runner's own address is assigned by Docker, so the range is
           # what can be named ahead of time, not the address.
@@ -1161,7 +1161,7 @@ jobs:
 
       - name: Run the conformance suite against it
         # KINETIS_CONFORMANCE_CLIENT_IP is the runner container's own
-        # address — what the SAPI reports as REMOTE_ADDR for it. The
+        # address: what the SAPI reports as REMOTE_ADDR for it. The
         # FrankenPHP worker runs one thread, so WorkerRequestBoundaryTest
         # knows no other request turns its event loop.
         run: |
@@ -1180,14 +1180,14 @@ jobs:
   roadrunner-conformance:
     name: runtime conformance (roadrunner)
     runs-on: ubuntu-latest
-    # RoadRunnerDriver is self-contained — it spawns `rr serve` (which in
+    # RoadRunnerDriver is self-contained: it spawns `rr serve` (which in
     # turn spawns the PHP worker) as a real subprocess directly from
     # inside the test run, unlike FrankenPHP/nginx+FPM above, which need
     # a genuinely separate long-lived server container reachable over a
     # Docker network. That's why this job needs no `services:` block and
     # no multi-container orchestration: one runner, a real, prebuilt
-    # `ext-sockets` via shivammathur/setup-php (see docs/runtime-adapters.md
-    # — it compiles under Alpine too, just not worth doing here), a real
+    # `ext-sockets` via shivammathur/setup-php (see docs/runtime-adapters.md;
+    # it compiles under Alpine too, just not worth doing here), a real
     # fetched `rr` binary, and the suite itself.
     steps:
       - uses: actions/checkout@v7
@@ -1208,13 +1208,13 @@ jobs:
         working-directory: packages/roadrunner-adapter
         run: composer install --no-interaction --prefer-dist
 
-      # roadrunner/cli, a require-dev dependency — never fetched
+      # roadrunner/cli, a require-dev dependency, never fetched
       # via docker-php-ext-install or a package manager: composer.json's
       # own `filter`/`stability` are left at their real defaults
       # (`--no-config` only, so it doesn't also generate a `.rr.yaml`
       # RoadRunnerDriver::start() would just overwrite with its own per-
-      # test-run one), confirmed for real during local development —
-      # see this package's own tests/Conformance/RoadRunnerDriver.php.
+      # test-run one), confirmed for real during local development
+      # (see this package's own tests/Conformance/RoadRunnerDriver.php).
       # get-binary lists releases through the GitHub API, which refuses an
       # anonymous runner once the shared rate limit is spent, so the step
       # passes the job token, which roadrunner/cli reads from GITHUB_TOKEN.
@@ -1225,8 +1225,8 @@ jobs:
         run: php vendor/bin/rr get-binary --no-config --no-interaction -o linux -a amd64
 
       # The whole suite, unfiltered. The one behavior this environment
-      # cannot deliver — cookie order, which RoadRunner loses to a Go map
-      # on the way to PHP — is declared by RoadRunnerDriver and asserted
+      # cannot deliver (cookie order, which RoadRunner loses to a Go map
+      # on the way to PHP) is declared by RoadRunnerDriver and asserted
       # in both directions by the shared suite, so it is covered here
       # rather than skipped.
       - name: Run the runtime conformance suite against it
@@ -1405,8 +1405,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The client major has to match the cluster major — a 9.x client
-        # sends compatible-with=9, which an 8.x cluster rejects — so each
+        # The client major has to match the cluster major (a 9.x client
+        # sends compatible-with=9, which an 8.x cluster rejects), so each
         # leg pins the client to the server it runs against, which is
         # also the pairing the package documents.
         include:
@@ -1434,7 +1434,7 @@ jobs:
           # plain-HTTP opt-in belong to kinetis/search's own transport,
           # which the search-opensearch job already exercises against a
           # self-signed cluster; this job proves what is this package's
-          # own — Basic auth, and the API-key path Elastic Cloud uses.
+          # own: Basic auth, and the API-key path Elastic Cloud uses.
           xpack.security.http.ssl.enabled: "false"
           ELASTIC_PASSWORD: Kinetis-CI-Verify-2026
           ES_JAVA_OPTS: -Xms512m -Xmx512m
@@ -1457,7 +1457,7 @@ jobs:
           key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
           restore-keys: composer-
       # A pull_request checkout is detached, so Composer guesses each
-      # path repository's version from the commit — dev-<sha>, which the
+      # path repository's version from the commit: dev-<sha>, which the
       # dev-main sibling constraints generate-composer.php writes cannot
       # match. Every other job installs the lock as it stands; this one
       # re-resolves to pin the client major, so it needs a HEAD Composer

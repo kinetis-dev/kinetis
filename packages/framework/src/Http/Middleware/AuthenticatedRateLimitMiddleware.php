@@ -14,25 +14,25 @@ use Psr\SimpleCache\CacheInterface;
  * the current RequestScope (see {@see CurrentUserInterface}'s own
  * docblock, and the "Registering a value the controller reads later"
  * pattern any auth middleware uses), falling back to
- * RateLimitMiddleware's own IP-based identifier otherwise — a request
+ * RateLimitMiddleware's own IP-based identifier otherwise: a request
  * that hasn't been through an auth middleware yet, or an app with no auth
  * at all, behaves identically to the parent class.
  *
- * Route middleware only — never register this globally, and never bind
+ * Route middleware only; never register this globally, and never bind
  * it directly on AppScope with a factory that also resolves RequestScope.
  * Both would hit the same hazard Kinetis\Auth\BearerAuthMiddleware and
  * Kinetis\AuthJwt\JwtAuthMiddleware's own docblocks describe: a factory
  * calling $c->get(RequestScope::class) where $c is AppScope throws
  * DisconnectedRequestScopeException rather than reaching the real
- * per-request one — and even if that hazard didn't exist, global
+ * per-request one, and even if that hazard didn't exist, global
  * middleware runs before routing, which is chronologically before any
  * route middleware (including auth) has had a chance to register a
  * CurrentUserInterface at all, so user-based keying could never actually
  * apply there regardless.
  *
  * Ordering matters: register the auth middleware first (outermost) and
- * this one after it — #[Middleware(AuthMiddleware::class)]
- * #[Middleware(AuthenticatedRateLimitMiddleware::class)] — so
+ * this one after it (#[Middleware(AuthMiddleware::class)]
+ * #[Middleware(AuthenticatedRateLimitMiddleware::class)]), so
  * CurrentUserInterface is already registered on the scope by the time
  * this runs.
  *
@@ -48,8 +48,8 @@ use Psr\SimpleCache\CacheInterface;
 class AuthenticatedRateLimitMiddleware extends RateLimitMiddleware
 {
     /**
-     * @param string $policyId see the parent class — forwarded unchanged.
-     * @param list<string> $trustedProxies see the parent class — forwarded unchanged.
+     * @param string $policyId see the parent class; forwarded unchanged.
+     * @param list<string> $trustedProxies see the parent class; forwarded unchanged.
      */
     public function __construct(
         CacheInterface $cache,

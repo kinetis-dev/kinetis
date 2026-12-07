@@ -1,6 +1,6 @@
 {
     "name": "kinetis/cache-redis",
-    "description": "PSR-16 SimpleCache for Kinetis, backed by Redis (single-node or Cluster) over kinetis/redis — non-blocking, Revolt-native, with TLS support.",
+    "description": "PSR-16 SimpleCache for Kinetis, backed by Redis (single-node or Cluster) over kinetis/redis: non-blocking, Revolt-native, with TLS support.",
     "type": "library",
     "license": "MIT",
     "authors": [

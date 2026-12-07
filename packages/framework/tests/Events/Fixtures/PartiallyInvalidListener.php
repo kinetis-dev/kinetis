@@ -7,7 +7,7 @@ namespace Kinetis\Tests\Events\Fixtures;
 use Kinetis\Events\Listener;
 
 /**
- * One valid #[Listener] method, one invalid one — register() must reject
+ * One valid #[Listener] method, one invalid one; register() must reject
  * the whole class, leaving no trace of the valid method either.
  */
 final class PartiallyInvalidListener

@@ -29,7 +29,7 @@ Redis-backed [`kinetis/queue`](https://github.com/kinetis-dev/queue), `Kinetis\E
 [`kinetis/scheduler`](https://github.com/kinetis-dev/scheduler), a
 [`kinetis/mcp`](https://github.com/kinetis-dev/mcp) tool an AI agent can
 call for the per-scenario ping breakdown, and real-time browser
-updates over [Soketi](https://soketi.app) — behind a monochrome-amber,
+updates over [Soketi](https://soketi.app), behind a monochrome-amber,
 old-CRT-styled dashboard rendered with
 [`kinetis/views-php`](https://github.com/kinetis-dev/views-php).
 
@@ -50,7 +50,7 @@ docker compose up --build
 ```
 
 Then open [http://localhost:8080](http://localhost:8080). Docker is the
-only thing you need — the containers install the dependencies and run
+only thing you need: the containers install the dependencies and run
 the app, so no PHP or Composer has to exist on the host. (`--no-install`
 is what keeps it that way: it fetches the project without resolving
 dependencies, which `docker compose up` then does inside the containers
@@ -60,12 +60,12 @@ The project is yours from that point on. `docker-compose.yml` mounts it
 at `/app` and needs nothing outside it; MySQL, Redis and Soketi come up
 alongside it as services of the same stack.
 
-`app` runs under a genuine FrankenPHP persistent worker — Kinetis's
+`app` runs under a genuine FrankenPHP persistent worker, Kinetis's
 *primary optimization target* (persistent connection pooling, warm
 route caching). One consequence worth knowing before you start editing
 code: a FrankenPHP worker loads `public/index.php` (including all
 route/command/tool discovery) exactly once at boot, so a code change is
-invisible until the `app` container restarts — there's no PHP-FPM-style
+invisible until the `app` container restarts; there's no PHP-FPM-style
 "every request reboots the script" hot reload here. See
 [the CLI docs](https://kinetis.dev/docs/cli.html) for the full
 discovery/hot-reload tradeoff. Looking for that kind of instant-feedback
@@ -74,7 +74,7 @@ running on nginx + PHP-FPM for exactly that reason.
 
 ## Using this as a starting point
 
-Start editing what you just created — every piece (`bootstrap.php`, the
+Start editing what you just created: every piece (`bootstrap.php`, the
 migrations, the `Ping` entity, the repository, the job, the scheduled
 command, the events, the broadcaster and its private-channel authorizer,
 the MCP tool controller, `resources/views/dashboard.php`) is a small,
@@ -86,7 +86,7 @@ would be unchanged if the application selected Latte or Twig instead.
 The logo (`public/logo.svg`),
 stylesheet (`public/dashboard.css`), and browser script
 (`public/dashboard.js`) are plain static files served directly, not
-template data — only the Soketi connection details are actually
+template data. Only the Soketi connection details are actually
 dynamic, passed to `dashboard.js` through a `type="application/json"`
 data island rather than any inline script of the template's own.
 
@@ -103,16 +103,16 @@ from its own checkout, so the stack needs the override that mounts them:
 docker compose -f docker-compose.yml -f docker-compose.monorepo.yml up --build
 ```
 
-Container paths are `/app` either way — that override adds mounts and
+Container paths are `/app` either way; that override adds mounts and
 changes nothing else.
 
 ## Learn by building the same thing yourself
 
 The [Tutorial](https://kinetis.dev/docs/tutorial.html) builds this exact
-application from an empty directory, one working piece at a time —
+application from an empty directory, one working piece at a time,
 useful for understanding *why* each file looks the way it does, not just
 what it does.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

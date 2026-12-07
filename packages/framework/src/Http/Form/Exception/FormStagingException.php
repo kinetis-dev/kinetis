@@ -7,7 +7,7 @@ namespace Kinetis\Http\Form\Exception;
 use RuntimeException;
 
 /**
- * Staging a request body failed on this side of the wire — a temporary
+ * Staging a request body failed on this side of the wire: a temporary
  * stream that could not be opened, a read that stalled, a write that
  * stopped short. Infrastructure, not client input: the same request
  * would succeed on a healthy worker, so it is never a `400`/`413`. It

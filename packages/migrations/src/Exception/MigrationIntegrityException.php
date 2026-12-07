@@ -24,16 +24,16 @@ final class MigrationIntegrityException extends RuntimeException
     public static function forMissingSource(string $migration): self
     {
         return new self(
-            "Migration \"{$migration}\" is recorded as applied, but its source is missing or unreadable — "
-            . 'restore the migration file that was deployed, then run the command again.',
+            "Migration \"{$migration}\" is recorded as applied, but its source is missing or unreadable. "
+            . 'Restore the migration file that was deployed, then run the command again.',
         );
     }
 
     public static function forChecksumMismatch(string $migration): self
     {
         return new self(
-            "Migration \"{$migration}\" no longer matches the source recorded when it was applied — "
-            . 'restore the migration file that was deployed, then run the command again.',
+            "Migration \"{$migration}\" no longer matches the source recorded when it was applied. "
+            . 'Restore the migration file that was deployed, then run the command again.',
         );
     }
 }

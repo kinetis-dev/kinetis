@@ -8,7 +8,7 @@ use Kinetis\Broadcasting\Attributes\BroadcastChannel;
 
 /**
  * `orders.{id}` is OrderChannelAuthorizer's `orders.{orderId}` under a
- * renamed placeholder — the same channel names, so the two conflict.
+ * renamed placeholder: the same channel names, so the two conflict.
  */
 final class AmbiguousOrderIdChannelAuthorizer
 {

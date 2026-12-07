@@ -11,8 +11,8 @@ use Kinetis\Testing\Runtime\RuntimeAdapterDriver;
 use Nyholm\Psr7\Response;
 
 /**
- * The shared runtime conformance suite against this adapter — every
- * behavior SuperglobalsBridge is held to, held here too — plus the one
+ * The shared runtime conformance suite against this adapter (every
+ * behavior SuperglobalsBridge is held to, held here too), plus the one
  * malformed input only a Lambda event can carry, held to the suite's
  * own 400 contract. Behaviors with no cross-adapter meaning at all stay
  * in BrefLambdaAdapterTest.
@@ -27,7 +27,7 @@ final class LambdaConformanceTest extends RuntimeAdapterConformanceTestCase
 
     /**
      * `isBase64Encoded: true` over a body that isn't base64 has no
-     * superglobals counterpart — no SAPI flags a body that way — so the
+     * superglobals counterpart (no SAPI flags a body that way), so the
      * shared suite can't send it. The answer it must get is the shared
      * one regardless: the same 400 a form body the environment can't
      * parse gets, the handler never run, never an invocation error.

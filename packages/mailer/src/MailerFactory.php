@@ -14,7 +14,7 @@ use Symfony\Component\Mailer\Transport;
 /**
  * Builds a Symfony\Component\Mailer\MailerInterface from a MAILER_DSN,
  * with Kinetis\RevoltHttpClient\AmpHttpClientFactory::create() injected as
- * Transport::fromDsn()'s HttpClientInterface — the same pattern
+ * Transport::fromDsn()'s HttpClientInterface, the same pattern
  * Kinetis\StorageS3\S3FilesystemFactory and Kinetis\QueueSqs\SqsClientFactory
  * use. Only an API-based transport (Sendgrid, Mailgun, Postmark, SES, ...)
  * uses that client; EsmtpTransport has no HttpClientInterface parameter and
@@ -25,7 +25,7 @@ use Symfony\Component\Mailer\Transport;
  *
  * Whichever transport-specific package a DSN scheme needs
  * (symfony/sendgrid-mailer, symfony/mailgun-mailer, ...) is the
- * consumer's own composer.json to add — Transport::fromDsn() discovers
+ * consumer's own composer.json to add; Transport::fromDsn() discovers
  * them via its own class_exists()-gated factory list, so this class needs
  * no dispatch logic of its own.
  *

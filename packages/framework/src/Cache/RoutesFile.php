@@ -11,13 +11,13 @@ use Kinetis\Container\PackageBootstrapInterface;
 /**
  * Loads the bootstrap chain: every installed package's declared
  * {@see PackageBootstrapInterface} (see {@see PackageDiscovery}), then
- * the consumer's own bootstrap.php — in that order, so `instance()`'s
+ * the consumer's own bootstrap.php, in that order, so `instance()`'s
  * last-write-wins lets the application override any package binding.
  *
  * Registrations must run *before* boot() locks the binding set, so this
  * returns callable(AppScope, Config): void rather than acting on an
  * already-booted one. Config is a parameter because
- * {@see PackageBootstrapInterface::register()} takes one — a package
+ * {@see PackageBootstrapInterface::register()} takes one: a package
  * bootstrap reads configuration without resolving anything. Every caller
  * builds that Config (Config::fromEnvironment(), after
  * EnvFile::safeLoad()) and binds it on $app before running this callable,
@@ -28,9 +28,9 @@ use Kinetis\Container\PackageBootstrapInterface;
  * out of the AOT cache in production, or from its own
  * {@see DiscoveryContext::packageBootstraps()} when discovering live.
  *
- * HTTP routes are discovered by namespace instead — see
+ * HTTP routes are discovered by namespace instead (see
  * Kinetis\Http\Routing\RouteDiscovery, mirroring
- * Kinetis\Mcp\McpDiscovery/Kinetis\Console\CommandDiscovery — so there is
+ * Kinetis\Mcp\McpDiscovery/Kinetis\Console\CommandDiscovery), so there is
  * no equivalent loadRoutes() here.
  */
 final class RoutesFile
@@ -48,20 +48,20 @@ final class RoutesFile
         $appBootstrap = is_file($path)
             ? require $path // NOSONAR
             : static function (): void {
-                // No bootstrap.php at the project root — nothing to register.
+                // No bootstrap.php at the project root: nothing to register.
             };
 
         /** @var callable(AppScope, Config): void $appBootstrap */
         return static function (AppScope $app, Config $config) use ($packageBootstraps, $appBootstrap): void {
             foreach ($packageBootstraps as $class) {
                 // A stale production cache can name a bootstrap whose
-                // package has since been removed — skipped with a
+                // package has since been removed, skipped with a
                 // warning, the same tolerance PackageDiscovery gives a
                 // declared-but-missing class on the live path, rather
                 // than a fatal that takes the application down until
                 // someone rebuilds the cache.
                 if (!class_exists($class)) {
-                    error_log("Package bootstrap {$class} is named by the compiled cache but no longer exists — was its package removed without rebuilding the cache (kinetis build)? Skipped.");
+                    error_log("Package bootstrap {$class} is named by the compiled cache but no longer exists. Was its package removed without rebuilding the cache (kinetis build)? Skipped.");
 
                     continue;
                 }

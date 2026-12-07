@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Session\Tests\Fixtures;
 
 /**
- * A stream wrapper behaving like a normal filesystem — every path is
- * translated onto a real backing directory and persisted there — except
+ * A stream wrapper behaving like a normal filesystem (every path is
+ * translated onto a real backing directory and persisted there) except
  * that its chmod() (STREAM_META_ACCESS) support is configurable. Proves
  * FileSessionStore::create() treats both a failing chmod() and a chmod()
  * reporting success without the file's real mode matching as write
@@ -25,7 +25,7 @@ final class FailingChmodStreamWrapper
 
     /**
      * When true, stat()/fileperms() against the temp file reports
-     * failure after a chmod() call that otherwise reported success —
+     * failure after a chmod() call that otherwise reported success:
      * the "stat failure" half of "treat chmod/stat failures as write
      * failures."
      */
@@ -33,7 +33,7 @@ final class FailingChmodStreamWrapper
 
     /**
      * When set, stat()/fileperms() against the temp file always reports
-     * this mode instead of whatever chmod() actually applied —
+     * this mode instead of whatever chmod() actually applied,
      * simulating a chmod() that reports success without the file's real
      * permissions ever actually becoming private.
      */
@@ -90,7 +90,7 @@ final class FailingChmodStreamWrapper
 
         if ($stat !== false && self::$reportedModeAfterChmod !== null) {
             // Overwrite only the permission bits, keeping the real
-            // S_IFREG/S_IFDIR type bits intact — a real stat() always
+            // S_IFREG/S_IFDIR type bits intact; a real stat() always
             // reports both together, even though FileSessionStore's own
             // check only ever masks the permission bits out with & 0777.
             $typeBits = $stat['mode'] & ~0777;

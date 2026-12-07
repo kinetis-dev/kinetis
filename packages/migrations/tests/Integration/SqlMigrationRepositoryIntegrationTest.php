@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * The repository against a real MySQL. MigrationRunner's own ordering and
  * integrity logic is unit-tested against InMemoryMigrationRepository;
  * what only a real server can show is that this class's bookkeeping SQL
- * does what the runner assumes — that the table creates idempotently,
+ * does what the runner assumes: that the table creates idempotently,
  * that application_order really is assigned from the table's own current
  * maximum, and that a name recorded twice is refused by the primary key
  * rather than written.
@@ -34,7 +34,7 @@ final class SqlMigrationRepositoryIntegrationTest extends TestCase
         $host = \getenv('MYSQL_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('MYSQL_HOST is not set — real-backend migration tests are environment-gated.');
+            self::markTestSkipped('MYSQL_HOST is not set; real-backend migration tests are environment-gated.');
         }
 
         return new PdoMysqlClient(
@@ -119,7 +119,7 @@ final class SqlMigrationRepositoryIntegrationTest extends TestCase
     /**
      * The order column comes from the table's own COALESCE(MAX(...), 0) +
      * 1 in the insert itself: 1 on an empty table, and one past the
-     * highest row still in the table after that — not a counter that
+     * highest row still in the table after that, not a counter that
      * remembers positions no row holds any more. Rolling back the
      * highest row therefore frees its number for the next record, and a
      * migration recorded again while a higher row remains lands past

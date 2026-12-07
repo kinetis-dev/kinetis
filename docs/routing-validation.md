@@ -190,8 +190,8 @@ public function index(
 
 A backed enum is the *only* class a query string or a path segment can
 carry, since both carry text. A unit enum has no backing values, and a
-DTO is a document, so either one — or any other class type on a
-`#[Query]`/path parameter — fails at route registration rather than at
+DTO is a document, so either one (or any other class type on a
+`#[Query]`/path parameter) fails at route registration rather than at
 request time. Move such a parameter to `#[Body]`, where a DTO field may
 declare a class type. See [Enum path and query
 parameters](appendix-routing-validation.md#enum-path-and-query-parameters).
@@ -211,7 +211,7 @@ input](#validating-input) shows. The body is read according to its
 
 - A nonblank body under any other media type, or without a
   `Content-Type`, is refused with `415`. A route that accepts arbitrary
-  bytes — a signed webhook, a binary upload — takes a
+  bytes (a signed webhook, a binary upload) takes a
   `ServerRequestInterface` parameter and reads the body itself.
   Generic JSON is not placed in `getParsedBody()`: a route that bypasses
   `#[Body]` decodes the staged body stream itself.
@@ -348,11 +348,11 @@ A request whose input was read but fails validation receives an
 
 Each error carries:
 
-- `path` — the segments leading to the failing value, where a member name
-  is a string and a list index an integer: `["lines", 1, "quantity"]`;
-- `code` — a stable identifier for a client to switch on;
-- `message` — default English text;
-- `parameters` — the values the message was built from, for translation.
+- `path`: the segments leading to the failing value, where a member name
+  is a string and a list index an integer (`["lines", 1, "quantity"]`);
+- `code`: a stable identifier for a client to switch on;
+- `message`: default English text;
+- `parameters`: the values the message was built from, for translation.
 
 `kinetis/i18n` translates `message` into the request's locale and leaves the
 other three members unchanged; see {doc}`i18n`.
@@ -515,7 +515,7 @@ file](appendix-routing-validation.md#rules-about-an-uploaded-file).
 ```{warning}
 `#[FileSize]` bounds one uploaded part. `MAX_BODY_SIZE` (see [Request body
 limits](middleware.md#request-body-limits)) bounds the complete encoded
-request that carries it — every field and file, plus the multipart framing
+request that carries it: every field and file, plus the multipart framing
 between them, including the boundary the client chose. That framing has no
 fixed size, so a `#[FileSize(maxBytes: ...)]` declared without enough
 headroom below `MAX_BODY_SIZE` can be unreachable: the envelope pushes the
@@ -532,7 +532,7 @@ exact size you do not control.
 - A repeated control, `photos[]`, binds to
   `#[ListOf(UploadedFileInterface::class)] array $photos`.
 - Form bodies are bounded by `MAX_BODY_SIZE` and by
-  `Kinetis\Http\Form\FormLimits` — field count, file count, nesting depth.
+  `Kinetis\Http\Form\FormLimits`: field count, file count, nesting depth.
   A form past any limit is refused whole with `413`; see
   {doc}`runtime-adapters`'s "Request bodies: one contract under every
   runtime".
@@ -570,7 +570,7 @@ public function show(int $id): ResponseInterface|ArticleResponse
 ```
 
 `ErrorResponse::create()` produces the returned `404`, as
-`{"error": "Article 7 not found."}` — the shape of Kinetis's own `404`,
+`{"error": "Article 7 not found."}`: the shape of Kinetis's own `404`,
 `405` and `500` responses. `#[Response]` only documents the extra status
 in the OpenAPI document; nothing checks that the method returns it.
 
@@ -597,7 +597,7 @@ something that is not a class fails document generation rather than
 advertising a shape no response can have.
 
 This stays descriptive: nothing enforces the status, the schema or the
-media type at runtime, and Kinetis declares no `422` for you — document
+media type at runtime, and Kinetis declares no `422` for you; document
 the validation response with a `#[Response(422, ...)]` of your own where
 a route should advertise it. An attribute repeating the route's own
 status is ignored, since the generator already describes that status
@@ -675,7 +675,7 @@ render through {doc}`views`.
 No response builder takes a filesystem path, because a synchronous read
 holds the worker for the duration of the I/O:
 
-- files shipped with the release — CSS, images, downloads — are served by
+- files shipped with the release (CSS, images, downloads) are served by
   the web server in front of the application;
 - files the application stores are read through {doc}`storage`, and the
   bytes are passed to `FileResponse::fromContents()`;
@@ -747,8 +747,8 @@ ends when:
 - the generator throws, and the exception propagates to the runtime
   adapter, which logs it.
 
-**Heartbeat.** While the generator waits through the event loop — the
-HTTP client, a native database driver, a Revolt timer — a `: ping`
+**Heartbeat.** While the generator waits through the event loop (the
+HTTP client, a native database driver, a Revolt timer), a `: ping`
 comment is written every `heartbeat` seconds (default `15.0`). It keeps
 proxies from closing an idle connection, and under FrankenPHP the write
 is what reveals a client that left. A generator that blocks the process
@@ -866,8 +866,8 @@ Where the middleware runs decides where the requirement lands:
 
 - global middleware becomes the document's root `security`, which every
   operation inherits;
-- a route's own `#[Middleware]` — a class, or a `@group` reference
-  expanded exactly as it is for dispatch — becomes that operation's
+- a route's own `#[Middleware]` (a class, or a `@group` reference
+  expanded exactly as it is for dispatch) becomes that operation's
   `security`, published where it differs from the root;
 - a subclass inherits the description, so the thin class that carries
   `#[AsMiddlewareGroup]` documents every route referencing that group.
@@ -878,7 +878,7 @@ unchanged, and nothing is inferred from a controller's own body.
 Middleware in sequence is AND: two describers around one route produce
 one requirement object naming both schemes. One description holding
 several requirement objects is OR, and an empty requirement object is an
-alternative that carries no credential at all — a route that answers
+alternative that carries no credential at all. A route that answers
 anonymous and authenticated requests alike publishes both:
 
 ```{code-block} json
@@ -886,7 +886,7 @@ anonymous and authenticated requests alike publishes both:
 ```
 
 Two classes may publish the same scheme name only when they define it
-identically — the order the members are written in is not a difference.
+identically: the order the members are written in is not a difference.
 Two different definitions under one name fail generation, naming the
 scheme and both classes.
 
@@ -905,7 +905,7 @@ public function show(int $id): array { /* ... */ }
 
 A method declaration wins over a class one, and a class one wins over
 inference; neither is read from a parent class. Each argument is a
-provider class, and several are required together — alternatives belong
+provider class, and several are required together: alternatives belong
 inside one provider's description, not in a second attribute.
 
 With no argument it publishes `security: []`, which drops the root
@@ -919,15 +919,15 @@ public function health(): array { /* ... */ }
 
 The attribute changes the document and nothing else. Every middleware
 still runs exactly as declared, so a no-argument declaration describes a
-route whose pipeline already admits an unauthenticated request — it does
+route whose pipeline already admits an unauthenticated request: it does
 not make a guarded route reachable, and a middleware that answers `401`
 still does. Use it where inference cannot see the truth: a controller
 that authenticates in its own body, and middleware that describes a
 requirement it does not impose on this route. A controller parsing the
 `Authorization` header itself should read it through
 `Kinetis\Http\Auth\AuthorizationToken68Parser`
-({ref}`auth-reference-authorization-header`) — the same public parser
-both bearer middleware packages use — rather than reimplementing the
+({ref}`auth-reference-authorization-header`) (the same public parser
+both bearer middleware packages use) rather than reimplementing the
 grammar.
 
 No response status follows from any of this. A `401` or `403` a route
@@ -974,12 +974,12 @@ controllers](appendix-routing-validation.md#sharing-routes-across-controllers).
 
 ## See also
 
-- {doc}`middleware` — authentication, CORS, rate limits and the
+- {doc}`middleware`: authentication, CORS, rate limits and the
   validation response around your routes.
-- {doc}`appendix-routing-validation` — the complete matching, binding,
+- {doc}`appendix-routing-validation`: the complete matching, binding,
   validation and OpenAPI rules.
-- {doc}`container` — how controller constructor dependencies are
+- {doc}`container`: how controller constructor dependencies are
   resolved.
-- {doc}`testing` — sending requests to these routes from a test.
-- {doc}`caching` — how routes and validation plans are compiled for
+- {doc}`testing`: sending requests to these routes from a test.
+- {doc}`caching`: how routes and validation plans are compiled for
   production.

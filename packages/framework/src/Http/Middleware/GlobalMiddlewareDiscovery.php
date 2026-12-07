@@ -11,35 +11,35 @@ use Kinetis\Http\Attributes\AsOpenApiMiddleware;
 use ReflectionClass;
 
 /**
- * Finds every class anywhere under a project's own PSR-4 root(s) — plus
+ * Finds every class anywhere under a project's own PSR-4 root(s), plus
  * Kinetis\Http itself, for symmetry with RouteDiscovery and
- * CommandDiscovery — carrying #[AsGlobalMiddleware],
+ * CommandDiscovery, carrying #[AsGlobalMiddleware],
  * #[AsOpenApiMiddleware], or #[AsMiddlewareGroup], returning each as its
  * own already-sorted result: priority descending, ties broken
  * alphabetically by fully-qualified class name so nothing depends on
  * filesystem/scan order. discoverAll() performs exactly one project-wide
- * scan and buckets by attribute — so a class can be discovered as any
+ * scan and buckets by attribute, so a class can be discovered as any
  * combination of the three without multiplying the filesystem walk, which
  * matters most under a boot-and-die runtime where discovery reruns on
  * every request. discover() is the single-purpose entry point for any
- * caller that only ever wanted the global list — still exactly one scan
+ * caller that only ever wanted the global list, still exactly one scan
  * when called alone.
  *
  * The first two buckets are flat class-string lists (each is one
  * pipeline). `groups` is a map of group name to its own sorted member
- * list, since a project can declare any number of independent groups —
+ * list, since a project can declare any number of independent groups;
  * see #[AsMiddlewareGroup] and #[Middleware]'s `@name` references.
  *
  * Route middleware (#[Middleware], Http\Attributes\Middleware) has no
  * equivalent priority/tiebreak scheme, deliberately: it's read straight
  * off ReflectionClass/ReflectionMethod::getAttributes(), which PHP
- * already returns in source declaration order — an explicit,
+ * already returns in source declaration order, an explicit,
  * unambiguous ordering with no tie to break. A priority concept only
  * exists here because discovery has no such declaration order to lean
  * on in the first place.
  *
  * Kinetis's own built-in middleware (CorsMiddleware, RateLimitMiddleware,
- * ...) is never attributed this way — each needs app-specific
+ * ...) is never attributed this way; each needs app-specific
  * constructor config (allowed origins, a limit) no default could supply,
  * so they stay opt-in via AppScope::middleware()/
  * openApiMiddleware() only.
@@ -107,7 +107,7 @@ final class GlobalMiddlewareDiscovery
                 $openApi[$class] = $openApiAttributes[0]->newInstance()->priority;
             }
 
-            // Repeatable, unlike the three above — every occurrence is its
+            // Repeatable, unlike the three above: every occurrence is its
             // own membership, so all of them are read rather than just
             // getAttributes()[0].
             foreach ($reflection->getAttributes(AsMiddlewareGroup::class) as $attribute) {

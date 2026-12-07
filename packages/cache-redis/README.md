@@ -23,7 +23,7 @@ API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
 `Psr\SimpleCache\CacheInterface` over
-[`kinetis/redis`](https://github.com/kinetis-dev/redis) — non-blocking,
+[`kinetis/redis`](https://github.com/kinetis-dev/redis): non-blocking,
 Revolt-native, single-node or Cluster, with TLS support.
 This is the concrete Redis implementation `Kinetis\SimpleCache` (in
 [`kinetis/framework`](https://github.com/kinetis-dev/framework) itself) leaves as an optional add-on: `NullSimpleCache`
@@ -40,9 +40,9 @@ $cache->dispose(); // closes the connection fromConfig() opened
 ```
 
 `Kinetis\Container\AppScope::boot()` picks this up automatically once
-installed — `REDIS_CLUSTER=true` + `REDIS_CLUSTER_SEEDS`, or
+installed: `REDIS_CLUSTER=true` + `REDIS_CLUSTER_SEEDS`, or
 `REDIS_URL`/`REDIS_HOST` alone, binds `RedisSimpleCache`; none of them
-set binds `NullSimpleCache` — with zero application code required either
+set binds `NullSimpleCache`, with zero application code required either
 way. Configuring Redis (`REDIS_HOST`/
 `REDIS_CLUSTER`) without this package installed is a clear, immediate
 error naming the package to install, not a silent fallback to
@@ -71,20 +71,20 @@ Redis is simply off and `CacheInterface` binds to `NullSimpleCache`.
 
 | Key | Default | Purpose |
 |---|---|---|
-| `REDIS_URL` | — | Full `redis://` URI; wins over the discrete keys. |
-| `REDIS_HOST` | — | Server host. |
+| `REDIS_URL` | none | Full `redis://` URI; wins over the discrete keys. |
+| `REDIS_HOST` | none | Server host. |
 | `REDIS_PORT` | `6379` | Port. |
-| `REDIS_PASSWORD` | — | Password. |
+| `REDIS_PASSWORD` | none | Password. |
 | `REDIS_DATABASE` | `0` | Database index (single-node only; Cluster has no `SELECT`). |
-| `REDIS_TIMEOUT` | `5` | Operation budget, seconds — connect, reply, and cluster redirects together. |
+| `REDIS_TIMEOUT` | `5` | Operation budget, seconds: connect, reply, and cluster redirects together. |
 | `REDIS_TLS` | `false` | Connect over TLS. |
 | `REDIS_TLS_VERIFY_PEER` | `true` | Verify the server certificate. |
-| `REDIS_TLS_CA_FILE` | — | CA certificate for verification. |
+| `REDIS_TLS_CA_FILE` | none | CA certificate for verification. |
 | `REDIS_CLUSTER` | `false` | Use Redis Cluster mode. |
-| `REDIS_CLUSTER_SEEDS` | — | Comma-separated seed nodes for Cluster bootstrap — `host:port`, or `[ipv6-address]:port` for an IPv6 node. |
+| `REDIS_CLUSTER_SEEDS` | none | Comma-separated seed nodes for Cluster bootstrap: `host:port`, or `[ipv6-address]:port` for an IPv6 node. |
 | `REDIS_CACHE_NAMESPACE` | `default` | Key namespace this cache owns; keys are stored as `kinetis_cache:<namespace>:<key>`. |
 
-Scoped keys follow the named-connection convention — the connection
+Scoped keys follow the named-connection convention: the connection
 name inserts after the first segment: `REDIS_HOST` + `cache2` → `REDIS_CACHE2_HOST`.
 Full reference across every package:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
@@ -105,4 +105,4 @@ which covers Kinetis's build-time compiled artifact.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

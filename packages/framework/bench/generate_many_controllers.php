@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * One-shot generator for bench/many_controllers.php's fixtures — NOT part
+ * One-shot generator for bench/many_controllers.php's fixtures, NOT part
  * of the framework's own autoloading (no composer.json changes), so it's
  * fully disposable. Produces N real, separate controller+DTO file pairs
  * under bench/fixtures/manyControllers/, each a single-method controller
- * taking a single #[Body] DTO — the exact "single method, single DTO per
+ * taking a single #[Body] DTO, the exact "single method, single DTO per
  * controller" pattern being tested, so real per-file autoloading actually
  * has N distinct files to load, not one file reused N times.
  */

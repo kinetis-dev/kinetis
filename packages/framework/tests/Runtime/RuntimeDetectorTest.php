@@ -27,7 +27,7 @@ final class RuntimeDetectorTest extends TestCase
 
     /**
      * BrefLambdaAdapter lives in the separate kinetis/bref-adapter package,
-     * not core, and this repo's own test suite never installs it — so this
+     * not core, and this repo's own test suite never installs it, so this
      * exercises the actual failure mode a consumer hits running under Lambda
      * without that package, rather than the adapter itself. The satellite
      * package's own test suite is what proves detect() actually returns a
@@ -51,7 +51,7 @@ final class RuntimeDetectorTest extends TestCase
     /**
      * RoadRunnerAdapter lives in the separate kinetis/roadrunner-adapter
      * package, not core, and this repo's own test suite never installs
-     * it — so this exercises the actual failure mode a consumer hits
+     * it, so this exercises the actual failure mode a consumer hits
      * running under RoadRunner without that package, the same reasoning
      * as the Lambda test above.
      */
@@ -65,7 +65,7 @@ final class RuntimeDetectorTest extends TestCase
 
     /**
      * RR_MODE has several real values beyond "http" (temporal, jobs,
-     * grpc, tcp, centrifuge, ...) — this adapter must not react to any
+     * grpc, tcp, centrifuge, ...); this adapter must not react to any
      * of them, since it only ever speaks the HTTP worker protocol.
      */
     public function test_a_non_http_road_runner_mode_does_not_select_the_road_runner_adapter(): void

@@ -14,7 +14,7 @@ use Kinetis\Session\SessionStoreInterface;
  * Deletes expired sessions from whichever store SESSION_DRIVER bound,
  * discovered via this package's extra.kinetis scan root. Schedule it
  * with whatever the deployment already uses (cron, a Kubernetes
- * CronJob, ...) — expired sessions in the `file` and `sql` drivers stay
+ * CronJob, ...); expired sessions in the `file` and `sql` drivers stay
  * in storage until this runs; the `redis` driver needs no collection at
  * all, since the key's own TTL expires it.
  */
@@ -29,7 +29,7 @@ final readonly class GcCommand
     public function run(): int
     {
         if (!$this->scope->has(SessionStoreInterface::class)) {
-            $this->output->error('No session store is bound — set SESSION_DRIVER (file, redis, or sql).');
+            $this->output->error('No session store is bound; set SESSION_DRIVER (file, redis, or sql).');
 
             return 1;
         }

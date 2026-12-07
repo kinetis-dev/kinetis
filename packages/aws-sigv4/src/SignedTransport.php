@@ -26,14 +26,14 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
  * nothing here sends twice.
  *
  * The delegate create() builds is a Symfony `AmpHttpClient` over a bare
- * `Amp\Http\Client\PooledHttpClient` — the client configurator pins that
+ * `Amp\Http\Client\PooledHttpClient`: the client configurator pins that
  * pool as the whole client, decided by this package's own construction
  * rather than inherited from a dependency's default. A configurator is
  * the seam an AMPHP interceptor gets in through: `RetryRequests` replays
  * a request underneath Symfony's API where no PSR-18 caller and no
  * Symfony option can see it happen, and `FollowRedirects` sends one on,
  * with AMPHP keeping `Authorization` across a redirect whose authority
- * matches — an `https` → `http` hop on the same host included. The
+ * matches, an `https` → `http` hop on the same host included. The
  * pinned configurator is what keeps both out of the chain that a signed
  * `Authorization` and `X-Amz-Security-Token` travel down.
  *
@@ -59,8 +59,8 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
  *
  * ## What is configurable
  *
- * Default options — the two bounds above, headers an endpoint always
- * needs — reach create(). A client does not: this class has no
+ * Default options (the two bounds above, headers an endpoint always
+ * needs) reach create(). A client does not: this class has no
  * constructor a caller can reach, so a decorator such as Symfony's
  * `RetryableHttpClient` or `ScopingHttpClient` has no way underneath the
  * signature. Put one above `SigV4SigningClient` instead, where a replay
@@ -69,8 +69,8 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
  *
  * answeredInProcess() is the testing seam: it answers from a function on
  * the calling thread and opens no connection at all. A test asserts on
- * what was sent — the signed headers, the body, the `max_redirects`
- * option this class fixes — by observing that function.
+ * what was sent (the signed headers, the body, the `max_redirects`
+ * option this class fixes) by observing that function.
  */
 final class SignedTransport implements HttpClientInterface
 {
@@ -102,7 +102,7 @@ final class SignedTransport implements HttpClientInterface
      *
      * $responder is handed the method, the URL, and the fully merged
      * option array of each request, and returns the response to answer
-     * it with — the shape `MockHttpClient` takes, which is what backs
+     * it with: the shape `MockHttpClient` takes, which is what backs
      * this.
      *
      * @param callable(string, string, array<string, mixed>): ResponseInterface $responder

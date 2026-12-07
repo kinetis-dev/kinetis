@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Broadcasting;
 
 /**
- * The service an application constructor-injects — autowires with
+ * The service an application constructor-injects; it autowires with
  * nothing to register beyond whatever {@see PackageBootstrap} already
  * bound `BroadcasterInterface` to, the same "resolves through the
  * container with zero explicit binding" shape a controller constructor-
@@ -19,7 +19,7 @@ final readonly class Broadcaster
     ) {}
 
     /**
-     * The raw form — a channel and event name this application chose
+     * The raw form: a channel and event name this application chose
      * itself, with no {@see ShouldBroadcast} class involved.
      *
      * @param array<string, mixed> $payload

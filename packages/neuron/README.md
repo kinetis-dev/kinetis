@@ -173,4 +173,4 @@ mapping and the Neuron features to avoid in a persistent worker:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

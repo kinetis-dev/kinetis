@@ -25,8 +25,8 @@ use Kinetis\Persistence\Exception\TransactionException;
  * and beginTransaction() throw without reaching it: the session alone ends
  * its transaction, and sessions do not nest.
  *
- * It carries no dialect marker — it is neither a MysqlLink nor a
- * PostgresLink — so kinetis/query-builder cannot target it.
+ * It carries no dialect marker (it is neither a MysqlLink nor a
+ * PostgresLink), so kinetis/query-builder cannot target it.
  * EntityManager::builder() is the query builder on the session's
  * transaction.
  *

@@ -15,7 +15,7 @@ use Kinetis\McpProtocol\Exception\StdioWriteException;
  *
  * Synchronous and one message at a time, which is the backpressure: a
  * client cannot outrun a server that has not read its next line. End of
- * input ends the loop and returns — a client closing the pipe is how a
+ * input ends the loop and returns; a client closing the pipe is how a
  * stdio server is stopped, not a failure.
  *
  * Input is read in bounded chunks and a payload is capped at {@see
@@ -51,7 +51,7 @@ final class StdioLoop
         $draining = false;
 
         // fgets() with a length reads at most CHUNK_BYTES and stops early
-        // at a newline, so no single read is unbounded — a whole-line
+        // at a newline, so no single read is unbounded; a whole-line
         // fgets() would let one client line size the server's memory.
         while (($chunk = fgets($input, self::CHUNK_BYTES + 1)) !== false) {
             $terminated = str_ends_with($chunk, "\n");
@@ -147,7 +147,7 @@ final class StdioLoop
      * stream the failed write already left in a partial state. So a
      * failure is stashed instead, every later notification is skipped
      * without touching the stream again, and the stash is re-thrown once
-     * the handler returns — before any final response is attempted.
+     * the handler returns, before any final response is attempted.
      *
      * @param resource $output
      * @param array<string, mixed> $message
@@ -180,8 +180,8 @@ final class StdioLoop
     }
 
     /**
-     * Writes one complete frame — the encoded message plus its framing
-     * newline — looping until every byte has been written. `fwrite()` may
+     * Writes one complete frame (the encoded message plus its framing
+     * newline), looping until every byte has been written. `fwrite()` may
      * accept fewer bytes than it was given, and one unchecked call can
      * leave a truncated line that corrupts every message after it.
      *

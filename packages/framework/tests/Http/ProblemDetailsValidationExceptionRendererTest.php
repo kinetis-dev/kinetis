@@ -41,7 +41,7 @@ final class ProblemDetailsValidationExceptionRendererTest extends TestCase
     /**
      * The `errors` extension is ordered and segmented: an element's own
      * index is an int, a member name a string, and both stay
-     * distinguishable — which a dotted key or a JSON Pointer built from
+     * distinguishable, which a dotted key or a JSON Pointer built from
      * one could not promise.
      */
     public function test_the_errors_extension_carries_every_violation_in_order(): void

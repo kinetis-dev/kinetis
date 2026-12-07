@@ -15,14 +15,14 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Drives a full invocation through a real BrefLambdaAdapter over a real
  * socket, against tests/Fixtures/fake-runtime-api.php standing in for
- * the Lambda Runtime API — the same "against a real server" discipline
+ * the Lambda Runtime API, the same "against a real server" discipline
  * every other real-backend proof in this project follows, rather than
  * mocking the Runtime API's own HTTP contract.
  *
  * run()'s own loop is intentionally infinite (see its docblock), so this
  * relies on the fixture server's second .../invocation/next poll
- * returning a failure status — which the fix under test turns into a
- * thrown exception instead of a silent empty body — to stop the loop
+ * returning a failure status (which the fix under test turns into a
+ * thrown exception instead of a silent empty body) to stop the loop
  * after exactly one real invocation.
  */
 final class BrefLambdaAdapterEndToEndTest extends TestCase
@@ -95,12 +95,12 @@ final class BrefLambdaAdapterEndToEndTest extends TestCase
                     ->withBody(Stream::create("\xFF\x00binary"));
             });
 
-            self::fail('run() should not return normally — the fixture server is expected to stop it via a thrown exception.');
+            self::fail('run() should not return normally; the fixture server is expected to stop it via a thrown exception.');
         } catch (BrefAdapterException $e) {
             // Expected, and asserted specifically rather than caught as a
             // bare Throwable: the fixture's second /next poll answers
             // 500, which request() turns into this exact exception type
-            // instead of the silent '' it used to return — that's what
+            // instead of the silent '' it used to return; that's what
             // ends this otherwise-infinite loop for the test. A failure
             // for any other reason (a real bug elsewhere in run()) is
             // left to propagate and fail the test loudly instead of

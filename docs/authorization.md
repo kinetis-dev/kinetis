@@ -45,7 +45,7 @@ final readonly class PostController
 ```
 
 `$this->postPolicy->update(...)` is PHP's own first-class callable
-syntax — `PostPolicy` is a plain, constructor-injected class with plain
+syntax: `PostPolicy` is a plain, constructor-injected class with plain
 methods, resolved and called exactly like any other service. `Gate`
 never resolves anything itself and never sees `PostPolicy` exist as a
 concept; "Policy" is a naming convention a developer chooses, not
@@ -72,7 +72,7 @@ Only `true` or `AuthorizationResponse::allow()` allows. `false` and
 `deny()` deny, and a check that throws or returns anything else raises an
 error rather than allowing.
 
-`CurrentUserInterface` is core's own minimal identity contract — `Gate`
+`CurrentUserInterface` is core's own minimal identity contract. `Gate`
 works identically regardless of which package resolved it: `kinetis/auth`,
 `kinetis/auth-jwt`, a session-based check via `kinetis/session`, or
 anything an application writes itself. Authorization is orthogonal to
@@ -88,12 +88,12 @@ $this->gate->denies($user, $check, ...$arguments): bool;     // the exact invers
 
 **`authorize()`** throws `Kinetis\Authorization\Exception\AuthorizationException`
 on denial, which reaches the client as a `403` on its own (see below).
-Use it when a denial should hard-stop the request — the common case.
+Use it when a denial should hard-stop the request: the common case.
 
 **`allows()`** returns a plain `bool`: it reports the decision instead of
 acting on it, so a denial is `false` rather than an exception. Use it when
 execution should continue either way and the result itself is what you
-need — shaping a response value, or branching positively:
+need, such as shaping a response value or branching positively:
 
 ```{code-block} php
 return [
@@ -103,8 +103,8 @@ return [
 ```
 
 **`denies()`** is the exact inverse of `allows()`, offered purely for
-guard-clause readability — "if denied, bail" reads more directly than "if
-not allowed, bail" — and matters most when a denial shouldn't produce the
+guard-clause readability ("if denied, bail" reads more directly than "if
+not allowed, bail") and matters most when a denial shouldn't produce the
 generic `403` body, say a redirect on a web-flavored route instead:
 
 ```{code-block} php
@@ -160,17 +160,17 @@ through `HttpStatusExceptionInterface`, otherwise a generic `500` (see
 
 ## Reading claims or roles without a query
 
-`CurrentUserInterface` is deliberately minimal — `id()` only — so `Gate`
+`CurrentUserInterface` is deliberately minimal (`id()` only), so `Gate`
 never assumes any auth mechanism carries more than that. But a Policy
 method's own parameter type isn't limited to `CurrentUserInterface`
 either: it can type-hint the concrete class your auth middleware actually
 resolves, and `Gate` passes the real object straight through untouched.
 
-`kinetis/auth-jwt`'s `JwtUser` is the clearest case — it already exposes
+`kinetis/auth-jwt`'s `JwtUser` is the clearest case: it already exposes
 every claim the token carried (`claim(string): mixed`, `claims(): stdClass`)
 with nothing to look up, since a verified JWT's claims are decoded once,
 in memory, at the moment the token is verified. `roles` here isn't a
-claim `kinetis/auth-jwt` defines or expects — it's plain data your own
+claim `kinetis/auth-jwt` defines or expects. It's plain data your own
 login endpoint chose to put there; see {doc}`auth-jwt`'s "Issue tokens"
 section for setting it in the first place:
 
@@ -192,7 +192,7 @@ $this->gate->authorize($user, $this->articlePolicy->publish(...));
 
 A token without a `roles` claim is denied.
 
-This works because `Gate` never inspects `$check`'s own parameter type —
+This works because `Gate` never inspects `$check`'s own parameter type:
 it only forwards whatever `CurrentUserInterface` instance it was given.
 `allows()`/`denies()`/`authorize()` are generic over the concrete user
 type (`@template TUser of CurrentUserInterface`), so PHPStan accepts a
@@ -201,7 +201,7 @@ passed at that call site really is that type.
 
 The same pattern works for `kinetis/auth`'s opaque Bearer tokens, just
 with the richer type coming from your own application instead of a
-package — `UserProviderInterface::findByToken()` resolves once per
+package: `UserProviderInterface::findByToken()` resolves once per
 request, so a `CurrentUserInterface` implementation you write yourself
 (carrying roles as constructor properties, populated by whatever your own
 lookup does) pays that cost once per request, not once per `Gate` check,
@@ -212,20 +212,20 @@ Only type a Policy method against a concrete user class when that
 Policy is reachable from exactly one auth mechanism. A route that could
 be reached by more than one (JWT on some paths, Bearer on others) needs
 either a Policy typed against `CurrentUserInterface` itself, or two
-separate Policy methods — a mismatched concrete type is a `TypeError` at
+separate Policy methods: a mismatched concrete type is a `TypeError` at
 the point `Gate` calls the check, not a caught, reported denial.
 ```
 
 ## Gating a whole route by role
 
-A role/claim check that needs nothing beyond `CurrentUserInterface` — no
-specific resolved object, unlike `Gate`'s own case — is better expressed
+A role/claim check that needs nothing beyond `CurrentUserInterface` (no
+specific resolved object, unlike `Gate`'s own case) is better expressed
 declaratively than as the first line of every controller method. This
 package doesn't ship a class for it: core's `#[Middleware]` attribute
 already does the job, running before the controller and compiled into the
 route cache like any other route middleware.
 
-The one thing `#[Middleware(class-string)]` can't carry is an argument —
+The one thing `#[Middleware(class-string)]` can't carry is an argument,
 so a role check is a thin, per-role subclass, the same pattern
 `Kinetis\Http\Middleware\RateLimitMiddleware` is left non-`final` for:
 
@@ -277,7 +277,7 @@ middleware runs in declaration order. Placed first, it finds no
 `CurrentUserInterface` on the request, so `$this->scope->get()` throws
 and the controller never runs.
 
-`$user->hasRole()` above is a stand-in — the actual line depends on which
+`$user->hasRole()` above is a stand-in. The actual line depends on which
 auth mechanism resolved `CurrentUserInterface` for this route (`JwtUser`'s
 `claims()`, or whatever your own `UserProviderInterface` implementation
 carries), which is also why this stays a documented pattern rather than a
@@ -293,7 +293,7 @@ object in hand and so stays an imperative call inside the controller.
 ## Provides
 
 Nothing. This package declares no `extra.kinetis` bootstrap, registers no
-middleware, and discovers no attribute — the `403` comes from the
+middleware, and discovers no attribute: the `403` comes from the
 exception's own declared status, described above.
 
 `Gate` needs no binding either: it has no constructor dependencies and
@@ -302,11 +302,11 @@ constructor-injects it.
 
 ## See also
 
-- {doc}`auth` / {doc}`auth-jwt` / {doc}`session` — where `CurrentUserInterface`
+- {doc}`auth` / {doc}`auth-jwt` / {doc}`session`: where `CurrentUserInterface`
   actually comes from; this package has no dependency on any of them.
-- {doc}`middleware` — `ExceptionHandlerMiddleware` and the
+- {doc}`middleware`: `ExceptionHandlerMiddleware` and the
   `HttpStatusExceptionInterface` mapping `AuthorizationException`'s `403`
   travels through, and the `#[Middleware]`/thin-subclass pattern "Gating a
   whole route by role" above builds on.
-- {doc}`container` — how autowiring resolves an unregistered class such
+- {doc}`container`: how autowiring resolves an unregistered class such
   as `Gate`.

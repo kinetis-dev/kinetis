@@ -8,7 +8,7 @@ use Kinetis\Validation\ObjectConstraints\SameAs;
 
 /**
  * `confirmation` is a constructor field the input can supply, but the
- * class keeps no property for it — so the rule has a name it was told
+ * class keeps no property for it, so the rule has a name it was told
  * about and nothing to read it from. That is a mistake in the attribute
  * or the class, not in the request.
  *

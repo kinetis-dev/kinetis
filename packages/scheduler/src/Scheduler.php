@@ -118,8 +118,8 @@ final class Scheduler
     }
 
     /**
-     * Ticks once a second until stop() — or SIGTERM or SIGINT, with
-     * ext-pcntl loaded — and then returns when its one-second wait ends,
+     * Ticks once a second until stop() (or SIGTERM or SIGINT, with
+     * ext-pcntl loaded) and then returns when its one-second wait ends,
      * without starting another tick. A tick in progress completes. The
      * first tick covers the last WINDOW_SECONDS, so a restart picks up
      * what came due while no scheduler ran; each later tick covers the

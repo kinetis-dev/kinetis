@@ -62,7 +62,7 @@ final readonly class CommandRunner
             // logFrom(), not a direct $app->get(LoggerInterface::class)->error(...)
             // call: PHP would evaluate that get() call before entering any
             // containment at all, so a throwing LoggerInterface binding/factory
-            // would escape uncaught right here and take exit(1) down with it —
+            // would escape uncaught right here and take exit(1) down with it;
             // see SafeLogger::logFrom()'s own docblock.
             SafeLogger::logFrom(
                 fn (): LoggerInterface => $app->get(LoggerInterface::class),
@@ -106,7 +106,7 @@ final readonly class CommandRunner
             // is resolved from AppScope (still valid), not the scope itself.
             // logFrom(), not log(): a throwing LoggerInterface binding/factory
             // must be contained too, not just the resolved logger's own log()
-            // call — see SafeLogger::logFrom()'s own docblock.
+            // call; see SafeLogger::logFrom()'s own docblock.
             SafeLogger::logFrom(
                 fn (): LoggerInterface => $app->get(LoggerInterface::class),
                 LogLevel::ERROR,
@@ -115,8 +115,8 @@ final readonly class CommandRunner
             );
 
             if ($exitCode === 0) {
-                // The command itself completed successfully — no exception, no
-                // deliberate non-zero return — so there is nothing else already
+                // The command itself completed successfully (no exception, no
+                // deliberate non-zero return), so there is nothing else already
                 // signaling a problem. A cleanup failure means the unit of work
                 // did not finish cleanly, though, so this cannot report a plain
                 // 0 either. 70 is EX_SOFTWARE from BSD sysexits.h ("an internal

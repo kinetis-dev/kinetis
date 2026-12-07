@@ -22,7 +22,7 @@ vendor/bin/kinetis queue:work --queue=high,default
 
 Every SQS request, including a worker waiting for its next job, suspends
 the calling Fiber instead of blocking the process. Credential files are
-the exception — see [Credentials](#credentials).
+the exception (see [Credentials](#credentials)).
 
 ## Configuring
 
@@ -40,8 +40,8 @@ QUEUE_VISIBILITY_TIMEOUT_SECONDS=300
 production can share one AWS account without both using `default`.
 
 `QUEUE_SQS_ENDPOINT` points at an SQS-compatible service such as
-LocalStack. It is one origin — a scheme, a host and an optional port,
-with no userinfo, path, query or fragment — and anything else is refused
+LocalStack. It is one origin (a scheme, a host and an optional port,
+with no userinfo, path, query or fragment), and anything else is refused
 when the client is built. Unset, the destination is AsyncAws's regional
 endpoint table, and an `AWS_ENDPOINT_URL` set in the environment for
 another tool is refused rather than redirecting this application's
@@ -54,7 +54,7 @@ and nothing in a hostname tells the two apart, so the decision is
 explicit.
 
 `QUEUE_SQS_TIMEOUT` (seconds, default `30`, any positive value) bounds
-each SQS request and each credential lookup on its own — not one deadline
+each SQS request and each credential lookup on its own, not one deadline
 across a `pop()` that makes several requests. Keep it above five seconds:
 a worker's long poll holds a request open for up to that long, and a
 shorter budget aborts an idle poll as a failure. A request is one
@@ -79,7 +79,7 @@ loop cannot be renewed, and neither can one whose worker has died.
 AWS counts a message's own **12-hour maximum from the receive, not from
 the last renewal**. A job still running at that point is redelivered
 whatever the worker sends, and the `ChangeMessageVisibility` that would
-have extended it past the limit is refused by SQS — an error that
+have extended it past the limit is refused by SQS: an error that
 propagates the same way every other SQS failure here does, reported
 after the worker has attempted the job's settlement (see {doc}`queue`).
 
@@ -104,7 +104,7 @@ appears after a worker starts is picked up by the next queue operation.
 
 ## Create your queues ahead of time
 
-Each queue name you push to — `default`, `high` — must already exist as
+Each queue name you push to (`default`, `high`) must already exist as
 a standard SQS queue of that name, with `QUEUE_SQS_QUEUE_PREFIX`
 prepended when set. **This package never creates a queue.** Create each
 one with Terraform, CloudFormation, the AWS CLI or the console before
@@ -142,8 +142,8 @@ SQS call.
 `clear()`, and `kinetis queue:clear` names the backend and exits 1.
 SQS's `PurgeQueue` also deletes messages workers hold in flight and
 messages sent during the up-to-60-second purge, and reports no count, so
-this backend never calls it. Empty a queue the way you created it —
-`aws sqs purge-queue`, or recreating the queue — accepting those
+this backend never calls it. Empty a queue the way you created it
+(`aws sqs purge-queue`, or recreating the queue), accepting those
 semantics explicitly.
 
 ## Delays and retries
@@ -188,6 +188,6 @@ it either way. See {doc}`queue`'s "Named connections" and {doc}`config`.
 
 ## See also
 
-- {doc}`queue` — jobs, workers, retries and delivery guarantees.
-- {doc}`appendix-queue` — the SQS mechanisms and delivery contracts.
-- {doc}`config` — named connections and every `QUEUE_SQS_*` key.
+- {doc}`queue`: jobs, workers, retries and delivery guarantees.
+- {doc}`appendix-queue`: the SQS mechanisms and delivery contracts.
+- {doc}`config`: named connections and every `QUEUE_SQS_*` key.

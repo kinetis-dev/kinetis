@@ -22,7 +22,7 @@ use Psr\Http\Message\ResponseInterface;
  *
  * `#[Hidden]` keeps the pair out of the document they produce.
  * `#[Middleware('@openapi')]` is what makes #[AsOpenApiMiddleware] apply
- * here and nowhere else — GlobalMiddlewareDiscovery publishes those
+ * here and nowhere else; GlobalMiddlewareDiscovery publishes those
  * classes as the built-in `openapi` group.
  *
  * Whether these routes are served is decided before a Kernel exists:

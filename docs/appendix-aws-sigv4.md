@@ -30,11 +30,11 @@ default.
 A configured origin, region, or service name that fails validation
 throws `Kinetis\AwsSigV4\Exception\SigningException` from
 `new SigV4SigningClient(...)`, not from `sendRequest()`. Its message
-names the field and the rule, never the value — a rejected origin can
+names the field and the rule, never the value: a rejected origin can
 carry a password in its userinfo or a token in its query string.
 
 Scheme and host are compared case-insensitively, and an absent port
-means 80 for `http` and 443 for `https` — so `https://api.example.com`
+means 80 for `http` and 443 for `https`, so `https://api.example.com`
 and `https://API.Example.com:443` are the same origin.
 
 Every request is checked against it before anything else happens:
@@ -46,9 +46,9 @@ Every request is checked against it before anything else happens:
   `/prod/users`, not `/produsers`. The query string is untouched.
 - An absolute request must already name the origin exactly, and keeps
   the path it came with.
-- The path prefix binds both: a target that lies outside it —
-  `https://api.example.com/admin` under the origin
-  `https://api.example.com/prod`, or a relative `../admin` — is
+- The path prefix binds both: a target that lies outside it
+  (`https://api.example.com/admin` under the origin
+  `https://api.example.com/prod`, or a relative `../admin`) is
   rejected. The comparison is segment-wise, so `/production` does not
   pass for the prefix `/prod`.
 - Anything else is rejected: another host, another port, an `http`
@@ -65,8 +65,8 @@ before the transport is touched.
 
 A signature covers a path and a query string, so a target that changes
 between signing and sending is a signature over something that never
-went out. HTTP clients normalize on the way out — `/a/../b` becomes
-`/b`, `/%7Efoo` becomes `/~foo` — so this package normalizes first, by
+went out. HTTP clients normalize on the way out (`/a/../b` becomes
+`/b`, `/%7Efoo` becomes `/~foo`), so this package normalizes first, by
 its own rule, and checks the origin and the path prefix against that
 final form:
 
@@ -104,19 +104,19 @@ The signature is computed over the request in that final wire form.
 Both sides of a SigV4 signature derive the same canonical text from the
 same bytes, so the rules below are what the service applies too:
 
-- **URI** — the wire path's own bytes percent-encoded segment by
+- **URI**: the wire path's own bytes percent-encoded segment by
   segment, with `/` left as `/`. Everything outside the unreserved set
   becomes `%XX`, the `%` of an escape already on the wire included: wire
   `/a%2Fb` is canonically `/a%252Fb`, and `/a/b` is `/a/b`. The request
-  line carries neither — only the canonical text takes that second
+  line carries neither: only the canonical text takes that second
   encoding layer, which is what the service applies to the target it
   receives, so two targets that differ on the wire sign apart.
-- **Query** — each `&`-separated pair split at its first `=`, name and
+- **Query**: each `&`-separated pair split at its first `=`, name and
   value decoded and re-encoded, and pairs sorted bytewise by encoded
   name then encoded value with duplicates kept. `?a=10&a=9`
   canonicalizes to `a=10&a=9`, since `1` sorts before `9`. A literal `+`
   is the plus character and encodes as `%2B`; a space is `%20`.
-- **Headers** — names lowercased and sorted bytewise, values trimmed
+- **Headers**: names lowercased and sorted bytewise, values trimmed
   with internal whitespace collapsed to one space, and a repeated
   header's values joined with `,` in the order the request holds them.
   The outgoing request keeps every value separately: the join is
@@ -126,8 +126,8 @@ same bytes, so the rules below are what the service applies too:
 to the client and are written over whatever the request carried. `Host`
 comes from the trusted origin's own authority, and the security-token
 header is removed when the resolved credentials carry no token. Every
-other header on the request is signed and sent as you wrote it —
-`Content-Type` included, since it decides how a service reads the body —
+other header on the request is signed and sent as you wrote it
+(`Content-Type` included, since it decides how a service reads the body),
 apart from the payload-hash header below. A header added by the
 transport's default options is sent but not signed.
 
@@ -137,8 +137,8 @@ on the way out: `Authorization`, `Content-Length`, `Expect`,
 `TE`, and `Proxy-Authorization`. Signing one of those binds the
 signature to a value this package does not control.
 
-`X-Amz-Content-Sha256` is not added. Set one yourself — under any
-spelling, however many times — and the request goes out carrying a
+`X-Amz-Content-Sha256` is not added. Set one yourself (under any
+spelling, however many times) and the request goes out carrying a
 single value, the SHA-256 of the body bytes that were read. The header a
 service reads as the payload hash names the same bytes the canonical
 request does, so a value of your own cannot point the two at different
@@ -147,7 +147,7 @@ payloads.
 ## Redirects, retries and the transport
 
 One `sendRequest()` is one network attempt, and a 3xx response is
-returned as the response — nothing is re-signed and no second request is
+returned as the response: nothing is re-signed and no second request is
 made, so a `Location` cannot carry an `Authorization` or
 `X-Amz-Security-Token` header off the configured origin. Follow one by
 checking the status and sending a new request of your own.
@@ -165,16 +165,16 @@ Both halves of that need owning rather than configuring. An AMPHP client
 configurator is what installs an interceptor: `RetryRequests` replays a
 request below the PSR-18 boundary where no option and no caller sees it
 happen, and `FollowRedirects` sends one on, with AMPHP keeping
-`Authorization` across a redirect whose authority matches — an `https`
-to `http` hop on the same host included. Above the same boundary,
+`Authorization` across a redirect whose authority matches (an `https`
+to `http` hop on the same host included). Above the same boundary,
 Symfony's `RetryableHttpClient` with a strategy that treats a 302 as
 retryable sends the signed request a second time and answers with what
 the retry said, and `ScopingHttpClient` merges its own per-URL defaults
 over every request it forwards.
 
 So `transport:` takes a `SignedTransport` and nothing else. Its
-constructor is private, and `create()` takes default options — the
-deadlines below, headers an endpoint always needs — so no client and no
+constructor is private, and `create()` takes default options (the
+deadlines below, headers an endpoint always needs), so no client and no
 configurator of yours goes underneath a signature. Put a wrapping client
 above `SigV4SigningClient` instead, where a replay costs a fresh
 signature and is visible as one. A `max_redirects` in those options is
@@ -269,9 +269,9 @@ built.
 its cursor already sits through to EOF, and a fresh stream built from
 those bytes is what gets signed and sent. Your own stream is left at its
 end. A body positioned mid-stream is signed and sent from that position,
-and one that has already been read signs and sends as empty — so pass a
+and one that has already been read signs and sends as empty, so pass a
 body positioned where you want it read, and pass it once. A stream that
-cannot be seeked at all (PSR-7 permits these — a chunked body, a pipe)
+cannot be seeked at all (PSR-7 permits these: a chunked body, a pipe)
 needs nothing special.
 
 A request through the transport suspends the calling Fiber rather than
@@ -294,26 +294,26 @@ every failure it raises implements `ClientExceptionInterface`, so one
 | --- | --- | --- |
 | `UntrustedOriginException` | `RequestExceptionInterface` | the request target does not resolve to the configured origin |
 | `UnsignableRequestException` | `RequestExceptionInterface` | credentials could not be resolved, the credential provider failed, the body could not be captured, or signing failed |
-| `TransportFailureException` | `RequestExceptionInterface` | the transport rejected the signed request — an option or a URL it would not accept |
+| `TransportFailureException` | `RequestExceptionInterface` | the transport rejected the signed request: an option or a URL it would not accept |
 | `NetworkFailureException` | `NetworkExceptionInterface` | the connection could not be made, was lost, or timed out |
 
 All four are in `Kinetis\AwsSigV4\Exception`. PSR-18 requires the last
 of those to be distinguishable from the rest: a request the transport
 will not accept fails the same way again, and a connection failure
 leaves the request's outcome unknown. Retrying is yours to decide and
-costs a fresh signature — this client signs one request per
+costs a fresh signature: this client signs one request per
 `sendRequest()` call and never replays one. The {doc}`aws-sigv4` guide
 states what to check before repeating a write.
 
 Each carries a fixed message naming only that category, and
-`getRequest()` returns the request you passed to `sendRequest()` — never
+`getRequest()` returns the request you passed to `sendRequest()`, never
 a resolved, normalized or signed one, so a signed `Authorization` or
 `X-Amz-Security-Token` header has no way out through it.
 
 No cause is chained. A credential provider, URI parser, signer, or
 transport `Throwable` carries endpoint text, token file contents, or the
 signed request in its own message and trace, and a chained cause reaches
-every ordinary error channel — `(string) $e`, PSR-3 normalization, a
+every ordinary error channel: `(string) $e`, PSR-3 normalization, a
 `getPrevious()` walk. Those causes are discarded rather than stored:
 diagnose transport problems through the transport's own logger, which
 sees the real failure before this package converts it.
@@ -321,7 +321,7 @@ sees the real failure before this package converts it.
 A stack trace holds the arguments each frame was called with when
 `zend.exception_ignore_args` is off. This package's own parameters are
 marked `#[SensitiveParameter]`, and PHP refuses to serialize a
-`SensitiveParameterValue` — so with arguments recorded, `serialize()` on
+`SensitiveParameterValue`, so with arguments recorded, `serialize()` on
 one of these exceptions throws rather than producing a payload that
 would need auditing for what it carries. Log the message and the
 endpoint you were reaching.
@@ -331,7 +331,7 @@ endpoint you were reaching.
 ## Standalone use
 
 `kinetis/aws-sigv4` depends on `kinetis/revolt-http-client`, AsyncAws's
-core package, `nyholm/psr7`, and the PSR and Symfony HTTP contracts —
+core package, `nyholm/psr7`, and the PSR and Symfony HTTP contracts,
 not on `kinetis/framework`. Any PSR-7 request works. Under an API
 Gateway stage origin, a relative target is joined to the stage path:
 
@@ -354,7 +354,7 @@ reuse the guide describes.
 
 ## See also
 
-- {doc}`aws-sigv4` — configure an origin, credentials and a signed
+- {doc}`aws-sigv4`: configure an origin, credentials and a signed
   OpenSearch client.
-- {doc}`revolt-http-client` — the non-blocking HTTP client the transport
+- {doc}`revolt-http-client`: the non-blocking HTTP client the transport
   is built on.

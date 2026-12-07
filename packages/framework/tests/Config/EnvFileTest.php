@@ -19,7 +19,7 @@ final class EnvFileTest extends TestCase
 
     protected function tearDown(): void
     {
-        // glob('/*') doesn't match dotfiles like .env — deleted explicitly
+        // glob('/*') doesn't match dotfiles like .env, so it is deleted explicitly
         // rather than widening the glob pattern for just this one file.
         $envFile = $this->directory . '/.env';
 

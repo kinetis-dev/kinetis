@@ -98,7 +98,7 @@ final class RouteDiscoveryTest extends TestCase
         // when developing Kinetis itself. Router::register() has no
         // duplicate-name check either, so core having zero route-attributed
         // classes today means this can only prove "runs without error and
-        // finds nothing extra" — not duplicate-row counting — but it's the
+        // finds nothing extra" (not duplicate-row counting), but it's the
         // exact call CommandDiscoveryTest's own regression would have
         // crashed on, run here against the sibling discovery class.
         $router = RouteDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 3)));

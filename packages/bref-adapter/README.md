@@ -25,19 +25,19 @@ API-first applications, developed in the
 Polls the Lambda Runtime API and converts API Gateway v2 payloads to and
 from PSR-7.
 
-The request's identity is rebuilt from one authoritative field each —
-`requestContext.domainName` for the host, the forwarded headers for the
-scheme and port, `rawPath`/`rawQueryString` for the request target — so
+The request's identity is rebuilt from one authoritative field each
+(`requestContext.domainName` for the host, the forwarded headers for the
+scheme and port, `rawPath`/`rawQueryString` for the request target), so
 the URI, the `Host` header and the request target cannot disagree; an
 event where they do is reported as an invocation error rather than
 dispatched. An event whose header map names one header under two
-spellings is refused too — an ambiguity resolved by key order is not an
+spellings is refused too; an ambiguity resolved by key order is not an
 identity anything downstream can rely on.
 
 The body is handed on as raw PSR-7 bytes. Core's own
 `RequestBodyMiddleware` stages it, holds it to
 `Kinetis\Http\Form\FormLimits` and parses a form under
-`Kinetis\Http\Form\MultipartEnvelope`'s wire-level multipart contract —
+`Kinetis\Http\Form\MultipartEnvelope`'s wire-level multipart contract:
 the same ceilings, the same refusals and the same statuses every other
 runtime delivers its bodies to. Those apply after delivery: API Gateway
 has already accepted the request and materialized its body, up to the
@@ -48,7 +48,7 @@ There's nothing to configure or call directly: install the package, and
 is set in the environment, alongside the two adapters that already ship in
 core. The one PHP process a Lambda container runs must execute
 `public/index.php` directly; a `bref/php-84` image runs Bref's own runtime
-by default and needs its `/var/runtime/bootstrap` replaced — see
+by default and needs its `/var/runtime/bootstrap` replaced; see
 [Replacing the runtime bootstrap](https://kinetis.dev/docs/runtime-adapters.html#replacing-the-runtime-bootstrap).
 
 ```sh
@@ -63,4 +63,4 @@ validated and how a malformed one is reported.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

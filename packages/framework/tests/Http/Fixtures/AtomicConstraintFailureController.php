@@ -7,7 +7,7 @@ namespace Kinetis\Tests\Http\Fixtures;
 use Kinetis\Http\Attributes\Get;
 
 /**
- * One valid route, then one whose constraint cannot compile — the whole
+ * One valid route, then one whose constraint cannot compile; the whole
  * controller must contribute zero routes.
  */
 final readonly class AtomicConstraintFailureController

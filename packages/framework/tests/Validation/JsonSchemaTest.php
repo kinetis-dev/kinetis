@@ -62,8 +62,8 @@ final class JsonSchemaTest extends TestCase
         self::assertSame(['type' => 'string'], JsonSchema::forType($params[3]->getType()));
     }
 
-    // KINETIS-75: nullability is a property of the type — reflected in
-    // the schema's own `type` — and never affects `required`, which is
+    // KINETIS-75: nullability is a property of the type (reflected in
+    // the schema's own `type`) and never affects `required`, which is
     // driven purely by whether a default exists, matching Hydrator's/
     // McpDispatcher's actual omission behavior exactly.
 
@@ -111,7 +111,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * A $ref can't carry a sibling `type: null` (JSON Schema combines
-     * sibling keywords with $ref as an intersection, not a union — a
+     * sibling keywords with $ref as an intersection, not a union: a
      * value would have to simultaneously satisfy the ref's own shape
      * AND be null, which nothing can do), so a nullable class-typed
      * parameter using the $ref-producing classSchema callback must be
@@ -201,8 +201,8 @@ final class JsonSchemaTest extends TestCase
         );
         $itemsSchema = $schema['properties']['optionalItems'];
 
-        // The array's own type is a plain "array"/"null" pair — the
-        // array itself has no $ref of its own to conflict with — while
+        // The array's own type is a plain "array"/"null" pair (the
+        // array itself has no $ref of its own to conflict with), while
         // each element stays exactly the bare $ref the callback
         // produced, unaffected by the array's own nullability.
         self::assertSame(['array', 'null'], $itemsSchema['type']);
@@ -266,7 +266,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * A nullable declaration's `enum` must admit `null` exactly like its
-     * `type` does — JSON Schema requires every keyword on a schema to
+     * `type` does: JSON Schema requires every keyword on a schema to
      * hold at once, so publishing `type: [string, null]` beside an
      * `enum` that omits `null` would reject the very value the type
      * admits, even though Hydrator accepts it.
@@ -309,9 +309,9 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * Both an untyped parameter and a `mixed`-typed one accept an
-     * explicit `null` at runtime — Hydrator::compileParameter() answers
+     * explicit `null` at runtime (Hydrator::compileParameter() answers
      * `allowsNull` for the untyped case the same way ReflectionNamedType
-     * answers allowsNull() for `mixed` — so #[In]'s `enum` has to gain
+     * answers allowsNull() for `mixed`), so #[In]'s `enum` has to gain
      * `null` for both, not only for the one that carries its own
      * ReflectionNamedType to ask.
      *
@@ -348,7 +348,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * An application constraint describes itself in the published
-     * document with nothing registered anywhere — the same reading that
+     * document with nothing registered anywhere, the same reading that
      * finds #[Email] finds it, and the keywords come from the rule.
      */
     public function test_an_application_constraint_publishes_its_own_keywords(): void
@@ -376,8 +376,8 @@ final class JsonSchemaTest extends TestCase
     /**
      * The PHP declaration owns the shape and a rule refines it. A rule
      * contributing `type` back would publish a shape Hydrator does not
-     * check against — its type check reads the declared PHP type and
-     * nothing else — so the declaration is refused rather than merged,
+     * check against (its type check reads the declared PHP type and
+     * nothing else), so the declaration is refused rather than merged,
      * the same answer two rules claiming one keyword get.
      */
     public function test_a_rule_cannot_restate_the_type_the_php_declaration_owns(): void
@@ -414,7 +414,7 @@ final class JsonSchemaTest extends TestCase
     /**
      * The rule this refusal is scoped to: a keyword no declaration
      * states is the rule's own, and whatever it nests inside that
-     * keyword is never inspected — an `enum` full of values, a
+     * keyword is never inspected: an `enum` full of values, a
      * `format`'s name, a rule's own nested `type` under its own keyword.
      */
     public function test_a_rule_owning_its_own_keyword_still_merges(): void
@@ -452,7 +452,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * A class with no constructor declares no members at all, which is a
-     * closed object with none rather than an unconstrained one — the same
+     * closed object with none rather than an unconstrained one, the same
      * `additionalProperties: false` every other DTO object carries.
      */
     public function test_a_class_with_no_constructor_gets_a_closed_object_schema_with_no_properties(): void
@@ -525,7 +525,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * An #[ObjectMap] property is the one `array`-typed property whose
-     * schema is an object, not an array — `additionalProperties: true`
+     * schema is an object, not an array: `additionalProperties: true`
      * being JSON Schema's own "any keys, any values", which is exactly
      * what Hydrator admits there.
      */
@@ -590,7 +590,7 @@ final class JsonSchemaTest extends TestCase
 
     /**
      * The #[ListOf] branch merges ordinary constraint metadata the same
-     * way the plain-array one does — a bound the request actually has to
+     * way the plain-array one does: a bound the request actually has to
      * satisfy is not dropped just because the property also names an
      * element class.
      */
@@ -674,7 +674,7 @@ final class JsonSchemaTest extends TestCase
      * The keyword-collision rule is about keywords, not about subjects:
      * an admitted set and an excluded one are two different keywords, so
      * both are published and a client generating requests is held to
-     * both — exactly as Hydrator runs both rules.
+     * both, exactly as Hydrator runs both rules.
      */
     public function test_an_admitted_and_an_excluded_set_coexist_on_one_field(): void
     {

@@ -45,7 +45,7 @@ final class MultipartFormBuilderTest extends TestCase
      * A part name is client text and can carry anything, `&` and `=`
      * included. Each bracket segment is encoded before `parse_str()`
      * sees it, so a name like this stays one field instead of splitting
-     * into several — the same name PHP's own parser registers.
+     * into several, the same name PHP's own parser registers.
      */
     public function test_a_field_name_carrying_separator_characters_stays_one_field(): void
     {
@@ -61,8 +61,8 @@ final class MultipartFormBuilderTest extends TestCase
     /**
      * A file input the user left alone: an empty part with an empty
      * filename. PHP reports it in `$_FILES` as present with
-     * `UPLOAD_ERR_NO_FILE` and no name, type or bytes — verified against
-     * a real SAPI — so validation written against PHP reads "nothing was
+     * `UPLOAD_ERR_NO_FILE` and no name, type or bytes (verified against
+     * a real SAPI), so validation written against PHP reads "nothing was
      * chosen". Reporting it as a successful zero-byte upload instead
      * would make that validation accept here what it rejects there.
      */
@@ -83,7 +83,7 @@ final class MultipartFormBuilderTest extends TestCase
 
     /**
      * A file that carries bytes under an empty filename is a real
-     * upload, not an empty control — the two differ by whether anything
+     * upload, not an empty control; the two differ by whether anything
      * was sent, so only the empty one is reported as absent.
      */
     public function test_a_named_part_carrying_bytes_is_a_real_upload_even_with_an_empty_filename(): void

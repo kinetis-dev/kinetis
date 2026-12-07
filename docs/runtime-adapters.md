@@ -22,7 +22,7 @@ lists.
 
 | Runtime | Process model | Package | Choose it for |
 |---|---|---|---|
-| FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | Production on a container or VM — Kinetis's primary target |
+| FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | Production on a container or VM: Kinetis's primary target |
 | PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
 | AWS Lambda | A warm execution environment serves one invocation at a time | `kinetis/bref-adapter` | An API Gateway HTTP API or a Lambda Function URL |
@@ -40,7 +40,7 @@ The choice changes four things an application acts on:
   request.
 - **Request isolation.** Under a persistent worker, application-scoped
   services outlive the request. Request data belongs in the request
-  scope, never in a static or a shared service — see {doc}`container`.
+  scope, never in a static or a shared service (see {doc}`container`).
 - **Database I/O.** `DB_DRIVER=auto` selects the native non-blocking
   drivers under FrankenPHP and RoadRunner, and one blocking PDO
   connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
@@ -136,12 +136,12 @@ request. Cross-request concurrency is the thread count. Set it with a
 or the shorthand `worker public/index.php 20` in the same place. Left unset, FrankenPHP
 starts roughly 2× the CPU cores.
 
-- **Requests dominated by waiting** — slow queries, remote APIs — want
+- **Requests dominated by waiting** (slow queries, remote APIs): want
   `num` well above the core count, closer to the expected number of
   concurrent requests. Undersizing produces queueing that looks like a
   slow application.
-- **Requests mixing CPU with fast queries** — the common case with the
-  native drivers — want `num` around 2–3× the core count. On an 8-vCPU
+- **Requests mixing CPU with fast queries** (the common case with the
+  native drivers): want `num` around 2 to 3× the core count. On an 8-vCPU
   host against a sub-millisecond database, 20 threads outperform 8 on
   every database-touching route (a 20-query fan-out by ~10%, single-query
   routes by ~9%) with no loss on CPU-pure routes.
@@ -166,8 +166,8 @@ client gets a fast, retryable 503 rather than a timeout.
 
 Every thread runs `bootstrap.php` and the package bootstraps, so each
 builds its own database pool. Keep threads × `DB_MAX_CONNECTIONS` under
-the database's connection limit — see {doc}`persistence`'s "Sizing
-`maxConnections` under worker mode" and {doc}`performance-tuning`.
+the database's connection limit (see {doc}`persistence`'s "Sizing
+`maxConnections` under worker mode" and {doc}`performance-tuning`).
 Measure under realistic load: the two regimes want opposite corrections.
 
 ### Install `ext-intl` for `kinetis/i18n`
@@ -190,8 +190,8 @@ tuning. `ext-ev` and `ext-uv` also work; `ext-uv`'s only release is a
 beta that must be pinned (`pecl install uv-0.3.0`).
 
 The native MySQL driver registers no socket watcher, but mysqli's own
-poll has a separate descriptor ceiling that no loop extension lifts — see
-{doc}`performance-tuning`'s "mysqli's poll limit".
+poll has a separate descriptor ceiling that no loop extension lifts (see
+{doc}`performance-tuning`'s "mysqli's poll limit").
 
 ## Running under PHP-FPM
 
@@ -245,8 +245,8 @@ before PHP runs. Its default is 1 MiB, under the 2 MiB `MAX_BODY_SIZE`
 default, which is why the configuration sets `2m`.
 
 nginx buffers a FastCGI response and delivers it once the script ends,
-which turns a streamed response — an MCP progress stream, any
-`StreamedResponse` — into one delayed lump. Add `fastcgi_buffering off;`
+which turns a streamed response (an MCP progress stream, any
+`StreamedResponse`) into one delayed lump. Add `fastcgi_buffering off;`
 to the PHP location, or send `X-Accel-Buffering: no` on the streamed
 response, as an event stream does ({ref}`server-sent-events`).
 
@@ -355,7 +355,7 @@ for which Lambda sets `AWS_LAMBDA_RUNTIME_API`, which the adapter reads
 to select itself.
 
 A `bref/php-84` image does not do that on its own. Its `CMD` is a
-handler string, not a command — the image's entrypoint reads `CMD` into
+handler string, not a command: the image's entrypoint reads `CMD` into
 `_HANDLER` and then runs `/var/runtime/bootstrap`, which starts Bref's
 own runtime and never reaches Kinetis's front controller.
 
@@ -390,7 +390,7 @@ embeds for local invocations runs this same replacement bootstrap. Pin
 paths.
 
 The image must already contain `vendor/` and, in production,
-`.kinetis-cache/compiled.php` — see {doc}`caching`. Lambda's `/var/task`
+`.kinetis-cache/compiled.php` (see {doc}`caching`). Lambda's `/var/task`
 is read-only. `COPY` copies only what `.dockerignore` permits, and the
 skeleton's own `.dockerignore` excludes both directories.
 
@@ -419,8 +419,8 @@ What Lambda does not support:
   invocation rather than being buffered. Lambda response streaming is a
   different invocation model this adapter does not implement.
 - **An unreachable Runtime API.** A failed poll or response post throws,
-  and the function reports an error in CloudWatch — see
-  {ref}`runtime-reference-lambda-failures`.
+  and the function reports an error in CloudWatch (see
+  {ref}`runtime-reference-lambda-failures`).
 
 {ref}`runtime-reference-lambda` lists every validated event field, how
 the request's host, port and target are derived, and how each field maps
@@ -661,8 +661,8 @@ large request. Recycling replaces such a worker between requests, before
   outlives it.
 - **`queue:work`.** The worker has no job-count or memory limit. Its
   supervisor recycles it by sending `SIGTERM`, which stops it after the
-  job in flight — see {doc}`queue`'s
-  [Deploys and restarts](queue.md#deploys-and-restarts).
+  job in flight (see {doc}`queue`'s
+  [Deploys and restarts](queue.md#deploys-and-restarts)).
 
 ## Request bodies: one contract under every runtime
 
@@ -672,14 +672,14 @@ limits below, and parses a form, so the same body is accepted or refused
 the same way under every runtime.
 
 ```{important}
-**`enable_post_data_reading=0`** — FrankenPHP and PHP-FPM. PHP otherwise
+**`enable_post_data_reading=0`**: FrankenPHP and PHP-FPM. PHP otherwise
 reads and parses the body before Kinetis exists, silently truncating a
 form at `max_input_vars` or emptying it past `post_max_size`.
 `SuperglobalsBridge` refuses to serve without it. The setting is
 `PHP_INI_PERDIR`: set it in `php.ini`, a `conf.d` file, `.htaccess` or the
 FPM pool configuration, never in application code.
 
-**`arg_separator.input=&`** — every runtime. `&` is PHP's default and the
+**`arg_separator.input=&`**: every runtime. `&` is PHP's default and the
 only value the form parser accepts; any other value fails the first form
 parse with a server error naming the setting.
 ```
@@ -696,9 +696,9 @@ server in front of PHP may read and bound the body first:
 | RoadRunner | `http.max_request_size`, default 1000 MB | Set it explicitly and match `MAX_BODY_SIZE` |
 | AWS Lambda | 6 MB invocation payload | Fixed by the platform |
 
-Every request in progress holds its body in memory — see
+Every request in progress holds its body in memory (see
 {doc}`middleware`'s "Request body limits" for choosing `MAX_BODY_SIZE`
-with `memory_limit`.
+with `memory_limit`).
 
 ### Form limits
 
@@ -706,7 +706,7 @@ with `memory_limit`.
 |---|---|---|
 | `MAX_INPUT_VARS` | 512 | pairs in a raw url-encoded body, and leaf values in the parsed form |
 | `MAX_FILE_PARTS` | 16 | leaf entries in `getUploadedFiles()` |
-| `MAX_NESTING_DEPTH` | 8 | array levels a name builds — `a[b][c]=1` is 3 |
+| `MAX_NESTING_DEPTH` | 8 | array levels a name builds: `a[b][c]=1` is 3 |
 | `MAX_MULTIPART_PARTS` | 512 | parts in a raw multipart envelope, unnamed ones included |
 | `MAX_PART_HEADERS` | 16 | header *lines* on any one multipart part, repeats included |
 | `MAX_PART_HEADER_BYTES` | 8 KiB | bytes on one multipart header line |
@@ -752,8 +752,8 @@ TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12
 - A trusted proxy sending anything other than one `http` or `https` is
   answered with `400` before the handler.
 - The request's client address stays the peer that connected.
-  `RateLimitMiddleware` reads `X-Forwarded-For` under its own policy —
-  see {doc}`middleware`'s "Behind a reverse proxy or load balancer".
+  `RateLimitMiddleware` reads `X-Forwarded-For` under its own policy
+  (see {doc}`middleware`'s "Behind a reverse proxy or load balancer").
 - Lambda takes no policy: its scheme is always `https`.
 
 {ref}`runtime-reference-forwarded-headers` describes how each adapter
@@ -814,8 +814,8 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | AWS Lambda | never | No stream is emitted: a streamed response fails the invocation. |
-| `TestApplication` | never | — |
-| A `Kernel` built by hand | never, unless the test passes its own implementation as the Kernel's `clientConnection` | — |
+| `TestApplication` | never | Never |
+| A `Kernel` built by hand | never, unless the test passes its own implementation as the Kernel's `clientConnection` | Never |
 
 (process-globals)=
 ## Process and SAPI globals
@@ -869,8 +869,8 @@ reported. A method, property, or static call that shares a reported
 name, a variable named by an expression, `$_ENV`, `$GLOBALS`, `getenv()`,
 and the output functions (`echo`, `flush()`, `ob_*()`) are not reported.
 
-Code that owns the process or the SAPI — a console entrypoint that sets
-its exit code, an adapter bridging a real SAPI — is exempted with
+Code that owns the process or the SAPI (a console entrypoint that sets
+its exit code, an adapter bridging a real SAPI) is exempted with
 PHPStan's standard ignores, by identifier and path, with the reason
 beside it:
 
@@ -915,18 +915,18 @@ $adapter = new Kinetis\BrefAdapter\BrefLambdaAdapter(
 ```
 
 To target another environment, implement `RuntimeAdapterInterface` and
-hold it to the shared conformance suite — see
-{ref}`runtime-reference-custom-adapter`.
+hold it to the shared conformance suite (see
+{ref}`runtime-reference-custom-adapter`).
 
 ## See also
 
-- {doc}`core-concepts` — why application code never needs to know which
+- {doc}`core-concepts`: why application code never needs to know which
   adapter is running it.
-- {doc}`concurrency` — what `concurrently()` overlaps under each runtime.
-- {doc}`caching` — the production build step, and why it matters most
+- {doc}`concurrency`: what `concurrently()` overlaps under each runtime.
+- {doc}`caching`: the production build step, and why it matters most
   under PHP-FPM.
-- {doc}`performance-tuning` — the worker × connection budget and tuning
+- {doc}`performance-tuning`: the worker × connection budget and tuning
   by workload shape.
-- {doc}`appendix-runtime` — request-body staging, forwarded-header
+- {doc}`appendix-runtime`: request-body staging, forwarded-header
   handling, Lambda event mapping and the custom adapter contract.
-- {doc}`appendix` — the framework's runtime namespace.
+- {doc}`appendix`: the framework's runtime namespace.

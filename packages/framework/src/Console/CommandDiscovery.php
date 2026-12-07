@@ -7,8 +7,8 @@ namespace Kinetis\Console;
 use Kinetis\Cache\DiscoveryContext;
 
 /**
- * Builds a CommandRegistry from every class found in a project — no
- * namespace/directory convention required — plus every class found under
+ * Builds a CommandRegistry from every class found in a project (no
+ * namespace/directory convention required), plus every class found under
  * Kinetis\Console specifically (framework-provided commands, e.g.
  * BuildCommand/McpServeCommand), rather than requiring an explicit
  * commands.php registration file. A discovered class with no
@@ -17,7 +17,7 @@ use Kinetis\Cache\DiscoveryContext;
  *
  * $paths restricts the project-wide scan to one or more sub-paths
  * (relative to each PSR-4 base directory) instead of scanning the whole
- * project — for an application large enough to want a bounded scan.
+ * project, for an application large enough to want a bounded scan.
  * Falls back to the COMMAND_DISCOVERY_PATHS environment variable
  * (comma-separated) when not passed explicitly, so a project can commit
  * this restriction without every call site needing to know about it.

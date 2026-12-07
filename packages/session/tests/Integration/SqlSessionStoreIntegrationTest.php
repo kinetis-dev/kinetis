@@ -28,7 +28,7 @@ final class SqlSessionStoreIntegrationTest extends TestCase
         $host = \getenv('MYSQL_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('MYSQL_HOST is not set — real-backend session tests are environment-gated.');
+            self::markTestSkipped('MYSQL_HOST is not set; real-backend session tests are environment-gated.');
         }
 
         return new PdoMysqlClient(
@@ -47,7 +47,7 @@ final class SqlSessionStoreIntegrationTest extends TestCase
             return;
         }
 
-        // The shipped migration stub's DDL — DATETIME, not TIMESTAMP;
+        // The shipped migration stub's DDL: DATETIME, not TIMESTAMP;
         // see SqlSessionStore's class docblock for why.
         $link = self::client();
         $link->query('CREATE TABLE IF NOT EXISTS kinetis_sessions (
@@ -92,7 +92,7 @@ final class SqlSessionStoreIntegrationTest extends TestCase
 
     /**
      * The reason this test exists. MySQL reports zero affected rows for
-     * an UPDATE whose values are byte-identical to the stored row — the
+     * an UPDATE whose values are byte-identical to the stored row, the
      * ordinary case of a request that read a session and changed
      * nothing in it. Reading that as "the record is gone" would discard
      * a live session and drop its cookie.
@@ -191,7 +191,7 @@ final class SqlSessionStoreIntegrationTest extends TestCase
 
     /**
      * The stored value itself is not shifted by the writing
-     * connection's session timezone — a DST-observing named IANA zone,
+     * connection's session timezone, a DST-observing named IANA zone,
      * not a bare numeric offset, so the schema is exercised against a
      * tz-database-backed setting too.
      *
@@ -200,8 +200,8 @@ final class SqlSessionStoreIntegrationTest extends TestCase
      * payload round trip can pass while the stored instant is shifted,
      * because a write-time reinterpretation and the read-time
      * `expires_at > now` comparison can shift together and leave the
-     * inequality holding. The window is a tolerant bound — two clock
-     * reads straddle the write — and string comparison is valid because
+     * inequality holding. The window is a tolerant bound (two clock
+     * reads straddle the write), and string comparison is valid because
      * `Y-m-d H:i:s` sorts chronologically.
      */
     public function test_the_stored_value_is_not_shifted_by_the_writing_connections_session_timezone(): void

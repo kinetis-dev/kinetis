@@ -6,7 +6,7 @@ namespace Kinetis\Migrations\Tests\Fixtures;
 
 /**
  * A stream wrapper controlling exactly how many bytes fwrite() accepts
- * per call — reproducing scenarios real local disk I/O makes impractical
+ * per call, reproducing scenarios real local disk I/O makes impractical
  * to force portably (root inside the test container bypasses every
  * permission-based trick, and there's no portable way to induce a real
  * ENOSPC on demand). Every path under this wrapper's scheme is
@@ -17,7 +17,7 @@ namespace Kinetis\Migrations\Tests\Fixtures;
  * Two modes, chosen per test via the static $mode property:
  *
  * - STALL: real progress on the first call, zero further progress on
- *   every call after — reproducing PHP's own fwrite() returning a
+ *   every call after, reproducing PHP's own fwrite() returning a
  *   genuine, positive-but-short byte count once it gives up retrying
  *   against a stream that's stopped making progress (the "the disk
  *   fills up mid-write" scenario fwrite()'s own documentation
@@ -29,13 +29,13 @@ namespace Kinetis\Migrations\Tests\Fixtures;
  *   fwrite() already retries internally against a userland stream for as
  *   long as each call keeps succeeding, silently absorbing any run of
  *   always-succeeding stream_write() calls into a single top-level
- *   fwrite() return value — a mode that never stalls would therefore
+ *   fwrite() return value, so a mode that never stalls would therefore
  *   never actually make writeAll()'s own outer loop iterate more than
  *   once, no matter how small each individual stream_write() chunk is.
  *   Forcing exactly one zero-progress call after every real one is what
  *   makes each top-level fwrite() call return a genuine, real short
  *   count, handing control back to writeAll() and making the exact bytes
- *   passed on *its* next call observable in the final file — which is
+ *   passed on *its* next call observable in the final file, which is
  *   what actually exercises whether writeAll() correctly slices the
  *   *remaining* data on each iteration (not the same data over and over)
  *   and correctly accumulates its offset across them.
@@ -57,7 +57,7 @@ final class FailingWriteStreamWrapper
     public static string $mode = self::MODE_STALL;
 
     /**
-     * Which of stream_close()/unlink() ran, in order — PHP invokes
+     * Which of stream_close()/unlink() ran, in order. PHP invokes
      * unlink() on a *separate* wrapper instance from the one that
      * handled stream_open()/stream_write()/stream_close(), so this has
      * to be static to observe both from one test. Reset per test via

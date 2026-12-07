@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * The other direction from TestResponseTest, which checks that each
  * assertion passes when it should. An assertion that cannot fail is
  * worse than no assertion, because a consumer's suite built on it
- * reports success it never earned — so each one here is given a response
+ * reports success it never earned, so each one here is given a response
  * it must reject.
  */
 final class TestResponseFailureTest extends TestCase
@@ -82,7 +82,7 @@ final class TestResponseFailureTest extends TestCase
     }
 
     /**
-     * A list index is a path segment like any other — PHP casts the
+     * A list index is a path segment like any other; PHP casts the
      * numeric string key, so `items.1.id` resolves.
      */
     public function test_a_json_path_can_index_into_a_list(): void
@@ -107,7 +107,7 @@ final class TestResponseFailureTest extends TestCase
 
     /**
      * It stands in for the response everywhere, so code that took a plain
-     * PSR-7 response keeps working — including the mutators, which must
+     * PSR-7 response keeps working, including the mutators, which must
      * return a TestResponse rather than the wrapped response.
      */
     public function test_the_psr7_mutators_are_delegated_and_stay_assertable(): void

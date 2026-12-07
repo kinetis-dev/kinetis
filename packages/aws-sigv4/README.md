@@ -42,9 +42,9 @@ $response = $signedClient->sendRequest($request);
 
 `$origin` is the only scheme, host, and port this client will sign for,
 with an optional path prefix that binds every request. A relative
-request resolves against it; anything else — another host, another port,
-an `http` target under an `https` origin, a path that leaves the prefix
-— is rejected before credentials are resolved, before the body is read,
+request resolves against it; anything else (another host, another port,
+an `http` target under an `https` origin, a path that leaves the
+prefix) is rejected before credentials are resolved, before the body is read,
 and before the network is touched. The target is put into the exact form
 it will be sent in before both the check and the signature, so the
 signature covers the bytes that go out. A 3xx response is returned as it
@@ -55,7 +55,7 @@ seconds idle and 30 seconds end to end, each settable on its own through
 `SignedTransport::create()`.
 
 `$service` is the AWS signing service name (`"es"` for Amazon OpenSearch
-Service, `"execute-api"` for API Gateway, and so on) — required, with no
+Service, `"execute-api"` for API Gateway, and so on). It is required, with no
 default, since guessing wrong produces a signature that fails
 verification rather than an obvious error.
 
@@ -84,4 +84,4 @@ buffered or blocking:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

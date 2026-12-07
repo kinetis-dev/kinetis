@@ -31,14 +31,14 @@ final readonly class SessionFixtureController
         return ['remembered' => $this->session->get('remembered')];
     }
 
-    /** Never touches the session — must produce no cookie. */
+    /** Never touches the session; must produce no cookie. */
     #[Get('/untouched')]
     public function untouched(): array
     {
         return ['ok' => true];
     }
 
-    /** Reads only the id — must still establish and persist that identity. */
+    /** Reads only the id; must still establish and persist that identity. */
     #[Get('/id-only')]
     public function idOnly(): array
     {
@@ -51,7 +51,7 @@ final readonly class SessionFixtureController
         return ['token' => $this->session->csrfToken()];
     }
 
-    /** Sets a flash value — the commit right after this writes it under _flash.old already, matching the shift's own timing. */
+    /** Sets a flash value; the commit right after this writes it under _flash.old already, matching the shift's own timing. */
     #[Get('/flash-set/{value}')]
     public function flashSet(string $value): array
     {
@@ -60,7 +60,7 @@ final readonly class SessionFixtureController
         return ['ok' => true];
     }
 
-    /** Reads a value flashed by an earlier request — the KINETIS-70 FEEDBACK regression check's own probe. */
+    /** Reads a value flashed by an earlier request, the KINETIS-70 FEEDBACK regression check's own probe. */
     #[Get('/flash-read')]
     public function flashRead(): array
     {
@@ -92,7 +92,7 @@ final readonly class SessionFixtureController
 
     /**
      * KINETIS-64: regenerate() followed by an exception must leave the
-     * original session and cookie untouched — this route reaches
+     * original session and cookie untouched; this route reaches
      * ExceptionHandlerMiddleware's own 500 without ever reaching
      * SessionMiddleware's post-handler cookie/commit code.
      */

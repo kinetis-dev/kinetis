@@ -13,15 +13,15 @@ use Kinetis\Runtime\ProjectRoot;
 
 /**
  * The one command that can never be found *only* through the cache it
- * itself produces — bin/kinetis's bootstrap still has to discover this
+ * itself produces; bin/kinetis's bootstrap still has to discover this
  * class (live, or from a stale-but-existing cache) before it can even run
  * it, the same "auto-generate on first run" path any other command's
  * first-ever invocation goes through too. Runs unconditionally regardless
- * of APP_ENV — an explicit, imperative action, not the environment-gated
+ * of APP_ENV: an explicit, imperative action, not the environment-gated
  * automatic lazy-compile path bin/kinetis's own bootstrap takes to find a
  * command by name in the first place.
  *
- * Lives under Kinetis\Console like any other command — discovered the
+ * Lives under Kinetis\Console like any other command, discovered the
  * same way, with no special-casing left anywhere in bin/kinetis.
  */
 final readonly class BuildCommand
@@ -38,7 +38,7 @@ final readonly class BuildCommand
         $store = new CacheStore($projectRoot . '/.kinetis-cache');
 
         // Compiles from the project's own source every time, never from
-        // whatever artifact happens to be sitting there — the published
+        // whatever artifact happens to be sitting there: the published
         // file is an output of this command, never an input to it.
         $compiled = new Compiler()->compileProject(new DiscoveryContext($projectRoot));
 
@@ -53,7 +53,7 @@ final readonly class BuildCommand
         // The staged file only replaces the live one once it has been
         // written whole and read back intact (see CacheStore::write()), so
         // a compile, validation or publish failure leaves the previous
-        // artifact exactly as it was — and leaves this command with
+        // artifact exactly as it was, and leaves this command with
         // nothing to report as success.
         $store->write($compiled);
 

@@ -129,7 +129,7 @@ final class TrustedOriginTest extends TestCase
     /**
      * An absolute target already naming the origin keeps the path it
      * came with rather than having the base path joined onto it a second
-     * time — it must already lie under that base path, which
+     * time; it must already lie under that base path, which
      * {@see WireTargetTest} covers.
      */
     public function test_an_absolute_on_origin_target_keeps_its_own_path(): void
@@ -271,7 +271,7 @@ final class TrustedOriginTest extends TestCase
 
     /**
      * The ends of the accepted port range are inside it. The values just
-     * outside — 0 and 65536 — are in {@see rejectedOriginProvider}, so
+     * outside (0 and 65536) are in {@see rejectedOriginProvider}, so
      * the two together pin the range rather than one side of it.
      */
     public function test_the_port_range_ends_are_accepted(): void
@@ -419,7 +419,7 @@ final class TrustedOriginTest extends TestCase
     }
 
     /**
-     * A target a PSR-7 implementation passed through unnormalized — see
+     * A target a PSR-7 implementation passed through unnormalized; see
      * {@see RawUri} for why one has to.
      */
     #[DataProvider('ambiguousTargetProvider')]
@@ -460,7 +460,7 @@ final class TrustedOriginTest extends TestCase
 
     /**
      * Scheme and host are case-insensitive, so a target a PSR-7
-     * implementation left uppercase — {@see RawUri} — still names the
+     * implementation left uppercase (see {@see RawUri}) still names the
      * configured origin, and so does a target spelled unlike the origin
      * it names. Both sides are compared in canonical form, and the wire
      * URL is the origin's own however either was spelled.

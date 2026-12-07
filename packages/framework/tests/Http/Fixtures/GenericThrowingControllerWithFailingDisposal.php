@@ -11,7 +11,7 @@ use RuntimeException;
 /**
  * The same disposal-failure shape as
  * HttpStatusThrowingControllerWithFailingDisposal, but throwing a plain
- * exception with no declared HTTP status — proves the controller's own
+ * exception with no declared HTTP status; proves the controller's own
  * real failure is still what ExceptionHandlerMiddleware reports, not the
  * disposal failure that happens afterward.
  */

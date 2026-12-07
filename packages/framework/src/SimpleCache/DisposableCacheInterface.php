@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\SimpleCache;
 
 /**
- * Releasing the connection a cache opened for itself — a capability a
+ * Releasing the connection a cache opened for itself, a capability a
  * cache has only when it was built with a transport nobody else owns.
  *
  * A cache lives for the whole worker, so its connection is

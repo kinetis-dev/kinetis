@@ -14,8 +14,8 @@ every built-in transaction also carries its link's dialect marker; a
 `SqlTransaction` carrying neither marker throws `QueryBuilderException`
 instead of guessing a dialect.
 
-The read terminals that add a limit, order or projection — `first()`,
-`value()`, `paginate()` and `cursorPaginate()` — apply it to a copy, so
+The read terminals that add a limit, order or projection (`first()`,
+`value()`, `paginate()` and `cursorPaginate()`) apply it to a copy, so
 the builder you hold is unchanged afterwards. `toSelectSql()`,
 `toUpdateSql($values)` and `toDeleteSql()` return the SQL and bindings
 without running them.
@@ -49,7 +49,7 @@ A parameter's declared type decides which row values it admits:
 | a backed enum | a case of that enum, or a value the `string` or `int` row above admits for its backing type that names a case | the case |
 
 `?T` and `T|null` also admit `null`; no other type does. Nothing else is
-converted — no arrays, nested DTOs, dates, other objects or JSON text —
+converted (no arrays, nested DTOs, dates, other objects or JSON text)
 and validation attributes such as `#[NotBlank]` are not evaluated: a row
 is data from your own database, not client input.
 
@@ -83,7 +83,7 @@ describes the value only by its type, never by its contents.
 
 - `select()` takes column names only and appends them: every call adds
   to the projection in call order, nothing is deduplicated, a call
-  without arguments adds nothing, and each argument is one identifier —
+  without arguments adds nothing, and each argument is one identifier;
   `select('a, b')` names a column of that spelling. A different
   projection is a new `Query`.
 - `selectAs(string $column, string $as)` renames one column, quoting the
@@ -91,7 +91,7 @@ describes the value only by its type, never by its contents.
   `selectRaw()`. The expressions follow the listed columns in call
   order. `*` is the projection nothing has touched, so `selectAs()`,
   `selectRaw()`, `selectSub()` or `selectExists()` used without
-  `select()` drops it — while a `select('*')` or `select('orders.*')`
+  `select()` drops it, while a `select('*')` or `select('orders.*')`
   you listed yourself is an ordinary column that stays.
 - An alias decides the result name, which is what `value()`, `pluck()`
   and a DTO parameter read. Quoting it keeps its case on PostgreSQL,
@@ -435,7 +435,7 @@ do not skip the same conflicts.
   the row.
 - PostgreSQL names no conflict target, so `ON CONFLICT DO NOTHING` skips
   a conflict on any unique constraint and on an exclusion constraint as
-  well — an overlapping `tstzrange` under `EXCLUDE USING gist`, which
+  well: an overlapping `tstzrange` under `EXCLUDE USING gist`, which
   `insert()` raises as SQLSTATE `23P01`.
 - The returned count is rows inserted; it does not say which constraint
   held a row back. Use `insert()` when the conflict must be observable:
@@ -452,8 +452,8 @@ is an `int` or `bool` is sent with those values written as literals; any
 `string`, `float` or `null` makes the whole statement bind. On the PDO
 drivers, which carry
 `Kinetis\Persistence\Contract\PrefersPreparedStatements`, every value
-binds. A raw fragment whose text contains a `?` — including one inside a
-subquery, CTE, operand or join — makes the whole statement bind, since
+binds. A raw fragment whose text contains a `?` (including one inside a
+subquery, CTE, operand or join) makes the whole statement bind, since
 that `?` may not be a placeholder. Raw text without a `?` leaves the
 literals in place.
 
@@ -468,5 +468,5 @@ into them relies on this check.
 
 ## See also
 
-- {doc}`query-builder` — everyday queries and the repository cookbook.
-- {doc}`appendix-database` — the drivers and transactions underneath.
+- {doc}`query-builder`: everyday queries and the repository cookbook.
+- {doc}`appendix-database`: the drivers and transactions underneath.

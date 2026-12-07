@@ -11,7 +11,7 @@ namespace Kinetis\Validation;
  *
  * That fact cannot be recovered from the constructed object. A field the
  * client omitted holds its declared default, and a field the client sent
- * with exactly that value holds the same thing — so a rule like
+ * with exactly that value holds the same thing, so a rule like
  * {@see ObjectConstraints\AtLeastOneProvided}, which has to answer "did
  * this update say anything at all", needs presence carried alongside the
  * object rather than guessed from it. A `T|Absent` field can answer for
@@ -24,8 +24,8 @@ namespace Kinetis\Validation;
  * body's CSRF and submit fields), and neither is something a rule about
  * this DTO should see.
  *
- * It carries nothing else — no request, no container, no transport, no
- * DTO — and is built fresh for one hydration, so nothing a rule reads
+ * It carries nothing else (no request, no container, no transport, no
+ * DTO) and is built fresh for one hydration, so nothing a rule reads
  * here can outlive the call or reach the next request.
  */
 final readonly class ValidationContext

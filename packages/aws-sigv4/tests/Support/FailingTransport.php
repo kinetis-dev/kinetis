@@ -18,7 +18,7 @@ use Throwable;
  * and an endpoint that never answers raise, and Symfony's PSR-18 adapter
  * reports both as a `NetworkExceptionInterface`. `rejectedRequest()` is
  * what an option or a URL the transport will not accept raises, which
- * that same adapter reports as a `RequestExceptionInterface` — the
+ * that same adapter reports as a `RequestExceptionInterface`, the
  * distinction a caller decides whether to retry on.
  *
  * Every message repeats the URL and every header the transport was

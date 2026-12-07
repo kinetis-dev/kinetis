@@ -32,7 +32,7 @@ use Throwable;
  * once and reused.
  *
  * Mirrors {@see \Kinetis\Runtime\HttpStartup}'s development branch rather
- * than approximating it — a test that passes against a hand-assembled
+ * than approximating it: a test that passes against a hand-assembled
  * Kernel proves less than one that passes against the wiring production
  * actually uses. Discovery runs live (never the compiled cache), so a
  * route, listener or command added mid-test-run is picked up without a
@@ -64,8 +64,8 @@ final class TestApplication
      * @param (callable(AppScope, Config): void)|null $beforeBoot registrations applied
      *        after the application's own bootstrap.php and before boot() locks the
      *        container, which is the only window a test double can win in. An
-     *        application that talks to something it should not talk to from a test —
-     *        a payment gateway, a WebSocket server — is replaced here.
+     *        application that talks to something it should not talk to from a test
+     *        (a payment gateway, a WebSocket server) is replaced here.
      */
     public static function boot(string $projectRoot, array $configOverrides = [], ?callable $beforeBoot = null): self
     {
@@ -79,9 +79,9 @@ final class TestApplication
 
         $app = new AppScope();
 
-        // Everything past the scope's own construction can fail —
-        // discovery, a package's bootstrap, a test double's factory,
-        // boot() itself — and a callback an earlier step already
+        // Everything past the scope's own construction can fail
+        // (discovery, a package's bootstrap, a test double's factory,
+        // boot() itself), and a callback an earlier step already
         // registered on the scope owns something real. Disposal is
         // attempted so that resource closes, and its own failure is
         // swallowed rather than allowed to replace the boot failure the
@@ -89,7 +89,7 @@ final class TestApplication
         try {
             $app->instance(Config::class, $config);
             // AppScope::boot()'s own default detects the environment from
-            // getenv(), which an APP_ENV in $configOverrides never reaches —
+            // getenv(), which an APP_ENV in $configOverrides never reaches;
             // registering it from the merged config is what makes that
             // override actually win, like every other key.
             $app->instance(AppEnvironment::class, AppEnvironment::detect($config->get('APP_ENV')));
@@ -100,7 +100,7 @@ final class TestApplication
             $context = new DiscoveryContext($projectRoot);
             // Discovered before routes, not after: RouteDiscovery needs the
             // global middleware list to resolve any #[RoutePrefix] those
-            // classes declare into each route's own path — see
+            // classes declare into each route's own path; see
             // Router::register()'s own doc comment.
             $middleware = GlobalMiddlewareDiscovery::discoverAll($context);
             $router = RouteDiscovery::discover($context, globalMiddleware: $middleware['global']);
@@ -109,11 +109,11 @@ final class TestApplication
             $commands = CommandDiscovery::discover($context);
 
             // The plugin instances and the discovered EventListenerRegistry
-            // both have to be bound before the bootstrap chain runs — see
+            // both have to be bound before the bootstrap chain runs; see
             // BootSequence's own docblock, the one place this ordering
             // lives, shared with HttpStartup and bin/kinetis. Package
             // bootstraps run first inside it, then this application's own
-            // bootstrap.php — the same last-write-wins order every other
+            // bootstrap.php, the same last-write-wins order every other
             // entry point uses.
             BootSequence::run($app, $projectRoot, $config, $listeners, $pluginInstances, $context->packageBootstraps());
 
@@ -153,7 +153,7 @@ final class TestApplication
     /**
      * Builds routing and the container without discovery, for a test that
      * wants an explicit route table rather than whatever the project
-     * happens to contain — the shape core's own Kernel tests use.
+     * happens to contain, the shape core's own Kernel tests use.
      */
     public static function withRouter(Router $router, ?AppScope $app = null): self
     {
@@ -251,7 +251,7 @@ final class TestApplication
      * or a test double registered through {@see AppScope::onDispose()}.
      * A test that boots a fresh application per test calls this when it
      * finishes, or every app-scoped resource that boot opened is
-     * abandoned once per test — {@see ApplicationTestCase} does it from
+     * abandoned once per test; {@see ApplicationTestCase} does it from
      * its own after-hook.
      *
      * Idempotent, because AppScope::dispose() is: a suite that disposes

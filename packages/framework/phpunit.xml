@@ -12,7 +12,7 @@
     <php>
         <!--
             NamespaceScannerTest deliberately exercises the "no PSR-4 root
-            found" warning path, which calls error_log() — writing to
+            found" warning path, which calls error_log(), writing to
             STDERR by default. Infection's own InitialTestsRunner stops
             the initial PHPUnit run on the very first byte it sees on
             STDERR (Process::ERR), treating any STDERR output at all as a

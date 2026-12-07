@@ -9,11 +9,11 @@ composer require kinetis/orm kinetis/database-bridge
 ```
 
 `kinetis/orm` depends on `kinetis/query-builder` and
-`kinetis/persistence`, never on `kinetis/framework`. Its contract — the
+`kinetis/persistence`, never on `kinetis/framework`. Its contract (the
 mapping rules, identifiers, the admitted row values, the identity map,
 the repository and query API, relationships, aggregates, writing and
 flushing, optimistic locking, transaction sessions, and what it does not
-do — is
+do) is
 the [package README](https://github.com/kinetis-dev/orm#readme). This
 page covers using it in an application.
 ````
@@ -23,8 +23,8 @@ through typed repositories and entity queries without running their
 constructors, and each unit of work holds one object per row, tracks
 changes to it, and writes new, changed and removed entities in one
 transaction on `flush()`. Entities reference each other through explicit
-`#[BelongsTo]`, `#[HasOne]` and `#[HasMany]` relationships — an inverse
-one marked `owned` makes a whole aggregate persist and remove together —
+`#[BelongsTo]`, `#[HasOne]` and `#[HasMany]` relationships (an inverse
+one marked `owned` makes a whole aggregate persist and remove together),
 or across a join table with `#[ManyToMany]`, and a `#[Version]` property
 adds optimistic locking.
 
@@ -110,7 +110,7 @@ other section.
 
 An entity opts into optimistic locking with `#[Version]` under the
 README's "Optimistic locking" contract, and declares relationships with
-`#[BelongsTo]`, `#[HasOne]`, `#[HasMany]` — `owned` included — and
+`#[BelongsTo]`, `#[HasOne]`, `#[HasMany]` (`owned` included) and
 `#[ManyToMany]` under its "Relationships", "Aggregates" and
 "Many-to-many relationships" contracts; the bridge adds nothing
 to any of them. A relationship's target
@@ -141,9 +141,9 @@ Marks a class as an entity; required on every one. `table` is optional:
 unnamed, the table is the class's short name in snake case, singular
 (`ArticleCategory` maps to `article_category`). A dot separates a schema
 from the table (`table: 'reporting.articles'`). `connection` is optional
-too: unnamed, the entity lives on the default connection, and a name —
-lowercase ASCII letters and digits, starting with a letter, other than
-the reserved `app` — puts it on that named connection ([Entities on other
+too: unnamed, the entity lives on the default connection, and a name
+(lowercase ASCII letters and digits, starting with a letter, other than
+the reserved `app`) puts it on that named connection ([Entities on other
 connections](#entities-on-other-connections)).
 
 The ORM maps every non-static property of an entity but a
@@ -187,8 +187,8 @@ private ?int $id = null;
 Marks the identifier property; without it, the property named exactly
 `id` is the identifier. `generated` is optional and defaults to `false`:
 the application assigns the identifier before `persist()`. `generated:
-true` leaves it to the database — a MySQL/MariaDB `AUTO_INCREMENT` or a
-PostgreSQL identity column — and requires the property typed `?int`,
+true` leaves it to the database (a MySQL/MariaDB `AUTO_INCREMENT` or a
+PostgreSQL identity column) and requires the property typed `?int`,
 holding null until the entity's insert commits.
 
 ### `#[Version]`
@@ -251,7 +251,7 @@ private ?Profile $profile;
 Names the one entity whose `#[BelongsTo]` property `mappedBy` references
 this entity. `mappedBy` is required; the target is inferred from the
 property's own type, not named on the attribute. `owned` is optional and
-defaults to `false` — "Write a whole aggregate" below covers what it
+defaults to `false`: "Write a whole aggregate" below covers what it
 changes.
 
 ### `#[HasMany]`
@@ -291,7 +291,7 @@ private array $courses;
 join table's name; `joinColumn`, the join-table column holding this
 entity's identifier; and `inverseJoinColumn`, the column holding a
 target's. The inverse side instead names the owning property with
-`mappedBy` and takes none of the other three — an owning and an inverse
+`mappedBy` and takes none of the other three: an owning and an inverse
 form are mutually exclusive on one property. "Link rows across a join
 table" below is the complete contract.
 
@@ -330,8 +330,8 @@ final readonly class ArticleController
 
 - `Kinetis\Orm\OrmFactory` is the default connection's factory of the
   worker's `OrmFactoryRegistry`, which is bound on `AppScope` and built on
-  first use from the link bound under `MysqlLink` or `PostgresLink` — an
-  application's own binding of it in `bootstrap.php` included — and the
+  first use from the link bound under `MysqlLink` or `PostgresLink` (an
+  application's own binding of it in `bootstrap.php` included) and the
   `OrmMetadata` bound then: the compiled metadata, or an application's
   replacement.
 - `Kinetis\Orm\EntityManager` is the default connection's manager of the
@@ -606,7 +606,7 @@ A link with a grade, a position, a `deleted_at` or any other column of
 its own is not a join row but an entity. Map it with a surrogate
 identifier and a `#[BelongsTo]` to each side, replace the course's
 `#[ManyToMany]` with an owned `#[HasMany]` to it, and the aggregate rules
-above apply unchanged — the unique key on the column pair kept, since it
+above apply unchanged: the unique key on the column pair kept, since it
 is still what makes one link one pair.
 
 The README's "Many-to-many relationships" is the complete contract.
@@ -754,8 +754,8 @@ persisted entity's row exists on the transaction only after `flush()`.
 It cannot carry the generated key of an entity inserted in the same
 session: the key reaches the object only once `COMMIT` returns. For that
 case, map the job intent as an entity with an application-assigned `#[Id]`
-and a `#[BelongsTo]` to the new entity, persist both and flush once —
-`flush()` inserts the referenced row first — and push a job carrying the
+and a `#[BelongsTo]` to the new entity, persist both and flush once
+(`flush()` inserts the referenced row first) and push a job carrying the
 intent's id on the session's transaction:
 
 ```{code-block} php
@@ -873,7 +873,7 @@ final readonly class OrderController
   `DB_<NAME>_*` keys ({ref}`database-reference-registration`) and closes
   it when the application scope is disposed. With neither, resolving the
   registry throws `DatabaseNotConfiguredException` naming
-  `DB_<NAME>_CONNECTION` — checked before any other key of that
+  `DB_<NAME>_CONNECTION`, checked before any other key of that
   connection is read.
 - **One registry for the worker.** `OrmFactoryRegistry` is built on
   first use with every link at once, so each connection an entity names
@@ -904,14 +904,14 @@ neither tracks nor needs to roll it back.
 
 ## See also
 
-- {doc}`domain-models` — an aggregate built from these mappings, with its
+- {doc}`domain-models`: an aggregate built from these mappings, with its
   events dispatched in the session's transaction.
-- {ref}`testing-orm` — a new manager for each test unit and request that
+- {ref}`testing-orm`: a new manager for each test unit and request that
   resolves the ORM, and what a test may assert after each `COMMIT`
   outcome.
-- {doc}`query-builder` — the builder every entity query composes, and
+- {doc}`query-builder`: the builder every entity query composes, and
   what `EntityManager::builder()` returns.
-- {doc}`persistence` — the connection and `TransactionGuard`.
-- {doc}`appendix-database` — transaction and session contracts behind
+- {doc}`persistence`: the connection and `TransactionGuard`.
+- {doc}`appendix-database`: transaction and session contracts behind
   ORM operations.
-- {doc}`caching` — the AOT artifact the entity metadata is compiled into.
+- {doc}`caching`: the AOT artifact the entity metadata is compiled into.

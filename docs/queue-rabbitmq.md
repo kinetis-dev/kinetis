@@ -25,7 +25,7 @@ next job, suspends the calling Fiber instead of blocking the process.
 
 ## Configuring
 
-`QUEUE_RABBITMQ_URL` is required — a standard AMQP URI
+`QUEUE_RABBITMQ_URL` is required: a standard AMQP URI
 (`amqp://user:password@host:port/vhost`). Several hosts, separated by
 commas, connect to whichever answers first:
 
@@ -34,7 +34,7 @@ QUEUE_RABBITMQ_URL=amqp://guest:guest@rabbit-a:5672,rabbit-b:5672/
 ```
 
 Username, password and vhost are percent-decoded, so a value carrying a
-URI delimiter is written encoded — `%40` for `@`, `%2F` for `/`:
+URI delimiter is written encoded, such as `%40` for `@` and `%2F` for `/`:
 
 ```{code-block} text
 QUEUE_RABBITMQ_URL=amqp://guest:p%40ssword@rabbit:5672/%2Fstaging
@@ -91,7 +91,7 @@ confirmation, and this backend offers no in-process one: no argument on
 `push()` or on the confirmation carries a deadline or a cancellation, so
 nothing in the application can end that wait once it has begun.
 
-What can end it is something outside the process killing the process — a
+What can end it is something outside the process killing the process: a
 container stop timeout, a SAPI request limit. That bounds the process,
 not the publish: the message may already be at the broker, and the
 publish outcome is then the unknown one {doc}`queue`'s "When `push()`
@@ -101,7 +101,7 @@ sent.
 ## A released job can be delivered twice
 
 `release()` publishes the replacement, waits for the broker to
-acknowledge it, and only then discards the original — two AMQP
+acknowledge it, and only then discards the original: two AMQP
 operations, since AMQP 0-9-1 has no transaction spanning messages. A
 failure before the acknowledgement leaves the original unacked, so the
 broker redelivers it once the connection drops and the job is not lost.
@@ -121,11 +121,11 @@ so a redelivery of that same message arrives carrying the same number. A
 worker killed mid-job, or a connection that dropped before the job
 settled, costs the job a real processing attempt that `maxAttempts`
 never sees. What `maxAttempts` bounds is how many times the application
-itself released a job — a backstop against a retry loop, not a count of
+itself released a job: a backstop against a retry loop, not a count of
 failures.
 
 A domain rule that has to act on processing failures records them
-itself, durably, keyed by the logical work rather than by the delivery —
+itself, durably, keyed by the logical work rather than by the delivery:
 the same identifier the handler already needs to be idempotent. Counting
 them exactly is not available to a process that can be killed mid-job,
 so the choice is which error to take:
@@ -137,7 +137,7 @@ so the choice is which error to take:
   dies before doing anything useful has still spent an attempt.
 - **Record a failure after the work.** Write the row from the handler's
   own `catch`. It never overcounts, and it cannot see a worker that was
-  killed — a job that dies that way every time is never capped by it.
+  killed: a job that dies that way every time is never capped by it.
 
 A counter written inside the effect's own transaction is neither: it
 rolls back with the effect it was meant to count.
@@ -150,8 +150,8 @@ which closes this instance's channel and the connection. For a queue
 the bootstrap binds, or one `queue:work --connection=<name>` builds,
 that runs when the worker ends, with no wiring of yours; build the backend yourself and registering
 `$app->onDispose($queue->dispose(...))` is yours too. A `RabbitMqQueue`
-constructed around a client you built disconnects nothing — see
-{doc}`appendix-queue`'s "Connection ownership".
+constructed around a client you built disconnects nothing (see
+{doc}`appendix-queue`'s "Connection ownership").
 
 ## Clearing a queue
 
@@ -171,7 +171,7 @@ twice, missed, or survive the purge.
 $this->queue->push(new SendReminderEmail($userId), delaySeconds: 3600);
 ```
 
-Delays need nothing installed in the broker — no delayed-message plugin
+Delays need nothing installed in the broker: no delayed-message plugin
 and no scheduler process. A delay is a floor: the job is available no
 sooner than the delay, and the broker hands it over when it reaches it.
 One delay never waits behind another:
@@ -198,7 +198,7 @@ discarded.
 
 ## See also
 
-- {doc}`queue` — jobs, workers, retries and delivery guarantees.
-- {doc}`appendix-queue` — publish confirmation, the delay ladder and
+- {doc}`queue`: jobs, workers, retries and delivery guarantees.
+- {doc}`appendix-queue`: publish confirmation, the delay ladder and
   delivery contracts.
-- {doc}`config` — named connections and every `QUEUE_RABBITMQ_*` key.
+- {doc}`config`: named connections and every `QUEUE_RABBITMQ_*` key.

@@ -21,8 +21,8 @@ use RuntimeException;
 use Symfony\Component\HttpClient\AmpHttpClient;
 
 /**
- * The prefix is a stand-in for a real engine's own — SEARCH_OPENSEARCH,
- * SEARCH_ELASTICSEARCH — so nothing here reads as one engine's policy.
+ * The prefix is a stand-in for a real engine's own (SEARCH_OPENSEARCH,
+ * SEARCH_ELASTICSEARCH), so nothing here reads as one engine's policy.
  */
 final class SearchTransportTest extends TestCase
 {

@@ -13,8 +13,8 @@ use LogicException;
 
 /**
  * A session on a FakeDatabase that answers exactly the statements
- * MigrationRunner and SqlMigrationRepository send — the advisory lock
- * and the kinetis_migrations ledger — and records anything else, which
+ * MigrationRunner and SqlMigrationRepository send (the advisory lock
+ * and the kinetis_migrations ledger) and records anything else, which
  * is what a migration's up()/down() ran. Refuses every statement once
  * closed, and reports its close to $onClose once.
  */

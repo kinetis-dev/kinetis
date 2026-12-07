@@ -47,7 +47,7 @@ final class MiddlewareGroupExtensionTest extends TestCase
     /**
      * Higher priority runs more outer, so the fixture's own
      * GroupedSessionMiddleware (priority 60) has to precede
-     * GroupedCsrfMiddleware (the attribute's default, 50) — the same
+     * GroupedCsrfMiddleware (the attribute's default, 50), the same
      * order SessionMiddleware/CsrfMiddleware always need, since Csrf
      * reads the Session the other one registers.
      */
@@ -62,7 +62,7 @@ final class MiddlewareGroupExtensionTest extends TestCase
     /**
      * The point of the group: a route naming it once, through
      * #[Middleware('@session')], reaches CsrfMiddleware with a real
-     * Session already registered by the member ahead of it — the
+     * Session already registered by the member ahead of it, the
      * pipeline actually running in that order, not just a discovery-order
      * assertion.
      */
@@ -84,7 +84,7 @@ final class MiddlewareGroupExtensionTest extends TestCase
 
     /**
      * Reversed (Csrf ahead of Session), CsrfMiddleware's own
-     * isRegistered() guard would 500 instead — this proves the group's
+     * isRegistered() guard would 500 instead; this proves the group's
      * priority ordering is load-bearing, not merely that a valid token
      * happens to work.
      */

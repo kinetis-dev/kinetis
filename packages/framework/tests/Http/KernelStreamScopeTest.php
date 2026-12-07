@@ -32,8 +32,8 @@ require_once __DIR__ . '/Fixtures/gc_collect_cycles_spy.php';
  * through body emission, and Kernel owns the release on every path that
  * can reach it: the emitter's own completion, `abandon()` from an owner
  * that will never write the body, the global pipeline displacing the
- * wrapper — with a buffered response, with a stream of its own, or by
- * failing — the next request, and the wrapper simply being dropped.
+ * wrapper (with a buffered response, with a stream of its own, or by
+ * failing), the next request, and the wrapper simply being dropped.
  */
 final class KernelStreamScopeTest extends TestCase
 {
@@ -48,7 +48,7 @@ final class KernelStreamScopeTest extends TestCase
 
     /**
      * $outermost stands in for SecurityHeadersMiddleware, the one global
-     * position outside ExceptionHandlerMiddleware — the only place a
+     * position outside ExceptionHandlerMiddleware, the only place a
      * middleware failure reaches `handle()`'s caller rather than becoming
      * that middleware's own 500.
      *
@@ -104,7 +104,7 @@ final class KernelStreamScopeTest extends TestCase
 
     /**
      * StreamTagMiddleware registers StreamTagInterface on the request's
-     * own scope and nothing else does — it is not autowirable — so the
+     * own scope and nothing else does (it is not autowirable), so the
      * emitter resolving it proves it ran against that same scope rather
      * than a fresh or disconnected one. The dispose hook runs after the
      * last byte, not before the first.
@@ -123,8 +123,8 @@ final class KernelStreamScopeTest extends TestCase
     }
 
     /**
-     * The source is consumed inside the scope and ended — its `finally`
-     * run — before the one release disposes that scope.
+     * The source is consumed inside the scope and ended (its `finally`
+     * run) before the one release disposes that scope.
      */
     public function test_an_event_stream_ends_its_source_before_its_scope_is_released_once(): void
     {
@@ -162,7 +162,7 @@ final class KernelStreamScopeTest extends TestCase
     /**
      * A middleware setting a header on the returned response builds a
      * clone of the wrapper. That clone carries the same emitter closure,
-     * so it carries the same lease — the scope is still released, and
+     * so it carries the same lease: the scope is still released, and
      * released once.
      */
     public function test_a_middleware_header_clone_keeps_the_same_lease(): void
@@ -389,7 +389,7 @@ final class KernelStreamScopeTest extends TestCase
     /**
      * A wrapper stays abandonable after the request that produced it has
      * been replaced by later ones, and abandoning it then must settle
-     * only its own scope — never the lease the current request is
+     * only its own scope, never the lease the current request is
      * holding.
      */
     public function test_abandoning_a_stream_from_an_earlier_request_leaves_the_current_one_pending(): void

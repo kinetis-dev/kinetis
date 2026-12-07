@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * Generates each packages/<name>/composer.json from the one canonical
- * packages.manifest.json — see CLAUDE.md and tools/README.md for the
- * full flow. Usages:
+ * packages.manifest.json (see CLAUDE.md and tools/README.md for the
+ * full flow). Usages:
  *
  *   php tools/generate-composer.php            Write every package's
  *                                               composer.json (dev-mode:
@@ -18,7 +18,7 @@ declare(strict_types=1);
  *   php tools/generate-composer.php --bump=<key>[,<key>,...]|all
  *       --minor|--patch                         Move one or more
  *                                               packages' version field
- *                                               one step — nothing else
+ *                                               one step: nothing else
  *                                               in the manifest changes.
  *   php tools/generate-composer.php --set-version=<key>=<version>
  *                                               The same move, written
@@ -30,7 +30,7 @@ declare(strict_types=1);
  *                                               (real sibling ^X.Y.Z
  *                                               constraints, no
  *                                               repositories key) to
- *                                               stdout — never writes.
+ *                                               stdout, never writes.
  *   php tools/generate-composer.php --release-write=<key>[,<key>,...]
  *                                               Same content as
  *                                               --release, written to
@@ -38,11 +38,11 @@ declare(strict_types=1);
  *                                               instead of printed.
  *
  * Both version modes obey tools/version-policy.php, the same policy
- * validate-manifest.php checks a push against — there is no mode here
+ * validate-manifest.php checks a push against: there is no mode here
  * that writes a version the validator would then reject.
  *
- * Never runs `composer` itself — see tools/README.md for the full
- * edit-manifest -> regenerate -> composer update -> commit flow.
+ * Never runs `composer` itself (see tools/README.md for the full
+ * edit-manifest -> regenerate -> composer update -> commit flow).
  */
 
 require_once __DIR__ . '/version-policy.php';
@@ -62,7 +62,7 @@ function composerJsonPath(string $key, ?string $projectRoot = null): string
 
 /**
  * Reads the manifest far enough to index into it safely. Anything
- * deeper — a package entry's own fields, its siblings, its paths — is
+ * deeper (a package entry's own fields, its siblings, its paths) is
  * validate-manifest.php's manifest-schema check, which runs on every PR
  * and before every release.
  *
@@ -115,7 +115,7 @@ function writeGeneratedFile(string $path, string $content): bool
  * The sibling constraint a release ships with: a caret on the exact
  * version being released alongside it, patch included. `^1.19` would
  * admit 1.19.0, which is not a version this package was ever built
- * against — and a patch release can add public API, so the difference is
+ * against; a patch release can add public API, so the difference is
  * real rather than pedantic. The upper bound is unchanged, so nobody's
  * upgrade path narrows; only the floor becomes true.
  */
@@ -143,7 +143,7 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
 
     // Dev mode: every sibling is "dev-main", resolved via a path repo.
     // Release mode: every sibling resolves to a real ^X.Y.Z constraint,
-    // read from that sibling's own *current* version in the manifest —
+    // read from that sibling's own *current* version in the manifest,
     // not whether it's also releasing this round. No repositories key
     // at all, since there's nothing local to point at once this ships
     // to its own standalone repo.
@@ -209,7 +209,7 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
         $out['bin'] = $pkg['bin'];
     }
 
-    // Every library package carries extra.kinetis — the marker (and,
+    // Every library package carries extra.kinetis: the marker (and,
     // where declared, scan roots / bootstrap class) the framework's
     // PackageDiscovery reads from installed.json. An empty object means
     // "member of the ecosystem, nothing to register yet".
@@ -219,7 +219,7 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
 
     if (!$release) {
         // repositories: requiresDev siblings first, then requires
-        // siblings — the order every real composer.json carries,
+        // siblings, the order every real composer.json carries,
         // including the one package (aws-sigv4) with both kinds
         // present at once.
         $repoSiblings = [...$requiresDevSiblings, ...$requiresSiblings];
@@ -320,8 +320,8 @@ function parseKeys(array $manifest, string $keysArg): array
 }
 
 /**
- * Writes each given package's release-mode composer.json to disk — real
- * ^X.Y.Z sibling constraints, no repositories key — the counterpart to
+ * Writes each given package's release-mode composer.json to disk (real
+ * ^X.Y.Z sibling constraints, no repositories key), the counterpart to
  * runRelease()'s stdout preview. $projectRoot is injectable for testing
  * against a temp directory rather than this repo's own tree.
  *
@@ -481,7 +481,7 @@ function parseGeneratorArguments(array $args): array
 
 /**
  * The version each named package is asked to move to, checked against
- * the shared policy before any of them is applied — so a rejected key
+ * the shared policy before any of them is applied, so a rejected key
  * leaves the manifest whole rather than half-bumped.
  *
  * @param array<string, mixed> $manifest

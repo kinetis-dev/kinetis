@@ -11,7 +11,7 @@ use Kinetis\SimpleCache\NullSimpleCache;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * A cache-backed, identifier-keyed failure counter — not login-specific,
+ * A cache-backed, identifier-keyed failure counter, not login-specific,
  * usable for any failure-prone action (a password check, a 2FA code, an
  * invite redemption). Not middleware: whether an attempt failed is only
  * known once application code actually runs it, so recordFailure()/
@@ -24,12 +24,12 @@ use Psr\SimpleCache\CacheInterface;
  * immediately on a successful attempt.
  *
  * Built against plain Psr\SimpleCache\CacheInterface, but requires the
- * cache to also implement Kinetis\SimpleCache\AtomicCounterInterface —
+ * cache to also implement Kinetis\SimpleCache\AtomicCounterInterface,
  * the same "fail at construction, not behind a flag the application has
  * to remember to check" discipline
  * Kinetis\Http\Middleware\RateLimitMiddleware applies. Without it,
- * failures arriving together — how a password list is actually worked
- * through — each read the same count before any of them write, so they
+ * failures arriving together (how a password list is actually worked
+ * through) each read the same count before any of them write, so they
  * register as one and the lockout never arms; measured against a real
  * Redis, 40 parallel wrong passwords recorded a single failure.
  * NullSimpleCache is checked first, for its own clearer message: a
@@ -42,7 +42,7 @@ use Psr\SimpleCache\CacheInterface;
  * **Every counter is scoped to the policy that owns it, not just the
  * identifier being counted.** The default key folds in $maxAttempts and
  * $decaySeconds alongside the (hashed) identifier, so two policies with
- * different configuration never collide — but two policies with the
+ * different configuration never collide, but two policies with the
  * *identical* configuration guarding different things (a login password
  * check and a 2FA code check, both `AttemptThrottle($cache, 5, 900)`, for
  * the same email) still would, since neither maxAttempts/decaySeconds
@@ -107,7 +107,7 @@ final readonly class AttemptThrottle
 
     /**
      * Time remaining until $identifier's failure count resets to zero on
-     * its own — 0 when there's no active lockout at all, whether because
+     * its own: 0 when there's no active lockout at all, whether because
      * nothing has failed yet or the decay window already elapsed.
      */
     public function availableInSeconds(string $identifier): int
@@ -126,17 +126,17 @@ final readonly class AttemptThrottle
 
     /**
      * A stable, unambiguous identity for this exact policy checking this
-     * exact identifier — every field that changes what actually gets
+     * exact identifier: every field that changes what actually gets
      * counted, not just the raw identifier: `$maxAttempts`,
      * `$decaySeconds`, `$namespace`, and `$identifier` itself.
      *
      * Each field is hashed on its own before being joined, then the
-     * joined, fixed-width result is hashed once more — not the fields
+     * joined, fixed-width result is hashed once more, not the fields
      * concatenated directly. A plain delimited join of caller-controlled
      * values has no safe delimiter: namespace `a`, maxAttempts 5,
      * decaySeconds 900, identifier `7:x` joins to the exact same string
      * as namespace `a:5`, maxAttempts 900, decaySeconds 7, identifier
-     * `x` — two genuinely different policies, one collided bucket.
+     * `x`: two genuinely different policies, one collided bucket.
      * Hashing every field first fixes each one to the same width
      * regardless of its own content, so no field's content can ever be
      * mistaken for a delimiter or shift into a neighboring field.

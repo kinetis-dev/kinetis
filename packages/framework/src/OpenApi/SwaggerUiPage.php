@@ -6,7 +6,7 @@ namespace Kinetis\OpenApi;
 
 /**
  * The static HTML shell for the /openapi page. Loads swagger-ui-dist from a
- * CDN rather than vendoring it — this is a docs viewer, not part of the
+ * CDN rather than vendoring it; this is a docs viewer, not part of the
  * request-handling hot path.
  *
  * Which is also why the page ships its own Content-Security-Policy. An
@@ -27,7 +27,7 @@ final class SwaggerUiPage
     private const string CDN = 'https://cdn.jsdelivr.net';
 
     /**
-     * The rendered HTML and the policy that permits it, together —
+     * The rendered HTML and the policy that permits it, together:
      * the nonce in the markup has to be the nonce in the header, and
      * returning them separately invites them to drift apart.
      *

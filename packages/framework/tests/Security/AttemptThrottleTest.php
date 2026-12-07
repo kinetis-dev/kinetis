@@ -82,7 +82,7 @@ final class AttemptThrottleTest extends TestCase
 
         // A failure one full second after the first still resets the
         // window to a fresh 60 seconds from *this* failure, not the
-        // first one — if it hadn't, the remaining time would have
+        // first one; if it hadn't, the remaining time would have
         // drifted below 59.
         self::assertGreaterThanOrEqual(59, $throttle->availableInSeconds('alon@example.com'));
     }
@@ -118,7 +118,7 @@ final class AttemptThrottleTest extends TestCase
      * identifier has no safe delimiter: namespace "a", maxAttempts 5,
      * decaySeconds 900, identifier "7:x" joins to the exact same string
      * as namespace "a:5", maxAttempts 900, decaySeconds 7, identifier
-     * "x" — two genuinely different policies that must never share a
+     * "x": two genuinely different policies that must never share a
      * bucket just because their fields happen to concatenate the same.
      */
     public function test_a_naive_delimited_join_of_config_and_identifier_does_not_collide(): void
@@ -139,7 +139,7 @@ final class AttemptThrottleTest extends TestCase
         // can't tell a real key collision apart from none. Clearing
         // $second's own, differently-shaped identifier must never
         // erase $first's real lockout if the two policies are
-        // genuinely separate buckets — a naive delimited join of
+        // genuinely separate buckets; a naive delimited join of
         // (namespace, maxAttempts, decaySeconds, identifier) collides
         // here: namespace "a", maxAttempts 5, decaySeconds 900,
         // identifier "7:x" joins to the exact same string as namespace
@@ -192,7 +192,7 @@ final class AttemptThrottleTest extends TestCase
         self::assertTrue($strict->tooManyAttempts('alon@example.com'));
 
         // Proven via clear(), not tooManyAttempts()'s own numeric
-        // threshold — $lenient's own count could coincidentally read as
+        // threshold; $lenient's own count could coincidentally read as
         // "not too many" (5) whether or not it shares $strict's bucket,
         // so a threshold comparison alone can't tell them apart.
         // Clearing $lenient's own bucket for the identical identifier
@@ -205,7 +205,7 @@ final class AttemptThrottleTest extends TestCase
 
     /**
      * Every real cache key this class ever writes must be pure hex (the
-     * output of hash('sha256', ...)) — never the raw namespace or
+     * output of hash('sha256', ...)), never the raw namespace or
      * identifier text, and never a PSR-16-reserved character
      * ({}()/\@:), regardless of what a caller passes as either.
      */
@@ -224,7 +224,7 @@ final class AttemptThrottleTest extends TestCase
             self::assertMatchesRegularExpression(
                 '/^attempt-throttle(-expiry)?\.[0-9a-f]{64}$/',
                 $key,
-                "key \"{$key}\" is not pure hex — it may leak raw caller-supplied text",
+                "key \"{$key}\" is not pure hex; it may leak raw caller-supplied text",
             );
         }
     }

@@ -15,7 +15,7 @@ use InvalidArgumentException;
  * A non-finite threshold is refused at construction. JSON spells neither
  * INF nor NAN, so a `maximum` carrying one has no document it could be
  * published in and the `threshold` parameter of a violation could not be
- * encoded — and every comparison against NAN is false, so the rule would
+ * encoded, and every comparison against NAN is false, so the rule would
  * reject every value it was asked about.
  */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]

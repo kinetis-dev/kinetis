@@ -16,19 +16,19 @@ reference it links to.
 `Router` finds route attributes through that interface rather than by
 class name.
 
-A method may carry more than one route attribute — `#[Get('/x')]` and
+A method may carry more than one route attribute: `#[Get('/x')]` and
 `#[Post('/x')]` on the same method register two independent routes
 sharing that controller method and its middleware. Methods without a
 route attribute are skipped, so a controller can mix routed actions with
 plain helper methods. Each `{placeholder}` in a path template is compiled
-to a named regex capture group once, when the route is registered — not
+to a named regex capture group once, when the route is registered, not
 on every request. The whole template is anchored with `\A` and `\z`, so
 a request path is admitted only when every byte of it matches; a final
 newline is not ignored.
 
 ### Path rules
 
-**Every declared path must start with `/`** — a route path is absolute,
+**Every declared path must start with `/`**: a route path is absolute,
 so `#[Get('users')]` is a typo rather than a shorthand and is rejected at
 registration, as is `#[RoutePrefix('users')]`. The empty string is
 rejected for the same reason: it would resolve to `/` and quietly claim
@@ -48,7 +48,7 @@ of the application.
 
 A placeholder captures one string. `{id}` with no constraint matches one
 non-empty run of characters up to the next `/`. What a captured value
-means is described where the value is consumed — by the controller
+means is described where the value is consumed: by the controller
 parameter's own type and its validation attributes:
 
 ```{code-block} php
@@ -66,14 +66,14 @@ the plain template, and the parameter's declared type and constraints
 become its `schema`, minus any constraint with no JSON Schema keyword to
 map onto (see [Validation constraints](#validation-constraints)).
 
-A `{...}` expression that isn't a plain placeholder name — `{id:\d+}`,
-`{not a name}`, or an unclosed `{id` — is a mistake in the template, not
+A `{...}` expression that isn't a plain placeholder name (`{id:\d+}`,
+`{not a name}`, or an unclosed `{id`) is a mistake in the template, not
 literal text, and is rejected at registration with an
 `InvalidRoutePathException` naming the expression. There is no inline
 pattern syntax; a route constrains a placeholder through `where`. Placeholder
 names follow PHP's identifier grammar restricted to ASCII, and the same
 name may appear only once in one template. Two placeholders may not sit
-directly against each other either — `{first}{second}` gives nothing to
+directly against each other either: `{first}{second}` gives nothing to
 split a segment on, so it is rejected the same way; separate them with
 literal text (`{first}-{second}`) or capture the segment as one
 placeholder.
@@ -151,18 +151,18 @@ reports an error instead of a result, such as an exhausted limit, the
 route neither admits nor rejects the path.
 `Route::matchPath()` throws `RouteMatchingException`, naming the template
 and PCRE's error message but not the request path, and the request is
-answered as a server error — never as a `404`.
+answered as a server error, never as a `404`.
 
 ### Which route wins
 
-Matching follows a stable, content-only specificity order — never
+Matching follows a stable, content-only specificity order, never
 registration or discovery-scan order, so live discovery and a compiled
 cache always agree on which route wins for the same set of routes. Each
 real `/`-delimited path segment ranks into one of three tiers, most to
 least specific: fully static (`self`, `report-2026.pdf`); a placeholder
 mixed with literal text in the same segment (`report-{id}.pdf`); a
 placeholder occupying the whole segment (`{id}`). The tier always wins
-first — a mixed segment beats a pure placeholder. Once every shared
+first: a mixed segment beats a pure placeholder. Once every shared
 segment ties, the route with more segments is treated as the deeper,
 more specific match. `/users/self` alongside `/users/{id}`, or
 `/files/report-{id}.pdf` alongside `/files/report-2026.pdf`, can
@@ -208,7 +208,7 @@ two under the *same* prefix are rejected as duplicates, exactly as if the
 paths had been written out by hand. A route declaring `/` sits at the
 prefix itself.
 
-A trait is the way to share route methods — not a base class. An
+A trait is the way to share route methods, not a base class. An
 attribute is only ever read from the class it is written on, so a routed
 method inherited from a parent is rejected at registration; see
 [Where attributes are read from](cli.md#where-attributes-are-read-from).
@@ -217,7 +217,7 @@ method inherited from a parent is rejected at registration; see
 ### A middleware can own a prefix too
 
 `#[RoutePrefix]` also reads from a *middleware* class, not just a
-controller — the shape API versioning takes, where the prefix and a piece
+controller: the shape API versioning takes, where the prefix and a piece
 of version-related behavior belong to the same class:
 
 ```{code-block} php
@@ -238,7 +238,7 @@ final class UserController
 }
 ```
 
-`/users` becomes `/v1/users`, with no change to `UserController` itself —
+`/users` becomes `/v1/users`, with no change to `UserController` itself:
 every controller referencing `VersionMiddleware` moves together the next
 time its `#[RoutePrefix]` changes. The same is true of a middleware
 discovered as {doc}`global <middleware>` (`#[AsGlobalMiddleware]`): its
@@ -246,7 +246,7 @@ prefix applies to every route in the project, ahead of everything else.
 
 A route's final path composes outer to inner, in the order the middleware
 itself runs: the global-middleware chain first (priority order), then the
-route's own `#[Middleware(...)]` chain (class-level before method-level —
+route's own `#[Middleware(...)]` chain (class-level before method-level;
 see {ref}`route middleware <route-middleware>`), then the controller's
 own `#[RoutePrefix]`, then the route's own declared path. Declaration
 order decides both what runs first *and* which segment lands leftmost, so
@@ -286,8 +286,8 @@ headers, a content type `#[Body]` does not read.
 
 ### Reading the DTO from one top-level member
 
-A wire contract that wraps its payload in a named member —
-`{"article": {...}}` — names that member as the attribute's root, and the
+A wire contract that wraps its payload in a named member
+(`{"article": {...}}`) names that member as the attribute's root, and the
 DTO is hydrated from the member alone. `CreateArticle` and
 `ArticleResponse` stand for the application's own classes:
 
@@ -300,7 +300,7 @@ A root is exactly one top-level member name. It is never inferred from
 the parameter name and it is not a path: `#[Body('data.article')]` names a
 member spelled `data.article`. An empty root, and a second `#[Body]`
 parameter on the same method, are refused with an
-`UnresolvableParameterException` when the route registers — a request
+`UnresolvableParameterException` when the route registers: a request
 carries one document, and every `#[Body]` parameter validates its outer
 object as its own.
 
@@ -330,8 +330,8 @@ JSON](#unknown-members-are-rejected-for-json) for both policies, and
 ### Uploaded files as parameters
 
 An `UploadedFileInterface`-typed parameter is resolved from the request's
-uploaded files by parameter name. A request without the expected file —
-including one whose file control the user left empty — resolves like a
+uploaded files by parameter name. A request without the expected file
+(including one whose file control the user left empty) resolves like a
 missing `#[Query]` value: the parameter's default if it has one, `null`
 if its type allows null, and a `422` (`is required.`) otherwise. A file
 that is present runs the parameter's own `Constraint` attributes, after
@@ -341,8 +341,8 @@ parameter itself stays outside the generated OpenAPI document.
 ### Class-typed parameters
 
 A class-typed parameter matching no other source is resolved from the
-request container. Anything the container can supply works — a
-repository, a `MailerInterface`, whatever a package bootstrap bound — and
+request container. Anything the container can supply works (a
+repository, a `MailerInterface`, whatever a package bootstrap bound) and
 a dependency only one route needs is built only for that route, instead
 of on every request to the class.
 
@@ -350,7 +350,7 @@ If nothing can supply the parameter, the failure surfaces: a route that
 forgot the middleware meant to register the value fails loudly rather
 than handing the controller something disconnected. A default value, or
 a nullable type, says that absence is acceptable instead. That covers
-absence only — an id the container could never supply. Everything else,
+absence only: an id the container could never supply. Everything else,
 a registered service that failed to construct included, is a defect and
 is reported rather than quietly arriving as `null`; {doc}`container`
 states the rule constructor autowiring and `Dispatcher` share.
@@ -358,13 +358,13 @@ states the rule constructor autowiring and `Dispatcher` share.
 A class-typed parameter that *is* claimed by another source is decided
 by that source instead: `#[Body]` hydrates the class from the request
 body, and a `#[Query]` or path parameter admits one class only, a backed
-enum — see [Enum path and query
-parameters](#enum-path-and-query-parameters).
+enum (see [Enum path and query
+parameters](#enum-path-and-query-parameters)).
 
 ```{note}
 This applies to HTTP controllers. An MCP tool's arguments arrive as one
 flat object, so a class-typed parameter there is a DTO hydrated from
-those arguments — see {doc}`mcp`.
+those arguments (see {doc}`mcp`).
 ```
 
 ### Enum path and query parameters
@@ -377,8 +377,8 @@ rules:
 
 - The wire text is resolved as the enum's backing type first, under the
   raw-string rules below. `?priority=urgent` on an `int`-backed enum is
-  therefore the ordinary `not_an_integer` violation — the value named no
-  case of anything — while `?priority=9` is an `enum_case` violation
+  therefore the ordinary `not_an_integer` violation (the value named no
+  case of anything), while `?priority=9` is an `enum_case` violation
   carrying `{"choices": [1, 2, 3]}`.
 - The lookup is `tryFrom()` on that backing value, so matching is exact.
   A `string`-backed `asc` case is not named by `ASC`.
@@ -390,7 +390,7 @@ rules:
 
 Every other class type on a `#[Query]`/path parameter is refused when
 the route's binding plan is derived, which `Router::register()` does
-eagerly — so the route never registers, is never advertised at
+eagerly, so the route never registers, is never advertised at
 `/openapi.json`, and never accepts traffic. A unit enum's cases have no
 backing value, and an interface, an abstract class or a DTO has no wire
 spelling a single query value or path segment could carry;
@@ -401,8 +401,8 @@ DTO field may declare a class type.
 The parameter's compiled binding plan records the enum as `enumClass`
 and its backing type as `scalarType`, the same pairing a DTO field's
 hydration plan uses. Both are plain strings, so the plan is written into
-`.kinetis-cache/compiled.php` unchanged — see {ref}`the AOT artifact
-<runtime-reference-aot-artifact>`.
+`.kinetis-cache/compiled.php` unchanged (see {ref}`the AOT artifact
+<runtime-reference-aot-artifact>`).
 
 The generated document publishes the enum's own domain for that
 parameter: the backing scalar's JSON type and the exact `enum` of its
@@ -410,21 +410,21 @@ case values, widened with `null` where the declaration admits it.
 
 ### Parameters no source claims
 
-A parameter matching none of the six — untyped, or scalar-typed with no
-attribute and no matching placeholder — falls back to its default value
+A parameter matching none of the six (untyped, or scalar-typed with no
+attribute and no matching placeholder) falls back to its default value
 if it has one, and otherwise fails with an
 `UnresolvableParameterException` naming every source it could have come
 from, rather than passing `null` silently. Not every default can be
-captured for reuse — see [Default values a plan
+captured for reuse (see [Default values a plan
 captures](#default-values-a-plan-captures), which applies to a controller
-parameter and a DTO field alike.
+parameter and a DTO field alike).
 
 ### Query and path values are raw strings
 
 A `#[Body]`/MCP value is already a real, JSON-decoded PHP value (a
 genuine `bool`, `array`, ...); a `#[Query]`/path value only ever arrives
-as a raw string (or, for a `#[Query]` array-style parameter —
-`?tags=a&tags=b` — a list of them). `Dispatcher` therefore resolves both
+as a raw string (or, for a `#[Query]` array-style parameter such as
+`?tags=a&tags=b`, a list of them). `Dispatcher` therefore resolves both
 under `InputSource::Text`, always, whatever the request body's own
 content type says. Several consequences follow:
 
@@ -438,7 +438,7 @@ content type says. Several consequences follow:
   string in a JSON body does not; see [Scalar type
   checking](#scalar-type-checking).
 - **A `#[Query]`/path parameter typed outside the supported set is
-  rejected at registration**, not at request time — see [Builtin types
+  rejected at registration**, not at request time: see [Builtin types
   outside the supported set](#builtin-types-outside-the-supported-set).
   A class type is refused there too, a backed enum excepted; see [Enum
   path and query parameters](#enum-path-and-query-parameters).
@@ -448,20 +448,20 @@ content type says. Several consequences follow:
   that is either present or absent, which a query key is not.
 - **An `array`/`iterable`-typed path parameter is rejected at
   registration too, unconditionally.** `Route::matchPath()` captures a
-  placeholder as one string — one that may contain `/` under a [route
-  constraint](#route-constraints), but never more than one value — so
+  placeholder as one string (one that may contain `/` under a [route
+  constraint](#route-constraints)) but never more than one value, so
   move it to `#[Query]` (where an array-style parameter is representable)
   or `#[Body]` instead.
 - **A `#[Query]` array-style parameter accepts OpenAPI 3.1's default
-  query-array serialization** (`style: form`, `explode: true` — never
+  query-array serialization** (`style: form`, `explode: true`: never
   stated explicitly in the generated document, since it is the spec
   default): the repeated-key spelling, `?tags=a&tags=b`. This is what a
   client generated from `/openapi.json` sends, and it is the only form
-  that binds — parsed from the request's raw query string, since PHP's
+  that binds, parsed from the request's raw query string, since PHP's
   `parse_str()` (what `getQueryParams()` is built from on every runtime)
   collapses a repeated, non-bracketed key to its last value. PHP's
-  bracket spelling, `?tags[]=a`, sends a different key — the name on the
-  wire is `tags[]`, not `tags` — so it satisfies no `#[Query] array
+  bracket spelling (`?tags[]=a`) sends a different key (the name on the
+  wire is `tags[]`, not `tags`), so it satisfies no `#[Query] array
   $tags` parameter: the value is missing, and the parameter's own
   default, `null`, or an `is required.` `422` follows, exactly as for a
   request that never mentioned the key.
@@ -480,8 +480,8 @@ content type says. Several consequences follow:
 | `multipart/form-data` | `getParsedBody()` |
 | `application/x-www-form-urlencoded` | `getParsedBody()` |
 
-A nonblank body under any other media type — or under no `Content-Type`
-at all — is refused with a `415` before the DTO is hydrated and before
+A nonblank body under any other media type (or under no `Content-Type`
+at all) is refused with a `415` before the DTO is hydrated and before
 the controller is constructed, so a handler never receives bytes read
 under a header that did not describe them. The error names the supported
 media types and never echoes the one received. A blank or
@@ -489,22 +489,22 @@ whitespace-only body is a document with no members whatever the header
 says, so an all-optional unrooted DTO still hydrates from its own
 defaults.
 
-A `Content-Type` is matched on its type and subtype alone — everything
+A `Content-Type` is matched on its type and subtype alone (everything
 before the first `;`, so a `charset` or a multipart `boundary` parameter
-changes nothing — and compared ASCII-case-insensitively, as RFC 9110
+changes nothing) and compared ASCII-case-insensitively, as RFC 9110
 §8.3.1 requires: `Application/X-WWW-Form-Urlencoded; charset=UTF-8`
 lands on the same row as `application/x-www-form-urlencoded`. The match
 is exact on the subtype apart from RFC 6839's `+json` suffix, so a
-longer media type that merely begins with a listed one —
-`application/x-www-form-urlencodedevil` — names none of these rows and
+longer media type that merely begins with a listed one
+(`application/x-www-form-urlencodedevil`) names none of these rows and
 is refused. `Kinetis\Http\MediaType` is that classification, and the one
-place a `Content-Type` is read — by `Dispatcher` here, and by the
-Kernel's own `RequestBodyMiddleware` before it — so an application gets
+place a `Content-Type` is read (by `Dispatcher` here, and by the
+Kernel's own `RequestBodyMiddleware` before it), so an application gets
 the same answer under every runtime (see {doc}`runtime-adapters`).
 
 ### Empty and malformed JSON bodies
 
-An empty body is treated as a document with no members — the same outcome
+An empty body is treated as a document with no members: the same outcome
 a `{}` body produces. A non-empty body must be a JSON object: one that
 isn't valid JSON, or that decodes to anything else (a top-level JSON
 array, `null`, a bare string, a number, a boolean), is a `400` before any
@@ -523,19 +523,19 @@ Field names nest the way PHP's own parser nests them, under every
 runtime: `user[address][city]` builds nested arrays, `tags[]` appends, a
 repeated plain name replaces, and repeated or nested file names build the
 same tree in `getUploadedFiles()`. How large and how complicated a form
-may get is bounded by `Kinetis\Http\Form\FormLimits` — input variables,
+may get is bounded by `Kinetis\Http\Form\FormLimits` (input variables,
 file parts, nesting depth, multipart part and header counts, and total
-bytes — identically under all four adapters, because one middleware
+bytes) identically under all four adapters, because one middleware
 inside the Kernel applies them; a form past any of those is refused with
 a `413` before the handler runs, never handed on with the over-limit
 fields missing. See "Request bodies: one contract under every runtime"
 in {doc}`runtime-adapters` for the numbers.
 
-An adapter delivers raw bytes the runtime never parsed — `php://input`
+An adapter delivers raw bytes the runtime never parsed (`php://input`
 under the SAPI adapters, which require `enable_post_data_reading=0`, the
 event body under `kinetis/bref-adapter`'s `BrefLambdaAdapter`, and the
 `http.raw_body: true`-preserved body under `kinetis/roadrunner-adapter`'s
-`RoadRunnerAdapter` — and the Kernel's own `RequestBodyMiddleware` fills
+`RoadRunnerAdapter`) and the Kernel's own `RequestBodyMiddleware` fills
 the uploaded-files bag from them through `Kinetis\Http\Form`. There is
 one parse, under every runtime and for every method a form can arrive
 on.
@@ -543,7 +543,7 @@ on.
 ### Form-encoded and multipart bodies get the raw-string rules too
 
 A `multipart/form-data`/`application/x-www-form-urlencoded` `#[Body]` is
-read from `getParsedBody()`, not JSON-decoded — every field arrives the
+read from `getParsedBody()`, not JSON-decoded: every field arrives the
 way a `#[Query]`/path value does: a raw string (or a real PHP array, for
 a repeated/bracketed field name), never an already-typed JSON value. The
 same `#[Body]` parameter type can receive either encoding depending on
@@ -553,7 +553,7 @@ request reaching the identical DTO.
 
 Every `#[Body]`-reachable route whose DTO declares no uploaded file
 advertises `application/x-www-form-urlencoded` and `multipart/form-data`
-in its generated `requestBody` alongside `application/json` — the
+in its generated `requestBody` alongside `application/json`: the
 identical schema under all three, since `Dispatcher` hydrates the same
 DTO class regardless of which the client sent. A DTO that *does* declare
 an upload advertises `multipart/form-data` alone, since neither of the
@@ -571,11 +571,11 @@ other two can carry a file.
   documented for JSON (a form-encoded field parsed into an associative
   PHP array is rejected the same way a JSON object is), but the
   numeric-keyed-object provenance tracking `JsonTree` provides for a JSON
-  body does not apply — a form-encoded array field's shape comes directly
+  body does not apply: a form-encoded array field's shape comes directly
   from PHP's parsed-body array.
 - An `UploadedFileInterface`-typed field is described as `{type: string,
-  format: binary}` — OpenAPI's convention for a file upload inside a
-  multipart-serialized schema — and is satisfiable only via
+  format: binary}` (OpenAPI's convention for a file upload inside a
+  multipart-serialized schema) and is satisfiable only via
   `multipart/form-data`.
 
 ## Uploads
@@ -583,7 +583,7 @@ other two can carry a file.
 A `#[Body]` DTO can mix ordinary fields with an
 `UploadedFileInterface`-typed constructor parameter. Validation
 constraints work identically on a multipart-bound DTO's ordinary fields
-as on a JSON one — `Hydrator` never knows which content type produced
+as on a JSON one: `Hydrator` never knows which content type produced
 the data it validates.
 
 ### An empty file control is an omitted field
@@ -603,7 +603,7 @@ sent:
 
 The same pruning runs at every depth. A branch left with nothing in it
 is omitted in turn, so a repeated control whose every part was empty is
-an absent field rather than a supplied empty list — `[]` is a list the
+an absent field rather than a supplied empty list: `[]` is a list the
 client sent, which a `#[MinItems]` rule would then measure.
 
 This is what *binding* reads. The PSR-7 request keeps the bag its
@@ -639,7 +639,7 @@ At each key: two arrays merge, and anything else leaves the parsed text
 in place. A form naming one key as both a text value and a file has
 contradicted itself, so the text stays and the field reports the
 ordinary declared-type violation any other wrong value would get. A JSON
-body never consumes uploaded files at all — a JSON document names every
+body never consumes uploaded files at all: a JSON document names every
 value it sends.
 
 A repeated control is a `#[ListOf]` field naming
@@ -696,8 +696,8 @@ are field names a DTO declares rather than positions.
 
 ### A file that did not arrive
 
-Every typed route into an uploaded file — a DTO field, a `#[ListOf]`
-element, a direct parameter — checks the part's PSR-7 status before
+Every typed route into an uploaded file (a DTO field, a `#[ListOf]`
+element, a direct parameter) checks the part's PSR-7 status before
 anything else looks at it. A status other than `UPLOAD_ERR_OK` is one
 violation at the field's own path:
 
@@ -711,7 +711,7 @@ violation at the field's own path:
 ```
 
 `parameters.error` is the raw `UPLOAD_ERR_*` constant, for a log to
-read. No rule on the field runs, and nothing opens the stream — a failed
+read. No rule on the field runs, and nothing opens the stream: a failed
 part has no readable stream, so a rule that ran would raise a `500` for
 what is a client-visible transfer failure. `UPLOAD_ERR_NO_FILE` never
 reaches this point: it is already omission, above.
@@ -749,7 +749,7 @@ untrusted label the server has not verified. It is not a media type and
 it is not detected content: a name ending in `.png` says nothing about
 the bytes behind it. A suffix is written without its leading dot and may
 contain dots of its own, so `png` and `tar.gz` are both declarable, and
-each matches the end of the name after the dot that separates it —
+each matches the end of the name after the dot that separates it:
 `archive.tar.gz` satisfies `gz` and `tar.gz` alike, while a name with no
 separating dot satisfies neither. Matching is ASCII case-insensitive, so
 `PHOTO.PNG` satisfies `png`. The name never appears in the violation:
@@ -762,8 +762,8 @@ which the server wrote.
 its content with the host's libmagic, through `ext-fileinfo`, and
 compares it with the declared list; the client's `Content-Type` and
 filename play no part. Each declared entry is an exact `type/subtype` in
-RFC 6838's restricted-name grammar — no parameters, no wildcard, no
-whitespace — and matching is ASCII case-insensitive. A mismatch reports
+RFC 6838's restricted-name grammar (no parameters, no wildcard, no
+whitespace) and matching is ASCII case-insensitive. A mismatch reports
 `file_media_type` with `choices`, the declared list, and `media_type`,
 the detected type:
 
@@ -787,15 +787,15 @@ Detection is a content-signature check, not a safety proof. A polyglot
 file that is valid under two formats, script inside an SVG or HTML
 document, and a malformed body behind a valid signature all pass it.
 The detected names come from libmagic's own vocabulary, which can
-differ between libmagic versions — PHP's bundled copy and a system
-library, for instance — so test the declared list against fixture files
+differ between libmagic versions (PHP's bundled copy and a system
+library, for instance), so test the declared list against fixture files
 on the PHP build the application deploys.
 
 ### Uploads in the generated document
 
 An `UploadedFileInterface` field is published as
-`{"type": "string", "format": "binary"}` — OpenAPI's convention for a
-file inside a multipart-serialized schema — and a `#[ListOf]` of them as
+`{"type": "string", "format": "binary"}` (OpenAPI's convention for a
+file inside a multipart-serialized schema) and a `#[ListOf]` of them as
 an `array` of that item. A `#[Body]` DTO that declares an upload
 anywhere in it, on a nested DTO or a list element included, advertises
 `multipart/form-data` **alone**: only a multipart body can carry a file,
@@ -804,7 +804,7 @@ cannot hydrate the DTO it names. An upload-free DTO keeps all three
 encodings it accepts.
 
 A direct `UploadedFileInterface` *parameter* is outside generated input
-metadata entirely — it is not a request body, and none is synthesized
+metadata entirely: it is not a request body, and none is synthesized
 for it. An application that needs its upload input documented declares
 the file as a field of a `#[Body]` DTO.
 
@@ -846,8 +846,8 @@ to a client reading the generated document. Every rule lives in
 `#[LessThanOrEqual]` report `not_a_number`, `#[MultipleOf]` reports
 `integer_expected`, `#[MinItems]`/`#[MaxItems]` report `not_a_list`, and
 the three file rules report `not_a_file`, for a value of the wrong shape
-entirely. Through a request that never happens — the
-declared type is checked before any rule runs — but a rule invoked
+entirely. Through a request that never happens (the
+declared type is checked before any rule runs), but a rule invoked
 directly still answers rather than counting something with no count. The
 string rules have no such second code: `#[Email]`, `#[Url]`, `#[Uuid]`,
 `#[Ip]`, `#[Date]` and `#[DateTime]` each fold a non-string into their
@@ -860,7 +860,7 @@ tolerance the published `multipleOf` does not carry. Zero and negative
 multiples satisfy it.
 
 `#[Date]` and `#[DateTime]` read a fixed ASCII grammar and then check the
-numbers, rather than handing the value to a PHP date parser — which would
+numbers, rather than handing the value to a PHP date parser, which would
 accept `2024-1-1`, roll `2023-02-29` forward into March, and apply a
 local timezone the request never mentioned. `#[Date]` is `YYYY-MM-DD`
 alone, so its years run `0001` through `9999`. `#[DateTime]` is RFC 3339's
@@ -868,8 +868,8 @@ alone, so its years run `0001` through `9999`. `#[DateTime]` is RFC 3339's
 separator RFC 3339 permits in place of `T` are both rejected, the first
 because nothing downstream of a validated string can place one, the
 second because admitting two spellings under one `format: date-time`
-would publish a document broader than the check. An offset is required —
-`Z`, `z`, or a signed `HH:MM`, `-00:00` included — a fraction of any
+would publish a document broader than the check. An offset is required
+(`Z`, `z`, or a signed `HH:MM`, `-00:00` included) a fraction of any
 length is accepted, and a trailing newline is not part of either value.
 
 `#[Uuid]` is RFC 9562's string form and nothing more: 32 hexadecimal
@@ -884,7 +884,7 @@ are each something other than an address, and none of them binds.
 `#[Regex]` and `#[NotBlank]` are runtime-only: neither has an equivalent
 JSON Schema keyword. `pattern` holds an undelimited ECMA-262 expression, a
 different dialect from the delimited PHP PCRE `#[Regex]` takes, and no
-keyword carries `#[NotBlank]`'s trim-aware blank-string semantics —
+keyword carries `#[NotBlank]`'s trim-aware blank-string semantics:
 `minLength: 1` rejects the empty string, not `"   "`. For those two a
 generated OpenAPI or MCP schema is broader than the check the request
 gets.
@@ -899,8 +899,8 @@ rule the request is not checked against. Every other constraint
 in the table maps onto a keyword; see [OpenAPI
 generation](#openapi-generation).
 
-A rule's constructor arguments reach a client twice — as a violation's
-`parameters` and as a published schema keyword — so a definition with no
+A rule's constructor arguments reach a client twice (as a violation's
+`parameters` and as a published schema keyword), so a definition with no
 truthful form in either is refused with an `InvalidArgumentException`
 where the constraint is first instantiated, during hydration or schema
 generation: a negative `#[MinLength]`, `#[MaxLength]`, `#[MinItems]` or
@@ -925,7 +925,7 @@ order decide which bound a client is told about.
 
 A rule may not restate the shape the PHP declaration itself owns,
 either. The declared type is what `Hydrator` checks a value against, so
-a rule contributing `type` — or `items`, on a `#[ListOf]` field — would
+a rule contributing `type` (or `items`, on a `#[ListOf]` field) would
 publish a shape no request is held to, and `Exception\JsonSchemaException`
 refuses that declaration for the same reason. A rule refines the
 declared shape (`#[MinLength(3)] string` narrows which strings bind); it
@@ -935,7 +935,7 @@ inspected.
 `#[MinLength]`/`#[MaxLength]`, `#[GreaterThan]`/`#[LessThan]`,
 `#[GreaterThanOrEqual]`/`#[LessThanOrEqual]` and
 `#[MinItems]`/`#[MaxItems]` compose on the same field for a length,
-numeric or cardinality range — `Hydrator` runs every
+numeric or cardinality range: `Hydrator` runs every
 `Constraint`-implementing attribute on a parameter, not just the first
 one.
 
@@ -950,8 +950,8 @@ the list itself is declared with [`#[Each]`](#a-rule-for-every-element).
 constructing the DTO, so a request with three invalid fields gets all
 three violations back in one [RFC 9457][rfc9457] problem document. The
 response is produced at the terminal boundary, so an application can
-replace it — see [Rendering validation
-failures](middleware.md#rendering-validation-failures).
+replace it (see [Rendering validation
+failures](middleware.md#rendering-validation-failures)).
 
 [rfc9457]: https://www.rfc-editor.org/rfc/rfc9457.html
 
@@ -959,15 +959,15 @@ failures](middleware.md#rendering-validation-failures).
 
 Before a value is cast to a `#[Body]` field's, `#[Query]` parameter's, or
 path parameter's declared scalar type, its actual shape is checked
-first — casting only ever happens once that check passes. Every source of
+first: casting only ever happens once that check passes. Every source of
 typed input enters the same method, `Hydrator::resolveScalar()`: a
 `#[Body]` DTO field, a `#[Query]`/path parameter, and an MCP tool's own
 top-level argument, which `Kinetis\Mcp\McpDispatcher` hands to it
 directly.
 
 A request value binds to one of seven builtin types: `string`, `int`,
-`float`, `bool`, `array`, `iterable`, `mixed`. Every other builtin —
-`null`, `true`, `false`, `object`, `callable` — is a definition error, not
+`float`, `bool`, `array`, `iterable`, `mixed`. Every other builtin
+(`null`, `true`, `false`, `object`, `callable`) is a definition error, not
 a runtime one: see [Builtin types outside the supported
 set](#builtin-types-outside-the-supported-set).
 
@@ -981,26 +981,26 @@ the three vocabularies, and the caller that read the bytes picks one:
 |---|---|---|
 | `Json` | a JSON `#[Body]`, an MCP tool argument | already-decoded JSON values, each with its own type |
 | `Text` | `#[Query]`, path segments, `application/x-www-form-urlencoded` and `multipart/form-data` bodies | raw strings only |
-| `Native` | a direct `Hydrator::hydrate()` call — an array a service built itself | whatever PHP values the caller already holds |
+| `Native` | a direct `Hydrator::hydrate()` call: an array a service built itself | whatever PHP values the caller already holds |
 
 All three agree on these:
 
 - A `string`-typed field/parameter must be a string. An array, object,
   number, or boolean is rejected.
 - An `array`-typed field/parameter (no `#[ListOf]`) must be a real JSON
-  *array* (`[...]`), never a JSON object (`{...}`) — including the empty
+  *array* (`[...]`), never a JSON object (`{...}`), including the empty
   object `{}`, and including one whose own keys happen to look
   sequential (`{"0":"a","1":"b"}`). The request body is decoded with
   `json_decode(..., associative: false)`, not `true`, so this distinction
   survives: every JSON object anywhere in the body is marked before
-  `array_is_list()` is consulted, so a map-shaped value — of any shape,
-  empty included — is always rejected with its own message ("must be a
+  `array_is_list()` is consulted, so a map-shaped value (of any shape,
+  empty included) is always rejected with its own message ("must be a
   JSON array, not a JSON object."). `#[ListOf]`'s own array gets the
   identical list-shape check. An `array` field that is meant to take a
-  JSON object declares it — see [Object-map
-  properties](#object-map-properties).
+  JSON object declares it (see [Object-map
+  properties](#object-map-properties)).
 - An `iterable`-typed field/parameter gets the identical check as
-  `array` — decoded input can only ever produce a PHP array, never a
+  `array`: decoded input can only ever produce a PHP array, never a
   real `Traversable`, so the accepted shape and the wire contract are the
   same as `array`'s.
 - `mixed` accepts anything, JSON `null` included. Its own JSON Schema is
@@ -1009,30 +1009,30 @@ All three agree on these:
 They differ on the numeric and boolean scalars:
 
 - An **`int`** accepts, under `Json` and `Native`, a JSON integer (`42`)
-  and a float with no fractional part (`42.0`) — JSON has one number
-  type, so a producer writing an integer that way still wrote an integer
-  — both inside PHP's native integer range. `Text` and `Native` accept
+  and a float with no fractional part (`42.0`), both inside PHP's native
+  integer range: JSON has one number type, so a producer writing an
+  integer that way still wrote an integer. `Text` and `Native` accept
   an integer's textual spelling: a plain base-10 string (`"42"`,
   `"+42"`, `"-42"`), which under `Text` is the only spelling there is.
-  `Json` accepts no string — the schema published for that field says
+  `Json` accepts no string: the schema published for that field says
   `{"type": "integer"}`, and `"42"` is a string. Where a string is
   accepted it is read as written, never through a float, so a decimal
   spelling (`"42.0"`), an exponent spelling (`"4.2e1"`), a
   whitespace-padded one, and a value a `double` cannot tell apart from an
   integer (`"1.0000000000000001"`) are all rejected. So is a fractional,
   non-finite, or out-of-range number: the result is a `422` ("must be an
-  integer within the platform integer range."), never a truncated cast —
+  integer within the platform integer range."), never a truncated cast;
   `4.5` does not become `4`. An array or a boolean is rejected under
   every source.
 - A **`float`** accepts either JSON number under `Json` and `Native`,
-  and a numeric string — `Text`'s only spelling — under `Text` and
+  and a numeric string (`Text`'s only spelling) under `Text` and
   `Native`. It rejects any value that isn't finite (`"1e999"` overflows
   to `INF`). A non-numeric string, an array or a boolean is rejected
   everywhere.
 - A **`bool`** is the JSON literal `true`/`false` under `Json` and
   `Native`, and `Native` adds `1`, `0`, `"1"`, `"0"`, which is what a
   `TINYINT(1)` column produces depending on the driver. `Text` has the
-  four textual spellings OpenAPI documents and only those — `"true"`,
+  four textual spellings OpenAPI documents and only those: `"true"`,
   `"false"`, `"1"`, `"0"`. Under `Json`, nothing but the literal: `"true"`
   and `1` are both a `422`.
 
@@ -1040,19 +1040,19 @@ Each source is held to its own domain rather than trusted to stay
 inside it. `Text` carries raw strings, so a scalar declaration reading a
 `Text` value binds a textual spelling and nothing else: a real PHP
 `int`, `float` or `bool` is no more a `Text` value than `"42"` is a JSON
-integer. (`array`/`iterable` still take a real array under `Text` — a
-repeated key produces one — and `mixed` is unconstrained everywhere.)
+integer. (`array`/`iterable` still take a real array under `Text`, where
+a repeated key produces one, and `mixed` is unconstrained everywhere.)
 
 A mismatch is a `422` carrying a violation at that field's own path, in
-the same `errors` list a failed constraint produces — never a value
+the same `errors` list a failed constraint produces, never a value
 silently coerced into something that looks plausible (an array becoming
 the string `"Array"`, a non-numeric string becoming `0`), and never a raw
 `TypeError` escaping the constructor. Its `code` is `type_mismatch`, with
 the declared and received type names in `parameters`. Every field's own
 violations are collected before throwing once. An MCP tool's own
 validation failure carries that same ordered `errors` list inside a
-`tools/call` result's `isError: true` content — the violations, not the
-HTTP problem document around them — rather than a JSON-RPC-level error;
+`tools/call` result's `isError: true` content (the violations, not the
+HTTP problem document around them) rather than a JSON-RPC-level error;
 see {doc}`mcp`.
 
 ### Builtin types outside the supported set
@@ -1070,19 +1070,19 @@ The rejection fires wherever the binding is described:
 
 - A `#[Body]` DTO field is rejected with
   `Exception\UnsupportedDtoDefinitionException` when its hydration plan
-  is compiled — at build time for an AOT-compiled plan, on the first
+  is compiled: at build time for an AOT-compiled plan, on the first
   hydration for a live one.
 - A `#[Query]` or path parameter is rejected with
   `Kinetis\Http\Exception\UnresolvableParameterException` when the route's
-  binding plan is derived, which `Router::register()` does eagerly — so
+  binding plan is derived, which `Router::register()` does eagerly, so
   the route never registers, is never advertised at `/openapi.json`, and
   never accepts traffic.
 - An OpenAPI or MCP schema is refused with
   `Exception\JsonSchemaException`, since there is no shape a client could
   be told to send.
 
-A controller parameter that reads no request value at all — one filled
-from the request container or from its own default — is unaffected.
+A controller parameter that reads no request value at all (one filled
+from the request container or from its own default) is unaffected.
 
 Class types meet the same registration-time boundary from the other
 side: a `#[Query]`/path parameter admits a backed enum and nothing else,
@@ -1099,7 +1099,7 @@ declared type accepts `null`. A field sent as `null` whose declared type
 doesn't allow null is `must not be null.` (code `null_not_allowed`).
 Both are violations at the field's own path, never a raw `TypeError`
 from the constructor. A parameter with a default may be omitted and
-receives that default, and no rule on it runs — an omitted default is
+receives that default, and no rule on it runs: an omitted default is
 the application's own value, not something the client sent.
 
 Nullability and required presence are independent: a nullable field with
@@ -1134,8 +1134,8 @@ the union, so all three answers are available: omitted, cleared, or set.
 
 Exactly two union forms are supported, `T|Absent` and `T|null|Absent`,
 and the parameter must default to exactly `Absent::Value`. `T` is one
-otherwise-supported field type — a scalar, a backed enum, a nested DTO,
-a `#[ListOf]` list, an `#[ObjectMap]` — and a supplied value is checked
+otherwise-supported field type (a scalar, a backed enum, a nested DTO,
+a `#[ListOf]` list, an `#[ObjectMap]`) and a supplied value is checked
 against it exactly as `T` alone would be. Anything else about the
 declaration is a definition error; see [DTO definitions Kinetis
 rejects](#dto-definitions-kinetis-rejects).
@@ -1148,22 +1148,22 @@ where the union names it), never `Absent`, and leaves the member out of
 `required` because the declaration carries a default.
 
 This is a DTO constructor field's contract. A `#[Query]` parameter, a
-path parameter and an MCP tool method parameter still reject every union
-— an absent query key is already answered by that parameter's own
+path parameter and an MCP tool method parameter still reject every union:
+an absent query key is already answered by that parameter's own
 default. Create and update stay separate DTO classes: the HTTP method
 never selects behavior, and one class never changes shape per verb.
 
 `kinetis/query-builder` does not recognize `Absent`. To write such a DTO
-to a table, leave its omitted fields out of the row first — see
-{ref}`partial updates with RowValues <query-builder-partial-updates>`.
+to a table, leave its omitted fields out of the row first (see
+{ref}`partial updates with RowValues <query-builder-partial-updates>`).
 
 ### Unknown members are rejected for JSON
 
 A JSON request body, and an MCP tool call's arguments, describe an object
 whose members are exactly the DTO's own. A member outside that set is
 something the client believes it is sending and the application will
-never read — a misspelling, a renamed field, a value meant for a
-different endpoint — so it is an `is not expected.` violation on its own
+never read (a misspelling, a renamed field, a value meant for a
+different endpoint), so it is an `is not expected.` violation on its own
 path (code `unexpected_field`), reported alongside every other failure
 the same request has:
 
@@ -1179,12 +1179,12 @@ the same request has:
 Closure applies at every nesting level: a nested DTO's own object and a
 `#[ListOf]` DTO element's are closed under their own paths, and a
 `#[Body('root')]` document is closed around its root. An `#[ObjectMap]`
-property stays open inside itself — arbitrary keys are what it accepts —
+property stays open inside itself (arbitrary keys are what it accepts),
 while the DTO holding it is closed like any other.
 
 Form-encoded and multipart bodies are **not** closed. They legitimately
-carry members that are not fields — a CSRF token, the submit button's own
-name, a honeypot — and rejecting those would break input that is doing
+carry members that are not fields (a CSRF token, the submit button's own
+name, a honeypot) and rejecting those would break input that is doing
 nothing wrong. A direct `Hydrator::hydrate()` call is not closed either:
 its `InputSource::Native` default exists for callers handing over PHP
 values they already hold, such as an array wider than the DTO reading
@@ -1215,11 +1215,11 @@ final class UpdateStatusRequest
 ```
 
 The property's visibility declaration is irrelevant to how it is bound
-and validated — the constructor parameter is what both classes inspect.
+and validated: the constructor parameter is what both classes inspect.
 
 ### Nested DTOs
 
-A constructor parameter typed as another class — not a builtin scalar — is
+A constructor parameter typed as another class (not a builtin scalar) is
 hydrated as a nested DTO, recursively, the same way the top-level `#[Body]`
 DTO itself is:
 
@@ -1245,7 +1245,7 @@ final readonly class CreateOrderRequest
 }
 ```
 
-A nested DTO's own validation runs the same way its parent's does — every
+A nested DTO's own validation runs the same way its parent's does: every
 field, top-level and nested, is checked before construction, and a nested
 field's violation carries the whole route to it as path segments:
 
@@ -1264,27 +1264,27 @@ field's violation carries the whole route to it as path segments:
 
 A class-typed field accepts exactly two shapes and nothing else: an
 object-shaped value, hydrated into the declared class; or a value that is
-already an instance of that class, taken as given — most notably an
+already an instance of that class, taken as given (most notably an
 `UploadedFileInterface` merged in for a multipart field, which is
 additionally checked for the transport status described in
-[Uploads](#uploads). A scalar, a `null` for a non-nullable field, or an
+[Uploads](#uploads)). A scalar, a `null` for a non-nullable field, or an
 object of some other class is a `422` at that field's own path, never a
 raw `TypeError` from the constructor.
 
-Object-shaped means a JSON object (`{...}`, including `{}`) or — for a
+Object-shaped means a JSON object (`{...}`, including `{}`) or (for a
 direct `Hydrator::hydrate()` call or a form-encoded body, neither of which
-carries a JSON object/array distinction — a map-shaped PHP array. A JSON
+carries a JSON object/array distinction) a map-shaped PHP array. A JSON
 array is not an object: `[]` and `[...]` are both a `422` ("must be a JSON
 object, not a JSON array.") even for a class whose every field has a
 default.
 
-A field typed as a class that cannot be instantiated — an interface, an
-abstract class, a unit enum — accepts only an existing instance: nothing
+A field typed as a class that cannot be instantiated (an interface, an
+abstract class, a unit enum) accepts only an existing instance: nothing
 on the wire can construct one, so an array or a scalar for it is a `422`
 ("must be a `Psr\Http\Message\UploadedFileInterface` instance."). That
 is how a `#[Body]` DTO's own file field works, since `Dispatcher` merges
-the uploaded file in as an object. A *backed* enum is the one exception —
-its cases have wire values — see [Backed enum fields](#backed-enum-fields).
+the uploaded file in as an object. A *backed* enum is the one exception,
+since its cases have wire values (see [Backed enum fields](#backed-enum-fields)).
 
 ### Backed enum fields
 
@@ -1313,8 +1313,8 @@ final readonly class CreateTicketRequest
 { "subject": "Printer offline", "priority": 2 }
 ```
 
-The wire value is the scalar the enum is backed by — a JSON number for
-an `int`-backed enum, a string for a `string`-backed one — and it is
+The wire value is the scalar the enum is backed by (a JSON number for
+an `int`-backed enum, a string for a `string`-backed one) and it is
 checked as that scalar before any case is looked up, so every rule in
 [Scalar type checking](#scalar-type-checking) applies unchanged: a JSON
 body refuses the string `"2"` where an `int`-backed enum is declared, a
@@ -1338,11 +1338,11 @@ A value that is already a case of that enum is taken as given, the way
 a [class-typed field](#nested-dtos) takes an instance. Rules run against
 the resolved case, not the backing value, so an application rule
 declared on the field receives a `Priority`; its own schema keywords
-merge beside the enum's `type` and `enum`, which — like any other
-declared shape — a rule may not restate.
+merge beside the enum's `type` and `enum`, which, like any other
+declared shape, a rule may not restate.
 
-The generated document publishes both halves of the domain — the
-backing `type` and the exact `enum` — and a nullable field widens both,
+The generated document publishes both halves of the domain (the
+backing `type` and the exact `enum`) and a nullable field widens both,
 since `null` has to satisfy each:
 
 ```{code-block} json
@@ -1353,18 +1353,18 @@ since `null` has to satisfy each:
 ```
 
 A `#[Query]` or path parameter typed as a backed enum resolves through
-this same path and publishes this same schema pair — see [Enum path and
-query parameters](#enum-path-and-query-parameters). An MCP tool argument
+this same path and publishes this same schema pair (see [Enum path and
+query parameters](#enum-path-and-query-parameters)). An MCP tool argument
 typed directly as a backed enum still fails registration: a tool's
 arguments are one flat object with no DTO to own the distinction. A
 *unit* enum has no backing values at all, so a field declaring one stays
-instance-only, exactly like an interface — the `BackedEnum` interface
+instance-only, exactly like an interface: the `BackedEnum` interface
 itself included.
 
 ### Typed collections
 
 A constructor parameter typed `array` and carrying `#[ListOf]` declares
-what its elements are — `array` itself carries no element type for
+what its elements are: `array` itself carries no element type for
 Kinetis to reflect on. Four families are admitted, and the attribute
 names one of them:
 
@@ -1384,7 +1384,7 @@ final readonly class PublishRequest
 }
 ```
 
-- A **scalar** — `string`, `int`, `float` or `bool` — resolves each
+- A **scalar** (`string`, `int`, `float` or `bool`) resolves each
   element exactly as a field of that type resolves its own value,
   including the source's own spellings.
 - A **backed enum** resolves each element's backing value first and
@@ -1393,13 +1393,13 @@ final readonly class PublishRequest
 - An **instantiable class** hydrates each object-shaped element into
   that class, or takes an element already an instance of it.
 - **`Psr\Http\Message\UploadedFileInterface`**, and no other
-  interface, takes each element as the uploaded file it already is —
+  interface, takes each element as the uploaded file it already is:
   the repeated file control a `photos[]` form sends. See
   [Nested and repeated file controls](#nested-and-repeated-file-controls).
 
 The field itself must be a real JSON array; a JSON object for it is the
-same `422` a plain `array` field gets. No element is nullable — a list
-declares one element type — so a `null` element is a violation at its
+same `422` a plain `array` field gets. No element is nullable (a list
+declares one element type), so a `null` element is a violation at its
 own index rather than a hole in the list.
 
 ```{code-block} php
@@ -1427,7 +1427,7 @@ final readonly class CreateOrderRequest
 ```
 
 Every element's own violations carry the field name, the element's
-index as an integer segment, and — for a DTO element — the nested field
+index as an integer segment, and, for a DTO element, the nested field
 name, alongside every other violation in the same response:
 
 ```{code-block} json
@@ -1444,7 +1444,7 @@ name, alongside every other violation in the same response:
 ```
 
 A scalar or enum element carries the same path without the third
-segment — `["tags", 0]` — since the element is the value that failed.
+segment (`["tags", 0]`), since the element is the value that failed.
 An index stays an integer all the way out, so an element's position is
 never confused with a member named `1`. Every element is attempted, so
 one request reports every bad element rather than only the first.
@@ -1454,7 +1454,7 @@ one request reports every bad element rather than only the first.
 `#[Each]` declares a rule that runs against each element of a scalar,
 backed-enum or uploaded-file list, rather than against the list itself.
 It is repeatable, and each occurrence names a `Constraint` class plus the
-arguments that rule's own constructor takes — positional or named:
+arguments that rule's own constructor takes, positional or named:
 
 ```{code-block} php
 use Kinetis\Validation\Constraints\{MinItems, MinLength, Regex};
@@ -1483,7 +1483,7 @@ The two levels of rule describe different things and run in this order:
    `#[MinItems]` counts a list that was built, so a single bad
    element leaves it nothing to count and it does not report.
 
-A rule declared with `#[Each]` sees an element of the declared type —
+A rule declared with `#[Each]` sees an element of the declared type:
 an enum list's rules receive the resolved case, not its backing value.
 The rule class is built when it runs, from the arguments as written, so
 an argument it refuses raises where any other rule's arguments do, at
@@ -1511,8 +1511,8 @@ DTO, or in the DTO an MCP tool takes as its argument.
 ### Object-map properties
 
 A constructor parameter typed `array` and carrying `#[ObjectMap]` takes
-a JSON *object* of arbitrary keys — the shape a plain `array` field
-refuses — and receives it as a plain PHP array:
+a JSON *object* of arbitrary keys (the shape a plain `array` field
+refuses) and receives it as a plain PHP array:
 
 ```{code-block} php
 use Kinetis\Validation\ObjectMap;
@@ -1535,13 +1535,13 @@ final readonly class UpdateProfileRequest
 ```
 
 `$preferences` arrives as `['locale' => 'en', 'digest' => ['weekly' =>
-true]]` — nested objects unwrapped to plain arrays all the way down, the
+true]]`: nested objects unwrapped to plain arrays all the way down, the
 same value a `mixed` field would have received. No schema is declared or
 checked for the keys or the values.
 
 A JSON array, a scalar, or a `null` for a non-nullable property is a
-`422` at that property's own path — `["preferences"]`, with the message
-`must be a JSON object, not a JSON array.` — alongside every other
+`422` at that property's own path (`["preferences"]`, with the message
+`must be a JSON object, not a JSON array.`) alongside every other
 violation in the same response. Inside a [nested DTO](#nested-dtos) the
 parent field is prepended, `["profile", "preferences"]`.
 
@@ -1549,9 +1549,9 @@ parent field is prepended, `["profile", "preferences"]`.
 field rejects. That pair is decided by *provenance*, not by shape: a JSON
 object and a JSON array decode to the same PHP array, so only the
 object/array distinction the request body's own decode preserves can
-tell `{}` from `[]`. A source that never carried that distinction — a
+tell `{}` from `[]`. A source that never carried that distinction (a
 form-encoded body, or a direct `Hydrator::hydrate()` call with a
-hand-built PHP array — therefore cannot fill an `#[ObjectMap]` property
+hand-built PHP array) therefore cannot fill an `#[ObjectMap]` property
 at all; a JSON request body and an MCP tool call both can.
 
 `#[ObjectMap(keepObjects: true)]` keeps the JSON shape inside the map.
@@ -1615,22 +1615,22 @@ final readonly class Uppercase implements Constraint
 
 Returning `null` from `validate()` means valid. A `Violation` carries the
 stable `code` a client switches on, the default-English `message`, and
-the `parameters` that message was built from — its `path` is relative to
+the `parameters` that message was built from: its `path` is relative to
 the value being checked, so it is normally `[]` and `Hydrator` prefixes
 the owning field's own path. Every built-in rule is written this way;
 none of them is special-cased anywhere.
 
 `schema()` returns the JSON Schema 2020-12 keywords for the rule, merged
-into the schema of whatever it guards — `['pattern' => '^[A-Z]+$']`
+into the schema of whatever it guards: `['pattern' => '^[A-Z]+$']`
 above, an ECMA-262 expression because that is the dialect JSON Schema
 uses. A rule no keyword expresses returns `[]`, exactly as `#[NotBlank]`
 and `#[Regex]` do: it still runs, it publishes nothing. Never state a
-keyword the check does not enforce — one class owning both answers is
+keyword the check does not enforce: one class owning both answers is
 what keeps the document and the check from disagreeing.
 
 Any attribute implementing `Constraint` on a parameter is picked up
 automatically, in validation and in the generated OpenAPI/MCP schema
-alike — there is no list of known constraints to register into.
+alike: there is no list of known constraints to register into.
 
 A rule is constructed fresh for each validation or schema operation from
 the literal arguments its attribute was written with, and discarded, so
@@ -1662,7 +1662,7 @@ rather than a silent no-op write. It asks about presence only, never
 values: a field sent as `null` counts as supplied wherever the
 declaration accepts `null`, because clearing a field is a change.
 
-`#[SameAs]` compares only when the input supplied both members —
+`#[SameAs]` compares only when the input supplied both members;
 whether either had to be there at all is the declaration's question, or
 another rule's. It reads both values off the constructed object by
 reflection, so a promoted `private` field needs no getter, and reports on
@@ -1699,8 +1699,8 @@ final readonly class EndsAfterItStarts implements ObjectConstraint
 ```
 
 `fields()` names every constructor field the rule reads off the object or
-asks the context about — the names its attribute was configured with, or
-the ones it has hardcoded, as here. Kinetis checks each of them against
+asks the context about (the names its attribute was configured with, or
+the ones it has hardcoded, as here). Kinetis checks each of them against
 the guarded class's constructor where the hydration plan is compiled and
 where the schema is generated, so a mistyped name fails as a definition
 error instead of a rule that silently never matches or an `anyOf` no
@@ -1709,7 +1709,7 @@ returns `[]`.
 
 Object rules run once, last: after every field has resolved, passed its
 own rules, and the DTO has been constructed. If any field failed, no
-object rule runs at all — the only values available then are the
+object rule runs at all: the only values available then are the
 declaration's own defaults, and a rule reporting on those would be
 reporting on something the client never sent.
 
@@ -1718,8 +1718,8 @@ asked: which of its own constructor fields the input supplied.
 `wasSupplied(string): bool` is its whole read surface. It holds no
 request, container, transport or DTO, and is built for one hydration.
 
-Yielded paths are relative to the DTO — `[]` addresses the object as a
-whole — and the owner prefixes its own field name or list index when the
+Yielded paths are relative to the DTO (`[]` addresses the object as a
+whole) and the owner prefixes its own field name or list index when the
 DTO is a nested one, exactly as it does for a field failure. Like a field
 rule, an object rule is constructed fresh from the literal arguments its
 attribute was written with and discarded, so it must be pure. Throwing,
@@ -1735,7 +1735,7 @@ overwritten bound.
 
 ### DTO definitions Kinetis rejects
 
-A hydration plan is compiled from a DTO's constructor by reflection —
+A hydration plan is compiled from a DTO's constructor by reflection:
 ahead of time by `kinetis build`, or on that class's first hydration
 otherwise. It supports a finite set of parameter shapes: one of the seven
 supported builtin types, a backed enum, a single named class (hydrated
@@ -1746,7 +1746,7 @@ around any of them (see [Required, optional, and absent
 fields](#required-optional-and-absent-fields)).
 
 Anything else is rejected while the plan is compiled, with an
-`UnsupportedDtoDefinitionException` naming the class and the parameter —
+`UnsupportedDtoDefinitionException` naming the class and the parameter,
 so the definition fails at build time, or on that route's first request
 in development, rather than as a `TypeError` on a live one:
 
@@ -1759,7 +1759,7 @@ in development, rather than as a `TypeError` on a live one:
   or with a default other than `Absent::Value`. Nothing but that default
   can produce the marker, so any other spelling names a field that could
   never hold one.
-- A **recursive or mutually recursive** class reference — a `Comment`
+- A **recursive or mutually recursive** class reference: a `Comment`
   with a `Comment $parent` field, or two DTOs naming each other. A plan
   embeds each nested class's own plan inline, so a cycle has no finite
   plan, and nothing {doc}`caching`'s AOT compilation could bake into a
@@ -1767,11 +1767,11 @@ in development, rather than as a `TypeError` on a live one:
   `array` field, or model the deeper level as its own request.
 - A class type reflection cannot resolve to a real class: `self`,
   `parent`, `static`.
-- A builtin type outside the supported set — see [Builtin types outside
-  the supported set](#builtin-types-outside-the-supported-set).
+- A builtin type outside the supported set (see [Builtin types outside
+  the supported set](#builtin-types-outside-the-supported-set)).
 - `#[ListOf]` on a parameter that isn't typed `array`, or naming an
-  element type outside the four families [it admits](#typed-collections)
-  — another builtin, an empty name, a name no class answers to, an
+  element type outside the four families [it admits](#typed-collections):
+  another builtin, an empty name, a name no class answers to, an
   interface other than `UploadedFileInterface`, an abstract class, a unit
   enum.
 - A backed enum with no cases, named by a field or by a `#[ListOf]`. No
@@ -1779,7 +1779,7 @@ in development, rather than as a `TypeError` on a live one:
   may not be empty, so such a field could only publish a schema it
   rejects every request against.
 - `#[Each]` on a parameter that declares no `#[ListOf]`, on a list of
-  DTOs — whose elements carry their own fields' rules — or naming a
+  DTOs (whose elements carry their own fields' rules), or naming a
   class that does not implement `Constraint`. An upload list *may* carry
   it: an uploaded file has no fields of its own on which a rule could
   otherwise be written.
@@ -1787,8 +1787,8 @@ in development, rather than as a `TypeError` on a live one:
   parameter as `#[ListOf]`.
 - A `#[Body]` DTO class that cannot itself be instantiated.
 - An `ObjectConstraint` class attribute naming a field the constructor
-  does not declare — see [Rules about the whole
-  DTO](#rules-about-the-whole-dto). Schema generation reads the same
+  does not declare (see [Rules about the whole
+  DTO](#rules-about-the-whole-dto)). Schema generation reads the same
   rules and refuses it identically.
 
 The generated OpenAPI document and MCP tool input schemas hold the same
@@ -1796,21 +1796,21 @@ line: a class-typed field whose class cannot be instantiated has no
 truthful object schema, so schema generation refuses it rather than
 emitting a bare `{"type": "object"}` no request could satisfy.
 `UploadedFileInterface` is the one such type both sides accept, as a
-field and as a `#[ListOf]` element alike — it is described as
+field and as a `#[ListOf]` element alike: it is described as
 `{"type": "string", "format": "binary"}` and supplied by `Dispatcher`
 from the request's normalized uploaded files.
 
 ### Default values a plan captures
 
-A plan — the hydration plan behind a `#[Body]` DTO, the binding plan
-behind a controller method — is derived once and reused: memoized for a
+A plan (the hydration plan behind a `#[Body]` DTO, the binding plan
+behind a controller method) is derived once and reused: memoized for a
 persistent worker's whole lifetime, and written into
 `.kinetis-cache/compiled.php` by `kinetis build` (see {doc}`caching`).
 The default value it captures is handed to every request that leaves
 that parameter unfilled, so a default has to be a value PHP would have
 rebuilt identically on every evaluation: a scalar, `null`, an array of
 those, or an enum case. An enum case qualifies because a case is a
-process-wide singleton — there is no second instance for a plan to hand
+process-wide singleton: there is no second instance for a plan to hand
 out in place of the one the declaration names.
 
 Any other object default is rejected where the plan is derived, with an
@@ -1833,8 +1833,8 @@ final readonly class SearchRequest
         // Captured: every request that omits `direction` gets this case.
         public SortDirection $direction = SortDirection::Ascending,
         // A per-request value: `new DateTimeImmutable()` written here
-        // is rejected, since a plan holds one moment — the first
-        // request's, or the build's — for every request after it.
+        // is rejected, since a plan holds one moment (the first
+        // request's, or the build's) for every request after it.
         public ?DateTimeImmutable $since = null,
     ) {}
 }
@@ -1860,14 +1860,14 @@ per request, which a captured default cannot do.
   raises `JsonException` before a response exists; an exception thrown by
   the value's own `JsonSerializable::jsonSerialize()` propagates unchanged.
 - `FileResponse::fromContents(string $contents, string $contentType, int $status = 200, ?string $downloadFilename = null, array $headers = [])`
-  builds a response around bytes you already hold — a generated CSV,
-  image or PDF — and adds a `Content-Disposition: attachment` header when
+  builds a response around bytes you already hold (a generated CSV,
+  image or PDF) and adds a `Content-Disposition: attachment` header when
   `$downloadFilename` is given.
 - `RedirectResponse::to(string $url, int $status = 302, array $headers = [])`
   sets a `Location` header.
 - `ErrorResponse::create(int $status, string $message, array $headers = [])`
   builds `{"error": "..."}` at the given status, the same shape Kinetis's
-  own 404/405/500 responses use — a 405 (a path matches, but not this
+  own 404/405/500 responses use. A 405 (a path matches, but not this
   method) carries an RFC 9110 `Allow` header listing every method the
   path supports, via this same `$headers` parameter.
 
@@ -1876,8 +1876,8 @@ filesystem path: reading one synchronously holds the worker for the
 length of the I/O, and core carries no asynchronous filesystem client.
 
 Every builder accepts caller-supplied headers. Headers derived from its
-semantic arguments — such as `Content-Type`, `Content-Length`, `Location`
-or a generated attachment disposition — replace caller-supplied values
+semantic arguments (such as `Content-Type`, `Content-Length`, `Location`
+or a generated attachment disposition) replace caller-supplied values
 with any casing; the remaining headers pass through unchanged.
 
 ### Download filenames are treated as untrusted
@@ -1911,7 +1911,7 @@ rather than a name.
 ### `#[Response]` and the route's own status
 
 A route attribute's `status` is used when the controller returns plain
-data — an array or a DTO. A returned `ResponseInterface` passes through
+data: an array or a DTO. A returned `ResponseInterface` passes through
 `Dispatcher` untouched, with whatever status, headers and body it
 carries.
 
@@ -1926,8 +1926,8 @@ from the method's return type, response schema included, so an attribute
 repeating that status is ignored rather than replacing the richer entry
 with a bare description.
 
-`$body` names the DTO that status's payload is shaped like — an error
-envelope, a problem document — which the method's declared return type
+`$body` names the DTO that status's payload is shaped like (an error
+envelope, a problem document), which the method's declared return type
 does not describe. It is published as that class's component schema
 under `$mediaType`, through the same deduplication a request body and
 the default response use, so a DTO named by two statuses, or by a status
@@ -1970,8 +1970,8 @@ where it has one.
 
 ### What the document describes
 
-Every route `Router` has registered is reflected a second time — the same
-controller-method metadata `Dispatcher` reads at request time — to build
+Every route `Router` has registered is reflected a second time (the same
+controller-method metadata `Dispatcher` reads at request time) to build
 an OpenAPI 3.1 document.
 
 `#[Body]` DTOs become `requestBody` schemas, with every constraint mapped
@@ -1979,7 +1979,7 @@ onto the matching JSON Schema keyword (`format: email`,
 `minLength`/`maxLength`, `exclusiveMinimum`/`exclusiveMaximum`,
 `minimum`/`maximum`, `multipleOf`, `enum`, `not`, `minItems`/`maxItems`,
 `format: uri`, `format: uuid`, `format: date`, `format: date-time`, and
-`#[Ip]`'s `anyOf` of the two address formats) — except the rules with no
+`#[Ip]`'s `anyOf` of the two address formats), except the rules with no
 keyword listed in [Validation constraints](#validation-constraints).
 `#[Query]` parameters and path parameters become `parameters` entries,
 with the identical constraint-to-keyword mapping applied to their own
@@ -2006,23 +2006,23 @@ schema, on the Parameter Object itself:
 Only a constrained placeholder carries the extension. It states the
 fragment and nothing inferred from it; whether it admits `/` is not
 classified. A controller method's
-declared return type becomes the default response's schema — `UserResponse` (or `?UserResponse`, or a union like
+declared return type becomes the default response's schema: `UserResponse` (or `?UserResponse`, or a union like
 `ResponseInterface|array` where `UserResponse` is one member) produces a
 `content` entry describing it; a bare `array`/`ResponseInterface`-only
 return, with no shape reflection can recover, leaves the response
 description-only.
 
-A rooted `#[Body('article')]` publishes the document it reads — `{"type":
+A rooted `#[Body('article')]` publishes the document it reads (`{"type":
 "object", "properties": {"article": {"$ref": ...}}, "required":
-["article"], "additionalProperties": false}` — under the content types an
+["article"], "additionalProperties": false}`) under the content types an
 unrooted `#[Body]` of the same DTO gets, so a DTO declaring an upload
 still advertises `multipart/form-data` alone. The DTO's own component is
 the same either way, and an unrooted `#[Body]` publishes its bare `$ref`.
 
 Each additional status a `#[Response]` attribute declares becomes its own
 entry, with the DTO it names published as a component schema under the
-attribute's media type — see ["`#[Response]` and the route's own
-status"](#response-and-the-routes-own-status) above.
+attribute's media type (see ["`#[Response]` and the route's own
+status"](#response-and-the-routes-own-status) above).
 
 A [`#[ListOf]` field](#typed-collections) becomes a `{"type": "array",
 "items": ...}` schema: `items` describes the element class the same way
@@ -2036,14 +2036,14 @@ field](#object-map-properties) becomes `{"type": "object",
 
 Every DTO object schema says `additionalProperties: false`, and carries
 whatever object-level keywords its [class-level
-rules](#rules-about-the-whole-dto) contribute — see [Unknown members are
+rules](#rules-about-the-whole-dto) contribute (see [Unknown members are
 rejected for JSON](#unknown-members-are-rejected-for-json) for what the
-runtime holds each source to.
+runtime holds each source to).
 
 ### Components
 
-Every DTO schema — whether reached via a `requestBody`, a response, or a
-[`#[ListOf]`](#typed-collections) element, at any depth — is
+Every DTO schema, whether reached via a `requestBody`, a response, or a
+[`#[ListOf]`](#typed-collections) element, at any depth, is
 deduplicated into `components/schemas` and referenced by `$ref`, rather
 than inlined at each point of use:
 
@@ -2077,7 +2077,7 @@ overwriting one schema with the other's.
 A middleware class describes security by implementing
 `Kinetis\OpenApi\SecurityDescriberInterface`, whose one static method
 returns a `SecurityDescription`: the schemes it defines, and the
-requirements it enforces in disjunctive normal form — the outer list is
+requirements it enforces in disjunctive normal form, where the outer list is
 OR, the schemes named inside one requirement object are AND, and each
 value is that scheme's required scopes. `SecurityDescription::scheme()`
 builds the usual one-scheme description, and its `TYPES` names the five
@@ -2089,7 +2089,7 @@ constructed to describe it: `Kernel` hands the generator the effective
 global middleware order and the group map it dispatches against, `@name`
 references expand through the same
 `Kinetis\Http\Attributes\Middleware::expandGroups()` dispatch uses, and
-the classes implementing the interface — a subclass included — are the
+the classes implementing the interface, a subclass included, are the
 describers. A hidden route is discarded before any of this, so it
 publishes neither an operation nor a scheme.
 
@@ -2097,8 +2097,8 @@ Describers apply in pipeline order, global first, and sequence is AND,
 so composing them is the Cartesian product of their alternatives: two
 alternatives on each of two describers produce four. Merging one
 alternative into another unions the scopes of a scheme both name. Every
-composed requirement object is canonical — scheme names sorted, each
-scope list sorted and deduplicated — and alternatives stating the same
+composed requirement object is canonical (scheme names sorted, each
+scope list sorted and deduplicated) and alternatives stating the same
 requirement collapse into one.
 
 Global describers alone compose the document's root `security`. An
@@ -2111,13 +2111,13 @@ as a JSON object, never as the `[]` a PHP array would encode to.
 `components/securitySchemes` holds every definition reached this way,
 beside `components/schemas`; neither overwrites the other. Two providers
 may share a scheme name only when they define it identically, compared
-with every map's keys sorted at any depth — the order members are
+with every map's keys sorted at any depth: the order members are
 written in is not part of what a definition means, while a list's order
 is. The definition published is the one the first provider wrote.
 
 `#[OpenApiSecurity]` replaces inference for one operation. Its arguments
 are provider classes composed as AND, and it is read from the method
-first and then from the controller class the route was registered on —
+first and then from the controller class the route was registered on,
 never from a parent, which is the ordinary rule for [where attributes
 are read from](cli.md#where-attributes-are-read-from). With no argument
 it publishes `security: []`. An explicit declaration does not combine
@@ -2133,7 +2133,7 @@ empty name or a definition that is not an array, a `type` outside
 OpenAPI 3.1's five, requirements that are not a non-empty list of
 requirement objects, a requirement naming a scheme its own description
 does not declare or holding anything but scope strings, and two
-providers declaring one scheme name differently — the last naming the
+providers declaring one scheme name differently: the last naming the
 scheme and both classes. Nothing else in a definition is checked: it is
 the provider's own contract.
 
@@ -2143,7 +2143,7 @@ the only way a `401` or `403` enters the document.
 ### How the documentation routes resolve
 
 `/openapi.json` and `/openapi` are served by an ordinary controller the
-framework ships, found by the same route discovery that finds yours — so
+framework ships, found by the same route discovery that finds yours, so
 they appear in `kinetis routes:list` alongside your own routes, and
 middleware attached to them behaves like middleware anywhere else. The
 `openapi` middleware group runs through the normal pipeline, and `Kernel`
@@ -2151,19 +2151,19 @@ registers `OpenApiDocumentProvider` on each request scope for the
 controller's constructor to be autowired from.
 
 The Swagger UI page at `/openapi` loads Swagger UI from a CDN and sends
-its own `Content-Security-Policy` permitting exactly that — see
-{doc}`appendix-middleware`.
+its own `Content-Security-Policy` permitting exactly that (see
+{doc}`appendix-middleware`).
 
 ### Choosing where the documentation is reachable
 
 `OPENAPI_ENVIRONMENTS` is a comma-separated list of `APP_ENV` values,
 compared ignoring case and surrounding space. It is matched against
 `APP_ENV` itself rather than against Kinetis's own `AppEnvironment`,
-which resolves every unfamiliar name to production — so a `staging`
+which resolves every unfamiliar name to production, so a `staging`
 deployment can name itself and mean it. Unset, empty, or naming an
 environment you are not running in, both paths answer every method
 exactly as a path that was never registered does: `404`, with no
-`Allow` header and no `openapi` group middleware run — nothing confirms
+`Allow` header and no `openapi` group middleware run; nothing confirms
 that they would exist somewhere else. A route of your own on either
 path, under another method, is unaffected.
 
@@ -2200,12 +2200,12 @@ cached entry a previous deployment could leave behind.
 
 ## See also
 
-- {doc}`routing-validation` — the task guide this page supports.
-- {doc}`appendix-middleware` — the pipeline around binding and the
+- {doc}`routing-validation`: the task guide this page supports.
+- {doc}`appendix-middleware`: the pipeline around binding and the
   validation response.
-- {doc}`runtime-adapters` — how a request's raw bytes reach the
+- {doc}`runtime-adapters`: how a request's raw bytes reach the
   middleware that fills the uploaded-files bag.
-- {doc}`caching` — how route, binding and validation plans are compiled
+- {doc}`caching`: how route, binding and validation plans are compiled
   ahead of time in production.
-- {doc}`mcp` — the same `Hydrator` and schema rules applied to MCP tool
+- {doc}`mcp`: the same `Hydrator` and schema rules applied to MCP tool
   arguments.

@@ -201,7 +201,7 @@ final class ReleasePlanTest extends TestCase
         $problems = checkPredecessor('demo', '1.4.0', []);
 
         self::assertSame(
-            ["demo v1.4.0 does not follow what kinetis-dev/demo publishes — a new package starts at 1.0.0, not '1.4.0'"],
+            ["demo v1.4.0 does not follow what kinetis-dev/demo publishes: a new package starts at 1.0.0, not '1.4.0'"],
             $problems,
         );
     }
@@ -223,7 +223,7 @@ final class ReleasePlanTest extends TestCase
         $problems = checkPredecessor('demo', '1.0.2', ['1.0.0']);
 
         self::assertSame(
-            ['demo v1.0.2 does not follow what kinetis-dev/demo publishes — version jumped from 1.0.0 to 1.0.2 — '
+            ['demo v1.0.2 does not follow what kinetis-dev/demo publishes: version jumped from 1.0.0 to 1.0.2; '
                 . 'the only steps allowed are 1.0.1 or 1.1.0, so every version in between stays reachable'],
             $problems,
         );
@@ -234,7 +234,7 @@ final class ReleasePlanTest extends TestCase
         $problems = checkPredecessor('demo', '1.1.0', ['1.0.0', '1.2.0']);
 
         self::assertSame(
-            ['demo v1.1.0 does not follow what kinetis-dev/demo publishes — version 1.1.0 is lower than 1.2.0'],
+            ['demo v1.1.0 does not follow what kinetis-dev/demo publishes: version 1.1.0 is lower than 1.2.0'],
             $problems,
         );
     }

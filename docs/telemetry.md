@@ -9,7 +9,7 @@ composer require kinetis/telemetry
 ````
 
 OpenTelemetry tracing for a Kinetis application, exported over OTLP to
-any tracing backend — Jaeger, Grafana Tempo, Datadog, Honeycomb, or
+any tracing backend: Jaeger, Grafana Tempo, Datadog, Honeycomb, or
 anything else that speaks the protocol. Requests, SQL queries and
 transactions, queue jobs and the framework's own pipeline are traced as
 soon as an endpoint is configured; outgoing HTTP, cache, session and
@@ -26,7 +26,7 @@ instead.
 ```
 
 A request that runs two queries and an HTTP call through `concurrently()`
-shows their spans overlapping inside the request span — under a runtime
+shows their spans overlapping inside the request span, under a runtime
 where they do overlap (see {ref}`concurrency-overlap`).
 
 ## Configuration
@@ -36,19 +36,19 @@ Installing the package registers its pieces automatically (via
 
 | Key | Default | Purpose |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | The collector's OTLP/HTTP base URL, e.g. `http://jaeger:4318`; `/v1/traces` is appended. Unset means tracing is off: a no-op provider is bound and every span is free. |
-| `OTEL_SERVICE_NAME` | `kinetis` | The `service.name` resource attribute — what the trace backend groups by. |
-| `OTEL_EXPORTER_OTLP_HEADERS` | — | Headers on every export request, `key=value,key2=value2` — where a hosted backend's auth goes (`x-honeycomb-team=...`, Grafana Cloud's `Authorization=Basic ...`). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | None | The collector's OTLP/HTTP base URL, e.g. `http://jaeger:4318`; `/v1/traces` is appended. Unset means tracing is off: a no-op provider is bound and every span is free. |
+| `OTEL_SERVICE_NAME` | `kinetis` | The `service.name` resource attribute: what the trace backend groups by. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | None | Headers on every export request, `key=value,key2=value2`, where a hosted backend's auth goes (`x-honeycomb-team=...`, Grafana Cloud's `Authorization=Basic ...`). |
 | `OTEL_TRACES_SAMPLER` | `parentbased_always_on` | `always_on`, `always_off`, `traceidratio`, or their `parentbased_*` variants. An unrecognized name throws, never a silent fallback. |
-| `OTEL_TRACES_SAMPLER_ARG` | `1.0` | The ratio for the `traceidratio` samplers, `0`–`1` — `0.1` keeps roughly one trace in ten. A value outside the range throws. |
+| `OTEL_TRACES_SAMPLER_ARG` | `1.0` | The ratio for the `traceidratio` samplers, `0` to `1`: `0.1` keeps roughly one trace in ten. A value outside the range throws. |
 
 An export request, with its `OTEL_EXPORTER_OTLP_HEADERS`, goes only to
 the configured endpoint: a redirect is never followed.
 
 ### Boot status line
 
-A process that boots once — a console command, a FrankenPHP worker
-thread, a RoadRunner worker, a Lambda execution environment — logs one
+A process that boots once (a console command, a FrankenPHP worker
+thread, a RoadRunner worker, a Lambda execution environment) logs one
 line through `error_log()` saying which provider it bound:
 
 ```text
@@ -63,7 +63,7 @@ boots for every request and does not log the line.
 ### When spans are exported
 
 Spans batch in memory. A batch exports when it fills, when a span ends
-five seconds or more after the batch's first span, and at shutdown —
+five seconds or more after the batch's first span, and at shutdown:
 request end under PHP-FPM, worker exit under a persistent worker. A full
 or overdue batch exports inside the request that ends the triggering
 span, through `kinetis/revolt-http-client`'s Fiber-suspending transport.
@@ -97,7 +97,7 @@ A batch whose export budget runs out is dropped, not resent. The
 collector may already have stored it, so the outcome is unknown and a
 second POST could duplicate the spans; the SDK logs the failure and the
 batch is gone. Later spans are unaffected, and each subsequent batch
-pays the same bound again while the collector stays stalled — keep the
+pays the same bound again while the collector stays stalled: keep the
 collector close to the application and healthy.
 ```
 
@@ -109,7 +109,7 @@ the resource attributes the OpenTelemetry SDK reads from the environment.
 ### Requests
 
 Every request gets a server span carrying `http.request.method`,
-`http.response.status_code` and `php.memory.usage` — under a persistent
+`http.response.status_code` and `php.memory.usage`. Under a persistent
 worker, a slow upward drift of that last attribute across one worker's
 spans is the memory-leak detector. An incoming `traceparent` header makes
 the span a child of the caller's trace. The span encloses every global
@@ -126,7 +126,7 @@ child span once the router resolves it.
 ### SQL queries and transactions
 
 Every client `kinetis/database-bridge` builds reports each statement it
-dispatches — PDO and native, MySQL and Postgres. A query span is named by
+dispatches: PDO and native, MySQL and Postgres. A query span is named by
 the statement's opening keyword (`SELECT`, `INSERT`) and carries
 `db.system.name`, `db.operation.name`, and a
 `kinetis.db.query_fingerprint` that groups every execution of the same
@@ -144,8 +144,8 @@ cost shows up.
 `push()` gets a producer span named `{queue} publish`. A worker's
 consumer span, `{queue} process`, opens when a job starts and closes when
 it settles, carrying `messaging.destination.name`, `kinetis.job.class`,
-`kinetis.job.attempt`, and `kinetis.job.outcome` — `ack`, `release`, or
-`fail`, the same vocabulary {doc}`queue` settles a job by — plus the
+`kinetis.job.attempt`, and `kinetis.job.outcome` (`ack`, `release`, or
+`fail`, the same vocabulary {doc}`queue` settles a job by) plus the
 failure's type and an error status when `handle()` threw. Queries and
 HTTP calls inside `handle()` nest under it.
 
@@ -158,7 +158,7 @@ shutdown loses the spans it had not exported yet.
 
 The same hooks report spans from inside the framework:
 
-- boot phases — `bootstrap.env`, `bootstrap.services`, and on a
+- boot phases: `bootstrap.env`, `bootstrap.services`, and on a
   development boot `bootstrap.discovery`;
 - each middleware layer, `route.match`, DTO hydration, the controller
   method, and `response.encode`;
@@ -212,7 +212,7 @@ use OpenTelemetry\API\Trace\TracerProviderInterface;
 use Psr\SimpleCache\CacheInterface;
 
 // fromConfig() returns null when none of REDIS_URL, REDIS_HOST or
-// REDIS_CLUSTER is set — the same "Redis is optional" case
+// REDIS_CLUSTER is set: the same "Redis is optional" case
 // AppScope::boot() itself falls back to NullSimpleCache for.
 $redis = RedisSimpleCache::fromConfig($config)
     ?? throw new RuntimeException('No Redis cache connection is configured.');
@@ -232,14 +232,14 @@ inner cache, so its disposal is the application's
 Each PSR-16 method gets a span named by the operation, carrying a
 `kinetis.cache.key_fingerprint` over the keys it touched and
 `db.operation.batch.size` for the multi-key methods. A cache key is built
-from whatever identifies the cached thing — a user id, a tenant, a
-session id, a reset token — so neither the key nor the value travels.
+from whatever identifies the cached thing (a user id, a tenant, a
+session id, a reset token), so neither the key nor the value travels.
 
 ### Sessions
 
 Wraps any `SessionStoreInterface`, {doc}`session`'s file, Redis and SQL
 stores included. `SESSION_DRIVER`'s own bindings are lazy factories, so
-re-binding in `bootstrap.php` — the {ref}`custom-stores` pattern —
+re-binding in `bootstrap.php` (the {ref}`custom-stores` pattern)
 replaces it cleanly:
 
 ```{code-block} php
@@ -250,8 +250,8 @@ use Kinetis\Session\Store\FileSessionStore;
 use Kinetis\Telemetry\Session\TracingSessionStore;
 use OpenTelemetry\API\Trace\TracerProviderInterface;
 
-// The same store SESSION_DRIVER=file would have bound, wrapped —
-// swap the inner store to match whichever driver is actually configured.
+// The same store SESSION_DRIVER=file would have bound, wrapped.
+// Swap the inner store to match whichever driver is actually configured.
 $app->bind(SessionStoreInterface::class, static fn (): TracingSessionStore => new TracingSessionStore(
     new FileSessionStore($config->string('SESSION_FILES_DIR', sys_get_temp_dir() . '/kinetis-sessions')),
     $app->get(TracerProviderInterface::class),
@@ -323,7 +323,7 @@ $app->bind(
 ```
 
 A search span is named from the HTTP method and the engine action the
-path performs — `POST _search`, `GET _doc` — and carries
+path performs (`POST _search`, `GET _doc`) and carries
 `db.system.name` (`opensearch` or `elasticsearch`) and
 `kinetis.search.path_fingerprint`. Index names, aliases and document ids
 do not travel.
@@ -366,7 +366,7 @@ wrapped logger does.
 ## What never reaches a span
 
 A trace is exported to a backend, retained there, and readable by
-everyone with access to it — a wider audience than the database, cache,
+everyone with access to it: a wider audience than the database, cache,
 or upstream service an operation's input was addressed to. So a span
 describes an operation and never the data it carried, and no setting
 turns that off.
@@ -380,11 +380,11 @@ turns that off.
 | A search index name, document id or alias | The method and the engine action from fixed vocabularies as the span name, `db.operation.name`, `kinetis.search.path_fingerprint` |
 | A session id, and the session payload | `kinetis.session.id_fingerprint` |
 | A model's instructions, messages, answer and tool arguments | `gen_ai.system`, `gen_ai.request.model`, and the token counts |
-| A failure's message and stack trace | The exception's type — its own class, or an anonymous class's nearest named ancestor — as the span status description and as an `exception` event's `exception.type` |
+| A failure's message and stack trace | The exception's type (its own class, or an anonymous class's nearest named ancestor) as the span status description and as an `exception` event's `exception.type` |
 
 A fingerprint is a truncated SHA-256 digest: equal inputs group together
 in the backend, and the value itself is absent from the trace. It is not
-a secret — the digest is unkeyed, so anyone holding a candidate value can
+a secret: the digest is unkeyed, so anyone holding a candidate value can
 confirm it by hashing it, and a value drawn from a small set stays
 guessable.
 
@@ -496,8 +496,8 @@ pipeline that exports to the tracing backend.
 
 ## What stays out of scope
 
-The OTel *metrics* signal — counters and gauges exported on their own
-schedule — is not implemented: a periodic exporter needs a timing shape
+The OTel *metrics* signal (counters and gauges exported on their own
+schedule) is not implemented: a periodic exporter needs a timing shape
 that fits a worker's idle periods, and the per-request
 `php.memory.usage` span attribute already covers the leak-detection case
 that matters most. Business metrics are the application's own concern
@@ -506,19 +506,19 @@ owns and stops there.
 
 ## See also
 
-- {doc}`logging` — PSR-3 logging, which `TraceAwareLogger` decorates.
-- {doc}`performance-tuning` — what to do with a trace once it shows where
+- {doc}`logging`: PSR-3 logging, which `TraceAwareLogger` decorates.
+- {doc}`performance-tuning`: what to do with a trace once it shows where
   a request spends its time.
-- {doc}`concurrency` — why concurrent tasks appear as overlapping spans,
+- {doc}`concurrency`: why concurrent tasks appear as overlapping spans,
   and when they do not overlap.
-- {doc}`queue` — trace propagation across a queue, so a job's spans join
+- {doc}`queue`: trace propagation across a queue, so a job's spans join
   the request that pushed it.
-- {doc}`persistence` — the drivers whose query and transaction hooks
+- {doc}`persistence`: the drivers whose query and transaction hooks
   become spans.
-- {doc}`redis` — `RedisSimpleCache`, what `TracingSimpleCache` wraps.
-- {doc}`session` — the store interface and drivers `TracingSessionStore`
+- {doc}`redis`: `RedisSimpleCache`, what `TracingSimpleCache` wraps.
+- {doc}`session`: the store interface and drivers `TracingSessionStore`
   wraps.
-- {doc}`search-elasticsearch` — why that engine's client is bound per
+- {doc}`search-elasticsearch`: why that engine's client is bound per
   resolution, which the wiring above preserves.
-- {doc}`appendix-observability` — export timing, Fiber scope ownership,
+- {doc}`appendix-observability`: export timing, Fiber scope ownership,
   span lifecycles, framework hooks and fingerprint construction.

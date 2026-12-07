@@ -446,7 +446,7 @@ final class ReleasePublishTest extends TestCase
     /**
      * A monorepo remote whose main is a release's source commit, and a
      * checkout whose HEAD has since moved onto the release commit made on
-     * top of it — the state the publication is in when it tags.
+     * top of it: the state the publication is in when it tags.
      *
      * @return array{string, string, SourceCommit} the checkout, the remote's path, and the source
      */

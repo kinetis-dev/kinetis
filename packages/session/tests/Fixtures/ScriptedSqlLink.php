@@ -12,7 +12,7 @@ use Throwable;
 
 /**
  * Answers each successive execute() call with the next entry of a fixed
- * script — a SqlResult to return, or a Throwable to throw — proving
+ * script (a SqlResult to return, or a Throwable to throw), proving
  * SqlSessionStore's own retry/verify sequencing deterministically rather
  * than against a real database's actual duplicate-key/race behavior
  * (which the environment-gated SqlSessionStoreIntegrationTest already

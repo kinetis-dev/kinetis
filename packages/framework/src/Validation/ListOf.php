@@ -7,12 +7,12 @@ namespace Kinetis\Validation;
 use Attribute;
 
 /**
- * Declares what a constructor parameter typed `array` holds — PHP's
+ * Declares what a constructor parameter typed `array` holds; PHP's
  * `array` type carries no element-type information for Hydrator to
  * reflect on otherwise. The named type is one of exactly four
  * families, and the whole list is admitted or refused as one:
  *
- * - a scalar spelling — `string`, `int`, `float`, `bool` — resolved
+ * - a scalar spelling (`string`, `int`, `float`, `bool`), resolved
  *   element by element through the same source vocabulary a scalar
  *   field of that type gets;
  * - a backed enum class, whose element is its backing value resolved
@@ -25,9 +25,9 @@ use Attribute;
  *   an uploaded file whose transport status passed, taken as given the
  *   way a single upload field's is.
  *
- * Anything else — an empty name, `array`, `iterable`, `mixed`, another
+ * Anything else (an empty name, `array`, `iterable`, `mixed`, another
  * builtin, a name no class answers to, an empty backed enum, any other
- * interface, an abstract class — is refused where the hydration plan
+ * interface, an abstract class) is refused where the hydration plan
  * is compiled and where a schema is generated, since no element could
  * ever satisfy it. See Hydrator::listItem().
  *

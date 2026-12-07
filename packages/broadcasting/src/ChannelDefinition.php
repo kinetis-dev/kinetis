@@ -11,7 +11,7 @@ use Kinetis\Broadcasting\Exception\InvalidChannelAuthorizerException;
  * definition: {@see fromPattern()} parses it once into the segment shape
  * {@see overlaps()} compares, the ordered placeholder names an
  * authorizer's parameters are checked against, and the matcher
- * {@see extract()} runs — all derived, never carried in a cache
+ * {@see extract()} runs, all derived, never carried in a cache
  * artifact, so a compiled artifact cannot make a pattern authorize
  * anything its own text does not.
  *

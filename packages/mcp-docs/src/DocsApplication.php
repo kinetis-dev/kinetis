@@ -37,7 +37,7 @@ use stdClass;
  * nothing about one call survives into the next except the cache.
  *
  * A fetch that fails is answered with a protocol error naming the URL
- * and the reason — GitHub's Retry-After included when it sent one — and
+ * and the reason (GitHub's Retry-After included when it sent one) and
  * reported to the process's own diagnostic stream.
  */
 // Not `readonly`: $diagnostics holds a stream, and `resource` is not a
@@ -76,7 +76,7 @@ final class DocsApplication implements McpApplication
     public const int MAX_MATCH_COUNT = 50;
 
     private const string INSTRUCTIONS = 'Resources are Kinetis documentation pages, served at the release '
-        . 'installed in this project — read them instead of answering about Kinetis from memory. Call '
+        . 'installed in this project. Read them instead of answering about Kinetis from memory. Call '
         . 'resources/list, then ' . self::READ_TOOL . ' with a page URI from line 1; start at '
         . 'kinetis://docs/agent-workflow. Continue from the line it reports only while what you came to the page '
         . 'for is unresolved. To locate a named term in a known page, call ' . self::SEARCH_TOOL . ' with that '
@@ -94,8 +94,8 @@ final class DocsApplication implements McpApplication
     /**
      * The catalogue as last loaded and when, reused for
      * {@see DocsFetcher::MAIN_TTL_SECONDS}: a listing or a tool call
-     * would otherwise read every catalogue again — and fetch a missing
-     * one again — on every message.
+     * would otherwise read every catalogue again (and fetch a missing
+     * one again) on every message.
      *
      * @var array{at: int, pages: list<DocsPage>}|null
      */
@@ -147,7 +147,7 @@ final class DocsApplication implements McpApplication
     /**
      * The documentation-window tool as this server publishes it: name,
      * description, schema and annotations authored here once. A consumer
-     * that re-publishes this tool — kinetis/orbitron — includes this
+     * that re-publishes this tool (kinetis/orbitron) includes this
      * description rather than restating it, so no client sees two
      * accounts of one tool.
      */
@@ -155,7 +155,7 @@ final class DocsApplication implements McpApplication
     {
         return new ToolDescription(
             self::READ_TOOL,
-            'Reports one line window of one Kinetis documentation page as a JSON document — the way to read a '
+            'Reports one line window of one Kinetis documentation page as a JSON document: the way to read a '
             . 'page, starting at line 1. Takes the page URI, as resources/list reports it, and an optional window. '
             . 'A success reports "status", "uri", "ref", "warnings", "startLine", "endLine", "hasMore" and '
             . '"content"; "ref" is the release tag the page was served from, or "main" with the reason in '
@@ -206,7 +206,7 @@ final class DocsApplication implements McpApplication
         return new ToolDescription(
             self::SEARCH_TOOL,
             'Reports every line of one Kinetis documentation page that contains a literal string, as a JSON '
-            . 'document — the way to locate a named term in a known page, then read a window around a line it '
+            . 'document: the way to locate a named term in a known page, then read a window around a line it '
             . 'reports with ' . self::READ_TOOL . '. Takes the page URI, as resources/list reports it, the exact '
             . 'string to look for, and an optional first line. The search is case-sensitive and literal, with no '
             . 'pattern, and compares each line without its line terminator, so a string spanning two lines '
@@ -380,10 +380,10 @@ final class DocsApplication implements McpApplication
 
     /**
      * The page split after every newline, so each line keeps its own
-     * ending — CRLF included — and a page with no final newline keeps
+     * ending (CRLF included), and a page with no final newline keeps
      * that. Concatenating the pieces reproduces the page byte for byte,
      * which is what lets successive windows of one unchanged page do
-     * the same — each call reads and splits the page again, so that
+     * the same: each call reads and splits the page again, so that
      * guarantee holds while every window is served from the same ref
      * and content.
      *
@@ -412,7 +412,7 @@ final class DocsApplication implements McpApplication
      * The first line is taken before the loop, and so whatever its size:
      * a window that returned nothing would leave a caller no line to
      * continue from, so a single line longer than the ceiling is served
-     * whole — the one case a response exceeds it.
+     * whole, the one case a response exceeds it.
      *
      * @throws JsonException
      */
@@ -458,7 +458,7 @@ final class DocsApplication implements McpApplication
      * successful search with an empty list, not a refusal.
      *
      * The scan is literal and case-sensitive, and each line is compared
-     * as it is reported — without its terminator — so a query carrying
+     * as it is reported (without its terminator), so a query carrying
      * a line ending matches nothing rather than the end of a line.
      *
      * Scanning stops at the first match past the cap. `hasMore` says
@@ -574,7 +574,7 @@ final class DocsApplication implements McpApplication
      * published schema admits as soon as it carries a multi-byte
      * character. `/./us` counts code points without requiring
      * ext-mbstring, and returns false only for a subject that is not
-     * UTF-8 — which a decoded JSON string cannot be.
+     * UTF-8, which a decoded JSON string cannot be.
      *
      * @return array{string, string, int}
      */
@@ -660,8 +660,8 @@ final class DocsApplication implements McpApplication
     }
 
     /**
-     * One document per result, as text — key order as built, slashes and
-     * unicode left as written, and a single trailing newline — and as the
+     * One document per result, as text (key order as built, slashes and
+     * unicode left as written, and a single trailing newline) and as the
      * same array for `structuredContent`, so the two cannot differ.
      *
      * @param array<string, mixed> $body

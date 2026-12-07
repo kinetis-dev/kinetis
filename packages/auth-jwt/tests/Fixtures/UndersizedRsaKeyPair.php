@@ -6,7 +6,7 @@ namespace Kinetis\AuthJwt\Tests\Fixtures;
 
 /**
  * A real, valid 1024-bit RSA key pair generated solely for this test
- * suite — not a real credential. Deliberately below
+ * suite, not a real credential. Deliberately below
  * JwtKeyValidator::RSA_MINIMUM_BITS (2048), for proving construction
  * rejects an undersized-but-otherwise-genuine RSA key.
  */

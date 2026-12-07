@@ -31,7 +31,7 @@ final class JsonTreeTest extends TestCase
      * The exact gap array_is_list() alone cannot close: a JSON object
      * whose own keys happen to look like a sequential list decodes to
      * the identical PHP shape a real JSON array does once flattened via
-     * associative: true — array_is_list() returns true for both. Only
+     * associative: true; array_is_list() returns true for both. Only
      * decoding with associative: false first, before that distinction is
      * erased, can tell them apart.
      */

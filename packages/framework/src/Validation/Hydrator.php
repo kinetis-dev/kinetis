@@ -33,14 +33,14 @@ use ReflectionUnionType;
  * - A parameter typed with one of the builtin types in
  *   SUPPORTED_BUILTIN_TYPES.
  * - A parameter typed as a single instantiable class: an object-shaped
- *   value is hydrated into that class recursively — its own violations
- *   surfacing under the ["field", "nestedField"] path — and a value that
+ *   value is hydrated into that class recursively (its own violations
+ *   surfacing under the ["field", "nestedField"] path), and a value that
  *   is already an instance of it is taken as given. Object-shaped means a
  *   JSON object (a JsonObject marker) or a map-shaped PHP array; a JSON
  *   array is not an object and never hydrates one, `[]` included.
  * - A parameter typed as a single non-instantiable class (an interface,
  *   an abstract class, a unit enum): only an existing instance is
- *   accepted. No request value can construct one — the case this exists
+ *   accepted. No request value can construct one; the case this exists
  *   for is the UploadedFileInterface Kinetis\Http\Dispatcher merges
  *   into a form-encoded body from the request's normalized uploaded
  *   files. That one interface is resolved through
@@ -54,7 +54,7 @@ use ReflectionUnionType;
  *   existing case is taken as given.
  * - A parameter typed `array` carrying #[ListOf]: a JSON array whose
  *   every element is one value of the element type that attribute
- *   names — a scalar, a backed enum case, an uploaded file, or a DTO
+ *   names: a scalar, a backed enum case, an uploaded file, or a DTO
  *   hydrated from an object-shaped element (or already an instance of
  *   it). Element violations surface under the ["field", index] /
  *   ["field", index, "nestedField"] path. A scalar, backed-enum or
@@ -66,14 +66,14 @@ use ReflectionUnionType;
  *   members, nested objects as plain arrays or, with keepObjects, as
  *   stdClass instances.
  *   Unlike every other accepted shape, this one admits only a value
- *   carrying JsonObject provenance — see resolveObjectMap().
+ *   carrying JsonObject provenance; see resolveObjectMap().
  * - A nullable variant of any of the above.
  * - `T|Absent` or `T|null|Absent`, defaulted to exactly Absent::Value,
  *   where T is exactly one of the shapes above: the presence union an
  *   update DTO uses to tell an omitted member from one explicitly sent
  *   as null. See Absent, and absentUnion() for the four ways such a
  *   declaration is rejected. This is the only union a DTO field may
- *   declare, and it exists for DTO constructor fields alone —
+ *   declare, and it exists for DTO constructor fields alone;
  *   Kinetis\Http\Dispatcher, Kinetis\Mcp\McpRegistry and
  *   Kinetis\Mcp\McpDispatcher still reject every union on a controller
  *   or tool method parameter.
@@ -87,7 +87,7 @@ use ReflectionUnionType;
  * objectRuleViolations().
  *
  * Every other definition is rejected with an
- * UnsupportedDtoDefinitionException while the plan is compiled — at build
+ * UnsupportedDtoDefinitionException while the plan is compiled, at build
  * time for an AOT-compiled plan, on the first hydrate() call for a live
  * one: an intersection type, a union that is not one of the two Absent
  * forms, a malformed Absent union, a recursive or mutually
@@ -119,22 +119,22 @@ use ReflectionUnionType;
  * A missing or explicitly-null value is a separate concern from a
  * wrong-shaped one: a missing key on a defaultless parameter is "is
  * required.", and an explicitly-null value for a parameter whose declared
- * type doesn't allow null is "must not be null." — both validation
+ * type doesn't allow null is "must not be null.", both validation
  * failures, never a raw TypeError escaping the constructor.
  *
  * A member the DTO does not declare is a third: under InputSource::Json
  * it is "is not expected." on its own path, at every nesting level, so a
  * misspelled field fails instead of silently doing nothing. Text and
- * Native stay open — a form body legitimately carries CSRF, submit and
- * honeypot fields, and a Native caller hands over whatever row it read —
+ * Native stay open: a form body legitimately carries CSRF, submit and
+ * honeypot fields, and a Native caller hands over whatever row it read,
  * so neither rejects an unknown member. See unknownMemberViolations().
  *
  * Every failure this class raises is a Kinetis\Validation\Violation
  * carrying a segmented path, a stable code, the message, and the values
  * that message was built from. resolveScalar() is the one entry every
- * source of a raw scalar goes through — a #[Body] DTO field here, a
+ * source of a raw scalar goes through (a #[Body] DTO field here, a
  * #[Query]/path parameter via Kinetis\Http\Dispatcher, an MCP tool
- * argument via Kinetis\Mcp\McpDispatcher — so null handling, type
+ * argument via Kinetis\Mcp\McpDispatcher), so null handling, type
  * checking, source normalization, casting and the field's own constraints
  * all happen once, in one order, and a wrong-shaped value can never
  * reach a real constructor unchecked regardless of which one dispatched
@@ -155,17 +155,17 @@ use ReflectionUnionType;
  * documented exemption from the NoStaticPropertiesRule this codebase
  * enforces (see phpstan.neon): a plan is pure derived data, identical on
  * every request for the process's lifetime, so persisting it across
- * requests cannot bleed request state — it only avoids re-running the
+ * requests cannot bleed request state; it only avoids re-running the
  * same reflection for every hydrated row. ParameterDefault is what keeps
  * "pure derived data" true of the one field that could otherwise hold a
  * live value, a captured default. $compiledPlan remains an optional
  * argument so ahead-of-time compiled plans (Kinetis\Cache) keep skipping
  * even the first live compile.
  *
- * HydrationPlan can't self-reference `nestedPlan` in its own type alias —
+ * HydrationPlan can't self-reference `nestedPlan` in its own type alias:
  * PHPStan (at least this version) rejects that as a circular definition
  * even for genuine self-recursion, not just mutual recursion between two
- * aliases — so `nestedPlan` is loosely typed as `?array` here. It's always
+ * aliases, so `nestedPlan` is loosely typed as `?array` here. It's always
  * actually shaped exactly like HydrationPlan itself at runtime; only the
  * static type is less precise at arbitrary nesting depth.
  *
@@ -219,7 +219,7 @@ final class Hydrator
      * the English one: TYPE_MISMATCH carries `expected`/`given` type
      * names, NOT_AN_INSTANCE the required `class`, and the rest
      * describe themselves. A rule that a well-shaped value then broke
-     * reports the rule's own code instead — see Constraint.
+     * reports the rule's own code instead; see Constraint.
      */
     private const string CODE_REQUIRED = 'required';
 
@@ -249,7 +249,7 @@ final class Hydrator
      * #[Query]/path parameter outside it fails when
      * Kinetis\Http\Dispatcher derives the route's binding plan; and
      * Kinetis\Validation\JsonSchema describes exactly this set. Every
-     * other builtin — `null`, `true`, `false`, `object`, `callable` —
+     * other builtin (`null`, `true`, `false`, `object`, `callable`)
      * has no request representation worth the machinery to accept it.
      *
      * @var list<string>
@@ -268,7 +268,7 @@ final class Hydrator
     ];
 
     /**
-     * The scalar spellings #[ListOf] admits as an element type — a
+     * The scalar spellings #[ListOf] admits as an element type, a
      * subset of SUPPORTED_BUILTIN_TYPES. `array` and `iterable` would
      * name a list of lists, whose own elements nothing describes, and
      * `mixed` an element type that is no type at all.
@@ -278,7 +278,7 @@ final class Hydrator
     private const array LIST_ITEM_SCALAR_TYPES = ['string', 'int', 'float', 'bool'];
 
     /**
-     * Memoized compilePlan() output — see the class docblock for why this
+     * Memoized compilePlan() output; see the class docblock for why this
      * static property is exempt from NoStaticPropertiesRule.
      *
      * @var array<class-string, HydrationPlan>
@@ -287,7 +287,7 @@ final class Hydrator
 
     /**
      * $source declares which wire vocabulary $data was written in, and
-     * therefore which spellings of each declared scalar type bind — see
+     * therefore which spellings of each declared scalar type bind; see
      * InputSource. It defaults to Native, the vocabulary of a caller
      * that already holds PHP values (an array a service assembled
      * itself). A transport names its own: `Kinetis\Http\Dispatcher`
@@ -319,15 +319,15 @@ final class Hydrator
      * Used both by the live per-call fallback above (when no compiled plan
      * is supplied) and by Kinetis\Cache\Compiler ahead of time. Recurses into
      * every instantiable class-typed constructor parameter, embedding that
-     * class's own plan inline as `nestedPlan` — so compiling just the
+     * class's own plan inline as `nestedPlan`, so compiling just the
      * top-level DTO a route/tool binds directly already produces a fully
      * nested-inclusive plan, with zero further discovery needed elsewhere
      * (see Kinetis\Cache\Compiler's own doc comment for why its discovery
      * pass doesn't need to change to stay correct here).
      *
      * Constraint entries capture the attribute's literal constructor
-     * arguments via ReflectionAttribute::getArguments() — NOT newInstance()
-     * — so each descriptor is plain data (e.g. #[MinLength(5)] ->
+     * arguments via ReflectionAttribute::getArguments(), NOT newInstance(),
+     * so each descriptor is plain data (e.g. #[MinLength(5)] ->
      * {class: MinLength::class, args: [5]}), reconstructable later via
      * `new $class(...$args)` with zero reflection.
      *
@@ -368,7 +368,7 @@ final class Hydrator
     }
 
     /**
-     * Validates a compiled `array<string, HydrationPlan>` map — this
+     * Validates a compiled `array<string, HydrationPlan>` map; this
      * class is the one abstraction that owns `HydrationPlan`'s shape
      * (its recursive `nestedPlan` and its list-item descriptor
      * included), so this is the one place that shape is ever checked,
@@ -398,7 +398,7 @@ final class Hydrator
 
     /**
      * One `HydrationPlan` shape, recursing into every plan nested
-     * inside it — a parameter's own `nestedPlan`, and the one a list
+     * inside it: a parameter's own `nestedPlan`, and the one a list
      * item's descriptor carries.
      *
      * @param array<array-key, mixed> $plan
@@ -465,7 +465,7 @@ final class Hydrator
     }
 
     /**
-     * One inline plan a parameter or a list item carries — itself the
+     * One inline plan a parameter or a list item carries, itself the
      * identical `HydrationPlan` shape, one level deeper, exactly as
      * `compilePlan()` embeds it, or null where nothing is nested.
      * Naturally bounded by the data itself: `compilePlan()` rejects a
@@ -503,8 +503,8 @@ final class Hydrator
         $absent = self::absentUnion($parameter, $class);
         // From here on the parameter is described by the one type a
         // supplied value has: T itself for a presence union, the declared
-        // type otherwise. Everything below — nesting, #[ObjectMap], the
-        // builtin check — asks the same questions of the same shape either
+        // type otherwise. Everything below (nesting, #[ObjectMap], the
+        // builtin check) asks the same questions of the same shape either
         // way, which is what keeps `T|Absent` exactly as expressive as `T`
         // and no more.
         $type = $absent !== null ? $absent[0] : $declared;
@@ -544,7 +544,7 @@ final class Hydrator
 
     /**
      * The value type behind a `T|Absent`/`T|null|Absent` presence union,
-     * and whether that union declares `null` — or null when $parameter
+     * and whether that union declares `null`, or null when $parameter
      * declares no union at all, which is every other parameter and the
      * common case.
      *
@@ -641,7 +641,7 @@ final class Hydrator
 
         // A union always carries at least two members, and PHP folds the
         // two-member `Absent|null` back into the named `?Absent` refused
-        // above — so a union reaching here names at least one value type.
+        // above, so a union reaching here names at least one value type.
         /** @var non-empty-list<ReflectionNamedType> $valueTypes */
         return [$valueTypes[0], $allowsNull];
     }
@@ -650,7 +650,7 @@ final class Hydrator
      * The half of one parameter's plan its declared type and #[ListOf]
      * decide, as `[enum backing type, enum class, DTO class, that DTO's
      * own inline plan, list item descriptor]`. A non-instantiable
-     * nested class keeps its class name with a null plan — the field
+     * nested class keeps its class name with a null plan; the field
      * then accepts an existing instance and nothing else.
      *
      * The first element is filled only for a backed enum, whose wire
@@ -681,7 +681,7 @@ final class Hydrator
                 'dtoClass' => $itemClass,
                 // An upload element has no constructor to compile and
                 // takes an instance as given, exactly as a single
-                // upload field does — the same null plan a
+                // upload field does: the same null plan a
                 // non-instantiable class-typed field already carries.
                 'nestedPlan' => $itemClass === null || !self::isInstantiable($itemClass)
                     ? null
@@ -714,7 +714,7 @@ final class Hydrator
 
     /**
      * The element domain one parameter's #[ListOf] admits, plus the
-     * #[Each] rules every element runs — or null when the parameter
+     * #[Each] rules every element runs, or null when the parameter
      * declares no list at all. Exactly one of `scalarType`,
      * `enumClass` and `dtoClass` names a scalar element, a backed-enum
      * one and a class one respectively; for an enum, `scalarType`
@@ -767,7 +767,7 @@ final class Hydrator
      * Which element family #[ListOf] named. Everything else is refused
      * here: an empty name, a builtin with no element vocabulary, a name
      * no class answers to, and a class no wire value could ever
-     * produce — an interface, an abstract class, a unit enum.
+     * produce: an interface, an abstract class, a unit enum.
      * UploadedFileInterface is the single named exception: a repeated
      * file control is a real wire shape, so a list of it is a real
      * element domain even though the interface cannot be instantiated.
@@ -794,7 +794,7 @@ final class Hydrator
         // representation: a repeated file control is a real multipart
         // shape, and Kinetis\Http\Dispatcher hands the normalized
         // branch over as a list of instances. It is admitted by exact
-        // name — every other interface, abstract class and unit enum
+        // name; every other interface, abstract class and unit enum
         // still names an element no request could produce.
         if ($itemType === UploadedFileInterface::class || self::isInstantiable($itemType)) {
             /** @var class-string $dtoClass */
@@ -821,8 +821,8 @@ final class Hydrator
      *
      * enum_exists() is what makes the BackedEnum relationship a
      * question about a real enum. The interface satisfies `is_a()`
-     * against itself, and its inherited cases() is abstract — asking it
-     * for cases is an engine Error, not an empty list — so a field or a
+     * against itself, and its inherited cases() is abstract (asking it
+     * for cases is an engine Error, not an empty list), so a field or a
      * #[ListOf] naming the interface itself answers null here and keeps
      * the instance-only shape every other non-instantiable class type
      * has.
@@ -853,7 +853,7 @@ final class Hydrator
 
     /**
      * One list's #[Each] rules, in declaration order, as the same
-     * literal {class, args} descriptors a field rule gets — positional
+     * literal {class, args} descriptors a field rule gets, positional
      * and named arguments kept exactly as written, since that is what
      * the rule is built from. The rule class itself is never
      * constructed here, so arguments it refuses fail where every other
@@ -974,7 +974,7 @@ final class Hydrator
 
     /**
      * Public specifically so Kinetis\Http\Dispatcher can collect the
-     * identical constraint descriptors for a #[Query]/path parameter —
+     * identical constraint descriptors for a #[Query]/path parameter,
      * closing the gap where #[GreaterThan]/#[In]/etc. worked on a #[Body]
      * DTO field but were silently no-ops anywhere else.
      *
@@ -1005,7 +1005,7 @@ final class Hydrator
      * cannot describe different rule sets.
      *
      * Each rule is built here once, asked which constructor fields it
-     * names, and discarded — the descriptor is what leaves this method.
+     * names, and discarded; the descriptor is what leaves this method.
      * That check belongs here because both callers pass through it: a
      * rule naming a field $class's constructor does not declare fails
      * before a plan or a schema is ever accepted, instead of publishing
@@ -1053,7 +1053,7 @@ final class Hydrator
     }
 
     /**
-     * The one hydration algorithm both the live and compiled paths share —
+     * The one hydration algorithm both the live and compiled paths share;
      * the only difference between them is how $plan was obtained. Needs no
      * Reflection object at all: `new $className(...$arguments)` supports
      * named-argument construction from a string-keyed array the same way
@@ -1086,7 +1086,7 @@ final class Hydrator
             }
 
             // Supplied means the input named the member, whatever it said
-            // about it — an explicit null included. An object rule reading
+            // about it, an explicit null included. An object rule reading
             // presence needs the client's own answer, not the resolved
             // value's; and a member that failed never reaches a rule at
             // all, since no rule runs after a field failure.
@@ -1120,7 +1120,7 @@ final class Hydrator
     }
 
     /**
-     * Every member of $data the DTO does not declare — under
+     * Every member of $data the DTO does not declare, under
      * InputSource::Json, and only there.
      *
      * A JSON document and an MCP tool call describe an object whose
@@ -1134,8 +1134,8 @@ final class Hydrator
      *
      * The other two sources stay open, and not by omission. A
      * form-encoded or multipart body legitimately carries members no DTO
-     * declares — a CSRF token, the submit button's own name, a honeypot
-     * field — and a direct hydrate() caller hands over PHP values it
+     * declares (a CSRF token, the submit button's own name, a honeypot
+     * field), and a direct hydrate() caller hands over PHP values it
      * already holds, often wider than the DTO reading them. Closing
      * either would break input that is doing nothing wrong.
      *
@@ -1178,8 +1178,8 @@ final class Hydrator
      * cross-field rule reads real field values, and after a field failure
      * the only values available are the declaration's own defaults, so a
      * rule running then would report on something the client never sent.
-     * They are also the only rules that see presence — which members the
-     * input actually named — because that is the one thing a constructed
+     * They are also the only rules that see presence (which members the
+     * input actually named) because that is the one thing a constructed
      * object cannot be asked. See ValidationContext.
      *
      * Each rule is constructed from its literal {class, args} descriptor,
@@ -1224,8 +1224,8 @@ final class Hydrator
 
     /**
      * Resolves one parameter's raw value into its hydrated, fully
-     * validated form — a nested DTO, a backed enum case, a typed list,
-     * an object map, or a cast scalar — matching whichever of
+     * validated form (a nested DTO, a backed enum case, a typed list,
+     * an object map, or a cast scalar), matching whichever of
      * $parameter's dtoClass/enumClass/listItem/objectMap/plain-scalar
      * shape applies. A non-empty second element means the parameter
      * failed; the caller merges those violations into its own list and
@@ -1256,7 +1256,7 @@ final class Hydrator
         // whose declared type doesn't accept it, null would otherwise
         // slip past every check below (each exempts it) and reach the
         // constructor as a raw TypeError. For one that does, null is the
-        // value, whatever the declared shape — and no rule runs against
+        // value, whatever the declared shape, and no rule runs against
         // it, since a rule describes what a present value must look like
         // and the declared type has already said null is allowed.
         if ($value === null) {
@@ -1279,7 +1279,7 @@ final class Hydrator
             $resolved = self::resolveClassTypedValue([$name], $value, $parameter['dtoClass'], $nestedPlan, $source);
         } elseif ($parameter['enumClass'] !== null) {
             // The enum path runs the field's own rules itself, against
-            // the case it resolved — the value the field holds, and the
+            // the case it resolved: the value the field holds, and the
             // one a rule about that field describes.
             return self::resolveEnumValue(
                 $source,
@@ -1305,8 +1305,8 @@ final class Hydrator
             return self::resolveScalar($source, [$name], $value, $parameter['scalarType'], $parameter['allowsNull'], $parameter['constraints']);
         }
 
-        // A constraint reads a hydrated value — #[MinItems] counts
-        // elements a #[ListOf] field has already built — so it runs only
+        // A constraint reads a hydrated value (#[MinItems] counts
+        // elements a #[ListOf] field has already built), so it runs only
         // once that value exists. A parameter that failed to resolve has
         // nothing for a rule to describe.
         return $resolved[1] !== []
@@ -1336,7 +1336,7 @@ final class Hydrator
      * @param list<string|int> $path the caller's own path to this value
      * @param list<array{class: class-string<Constraint>, args: array<int|string, mixed>}> $constraints
      * @return array{0: mixed, 1: list<Violation>} the resolved value, and
-     *         the violations it raised — a non-empty list means the value
+     *         the violations it raised; a non-empty list means the value
      *         is unusable and the caller must bind nothing for it
      */
     public static function resolveScalar(
@@ -1363,7 +1363,7 @@ final class Hydrator
 
         // The type check above (for array/iterable specifically) runs
         // against the still-JsonObject-marked value, so it can correctly
-        // reject an object-shaped wire value — but the value a `mixed`
+        // reject an object-shaped wire value, but the value a `mixed`
         // field (or an array/iterable field's own nested contents, which
         // JsonTree::convert() may have marked at any depth) actually
         // receives must never leak that marker: unwrap() recursively
@@ -1383,7 +1383,7 @@ final class Hydrator
      * UploadedFileInterface, one element of a
      * #[ListOf(UploadedFileInterface::class)] field, and an
      * UploadedFileInterface-typed controller parameter via
-     * Kinetis\Http\Dispatcher — so the transport status, the rule
+     * Kinetis\Http\Dispatcher, so the transport status, the rule
      * order and the violation vocabulary are the same answer wherever a
      * file is bound.
      *
@@ -1392,7 +1392,7 @@ final class Hydrator
      * whose PSR-7 status is not UPLOAD_ERR_OK gets one `upload_failed`
      * carrying the raw status as `error`, and nothing further is asked
      * of it. Only a file that actually arrived reaches its own rules,
-     * so no rule — and no stream read behind one — ever runs against a
+     * so no rule (and no stream read behind one) ever runs against a
      * file whose stream would throw.
      *
      * One code covers every non-OK status. The supported multipart
@@ -1409,7 +1409,7 @@ final class Hydrator
      * @param list<string|int> $path the caller's own path to this value
      * @param list<array{class: class-string<Constraint>, args: array<int|string, mixed>}> $constraints
      * @return array{0: mixed, 1: list<Violation>} the file, and the
-     *         violations it raised — a non-empty list means the caller
+     *         violations it raised; a non-empty list means the caller
      *         must bind nothing for it
      */
     public static function resolveUploadedFile(array $path, mixed $value, array $constraints = []): array
@@ -1431,13 +1431,13 @@ final class Hydrator
      * The one source-specific rewrite there is: `true`/`false` spelled
      * as text. A query string, a path segment and a form-encoded body
      * have no boolean literal, and OpenAPI documents those two words as
-     * a boolean's textual spelling — so once the type check above has
+     * a boolean's textual spelling, so once the type check above has
      * accepted one, it becomes the boolean it spells, and castScalar()
      * never meets the string `"false"`, whose `(bool)` cast is `true`.
      *
      * `bool`'s `"1"`/`"0"` spellings need no rewrite: they cast
      * correctly as raw strings. Nothing else, from any source, is
-     * rewritten at all — a JSON body's own string `"true"` never
+     * rewritten at all: a JSON body's own string `"true"` never
      * reaches here, having already been refused as a string where a
      * boolean was declared.
      */
@@ -1478,7 +1478,7 @@ final class Hydrator
      * resolveScalar(); presence stays with the caller.
      *
      * Provenance is the whole check. A JSON object and a JSON array
-     * decode to the same PHP array — `{}` and `[]` most visibly — so
+     * decode to the same PHP array (`{}` and `[]` most visibly), so
      * only the JsonObject marker JsonTree::convert() puts on every JSON
      * object distinguishes them, and a value that never carried the
      * marker cannot be read as an object without guessing. A
@@ -1516,8 +1516,8 @@ final class Hydrator
 
     /**
      * A value that had to be a JSON object and wasn't. An array names
-     * the real problem — inside the marked pipeline it is a genuine JSON
-     * array, `[]` included — rather than describeType()'s generic label.
+     * the real problem (inside the marked pipeline it is a genuine JSON
+     * array, `[]` included) rather than describeType()'s generic label.
      *
      * @param list<string|int> $path
      */
@@ -1530,7 +1530,7 @@ final class Hydrator
 
     /**
      * One DTO-typed value at the caller's own path, resolved exactly as a
-     * nested DTO field is — see resolveClassTypedValue(). Public for
+     * nested DTO field is; see resolveClassTypedValue(). Public for
      * Kinetis\Http\Dispatcher, which hydrates a #[Body('root')] DTO from
      * one member of the request document: that member's shape failures
      * (`not_a_json_object` for an array, the object type mismatch for a
@@ -1546,7 +1546,7 @@ final class Hydrator
      * @param class-string $class
      * @param HydrationPlan|null $compiledPlan
      * @return array{0: mixed, 1: list<Violation>} the hydrated DTO, and
-     *         the violations it raised — a non-empty list means the
+     *         the violations it raised; a non-empty list means the
      *         caller must bind nothing for it
      * @throws UnsupportedDtoDefinitionException
      * @throws UnsupportedDefaultValueException
@@ -1563,11 +1563,11 @@ final class Hydrator
     }
 
     /**
-     * One class-typed value — a nested DTO field under its own field name,
+     * One class-typed value: a nested DTO field under its own field name,
      * one #[ListOf] element under its own ["field", index] path, or a
      * rooted #[Body] member through resolveDtoValue(). Two
-     * shapes are accepted and nothing else: an object-shaped value — a
-     * JsonObject marker or a map-shaped PHP array — hydrated into $class
+     * shapes are accepted and nothing else: an object-shaped value (a
+     * JsonObject marker or a map-shaped PHP array) hydrated into $class
      * against $plan; or a value that is already a $class instance, taken
      * as given (a caller hydrating from data it partly built itself).
      * $plan is null exactly when $class cannot be instantiated, so no
@@ -1592,7 +1592,7 @@ final class Hydrator
         // the picture (see Dispatcher's own decodeJsonBody() docblock);
         // a direct hydrate() call, or a form-decoded body, spells the
         // same thing as a map-shaped PHP array. A list-shaped array is
-        // never object-shaped — inside the marked pipeline it is a
+        // never object-shaped: inside the marked pipeline it is a
         // genuine JSON array, `[]` included, since convert() marks every
         // JSON object and leaves every JSON array plain.
         $data = match (true) {
@@ -1619,8 +1619,8 @@ final class Hydrator
     }
 
     /**
-     * A value that reaches here as an array is always list-shaped — a
-     * map-shaped one has already hydrated — so it names the real problem
+     * A value that reaches here as an array is always list-shaped (a
+     * map-shaped one has already hydrated), so it names the real problem
      * (a JSON array where the schema declares an object) rather than
      * describeType()'s generic label.
      *
@@ -1646,8 +1646,8 @@ final class Hydrator
      *
      * Every element is attempted, so one request reports every bad
      * element rather than only the first. One failure leaves the whole
-     * field unresolved, which is what keeps the list's own rules —
-     * #[MinItems], an application rule counting or summing elements —
+     * field unresolved, which is what keeps the list's own rules
+     * (#[MinItems], an application rule counting or summing elements)
      * from ever running against a list that was never built.
      *
      * @param HydrationPlanListItem $item
@@ -1683,7 +1683,7 @@ final class Hydrator
      * from an object-shaped element (or taken as an instance) exactly
      * as a single DTO-typed field is, a backed enum read from its
      * backing value, or a scalar read through the one shared
-     * raw-scalar path — each the same path the field itself would take,
+     * raw-scalar path, each the same path the field itself would take,
      * so an element's status check, type check, source normalization
      * and rules cannot drift from a field's.
      *
@@ -1720,14 +1720,14 @@ final class Hydrator
     /**
      * One backed-enum value: a field declaring that enum, an element of
      * a #[ListOf] naming it, or a `#[Query]`/path controller parameter
-     * typed as it — `Kinetis\Http\Dispatcher` binds one through this
+     * typed as it; `Kinetis\Http\Dispatcher` binds one through this
      * same method, so an HTTP parameter and a DTO field resolve a case
      * by one set of rules rather than two.
      *
      * An existing case is taken as given, exactly as a class-typed
      * field takes an instance. Anything else is the case's backing
      * value, resolved through resolveScalar() as the scalar the enum is
-     * backed by — so a JSON body stays strict, a query string or form
+     * backed by, so a JSON body stays strict, a query string or form
      * body keeps its textual spellings, the integer-range and
      * finite-number checks still apply, and tryFrom() only ever sees a
      * correctly typed primitive rather than raising a TypeError under
@@ -1782,7 +1782,7 @@ final class Hydrator
     }
 
     /**
-     * A correctly typed backing value naming no case of $enumClass —
+     * A correctly typed backing value naming no case of $enumClass:
      * the same membership vocabulary #[In] speaks, since it is the same
      * question asked of a closed set. The choices are the enum's own
      * backing values, read where the failure happens: a plan holds
@@ -1805,7 +1805,7 @@ final class Hydrator
 
     /**
      * The declared-type-mismatch check resolveScalar() runs before
-     * castScalar() casts anything — see the class docblock and
+     * castScalar() casts anything; see the class docblock and
      * InputSource for the policy this implements and why. Reached only
      * from there, with a value already known non-null and already
      * normalized for $source.
@@ -1819,7 +1819,7 @@ final class Hydrator
             'int' => self::integerMismatchViolation($path, $value, $source),
             'float' => self::floatMismatchViolation($path, $value, $source),
             'bool' => self::booleanMismatchViolation($path, $value, $source),
-            // A plain `array` field (no #[ListOf] — that shape is handled
+            // A plain `array` field (no #[ListOf]; that shape is handled
             // entirely separately, by resolveListValue()) needs this
             // check for the same reason every other builtin type does:
             // without it, a non-array value would reach `new $className(...)`
@@ -1827,7 +1827,7 @@ final class Hydrator
             // same violation every other builtin type produces.
             // `iterable` gets the identical check: JSON input can only
             // ever decode into an array, never a real Traversable, and
-            // a plain PHP array satisfies `iterable` — so the wire
+            // a plain PHP array satisfies `iterable`, so the wire
             // contract and the accepted shape are the same as
             // `array`'s.
             'array', 'iterable' => self::listShapeMismatchViolation($path, $value),
@@ -1841,20 +1841,20 @@ final class Hydrator
     /**
      * `array`/`iterable`'s own truthful wire contract: their JSON Schema
      * representation is `{type: array}`, which means a JSON *array*
-     * (`[...]`), not any array-shaped PHP value — including a JSON
+     * (`[...]`), not any array-shaped PHP value, including a JSON
      * *object* (`{...}`), and including the empty object `{}`.
      *
      * A JSON object never reaches the `array_is_list()` check below at
-     * all — see Dispatcher's own decodeJsonBody() docblock:
+     * all; see Dispatcher's own decodeJsonBody() docblock:
      * `Dispatcher`/`McpServer` decode with `associative: false` and run
      * the result through `JsonTree::convert()`, which wraps every JSON
-     * object anywhere in the tree — including one with sequential-
+     * object anywhere in the tree (including one with sequential-
      * looking numeric keys (`{"0":"a","1":"b"}`, which would otherwise
      * decode to the identical PHP shape a real JSON array does) and
-     * including `{}` — in a `JsonObject` marker, which is an object and
+     * including `{}`) in a `JsonObject` marker, which is an object and
      * therefore never an array here. Only a genuine JSON array (or
-     * something that was never JSON-decoded through that pipeline at all
-     * — a direct `Hydrator::hydrate()` call with a hand-built PHP array,
+     * something that was never JSON-decoded through that pipeline at all:
+     * a direct `Hydrator::hydrate()` call with a hand-built PHP array,
      * or a form-decoded body, neither of which carries any
      * JSON-object/array distinction to preserve in the first place) ever
      * reaches `array_is_list()` itself, which remains the correct,
@@ -1869,7 +1869,7 @@ final class Hydrator
 
     /**
      * The one message owner for a value that had to be a JSON array and
-     * wasn't — shared by an `array`/`iterable` field and a `#[ListOf]`
+     * wasn't, shared by an `array`/`iterable` field and a `#[ListOf]`
      * one, which make the identical claim in their JSON Schema. A
      * `JsonObject` marker, and a map-shaped PHP array (exactly what a
      * JSON object decodes into outside the marked pipeline), both name
@@ -1892,14 +1892,14 @@ final class Hydrator
      *
      * A *string* spelled as a plain base-10 integer (`"42"`, `"+42"`,
      * `"-42"`) is an integer's textual spelling, and binds under Text
-     * and Native only — under Json a string is a string, and the schema
+     * and Native only; under Json a string is a string, and the schema
      * said integer. It is Text's only spelling, text being the only
      * thing that source carries. Such a string is read as written,
      * never through a float: a float has 53 bits of mantissa, so
      * `"1.0000000000000001"` and `"1"` are the same float and only one
      * of them is an integer. A decimal spelling (`"42.0"`), an exponent
      * spelling (`"4.2e1"`) and a whitespace-padded one are all rejected
-     * for the same reason `4.5` is — the field declares an integer and
+     * for the same reason `4.5` is: the field declares an integer and
      * gets one, never a value the `(int)` cast has to reinterpret.
      *
      * @param list<string|int> $path
@@ -1953,8 +1953,8 @@ final class Hydrator
 
     /**
      * `float` accepts either JSON number under Json and Native, and a
-     * numeric string — a number's textual spelling, and Text's only one
-     * — under Text and Native. It rejects any value that isn't finite:
+     * numeric string (a number's textual spelling, and Text's only one)
+     * under Text and Native. It rejects any value that isn't finite:
      * `"1e999"` overflows to INF, which is not a number any consumer of
      * this field can act on.
      *
@@ -1992,8 +1992,8 @@ final class Hydrator
     /**
      * Each source's own boolean vocabulary. Json takes the JSON literal
      * and nothing else. Text takes the four spellings a query string, a
-     * path segment or a form body can write — `true`, `false`, `1`, `0`
-     * — as the strings they arrive as, and normalizeForSource() turns
+     * path segment or a form body can write (`true`, `false`, `1`, `0`)
+     * as the strings they arrive as, and normalizeForSource() turns
      * the two words into real booleans once this check has accepted
      * them. Native takes real booleans plus the `1`/`0`/`"1"`/`"0"` a
      * database driver produces for a boolean column.
@@ -2019,7 +2019,7 @@ final class Hydrator
      * One declared-type mismatch: the sentence a client reads, plus the
      * expected/given pair a renderer needs to rebuild or translate it.
      * $expected is exactly one of `string`, `integer`, `number`,
-     * `boolean`, `array` and `object` — the closed set whose English
+     * `boolean`, `array` and `object`, the closed set whose English
      * article the initial-vowel test below answers correctly.
      *
      * @param list<string|int> $path
@@ -2085,7 +2085,7 @@ final class Hydrator
      * A member of a closed input object that names nothing the target
      * declares. Public for Kinetis\Mcp\McpDispatcher, which closes a
      * tool call's own top-level `arguments` object the same way a JSON
-     * DTO object is closed here — one code and one sentence, so an agent
+     * DTO object is closed here: one code and one sentence, so an agent
      * reads the same answer whether it misspelled a tool argument or a
      * field inside one.
      *
@@ -2099,7 +2099,7 @@ final class Hydrator
     /**
      * Runs a field's own rules against an already type-checked, already
      * resolved value. Each rule is constructed from its literal
-     * `{class, args}` descriptor, asked once, and discarded — nothing
+     * `{class, args}` descriptor, asked once, and discarded; nothing
      * about a rule instance survives the call, so none of them can carry
      * state into the next request.
      *
@@ -2128,7 +2128,7 @@ final class Hydrator
     }
 
     /**
-     * The wire type name a presence union's own value type publishes —
+     * The wire type name a presence union's own value type publishes,
      * the same word its JSON Schema `type` carries, so the sentence a
      * rejected Absent marker produces reads exactly like every other
      * declared-type mismatch on that field. A presence union always names
@@ -2168,7 +2168,7 @@ final class Hydrator
 
     /**
      * Casts a value that has already passed typeMismatchViolation() to
-     * its declared builtin type — every accepted value is exactly
+     * its declared builtin type: every accepted value is exactly
      * representable in it, so no cast here can lose information.
      */
     private static function castScalar(mixed $value, ?string $scalarType): mixed

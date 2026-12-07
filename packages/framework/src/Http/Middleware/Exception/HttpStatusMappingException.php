@@ -9,7 +9,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * A broken `HttpStatusExceptionInterface` implementation — `httpStatus()`
+ * A broken `HttpStatusExceptionInterface` implementation: `httpStatus()`
  * itself threw, or returned a value outside the 400-599 range the
  * interface requires. Never returned to a client directly: this is the
  * context `ExceptionHandlerMiddleware` logs alongside the original
@@ -21,7 +21,7 @@ final class HttpStatusMappingException extends RuntimeException
     public static function invalidStatus(HttpStatusExceptionInterface $original, int $status): self
     {
         return new self(sprintf(
-            '%s::httpStatus() returned %d — HttpStatusExceptionInterface requires a value in the 400-599 range.',
+            '%s::httpStatus() returned %d; HttpStatusExceptionInterface requires a value in the 400-599 range.',
             $original::class,
             $status,
         ));

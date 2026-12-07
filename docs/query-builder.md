@@ -70,8 +70,8 @@ fresh `new Query($link)` for every statement.
 ```
 
 ```{warning}
-Pass user input only through value slots — a `where()` value, an insert
-or update map, a raw fragment's `$params` — which reach the database as
+Pass user input only through value slots (a `where()` value, an insert
+or update map, a raw fragment's `$params`), which reach the database as
 bound parameters or as literals the builder writes itself
 ({ref}`query-builder-reference-values`). Identifiers (table and column
 names) are quoted but not validated, and raw SQL fragments are inserted
@@ -120,9 +120,9 @@ $rows = new Query($db)
 
 `select()` appends the columns it is given: a later call extends the
 projection instead of replacing it, so code layered over a query can add
-to a projection it did not choose. Each argument is one identifier —
-`select('a, b')` names a column of that spelling, `select('a', 'b')` two
-columns — each dot-separated segment is quoted, and a trailing `.*`
+to a projection it did not choose. Each argument is one identifier
+(`select('a, b')` names a column of that spelling, `select('a', 'b')` two
+columns), each dot-separated segment is quoted, and a trailing `.*`
 stays a wildcard. A projection nothing has touched compiles as `*`; a
 different projection is a new `Query`.
 
@@ -131,13 +131,13 @@ selects one column under a different result name, quoting both sides;
 `selectRaw()` appends an expression and binds its `?` placeholders, and
 `distinct()` compiles `SELECT DISTINCT`. Every expression follows the
 listed columns in call order, and one on an otherwise untouched query
-drops the implicit `*` — a `select('*')` of your own is a listed column
+drops the implicit `*`: a `select('*')` of your own is a listed column
 and stays.
 
 A value is read back by its result name: `value()`, `pluck()` and a DTO
 constructor parameter all take it, so a selected `articles.slug` is read
 as `'slug'`. An alias replaces that name, which is what
-`selectAs('a.published_at', 'publishedAt')` above is for — a DTO
+`selectAs('a.published_at', 'publishedAt')` above is for: a DTO
 parameter named `$publishedAt` reads the column under its own name
 instead of falling back to its default.
 
@@ -248,7 +248,7 @@ last one returns empty `data` with the real `total`.
 ```{warning}
 `paginate()` requires an `orderBy()` or `orderByRaw()` and throws
 `QueryBuilderException` without one. Order by a key unique across the
-result — a primary key, or your sort column plus one. With ties, a page
+result: a primary key, or your sort column plus one. With ties, a page
 boundary inside a run of equal values can repeat or skip rows.
 ```
 
@@ -276,7 +276,7 @@ public function index(#[QueryParameter] ?string $cursor = null): CursorPaginator
 number, so rows inserted between requests cannot shift a page.
 
 ```{warning}
-The cursor column must be unique and strictly increasing — a primary
+The cursor column must be unique and strictly increasing: a primary
 key, not `created_at`. `cursorPaginate()` owns the ordering, limit and
 offset: an existing `orderBy()`, `limit()` or `offset()` above zero throws
 `InvalidPaginationException`. A joined query needs a qualified cursor
@@ -294,8 +294,8 @@ fields encode as the JSON shown above.
 ### Describing the page item in OpenAPI
 
 `#[PaginatedItem]` names the item class of a response wrapper whose
-`data` is the item list — `Paginator`, `CursorPaginator`, or a wrapper of
-your own — so the generated schema describes `data` as an array of that
+`data` is the item list (`Paginator`, `CursorPaginator`, or a wrapper of
+your own), so the generated schema describes `data` as an array of that
 class. Without it, `data` is a bare array. The attribute is descriptive
 only; nothing checks the returned items against it.
 
@@ -327,8 +327,8 @@ $authors = new Query($db)
 ```
 
 `count()`, `sum()`, `min()`, `max()` and `avg()` ignore the order, limit
-and offset. The last four return the value as the driver delivers it — a
-decimal can arrive as a string — or `null` when there are no rows. On a
+and offset. The last four return the value as the driver delivers it (a
+decimal can arrive as a string), or `null` when there are no rows. On a
 grouped or `distinct()` query they aggregate the rows the query returns,
 so `count()` over the `$authors` query counts authors, not articles
 ({ref}`query-builder-reference-aggregates`).
@@ -339,7 +339,7 @@ so `count()` over the `$authors` query counts authors, not articles
 new Query($db)->table('tags')->insert(['name' => 'PHP', 'slug' => 'php']);
 
 $id = new Query($db)->table('articles')->insertGetId(['title' => $title, 'slug' => $slug]);
-// int|string|null — a string for a MySQL id beyond PHP_INT_MAX
+// int|string|null: a string for a MySQL id beyond PHP_INT_MAX
 
 $inserted = new Query($db)->table('favorites')->insertOrIgnore(['user_id' => $userId, 'article_id' => $articleId]);
 // int: 1 when the row was written, 0 when a conflicting row already held it
@@ -373,8 +373,8 @@ $deleted = new Query($db)->table('articles')->where('status', '=', 'spam')->dele
 ```{warning}
 `update()`, `increment()`, `decrement()` and `delete()` need at least one
 where predicate, and compile only the table and the `WHERE` clause. A
-query with no predicate, only empty groups, or any other clause — a join,
-an order, a limit, an alias, a lock — throws `QueryBuilderException`
+query with no predicate, only empty groups, or any other clause (a join,
+an order, a limit, an alias, a lock) throws `QueryBuilderException`
 before running, since the statement would otherwise reach more rows than
 you narrowed it to. Run a deliberate whole-table or joined mutation as
 raw SQL.
@@ -677,8 +677,8 @@ final readonly class UserRepository
   first: another request can insert the same one between that read and
   this write. The unique keys decide, `isUniqueViolation()` recognizes
   the answer on every driver, and the guard has already rolled the
-  transaction back when the catch runs — see {doc}`persistence`'s
-  "Unique violations".
+  transaction back when the catch runs (see {doc}`persistence`'s
+  "Unique violations").
 - **Flags.** `selectExists()` selects `1` or `0`, which
   `UserCardRow::$following` receives as a `bool`
   ({ref}`query-builder-reference-subqueries`).
@@ -689,7 +689,7 @@ final readonly class UserRepository
 
 ## See also
 
-- {doc}`appendix-query-builder` — the complete builder contract.
-- {doc}`persistence` — connections, transactions and unknown outcomes.
-- {doc}`routing-validation` — request DTOs, validation, and `Absent`.
-- {doc}`appendix-packages` — the package's API catalogue.
+- {doc}`appendix-query-builder`: the complete builder contract.
+- {doc}`persistence`: connections, transactions and unknown outcomes.
+- {doc}`routing-validation`: request DTOs, validation, and `Absent`.
+- {doc}`appendix-packages`: the package's API catalogue.

@@ -17,7 +17,7 @@ use OpenSearch\Client;
  * register. Unset means inert.
  *
  * The concrete client is the binding id because opensearch-php exposes
- * no interface for it — the same shape kinetis/persistence's own dialect
+ * no interface for it, the same shape kinetis/persistence's own dialect
  * contracts take, minus the interface.
  *
  * Installing both engine packages leaves them competing for the

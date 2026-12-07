@@ -104,7 +104,7 @@ final class RedisSimpleCacheTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         // getMultiple() is a plain method, not a generator, so normalizeKeys()
-        // validating every key runs eagerly — the exception fires on this
+        // validating every key runs eagerly; the exception fires on this
         // call itself, before any network access, not on iteration.
         $this->cache()->getMultiple(['ok', 'bad(key)']);
     }

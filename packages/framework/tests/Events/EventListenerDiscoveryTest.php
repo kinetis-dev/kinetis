@@ -39,7 +39,7 @@ final class EventListenerDiscoveryTest extends TestCase
         $classes = array_column($registry->listenersFor(DiscoveredEvent::class), 'class');
 
         // UnconventionalListener and DiscoveredListener both default to
-        // priority 50 — their relative order must come from their own
+        // priority 50, so their relative order must come from their own
         // fully-qualified class name, not scan order, since
         // "Domain\Orders\..." sorts before "Events\...".
         self::assertSame(
@@ -101,7 +101,7 @@ final class EventListenerDiscoveryTest extends TestCase
         // test covers: project root and framework root are the same
         // repository when developing Kinetis itself. Nothing under
         // Kinetis\Events carries #[Listener] today, so this can only
-        // prove "runs without error" — but it's the exact call that would
+        // prove "runs without error", but it's the exact call that would
         // have silently double-registered before the cross-pass dedup fix.
         $registry = EventListenerDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 2)));
 

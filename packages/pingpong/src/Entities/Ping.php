@@ -15,7 +15,7 @@ use LogicException;
  * has been ponged yet.
  *
  * Both timestamps are UTC, which is the only thing a DATETIME(6) column
- * holds — nothing converts a zone on the way in or out, so the instant
+ * holds: nothing converts a zone on the way in or out, so the instant
  * this records is the instant the row keeps.
  */
 #[Entity(table: 'ping_messages')]

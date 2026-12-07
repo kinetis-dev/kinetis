@@ -48,7 +48,7 @@ final class PackageBootstrapTest extends TestCase
     }
 
     /**
-     * The normal binding — `new Http()`, no injected client — is what
+     * The normal binding (`new Http()`, no injected client) is what
      * reads `BROADCAST_TIMEOUT`, so a deadline that cannot bound
      * anything stops the worker at boot instead of reaching a request.
      */

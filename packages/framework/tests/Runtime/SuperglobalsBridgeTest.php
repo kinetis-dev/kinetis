@@ -44,7 +44,7 @@ final class SuperglobalsBridgeTest extends TestCase
     /**
      * Containment is not "don't stream": the emitter runs, writes what
      * it manages to write, and only its failure stops here. What the
-     * client keeps is the truncated body — the only thing a response
+     * client keeps is the truncated body, the only thing a response
      * whose status and headers are already sent can end as.
      */
     public function test_emit_contains_a_failing_emitter_and_reports_what_failed(): void
@@ -74,9 +74,9 @@ final class SuperglobalsBridgeTest extends TestCase
 
     /**
      * The one iteration of `FrankenPhpAdapter::run()`'s loop that this
-     * suite can reach — the extension itself is not loadable here, which
+     * suite can reach (the extension itself is not loadable here, which
      * {@see \Kinetis\Tests\Runtime\Adapters\FrankenPhpAdapterTest}
-     * asserts — driven twice. A throwable escaping emit() escapes
+     * asserts), driven twice. A throwable escaping emit() escapes
      * `frankenphp_handle_request()` too and ends the worker thread with
      * it, so the request after a broken stream is the one that proves
      * containment did its job: it is served, from the same warm process,
@@ -111,8 +111,8 @@ final class SuperglobalsBridgeTest extends TestCase
 
     /**
      * Only the emitter call is contained. A body this process cannot
-     * read is this worker's failure like any other, and still propagates
-     * — the reason the `try` wraps one call rather than the method.
+     * read is this worker's failure like any other, and still propagates,
+     * which is the reason the `try` wraps one call rather than the method.
      */
     public function test_emit_still_propagates_a_plain_body_it_cannot_read(): void
     {
@@ -133,7 +133,7 @@ final class SuperglobalsBridgeTest extends TestCase
 
     /**
      * Runs $emit with `error_log()` pointed at a file of this test's own,
-     * and returns what was written to it — one entry per line, PHP's own
+     * and returns what was written to it, one entry per line, PHP's own
      * leading timestamp stripped, since what this class controls is the
      * message.
      *

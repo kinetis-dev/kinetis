@@ -41,7 +41,7 @@ final class PongCronCommandTest extends TestCase
 
         self::assertSame(0, $exit);
         // One manager for the whole command, so the ping it just
-        // inserted is still the object it pongs — no second load.
+        // inserted is still the object it pongs, with no second load.
         self::assertCount(2, $link->statements, 'expected one insert and one update');
         self::assertStringContainsString('INSERT INTO', $link->statements[0][0]);
         self::assertContains('cron', $link->statements[0][1]);

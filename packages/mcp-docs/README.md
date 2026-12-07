@@ -25,7 +25,7 @@ API-first applications, developed in the
 A [Model Context Protocol](https://modelcontextprotocol.io) server that
 serves every page of the Kinetis documentation: a tool that returns a
 bounded line window of a page, a tool that reports the lines of one page
-containing a literal string, and the same pages whole as resources — so
+containing a literal string, and the same pages whole as resources, so
 an agent working in any codebase can read the framework's own docs
 instead of answering from training data. It is framework-agnostic: the
 only Kinetis package it depends on is `kinetis/mcp-protocol`, which is
@@ -53,7 +53,7 @@ Pass `codex` to register it with Codex instead:
 curl -fsSL https://raw.githubusercontent.com/kinetis-dev/kinetis/main/packages/mcp-docs/setup.sh | bash -s codex
 ```
 
-It needs a running Docker daemon and the client's own CLI on your PATH —
+It needs a running Docker daemon and the client's own CLI on your PATH:
 no PHP or Composer of your own, and no `sudo`.
 
 ## Running it directly
@@ -67,14 +67,14 @@ The binary speaks JSON-RPC over stdin and stdout, one message per line:
 `initialize`, `notifications/initialized`, `ping`, `tools/list`,
 `tools/call`, `resources/list` and `resources/read`, on MCP
 `2025-06-18`. Register that command with any MCP client that launches a
-server as a subprocess. Read `kinetis://docs/agent-workflow` first — the
+server as a subprocess. Read `kinetis://docs/agent-workflow` first: the
 entry point and routing table for the rest of the catalogue.
 
 Read a page by calling the `kinetis_read_doc` tool with its URI from
 line 1: at most 200 lines and 32 KiB per call, continuing from the
 `endLine` each result reports while what you came for is unresolved.
 To locate a named term in a known page, call `kinetis_search_doc` with
-its URI and the literal term — at most 50 matching lines per call — and
+its URI and the literal term (at most 50 matching lines per call) and
 read a window around a line it reports. Read the same URI as a resource
 when the whole page is what you need.
 
@@ -83,4 +83,4 @@ Requires PHP 8.4 or 8.5. Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

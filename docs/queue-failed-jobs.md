@@ -11,7 +11,7 @@ composer require kinetis/queue-failed-jobs
 Keeps every job the {doc}`queue` worker gives up on in a MySQL or
 Postgres table, recorded before the backend deletes it, so you can list
 those jobs, retry them, forget them, or prune old ones. It works with
-every queue backend — Redis, SQL, SQS and RabbitMQ — and with every named
+every queue backend (Redis, SQL, SQS and RabbitMQ) and with every named
 queue connection, and stores the records through
 `kinetis/database-bridge`, whatever backend the queue itself uses.
 
@@ -42,10 +42,10 @@ FAILED_JOBS_DB_CONNECTION_NAME=default
 
 `FAILED_JOBS_DB_CONNECTION_NAME` names the database connection the store
 uses: the `DB_*` keys for `default`, which an unset or blank value
-selects, and `DB_{NAME}_*` for any other name — `reports` reads
+selects, and `DB_{NAME}_*` for any other name; `reports` reads
 `DB_REPORTS_CONNECTION`, `DB_REPORTS_HOST` and the rest (see
-{doc}`persistence`). A name outside the connection-name grammar —
-lowercase letters and digits, starting with a letter — is rejected
+{doc}`persistence`). A name outside the connection-name grammar
+(lowercase letters and digits, starting with a letter) is rejected
 before any connection is built.
 
 The store opens its own link to that database the first time it is
@@ -143,9 +143,9 @@ started, and, given a `$limit` of at least 1, after that many records.
 Each `RetryResult` carries the id and a `RetryStatus`, plus the record's
 class and queue when it existed:
 
-- `Retried` — the job is back on its queue and the record is forgotten.
-- `NotFound` — no record has that id.
-- `Failed` — the class no longer exists or no longer accepts the stored
+- `Retried`: the job is back on its queue and the record is forgotten.
+- `NotFound`: no record has that id.
+- `Failed`: the class no longer exists or no longer accepts the stored
   arguments, the connection is no longer configured, or the push was
   refused. The record is kept, `reason` says why, and a batch goes on to
   the next record.
@@ -154,7 +154,7 @@ A result never carries a job argument. A constructor that rejected the
 stored arguments is reported by its exception's class, since its message
 is free to quote the value it rejected.
 
-A failure of the failed-jobs database itself is thrown, not returned —
+A failure of the failed-jobs database itself is thrown, not returned,
 including a delete refused after a successful push, when the job is
 already back on its queue and its record remains. The retrier pushes
 before it forgets, so an interruption between the two leaves the record
@@ -196,8 +196,8 @@ deleted the job and carries the record's id as `failedJobId` (see
 
 - A job whose process dies on every attempt never reaches the worker's
   failure path, so nothing records it; the backend's own recovery keeps
-  redelivering it. On SQS a redrive policy covers that case — see
-  {doc}`queue-sqs`.
+  redelivering it. On SQS a redrive policy covers that case (see
+  {doc}`queue-sqs`).
 - A stored message that cannot be decoded is deleted and logged as a
   warning, as without this package.
 - `SyncQueue` runs jobs inline and records nothing.
@@ -205,8 +205,8 @@ deleted the job and carries the record's id as `failedJobId` (see
 
 ## See also
 
-- {doc}`queue` — retries, failures and delivery guarantees.
-- {doc}`appendix-queue` — the worker's settlement order with a recorder
+- {doc}`queue`: retries, failures and delivery guarantees.
+- {doc}`appendix-queue`: the worker's settlement order with a recorder
   bound.
-- {doc}`migrations` — running the stub, and per-connection directories.
-- {doc}`appendix-configuration` — `FAILED_JOBS_DB_CONNECTION_NAME`.
+- {doc}`migrations`: running the stub, and per-connection directories.
+- {doc}`appendix-configuration`: `FAILED_JOBS_DB_CONNECTION_NAME`.

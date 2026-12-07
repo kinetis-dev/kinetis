@@ -12,7 +12,7 @@ use Kinetis\Testing\Runtime\WireRequest;
 
 /**
  * The shared conformance suite against the superglobals adapters under a
- * spawned `php -S` — see {@see SuperglobalsDriver} for what that proves
+ * spawned `php -S`; see {@see SuperglobalsDriver} for what that proves
  * and what it doesn't. The real SAPIs run the same suite through
  * {@see RemoteSuperglobalsConformanceTest}. One fixture server for the
  * whole class; each dispatch is its own HTTP request.
@@ -43,20 +43,20 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
      * The capability this environment's whole form contract rests on,
      * proven against a real server configured the wrong way. With
      * `enable_post_data_reading` on, PHP reads and parses the body
-     * before any Kinetis code exists — so `php://input` is empty for a
+     * before any Kinetis code exists, so `php://input` is empty for a
      * POST form and whatever Kinetis went on to parse would not be the
      * client's bytes. Refused rather than degraded, and refused before
      * the handler.
      *
      * A separate server, so this deliberate misconfiguration cannot
-     * affect the correctly-configured one every other case here uses —
+     * affect the correctly-configured one every other case here uses,
      * the same shape `RoadRunnerConformanceTest` uses for `raw_body`.
      */
     public function test_a_sapi_that_reads_the_body_itself_is_refused_rather_than_silently_parsing_the_wrong_bytes(): void
     {
         $driver = SuperglobalsDriver::spawn(postDataReading: true);
         // Not waiting for readiness: the refusal is unconditional, so
-        // this server never answers /__conformance/ready either — which
+        // this server never answers /__conformance/ready either, which
         // is itself the point.
         $driver->start(waitForReady: false);
 
@@ -71,10 +71,10 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
             // The application's own response never reaches the client:
             // the refusal propagates as an uncaught server-side failure,
             // which is what a deployment problem is. The status a SAPI
-            // then renders is its own business — the CLI server here
+            // then renders is its own business; the CLI server here
             // answers 200 with a fatal-error page under its default
             // display_errors, where a production image (display_errors
-            // off, as php.ini-production sets it) answers 500 — so what
+            // off, as php.ini-production sets it) answers 500, so what
             // is asserted is the part this framework decides.
             self::assertNotSame('{"ok":true}', $outcome->response->body, 'the handler\'s response must never be emitted');
         } finally {
@@ -86,7 +86,7 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
      * A runtime configured below the contract, proven against a real
      * `parse_str()` rather than argued about. With `max_input_vars` at 8,
      * PHP registers the first eight pairs of a twelve-pair form and drops
-     * the rest — a form that is complete to every check run on the
+     * the rest: a form that is complete to every check run on the
      * result, and missing exactly the fields whichever ones came last.
      * The form is refused before it is parsed instead, naming the
      * setting.
@@ -132,7 +132,7 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
      * proven the same way. `parse_str()` splits on `arg_separator.input`,
      * and everything that counts a body here splits on `&`, so a server
      * naming `&;` reads twelve fields out of the body below while every
-     * count that ran read it as one pair — a form measured under one
+     * count that ran read it as one pair: a form measured under one
      * separator and parsed under another. The separator is refused rather
      * than parsed under, so the handler never sees either reading of it.
      *
@@ -165,7 +165,7 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
             self::assertNull($outcome->observed, 'the handler must not run for a form this runtime would have read another way');
             self::assertNotInstanceOf(AdapterRejection::class, $outcome->response);
             // A deployment problem, so it propagates as a server-side
-            // failure rather than becoming a 400 or a 413 — the same
+            // failure rather than becoming a 400 or a 413, the same
             // shape the enable_post_data_reading case has, and for the
             // same reason: the status a SAPI renders for an uncaught
             // failure is its own business, and what this framework
@@ -181,7 +181,7 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
      * shared suite proves this driver's own server honors the header
      * because its client is a configured edge; this proves a server that
      * trusts nobody ignores the identical header from the identical
-     * client — which is what a directly reachable listener has to do,
+     * client, which is what a directly reachable listener has to do,
      * since there the header is the client's own to set.
      */
     public function test_a_forwarded_scheme_from_an_untrusted_client_is_ignored(): void
@@ -196,7 +196,7 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
             );
 
             self::assertNotInstanceOf(AdapterRejection::class, $outcome->response);
-            self::assertNotNull($outcome->observed, 'the request itself is fine — only the header is disbelieved');
+            self::assertNotNull($outcome->observed, 'the request itself is fine; only the header is disbelieved');
             self::assertSame('http', $outcome->observed->scheme, 'a client cannot promote its own request to https');
         } finally {
             $driver->stop();

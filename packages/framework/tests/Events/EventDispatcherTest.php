@@ -52,8 +52,8 @@ final class EventDispatcherTest extends TestCase
     }
 
     /**
-     * Registering the same class twice — a repeated discovery source, or
-     * a caller registering the same class more than once — must invoke
+     * Registering the same class twice (a repeated discovery source, or
+     * a caller registering the same class more than once) must invoke
      * each of its listener methods exactly once per matching event, not
      * twice.
      */
@@ -157,7 +157,7 @@ final class EventDispatcherTest extends TestCase
     /**
      * The decisive proof this whole design exists for: EventDispatcher
      * must never construct a ShouldQueue listener itself before handing
-     * it off to the invoker — only the invoker decides whether/when
+     * it off to the invoker; only the invoker decides whether/when
      * construction happens. A recording invoker that never resolves
      * anything is what makes the zero-construction outcome observable.
      */
@@ -185,8 +185,8 @@ final class EventDispatcherTest extends TestCase
 
     /**
      * The other half of the same proof: the default, no-queue-package
-     * SynchronousListenerInvoker still has to actually run the listener
-     * — construction is deferred until the invoker itself decides to
+     * SynchronousListenerInvoker still has to actually run the listener;
+     * construction is deferred until the invoker itself decides to
      * resolve it, not skipped altogether.
      */
     public function test_the_default_synchronous_invoker_resolves_a_shouldqueue_listener_exactly_once(): void

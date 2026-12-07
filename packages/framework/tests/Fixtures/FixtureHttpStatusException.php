@@ -8,7 +8,7 @@ use Kinetis\Http\Exception\HttpStatusExceptionInterface;
 use RuntimeException;
 
 /**
- * Stands in for a satellite package's own exception — the shape
+ * Stands in for a satellite package's own exception, the shape
  * ExceptionHandlerMiddlewareTest/KernelTest exercise the general
  * HttpStatusExceptionInterface mechanism against, independent of any one
  * real implementer.

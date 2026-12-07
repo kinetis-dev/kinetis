@@ -17,7 +17,7 @@ spl_autoload_register(static function (string $class): void {
 });
 
 // One genuinely fresh PHP process per invocation (see many_controllers.php's
-// orchestrator) — this is what makes the measurement valid. Within a single
+// orchestrator); this is what makes the measurement valid. Within a single
 // process, PHP never "unloads" a declared class, so looping this same logic
 // in one process (like bench/cold_start.php does) would only pay the real
 // autoload cost on the very first iteration; every later one would find all

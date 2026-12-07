@@ -107,7 +107,7 @@ final class BackedEnumTest extends TestCase
 
     /**
      * `2.0` is how a JSON producer with one number type writes the
-     * integer 2, and `"2"` is how text writes it — each source's own
+     * integer 2, and `"2"` is how text writes it; each source's own
      * spelling of an int reaches tryFrom() as a real int, so a correctly
      * typed value naming no case is the only enum failure there is.
      *

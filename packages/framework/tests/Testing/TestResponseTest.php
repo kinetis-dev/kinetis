@@ -34,7 +34,7 @@ final class TestResponseTest extends TestCase
         $response = $this->client()->get('/users/42');
 
         // Anything already treating the client's return value as plain
-        // PSR-7 keeps working — the assertions are additive.
+        // PSR-7 keeps working; the assertions are additive.
         self::assertInstanceOf(ResponseInterface::class, $response);
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
@@ -154,7 +154,7 @@ final class TestResponseTest extends TestCase
 
     public function test_boot_assembles_an_application_from_a_project_root(): void
     {
-        // The same fixture project the discovery tests use — proving
+        // The same fixture project the discovery tests use, proving
         // boot() wires real discovery, not a hand-built router.
         $application = TestApplication::boot(__DIR__ . '/../Cache/Fixtures');
 
@@ -172,7 +172,7 @@ final class TestResponseTest extends TestCase
     public function test_an_app_env_override_reaches_the_environment_binding(): void
     {
         // AppScope::boot()'s own default reads getenv(), which an override
-        // never touches — the container's AppEnvironment has to come from
+        // never touches; the container's AppEnvironment has to come from
         // the merged config, or this key silently ignores overrides.
         $application = TestApplication::boot(__DIR__ . '/../Cache/Fixtures', ['APP_ENV' => 'production']);
 

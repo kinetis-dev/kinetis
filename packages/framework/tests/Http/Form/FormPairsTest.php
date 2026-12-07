@@ -14,7 +14,7 @@ use RuntimeException;
  * under a real `arg_separator.input` rather than argued about.
  *
  * Every case that matters runs in a subprocess, because that setting is
- * `PHP_INI_PERDIR` — which is also why reading it immediately before the
+ * `PHP_INI_PERDIR`, which is also why reading it immediately before the
  * parse is enough: no request can change what the next one parses
  * under.
  */
@@ -65,7 +65,7 @@ final class FormPairsTest extends TestCase
      * rather than merging them: `a=1;b=2;…` is one pair to a count taken
      * on `&` and as many as the client likes to the parser, which is how
      * a form walks past `MAX_INPUT_VARS` and is then cut back to this
-     * runtime's own `max_input_vars` — with a warning no handler can see
+     * runtime's own `max_input_vars`, with a warning no handler can see
      * and no way afterwards to tell the shortened form from a complete
      * one.
      */
@@ -92,7 +92,7 @@ final class FormPairsTest extends TestCase
      * The same body under the same `max_input_vars`, separated the way
      * the contract says. Nothing is smuggled past the raw count, so the
      * refusal is the one that names the runtime setting rather than the
-     * separator — the form is still refused whole, never truncated.
+     * separator: the form is still refused whole, never truncated.
      */
     public function test_the_owned_separator_leaves_the_runtime_ceiling_to_do_its_own_job(): void
     {

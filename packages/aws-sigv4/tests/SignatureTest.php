@@ -22,13 +22,13 @@ use ReflectionMethod;
  * through a client pinned to the vectors' date, credentials, region and
  * service name, and the `Authorization` header AWS publishes for it
  * asserted byte for byte. That header covers the whole canonical
- * request — method, URI, query, headers, signed-header list and payload
- * hash — so a case is evidence about the canonicalization rule rather
+ * request (method, URI, query, headers, signed-header list and payload
+ * hash), so a case is evidence about the canonicalization rule rather
  * than a restatement of what this package computed.
  *
  * A vector whose request line carries a character this package
- * percent-encodes before signing — the raw space of `get-space`, the
- * raw UTF-8 of `get-utf8` — describes a request line no client of this
+ * percent-encodes before signing (the raw space of `get-space`, the
+ * raw UTF-8 of `get-utf8`) describes a request line no client of this
  * package sends, so its published `Authorization` header covers a
  * target that never goes out. Those vectors are evidence here for the
  * canonical URI instead, against the published canonical line and the
@@ -291,8 +291,8 @@ final class SignatureTest extends TestCase
 
     /**
      * The two targets travel as the two different request lines they
-     * are, and the canonical text keeps them apart — `/a%252Fb` against
-     * `/a/b` — so one signature cannot be replayed against the other
+     * are, and the canonical text keeps them apart (`/a%252Fb` against
+     * `/a/b`), so one signature cannot be replayed against the other
      * target.
      */
     public function test_an_encoded_slash_signs_apart_from_a_literal_slash(): void
@@ -423,7 +423,7 @@ final class SignatureTest extends TestCase
     /**
      * The canonical query is built from the wire query's own bytes, and
      * a signature says nothing about which of two orderings produced
-     * it — so the string itself is what is asserted. Duplicates survive,
+     * it, so the string itself is what is asserted. Duplicates survive,
      * ordering is bytewise on the encoded pair, and a `+` is the plus
      * character it stands for on the wire rather than a space.
      */

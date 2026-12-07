@@ -10,7 +10,7 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 
 /**
- * Replaces both runtime policies and installs a telemetry backend — the
+ * Replaces both runtime policies and installs a telemetry backend, the
  * three things an application bootstrap can only do because startup
  * registers the policies before this chain runs and reports its own
  * phases after it.

@@ -59,7 +59,7 @@ final class AuthenticatedRateLimitMiddlewareTest extends TestCase
         $middleware = new AuthenticatedRateLimitMiddleware(new InMemorySimpleCache(), 'orders', $scope, maxAttempts: 1, windowSeconds: 60);
 
         $first = $middleware->process($this->request('127.0.0.1'), $this->handler());
-        // Same resolved user, deliberately a different IP — proving the
+        // Same resolved user, deliberately a different IP, proving the
         // bucket follows the user, not the address, once one is present.
         $second = $middleware->process($this->request('192.168.1.1'), $this->handler());
 

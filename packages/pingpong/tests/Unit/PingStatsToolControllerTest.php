@@ -24,7 +24,7 @@ final class PingStatsToolControllerTest extends TestCase
 {
     /**
      * PingRepository is final and cannot be doubled, so the count the
-     * tool sees is set by what the connection underneath returns — every
+     * tool sees is set by what the connection underneath returns: every
      * count() reads the same canned aggregate.
      */
     private function controllerCounting(int $perQuery): PingStatsToolController

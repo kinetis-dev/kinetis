@@ -16,7 +16,7 @@ use Kinetis\Redis\Exception\ConnectionFailed;
  * Opens one connection to one endpoint and brings it up to the state a
  * caller's first command expects: TLS when configured, then AUTH, then
  * SELECT. All three run inside the caller's own operation budget, and
- * all three run again on the next connection after a loss — they are
+ * all three run again on the next connection after a loss: they are
  * connection setup, not user commands being replayed.
  *
  * TLS peer verification follows ClientOptions. Discovered and
@@ -27,7 +27,7 @@ use Kinetis\Redis\Exception\ConnectionFailed;
  * A setup command's arguments carry the password, so they are marked
  * sensitive: they never reach a message, and never appear among an
  * exception's visible trace arguments either. A failure here closes the
- * new connection and is reported as {@see ConnectionFailed} — no
+ * new connection and is reported as {@see ConnectionFailed}; no
  * caller's command has been dispatched on it.
  *
  * @internal

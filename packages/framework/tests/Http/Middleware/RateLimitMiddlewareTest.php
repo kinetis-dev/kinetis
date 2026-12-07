@@ -153,9 +153,9 @@ final class RateLimitMiddlewareTest extends TestCase
         $first = $kernel->handle(new ServerRequest('GET', '/nonexistent', serverParams: ['REMOTE_ADDR' => '127.0.0.1']));
         $second = $kernel->handle(new ServerRequest('GET', '/nonexistent', serverParams: ['REMOTE_ADDR' => '127.0.0.1']));
 
-        // The first request 404s (no route registered) — proving global
+        // The first request 404s (no route registered), proving global
         // middleware wraps routing failures too, not just successful
-        // dispatches — and the second is rejected by the rate limiter
+        // dispatches, and the second is rejected by the rate limiter
         // before routing even runs again.
         self::assertSame(404, $first->getStatusCode());
         self::assertSame(429, $second->getStatusCode());
@@ -231,7 +231,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
     public function test_x_forwarded_for_is_ignored_when_remote_addr_is_not_a_trusted_proxy(): void
     {
-        // No trustedProxies configured — two requests through the same
+        // No trustedProxies configured: two requests through the same
         // (untrusted) REMOTE_ADDR share one bucket regardless of what
         // X-Forwarded-For claims, since a client can set that header to
         // anything it likes.
@@ -258,7 +258,7 @@ final class RateLimitMiddlewareTest extends TestCase
         $second = $middleware->process($this->request('10.0.0.1', ['X-Forwarded-For' => '2.2.2.2']), $this->handler());
 
         // Both come through the same trusted proxy but claim different
-        // real clients — independent buckets, proving X-Forwarded-For is
+        // real clients: independent buckets, proving X-Forwarded-For is
         // actually being read once the proxy is trusted.
         self::assertSame(200, $first->getStatusCode());
         self::assertSame(200, $second->getStatusCode());
@@ -317,7 +317,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
         // 10.0.0.1's forwarded client (1.1.1.1) is a fresh bucket (200);
         // 10.0.0.2 is not the trusted address, so it's keyed by its own
-        // REMOTE_ADDR — also a fresh bucket, not colliding with 1.1.1.1's.
+        // REMOTE_ADDR, also a fresh bucket, not colliding with 1.1.1.1's.
         self::assertSame(200, $trusted->getStatusCode());
         self::assertSame(200, $untrusted->getStatusCode());
     }
@@ -326,7 +326,7 @@ final class RateLimitMiddlewareTest extends TestCase
      * The bucket a request lands in follows from what the peer's address
      * *is*, not from how it is spelled. An edge configured as
      * `2001:db8::1` and connecting as its expanded form is the same
-     * host, so the two clients behind it stay two buckets — read as
+     * host, so the two clients behind it stay two buckets, read as
      * text it would stop being an edge, and every client behind it would
      * share one bucket keyed on the proxy, which is the shape that turns
      * one busy client into a limit for everybody.
@@ -395,7 +395,7 @@ final class RateLimitMiddlewareTest extends TestCase
     /**
      * Redis configured but kinetis/cache-redis missing binds
      * UnavailableSimpleCache (see AppScope::boot()), which is not a
-     * NullSimpleCache and so passes this constructor's guard — the
+     * NullSimpleCache and so passes this constructor's guard; the
      * request must still fail loudly rather than serve unlimited
      * traffic, and the error names the missing package rather than the
      * symptom.
@@ -427,7 +427,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
     /**
      * The ID is trusted application configuration, not request input, so
-     * it is accepted as written and reduced to a fixed-width hash — which
+     * it is accepted as written and reduced to a fixed-width hash, which
      * is what keeps PSR-16's forbidden `{}()/\@:` out of the key.
      */
     public function test_a_policy_id_containing_psr16_reserved_characters_still_derives_a_safe_key(): void
@@ -529,8 +529,8 @@ final class RateLimitMiddlewareTest extends TestCase
     }
 
     /**
-     * Two policies guarding different things — a login endpoint and a 2FA
-     * endpoint, say — are told apart by their IDs alone, so each keeps its
+     * Two policies guarding different things (a login endpoint and a 2FA
+     * endpoint, say) are told apart by their IDs alone, so each keeps its
      * own budget for the same subject in the same window.
      */
     public function test_two_policies_with_different_ids_do_not_share_a_bucket(): void
@@ -551,8 +551,8 @@ final class RateLimitMiddlewareTest extends TestCase
     /**
      * The ID is the whole identity: neither the class nor the limits take
      * part in it, so two instances sharing an ID count one subject against
-     * one budget. That is what lets a policy be reconfigured — or reached
-     * through a subclass in one place and the base class in another —
+     * one budget. That is what lets a policy be reconfigured (or reached
+     * through a subclass in one place and the base class in another)
      * without splitting the counter a running deployment already holds.
      */
     public function test_two_instances_sharing_a_policy_id_share_one_counter(): void
@@ -578,7 +578,7 @@ final class RateLimitMiddlewareTest extends TestCase
     }
 
     /**
-     * A shared, mutable, in-process clock closure — advanced directly
+     * A shared, mutable, in-process clock closure, advanced directly
      * between calls rather than by a real sleep(), so a real window
      * boundary can be crossed deterministically, with no timing
      * dependency at all.
@@ -600,7 +600,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
     /**
      * Crosses a real window boundary between the outer occurrence
-     * deciding and the inner occurrence running — the same thing a slow
+     * deciding and the inner occurrence running, the same thing a slow
      * intervening middleware could do in a real pipeline. Dedup keys on
      * policy+subject alone, never on $window, or the two occurrences
      * (each computing a different window independently) fail to recognize
@@ -625,7 +625,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
         // If $inner had treated the boundary-crossed call as a
         // separate check, it would already have consumed the
-        // new window's own budget of 1 — leaving nothing for this
+        // new window's own budget of 1, leaving nothing for this
         // direct, undeduped call to $inner alone (still within that
         // same new window) to be the *first* real increment against it.
         $directToInner = $inner->process($this->request(), $this->handler());
@@ -635,7 +635,7 @@ final class RateLimitMiddlewareTest extends TestCase
     }
 
     /**
-     * The real pipeline cannot construct this input itself — a rejecting
+     * The real pipeline cannot construct this input itself: a rejecting
      * occurrence returns 429 without ever calling the next handler, so
      * nothing downstream observes a rejected decision through it. Driving
      * the reuse branch directly, via a manually recorded rejection, pins
@@ -661,8 +661,8 @@ final class RateLimitMiddlewareTest extends TestCase
 
         // The clock has since moved well past that original window's
         // own end. A correct reuse still resolves Retry-After against
-        // the *original* window — already expired by now, so 0,
-        // correctly clamped — never a fresh window resolved from the
+        // the *original* window (already expired by now, so 0,
+        // correctly clamped), never a fresh window resolved from the
         // current, later clock reading, which would instead report a
         // full, wrong 10-second wait.
         $advance(1000);
@@ -674,7 +674,7 @@ final class RateLimitMiddlewareTest extends TestCase
     }
 
     /**
-     * The same policy appearing twice in one request's pipeline — the
+     * The same policy appearing twice in one request's pipeline: the
      * shape a global registration plus a redundant route one takes.
      * $second reads $first's already-recorded decision off the request
      * instead of incrementing the shared counter a second time.
@@ -694,8 +694,8 @@ final class RateLimitMiddlewareTest extends TestCase
         self::assertSame('1', $onlyOneRealRequest->getHeaderLine('X-RateLimit-Remaining'));
 
         // A separate HTTP request still counts as a second
-        // real check — maxAttempts: 2 allows it, at exactly zero
-        // remaining — proving the dedup only ever applies within one
+        // real check (maxAttempts: 2 allows it, at exactly zero
+        // remaining), proving the dedup only ever applies within one
         // request's own attribute chain, never across requests.
         $secondRealRequest = $first->process($this->request(), $innerHandler);
 
@@ -738,7 +738,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
     /**
      * A generous global policy (maxAttempts: 3) wraps a strict route
-     * policy (maxAttempts: 1 — see StrictRouteRateLimitMiddleware)
+     * policy (maxAttempts: 1; see StrictRouteRateLimitMiddleware)
      * through a real Kernel: the exact composition a real application
      * configures both policies through.
      */
@@ -774,7 +774,7 @@ final class RateLimitMiddlewareTest extends TestCase
 
         self::assertSame(429, $second->getStatusCode());
         // The outer, still-within-budget global policy must not
-        // overwrite the rejecting route policy's own honest headers —
+        // overwrite the rejecting route policy's own honest headers,
         // the real defect this composes to catch.
         self::assertSame('1', $second->getHeaderLine('X-RateLimit-Limit'));
         self::assertSame('0', $second->getHeaderLine('X-RateLimit-Remaining'));
@@ -783,7 +783,7 @@ final class RateLimitMiddlewareTest extends TestCase
         // route's own rejection: exactly two real requests have reached
         // the global policy so far (both to /strict-limited), so one
         // more, to an entirely unmatched path with no route middleware
-        // at all, is still allowed — and only the one after that is
+        // at all, is still allowed, and only the one after that is
         // rejected by the global policy itself.
         $third = $kernel->handle(new ServerRequest('GET', '/unmatched', serverParams: $ip));
         self::assertSame(404, $third->getStatusCode());

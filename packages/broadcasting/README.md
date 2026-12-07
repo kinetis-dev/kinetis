@@ -22,9 +22,9 @@ Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
 API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
-Three drivers — the Pusher Channels protocol (Soketi, Laravel Reverb,
+Three drivers (the Pusher Channels protocol (Soketi, Laravel Reverb,
 Pusher itself), a Mercure hub (standalone or FrankenPHP's embedded one),
-and Centrifugo v6 — each publishing non-blocking over
+and Centrifugo v6), each publishing non-blocking over
 [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client).
 
 ```php
@@ -63,9 +63,9 @@ final class OrderChannels
 }
 ```
 
-`POST /broadcasting/auth` — the endpoint pusher-js, Laravel Echo
+`POST /broadcasting/auth`, the endpoint pusher-js, Laravel Echo
 (Pusher or Mercure connector) and centrifuge-js call before subscribing
-— is discovered and wired with zero registration, and answers in the
+is discovered and wired with zero registration, and answers in the
 bound driver's own protocol.
 
 ## Provides
@@ -73,28 +73,28 @@ bound driver's own protocol.
 Installing this package auto-registers, via `extra.kinetis`:
 
 - **A container binding** for `Kinetis\Broadcasting\BroadcasterInterface`,
-  selected by `BROADCAST_DRIVER`: `"null"`, the default — a silent
-  no-op — or `"pusher"`, `"mercure"` or `"centrifugo"`, each requiring
-  its own keys. Validated and built at worker boot, not lazily — a
+  selected by `BROADCAST_DRIVER`: `"null"`, the default (a silent
+  no-op), or `"pusher"`, `"mercure"` or `"centrifugo"`, each requiring
+  its own keys. Validated and built at worker boot, not lazily: a
   misconfigured driver fails before the first request, not on whichever
   one happens to broadcast first.
 - **`Kinetis\Broadcasting\BroadcastChannelRegistry`**, discovering every
   `#[BroadcastChannel]`-attributed method anywhere under your own PSR-4
   roots.
 - **`POST /broadcasting/auth`** and, for Centrifugo,
-  **`POST /broadcasting/connection-token`** — real Kinetis routes
+  **`POST /broadcasting/connection-token`**: real Kinetis routes
   (`Kinetis\Broadcasting\Http\BroadcastAuthController`), discovered the
   same way any `Kinetis\Http\Routing\RouteDiscovery`-found controller
   is. A route the bound driver does not offer answers `404`.
 - **The `broadcasting` middleware group** those routes reference, with
   `Kinetis\Broadcasting\Http\BroadcastOriginMiddleware` as its permanent
-  member. Join it with `#[AsMiddlewareGroup('broadcasting')]` — a thin
+  member. Join it with `#[AsMiddlewareGroup('broadcasting')]` (a thin
   subclass of `kinetis/auth`'s `BearerAuthMiddleware` or
-  `kinetis/auth-jwt`'s `JwtAuthMiddleware` is enough — to authenticate
+  `kinetis/auth-jwt`'s `JwtAuthMiddleware` is enough) to authenticate
   these routes and nothing else, and an authorizer taking
   `CurrentUserInterface` receives the identity it publishes.
 
-Nothing else — `Kinetis\Broadcasting\Broadcaster` (the service your own
+Nothing else: `Kinetis\Broadcasting\Broadcaster` (the service your own
 code constructor-injects) autowires from the bound
 `BroadcasterInterface` with no binding of its own.
 
@@ -135,14 +135,14 @@ BROADCAST_ALLOWED_ORIGINS=https://app.example
 | `BROADCAST_ALLOWED_ORIGINS` | *(empty)* | Extra exact `Origin` values the routes' own guard admits. The request's own origin, and a request sending no `Origin` at all, pass without it. A cross-origin browser request must also be allowed by the app's global `CorsMiddleware`. |
 | `BROADCAST_CHANNEL_DISCOVERY_PATHS` | *(unset)* | Comma-separated sub-paths (relative to each PSR-4 base directory) restricting the `#[BroadcastChannel]` scan, for a large application that wants a bounded scan. |
 
-Every driver key is scoped — `BROADCAST_KEY` +
+Every driver key is scoped: `BROADCAST_KEY` +
 `notifications` → `BROADCAST_NOTIFICATIONS_KEY`; `BROADCAST_DRIVER`,
 `BROADCAST_ALLOWED_ORIGINS` and `BROADCAST_CHANNEL_DISCOVERY_PATHS` are
 read unscoped. Full reference:
 [kinetis.dev/docs/config.html](https://kinetis.dev/docs/config.html).
 
-A publish returns once the hub answered `2xx` — for Centrifugo, without
-an `error` in the body — accepted for fan-out, not a delivery receipt.
+A publish returns once the hub answered `2xx` (for Centrifugo, without
+an `error` in the body), accepted for fan-out, not a delivery receipt.
 A channel name outside the channel-name grammar and an unencodable
 payload raise before a request; an attempted request that does not
 produce `2xx` raises
@@ -164,4 +164,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

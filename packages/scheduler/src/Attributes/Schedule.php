@@ -15,7 +15,7 @@ use Attribute;
  *
  * Exactly one of $cron (five fields, evaluated in $timezone) or
  * $everySeconds (1 to 86400, aligned to the Unix epoch, always UTC) is
- * given. Every rule is checked when discovery compiles the schedule —
+ * given. Every rule is checked when discovery compiles the schedule;
  * see ScheduleRegistry::compile().
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]

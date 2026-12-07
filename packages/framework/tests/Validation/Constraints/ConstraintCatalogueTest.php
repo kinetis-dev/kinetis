@@ -32,8 +32,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What every built-in rule says about itself: the violation a broken
- * value gets — its own code, sentence and parameters, at the empty path
- * that means "the value I was given" — and the JSON Schema keywords that
+ * value gets (its own code, sentence and parameters, at the empty path
+ * that means "the value I was given") and the JSON Schema keywords that
  * state the same rule to a client.
  *
  * These two are asserted together on purpose. A rule whose keywords

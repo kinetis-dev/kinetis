@@ -9,7 +9,7 @@ use Kinetis\OpenApi\SecurityDescription;
 use RuntimeException;
 
 /**
- * A security provider's metadata cannot be published as it stands —
+ * A security provider's metadata cannot be published as it stands,
  * raised while the document is generated, so a contradictory or
  * malformed one is never served.
  *

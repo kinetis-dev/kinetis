@@ -11,7 +11,7 @@ use Kinetis\Session\Session;
 
 /**
  * References the `session` group by name rather than naming
- * SessionMiddleware/CsrfMiddleware directly — the point of the
+ * SessionMiddleware/CsrfMiddleware directly, the point of the
  * extension: a route that only knows about the group still gets Session
  * registered before Csrf checks it.
  */

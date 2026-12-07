@@ -8,7 +8,7 @@ use Kinetis\Events\Listener;
 
 final readonly class StoppingListener
 {
-    // Must run before ShouldNeverRunListener — with both otherwise
+    // Must run before ShouldNeverRunListener: with both otherwise
     // defaulting to the same priority, alphabetical tiebreak
     // ("ShouldNeverRunListener" < "StoppingListener") would put the other
     // one first instead, defeating the entire point of this fixture pair.

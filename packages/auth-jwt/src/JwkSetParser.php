@@ -13,10 +13,10 @@ use UnexpectedValueException;
 
 /**
  * Parses an RFC 7517 JWK Set from raw JSON into the verification keys
- * JwtVerificationKeys::jwks() selects among — the consuming half of what
+ * JwtVerificationKeys::jwks() selects among, the consuming half of what
  * JwkSet publishes.
  *
- * parse() returns a set whose every key is usable, or throws — never a
+ * parse() returns a set whose every key is usable, or throws, never a
  * partial set with the failing keys dropped. RFC 7517 §5 allows a
  * document to carry members beyond the ones a reader understands and
  * requires those to be ignored, so an unrecognized member at the root or
@@ -123,7 +123,7 @@ final class JwkSetParser
         if ($keyType === 'oct') {
             throw self::keyRejected(
                 $index,
-                'declares kty "oct", whose material is the shared secret itself — a published key set '
+                'declares kty "oct", whose material is the shared secret itself; a published key set '
                 . 'must never carry one',
             );
         }
@@ -136,7 +136,7 @@ final class JwkSetParser
             if (in_array($member, self::SECRET_MEMBERS, true)) {
                 throw self::keyRejected(
                     $index,
-                    'carries private or secret key material — a published key set holds public keys only',
+                    'carries private or secret key material; a published key set holds public keys only',
                 );
             }
         }
@@ -244,7 +244,7 @@ final class JwkSetParser
     {
         return self::keyRejected(
             $index,
-            "has a malformed \"{$field}\" — an RSA {$field} must be the canonical unpadded base64url "
+            "has a malformed \"{$field}\"; an RSA {$field} must be the canonical unpadded base64url "
             . 'spelling of an unsigned integer of the expected size',
         );
     }

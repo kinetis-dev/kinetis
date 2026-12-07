@@ -7,8 +7,8 @@ its own schedule, and a browser page that watches all three happen live.
 Every step leaves you with something you can actually run and test before
 moving to the next one.
 
-The finished shape of this tutorial — the same pieces, with a more
-developed dashboard in place of this guide's plain log page — ships
+The finished shape of this tutorial (the same pieces, with a more
+developed dashboard in place of this guide's plain log page) ships
 ready to run as `kinetis/pingpong`. See
 [Starting from `kinetis/pingpong` instead](#starting-from-kinetis-pingpong-instead)
 if you'd rather begin from that and modify it.
@@ -28,7 +28,7 @@ A tiny "ping/pong" API:
 
 Each piece is stored in a database, so `MySQL`, a migration, and the
 query builder come first, and the same table again as mapped entities
-right after — everything from there builds on having somewhere to write
+right after: everything from there builds on having somewhere to write
 a row.
 
 ## Requirements
@@ -39,7 +39,7 @@ a row.
 
 ```{note}
 **PHP version support policy.** Kinetis targets PHP's own currently
-*actively supported* minor versions — those still receiving both bug and
+*actively supported* minor versions: those still receiving both bug and
 security fixes upstream, not the older security-only tail. Today that is
 PHP 8.4 and 8.5, tracked by every package's `composer.json` PHP range and by
 the CI matrix (see {doc}`appendix-ci`). As new minors enter active
@@ -78,15 +78,15 @@ composer dump-autoload
 ```
 
 That mapping is not optional. Kinetis finds your controllers, commands
-and tools by reading `composer.json`'s own `autoload.psr-4` section — it
-never scans the filesystem blindly — so without one there is nothing for
+and tools by reading `composer.json`'s own `autoload.psr-4` section (it
+never scans the filesystem blindly), so without one there is nothing for
 it to look at. The namespace you choose does not matter, only that one is
 declared.
 
 ```{warning}
 Skipping it produces no error. Discovery finds zero routes and logs a
 warning naming the gap (`Kinetis\Cache\NamespaceScanner found no PSR-4
-root [...] — did you forget an "autoload": {"psr-4": ...} entry in
+root [...]. Did you forget an "autoload": {"psr-4": ...} entry in
 composer.json?`), but every request still returns a plain `404`, because
 nothing was registered to match. If a route below 404s, check this
 first, and look for that warning in your error log.
@@ -132,7 +132,7 @@ final readonly class PingController
 }
 ```
 
-Nothing registers it — any class anywhere under one of your own PSR-4
+Nothing registers it: any class anywhere under one of your own PSR-4
 roots is discovered automatically, with no required directory or
 namespace convention. The entry point is the Composer autoloader plus
 one call:
@@ -157,7 +157,7 @@ grouped middleware, event listeners and every installed package's own
 registrations, runs the package-then-application bootstrap chain, boots
 the container, and hands the `Kernel` to whichever runtime adapter this
 process is running under. Nothing later in this tutorial changes this
-file — `kinetis/skeleton` and `kinetis/pingpong` ship exactly it.
+file: `kinetis/skeleton` and `kinetis/pingpong` ship exactly it.
 {doc}`appendix` documents the order it runs in.
 
 ## Running it
@@ -276,8 +276,8 @@ an edit to a controller takes effect on your very next request, no
 restart needed. A persistent-worker runtime like FrankenPHP or RoadRunner
 can't offer that (once a class is loaded in a worker process, PHP has no
 way to redeclare it with new content), which is why local development
-here runs on PHP-FPM rather than a worker mode — see
-{doc}`runtime-adapters` for when to reach for one instead.
+here runs on PHP-FPM rather than a worker mode (see
+{doc}`runtime-adapters` for when to reach for one instead).
 
 ```{code-block} bash
 docker compose up --build
@@ -293,7 +293,7 @@ curl http://localhost:8080/
 That route already documents itself. Open
 `http://localhost:8080/openapi` for a Swagger UI, and
 `http://localhost:8080/openapi.json` for the OpenAPI 3.1 document behind
-it — both generated from the attributes you just wrote, with nothing to
+it, both generated from the attributes you just wrote, with nothing to
 annotate or keep in step. Both answer here because `.env` named this
 environment in `OPENAPI_ENVIRONMENTS`; unset, neither is served anywhere.
 Every route you add below appears there as you go.
@@ -396,7 +396,7 @@ final readonly class PingRepository
 ```
 
 `PingRepository` needs a real `MysqlLink` client registered before the
-container locks its bindings — and `kinetis/database-bridge`, which
+container locks its bindings, and `kinetis/database-bridge`, which
 `kinetis/migrations` requires, does that itself: its package bootstrap (see {doc}`cli`) reads the `DB_*` keys you
 just put in `.env` and binds the connection under `MysqlLink`, with no
 wiring of your own. `public/index.php` does not change: running every
@@ -408,7 +408,7 @@ resolves to the PDO MySQL driver, which the official PHP images don't
 build in.
 
 ```{code-block} dockerfile
-:caption: docker/Dockerfile — replacing the existing `apk add` line
+:caption: docker/Dockerfile: replacing the existing `apk add` line
 
 # unzip is what Composer extracts downloaded packages with; pdo_mysql is
 # the driver DB_DRIVER=auto picks under PHP-FPM.
@@ -515,7 +515,7 @@ volumes:
 ```
 
 `migrate` is the one service that installs dependencies and runs to
-completion — `app` now waits for it, with its own `entrypoint` cleared so
+completion: `app` now waits for it, with its own `entrypoint` cleared so
 it doesn't also try to install into the same shared `vendor` volume at
 the same time.
 
@@ -543,8 +543,8 @@ curl -X POST http://localhost:8080/pong/direct
 
 What you just built works, and nothing below takes it away: a repository
 that writes its own two statements is a complete, supported way to store
-a ping. This section builds the second flavor of the same thing — the
-rows become mapped objects and the statements become a unit of work —
+a ping. This section builds the second flavor of the same thing (the
+rows become mapped objects and the statements become a unit of work),
 because it is the shape `kinetis/pingpong` ships with, and everything
 after this point builds on it.
 
@@ -553,8 +553,8 @@ composer require kinetis/orm
 ```
 
 `kinetis/orm` is a data mapper over the query builder you just used, and
-`kinetis/database-bridge` — already installed, since `kinetis/migrations`
-requires it — is what wires it into the application. You will not add a
+`kinetis/database-bridge` (already installed, since `kinetis/migrations`
+requires it) is what wires it into the application. You will not add a
 line to `bootstrap.php` for it.
 
 Since the ORM builds on the query builder, the application stops naming
@@ -564,14 +564,14 @@ it:
 composer remove kinetis/query-builder
 ```
 
-The package stays installed — `kinetis/orm` requires it — but as a
+The package stays installed (`kinetis/orm` requires it), but as a
 transitive dependency rather than a direct one.
 
 First the table has to hold what an entity writes. The ORM writes a
 timestamp as a UTC instant to the microsecond, and a plain `DATETIME`
 cannot retain a fractional second: it discards the fraction on the way
 in, and the stored row silently stops matching the object that wrote it.
-The create migration you already ran stays exactly as it is — a second
+The create migration you already ran stays exactly as it is. A second
 migration widens the two columns:
 
 ```{code-block} php
@@ -673,7 +673,7 @@ the next layer to guess about. Each `DateTimeImmutable` property maps one
 of the timestamp columns you just widened, and is UTC in and out.
 
 Nothing registers this class. `#[Entity]` under your own PSR-4 root is
-what discovery looks for, exactly as `#[Post]` and `#[Command]` are —
+what discovery looks for, exactly as `#[Post]` and `#[Command]` are:
 `kinetis/database-bridge` declares the entity scan, and `APP_ENV=development`
 runs it at every boot. ({doc}`caching` covers what production compiles
 ahead of time instead.)
@@ -725,8 +725,8 @@ final readonly class PingRepository
 ```
 
 `persist()` schedules an insert and `flush()` writes everything pending
-in one transaction. Nothing flushes on its own — not at the end of a
-request, not when the manager closes — so every write in this
+in one transaction. Nothing flushes on its own (not at the end of a
+request, not when the manager closes), so every write in this
 application is a `flush()` you can point at.
 
 `create()` flushes before it returns because the id is MySQL's. Until
@@ -740,7 +740,7 @@ the UPDATE carries `status` and `ponged_at` and nothing else.
 application passes an id a flush already committed, so a missing row is
 a broken assumption, not a race worth retrying.
 
-A direct ping therefore flushes twice — once to create, once to pong —
+A direct ping therefore flushes twice (once to create, once to pong)
 and the second one costs no SELECT: within one request the manager holds
 one object per row, so `findOrFail()` returns the very ping the insert
 just created.
@@ -748,7 +748,7 @@ just created.
 That manager is per unit of work, and `kinetis/database-bridge` binds it
 on every one: an HTTP request, a queued job, an MCP message, a command.
 It opens the first time something resolves it, and when that scope is
-disposed it is closed — everything detached, anything still unflushed
+disposed it is closed: everything detached, anything still unflushed
 abandoned. Nothing survives into the next request of a persistent
 worker, and nothing reaches the database that you did not flush. A
 manager also belongs to the Fiber that opened it and refuses every
@@ -814,7 +814,7 @@ final readonly class PongJob implements Job
 ```
 
 Nothing to register: `QUEUE_CONNECTION=redis` in `.env` is the whole
-wiring — `kinetis/queue`'s package bootstrap binds `QueueInterface` to a
+wiring; `kinetis/queue`'s package bootstrap binds `QueueInterface` to a
 Redis-backed queue from it, the same way `kinetis/database-bridge`
 already bound the `EntityManager` your repository injects.
 
@@ -893,8 +893,8 @@ Add Redis and a worker process to run the job:
       disable: true
 ```
 
-Graceful shutdown — the worker finishing the job in flight instead of
-being cut off mid-job — needs both halves: `ext-pcntl` loaded, and
+Graceful shutdown (the worker finishing the job in flight instead of
+being cut off mid-job) needs both halves: `ext-pcntl` loaded, and
 `SIGTERM` or `SIGINT` delivered. The image above installs the
 extension. `stop_signal` is the other half, because the
 `php:8.4.27-fpm-alpine` base declares `STOPSIGNAL SIGQUIT`, which this
@@ -914,7 +914,7 @@ curl -X POST http://localhost:8080/pong/queued
 ```
 
 The row stays `pending` for five seconds, then `queue-worker` picks up
-the job and marks it `ponged` — check with another request against
+the job and marks it `ponged`: check with another request against
 whatever endpoint reads it back, or query the database directly.
 
 ## Replying on a schedule: a console command
@@ -932,8 +932,8 @@ cp vendor/kinetis/scheduler/resources/migrations/create_kinetis_schedule_claims_
 ```
 
 The work itself is a console command. `Kinetis\Console` ships in core, and
-any class anywhere under your own PSR-4 root is discovered automatically
-— `App\Console` is just the convention this tutorial keeps using, not a
+any class anywhere under your own PSR-4 root is discovered automatically:
+`App\Console` is just the convention this tutorial keeps using, not a
 requirement. `#[Schedule]` on the class runs the command every five
 seconds:
 
@@ -999,7 +999,7 @@ docker compose up --build
 ```
 
 Watch `ping_messages` grow a new `cron`-scenario row, already `ponged`,
-every five seconds — with no request involved at all. A starting
+every five seconds, with no request involved at all. A starting
 scheduler also hands out the slots of the minute before it, so the first
 few rows arrive together. {doc}`scheduler` covers cron expressions,
 running more than one scheduler, and what happens to a slot when
@@ -1029,7 +1029,7 @@ BROADCAST_PORT=6001
 BROADCAST_TLS=false
 
 # Used by the browser to subscribe, from outside the docker-compose
-# network — app-level config, not part of kinetis/broadcasting's own
+# network: app-level config, not part of kinetis/broadcasting's own
 # BROADCAST_* contract, since only the server ever talks to BROADCAST_HOST.
 BROADCAST_BROWSER_HOST=localhost
 BROADCAST_BROWSER_PORT=6001
@@ -1069,7 +1069,7 @@ final readonly class ActionEvent
 }
 ```
 
-Installing `kinetis/broadcasting` is the entire wiring — its own package
+Installing `kinetis/broadcasting` is the entire wiring: its own package
 bootstrap reads `BROADCAST_DRIVER` and binds `BroadcasterInterface`
 before your own `bootstrap.php` ever runs, the same "nothing to
 register" shape `kinetis/database-bridge` and `kinetis/queue` already
@@ -1111,7 +1111,7 @@ final readonly class ActionEventListener
 }
 ```
 
-`ActionEventListener` needs nothing registered for it either — any class
+`ActionEventListener` needs nothing registered for it either: any class
 anywhere under your own PSR-4 root carrying a `#[Listener]` method is
 found automatically.
 
@@ -1164,12 +1164,12 @@ final readonly class PingRepository
 
 The `db` stage says a ping reached the database, so it is dispatched
 after the flush, never before: the id it carries is the one the INSERT
-generated, and a flush that fails — or whose COMMIT ends in an unknown
-outcome — throws out of `create()` having announced nothing.
+generated, and a flush that fails (or whose COMMIT ends in an unknown
+outcome) throws out of `create()` having announced nothing.
 
-The controller's two methods each get one for being called, and — since
+The controller's two methods each get one for being called, and (since
 the browser will now hear about a finished pong over the socket instead
-of in the HTTP response — return `void` rather than a body:
+of in the HTTP response) return `void` rather than a body:
 
 ```{code-block} php
 :caption: src/Http/PingController.php
@@ -1292,10 +1292,10 @@ final readonly class PongCronCommand
 }
 ```
 
-Last, a page the browser can actually open. Add a route for it — `/` is
+Last, a page the browser can actually open. Add a route for it: `/` is
 free again, since `direct()`/`queued()` moved to `/pong/...` earlier.
-`index()` goes first in the class, ahead of the two `/pong/...` methods —
-this is the route someone opens first, in a browser, not an API
+`index()` goes first in the class, ahead of the two `/pong/...` methods.
+This is the route someone opens first, in a browser, not an API
 consumer's typical entry point:
 
 ```{code-block} php
@@ -1383,20 +1383,20 @@ docker compose up --build
 ```
 
 Open `http://localhost:8080/` and click either button. Each click logs
-`app` immediately, then `db`, then — for a queued ping — `queue` and
+`app` immediately, then `db`, then (for a queued ping) `queue` and
 `socket` a few seconds later once the worker picks it up. Leave the page
 open and watch a `cron`/`socket` pair appear on its own every five
 seconds, with nobody clicking anything.
 
 ## Authorizing a private channel
 
-Every message above went over a public channel — anyone who knows the
+Every message above went over a public channel: anyone who knows the
 channel name can subscribe. A **private** channel additionally requires
 a signed authorization: the client calls `POST /broadcasting/auth`
 before it's allowed to join, and that endpoint needs a real identity to
 authorize against.
 
-`kinetis/broadcasting` doesn't ship an identity of its own — it reads
+`kinetis/broadcasting` doesn't ship an identity of its own: it reads
 `Kinetis\Http\CurrentUserInterface` off the request scope, the same
 contract a real auth package (see {doc}`auth` or {doc}`auth-jwt`) would
 register from its own middleware. This tutorial has no login, so bind a
@@ -1439,8 +1439,8 @@ return static function (AppScope $app, Config $config): void {
 };
 ```
 
-An `#[BroadcastChannel]` method authorizes the channel — discovered the
-same way as everything else, nothing to register:
+An `#[BroadcastChannel]` method authorizes the channel. It is
+discovered the same way as everything else, with nothing to register:
 
 ```{code-block} php
 :caption: src/Broadcasting/NotificationChannelAuthorizer.php
@@ -1464,8 +1464,8 @@ final class NotificationChannelAuthorizer
 }
 ```
 
-The pattern names the channel **without** its `private-` prefix — see
-{doc}`broadcasting` for the full authorization rules. `POST
+The pattern names the channel **without** its `private-` prefix (see
+{doc}`broadcasting` for the full authorization rules). `POST
 /broadcasting/auth` itself needs no route or controller of your own:
 installing `kinetis/broadcasting` already registers it, discovered the
 same way `PingController` is.
@@ -1515,7 +1515,7 @@ final readonly class ActionEventListener
 }
 ```
 
-Last, the browser subscribes to it — `authEndpoint` is the one new
+Last, the browser subscribes to it. `authEndpoint` is the one new
 option; pusher-js calls it automatically before a `private-`/`presence-`
 subscription is allowed through:
 
@@ -1552,7 +1552,7 @@ docker compose up --build
 
 Click either button again. The public log still fills as before; the
 new `private-log` list only fills once the subscription above has
-actually been authorized — open the browser console and you'll see the
+actually been authorized: open the browser console and you'll see the
 `POST /broadcasting/auth` request that made it possible.
 
 ## Reporting statistics as a typed value
@@ -1604,8 +1604,8 @@ public function countByScenario(): ScenarioCounts
 ```
 
 An entity query names properties, not columns: `where()` takes the
-property and the ORM resolves it — `pongedAt` would reach the SQL as
-`ponged_at` — and converts the value through that property's type before
+property and the ORM resolves it (`pongedAt` would reach the SQL as
+`ponged_at`) and converts the value through that property's type before
 any statement is built. `count()` asks the database for the number
 rather than loading pings to count them.
 
@@ -1615,7 +1615,7 @@ Here they are not: an `EntityManager` belongs to the Fiber that opened it
 and refuses every other, so these four run one after another on the
 request's own manager. Overlapping them would take four managers and four
 identity maps to answer one tally, which four counts do not earn.
-`concurrently()` is still how independent work overlaps in Kinetis — each
+`concurrently()` is still how independent work overlaps in Kinetis: each
 task simply needs a unit of work of its own where it touches one. What
 that buys also depends on the driver underneath: a persistent worker
 takes the native MySQL driver, where a query suspends only its own Fiber;
@@ -1624,7 +1624,7 @@ where nothing overlaps. See {doc}`concurrency` and {doc}`persistence`.
 
 `countByScenario()` builds `ScenarioCounts` with a plain `new`, not
 `Hydrator::hydrate()`. `Hydrator` casts and validates data crossing an
-HTTP request body or an MCP tool call — data you don't control yet. Here,
+HTTP request body or an MCP tool call: data you don't control yet. Here,
 `$total` and `$counts` are values this same method just computed from its
 own query results, already trusted; there's nothing to validate, so a
 constructor call is all it needs.
@@ -1643,7 +1643,7 @@ public function tally(): ScenarioCounts
 }
 ```
 
-A returned DTO encodes to JSON exactly like an equivalent array would —
+A returned DTO encodes to JSON exactly like an equivalent array would:
 nothing else changes for `tally()` to reach a client as normal JSON.
 
 ```{code-block} bash
@@ -1662,10 +1662,10 @@ composer require kinetis/mcp
 ```
 
 That one install registers the `kinetis mcp:serve` command and the
-`/mcp` HTTP endpoint — nothing else to wire. The same statistics can
+`/mcp` HTTP endpoint: nothing else to wire. The same statistics can
 then answer a question for an AI agent, through an `#[McpTool]` method
 instead of a route attribute. A slightly richer
-response — a percentage alongside each count — is a good excuse to nest
+response (a percentage alongside each count) is a good excuse to nest
 one more DTO inside another:
 
 ```{code-block} php
@@ -1748,21 +1748,21 @@ final readonly class PingStatsToolController
 }
 ```
 
-Like `PingController`, nothing registers this class — any class under one
+Like `PingController`, nothing registers this class: any class under one
 of your own PSR-4 roots carrying an `#[McpTool]` method is discovered
 automatically.
 
 The tool still needs a transport to reach a client over. This
 application already serves HTTP, and `kinetis/mcp` contributes `POST
 /mcp` as an ordinary discovered route, so the Streamable HTTP transport
-is already there — no extra process, no extra container, and nothing to
+is already there: no extra process, no extra container, and nothing to
 register.
 
 What the endpoint needs is a caller it can identify. `/mcp` runs the
 `mcp` middleware group, whose last member answers `401` for any request
 reaching it with no `Kinetis\Http\CurrentUserInterface` on the request
 scope. `DemoVisitor` is bound application-wide in `bootstrap.php`, so it
-satisfies that check on every route, `/mcp` included — a fixed visitor
+satisfies that check on every route, `/mcp` included: a fixed visitor
 is an identity, not authentication. Give the endpoint a credential of
 its own, joining the group by attribute the way everything else here is
 discovered:
@@ -1822,8 +1822,8 @@ guard at `0`, which the `CurrentUserInterface` it registers satisfies.
 A shared secret is the smallest thing that authenticates a
 caller; an application with real users puts `kinetis/auth`'s or
 `kinetis/auth-jwt`'s middleware in the group instead, and the identity
-it resolves reaches the tool the same way — see {doc}`mcp`'s "Securing
-the HTTP transport".
+it resolves reaches the tool the same way (see {doc}`mcp`'s "Securing
+the HTTP transport").
 
 A request also mirrors its protocol version and method into headers, and
 the server rejects one whose header and body disagree:
@@ -1850,7 +1850,7 @@ claude mcp add --transport http --scope user ping-pong http://localhost:8080/mcp
 Claude Code reads its list of MCP servers once, at session start, so
 restart your session after adding (or removing) one before it takes
 effect. Once it's connected, ask something the application itself has to
-answer — not something Claude already knows:
+answer, not something Claude already knows:
 
 ```{code-block} text
 using ping-pong, what percentage of pings are cron-triggered?
@@ -1862,13 +1862,13 @@ and answers from that.
 
 ## Recap
 
-Four independent scenarios — an immediate reply, a delayed one, a
-scheduled one, and a live view of all three — built up one working piece
-at a time: a controller, a repository backed by a real database — two
+Four independent scenarios (an immediate reply, a delayed one, a
+scheduled one, and a live view of all three) built up one working piece
+at a time: a controller, a repository backed by a real database (two
 query-builder statements first, then a mapped `Ping` entity written
-through a unit of work — a queued job, a scheduled command, and an event
+through a unit of work), a queued job, a scheduled command, and an event
 published to a browser over a public and a private WebSocket channel.
-Nothing here is scenario-specific plumbing either — the same
+Nothing here is scenario-specific plumbing either: the same
 `bootstrap.php` convention, the same request-scoped unit of work, the
 same queue and event dispatcher, apply to any Kinetis application. The
 same repository also fed a typed DTO to an HTTP route and, unchanged, to
@@ -1891,49 +1891,49 @@ docker compose up --build
 `--no-install` leaves dependency resolution to the containers, which is
 where `docker compose up` runs it.
 
-Everything from this tutorial — `bootstrap.php`, the migrations, the
+Everything from this tutorial (`bootstrap.php`, the migrations, the
 `Ping` entity, the repository, the job, the scheduled command, the
 events, the broadcaster and its private-channel authorizer, the
-statistics DTOs, and the MCP tool — is already there, under the same file
+statistics DTOs, and the MCP tool) is already there, under the same file
 layout this tutorial used, ready to read through and modify directly.
 Its repository is the ORM one, the flavor this tutorial ends on.
 
 Unlike this tutorial's own PHP-FPM setup above, `kinetis/pingpong`'s
 `docker-compose.yml` runs `app` under a genuine FrankenPHP persistent
-worker — Kinetis's *primary optimization target*. One side effect worth
+worker, Kinetis's *primary optimization target*. One side effect worth
 knowing: a FrankenPHP worker loads `public/index.php` (including all
 discovery) exactly once at boot, so a code change needs an `app`
-container restart to take effect — there's no PHP-FPM-style hot reload
+container restart to take effect; there's no PHP-FPM-style hot reload
 on every request; RoadRunner's own worker processes have the identical
 limitation. See {doc}`runtime-adapters` for more on when to reach for a
 persistent-worker runtime.
 
 ## See also
 
-- {doc}`core-concepts` — why a persistent worker changes the rules, and
+- {doc}`core-concepts`: why a persistent worker changes the rules, and
   what the request lifecycle you just used actually does.
-- {doc}`container` — `AppScope` and `RequestScope`, and why Kinetis bans
+- {doc}`container`: `AppScope` and `RequestScope`, and why Kinetis bans
   `static` properties.
-- {doc}`routing-validation` — the full attribute vocabulary, validation
+- {doc}`routing-validation`: the full attribute vocabulary, validation
   constraints, and the OpenAPI generator.
-- {doc}`config` — `.env` loading, typed `Config` access, and
+- {doc}`config`: `.env` loading, typed `Config` access, and
   `bootstrap.php` in full.
-- {doc}`persistence` — connecting to MySQL, Postgres, and Redis directly.
-- {doc}`concurrency` — `concurrently()` in full, including what happens
+- {doc}`persistence`: connecting to MySQL, Postgres, and Redis directly.
+- {doc}`concurrency`: `concurrently()` in full, including what happens
   when one of several concurrent tasks fails.
-- {doc}`migrations` — the migration runner used above, in full.
-- {doc}`query-builder` — the query builder used above, in full.
-- {doc}`orm` — entities, the request's unit of work, relationships and
+- {doc}`migrations`: the migration runner used above, in full.
+- {doc}`query-builder`: the query builder used above, in full.
+- {doc}`orm`: entities, the request's unit of work, relationships and
   transaction sessions, in full.
-- {doc}`queue` — the job queue used above, including multiple workers,
+- {doc}`queue`: the job queue used above, including multiple workers,
   named queues, and retry limits.
-- {doc}`events` — the event dispatcher used above, including stopping
+- {doc}`events`: the event dispatcher used above, including stopping
   propagation and deferring a listener onto a queue.
-- {doc}`broadcasting` — the broadcaster, `ShouldBroadcast`, and
+- {doc}`broadcasting`: the broadcaster, `ShouldBroadcast`, and
   private/presence channel authorization used above, in full.
-- {doc}`mcp` — tools and resources, transports, and progress notifications
+- {doc}`mcp`: tools and resources, transports, and progress notifications
   in full.
-- {doc}`cli` — how `#[Command]` classes are discovered, and `kinetis build`
+- {doc}`cli`: how `#[Command]` classes are discovered, and `kinetis build`
   for pre-compiling everything ahead of time in production.
-- {doc}`caching` — pre-compiling routes, commands, and validation ahead of
+- {doc}`caching`: pre-compiling routes, commands, and validation ahead of
   time for production.

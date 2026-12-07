@@ -11,7 +11,7 @@ final class BrefAdapterException extends RuntimeException
     public static function streamingNotSupported(): self
     {
         return new self(
-            'BrefLambdaAdapter cannot emit a streaming response — the Lambda Runtime API '
+            'BrefLambdaAdapter cannot emit a streaming response: the Lambda Runtime API '
             . 'supports exactly one response payload per invocation, with no mechanism for '
             . 'incremental delivery.',
         );
@@ -33,7 +33,7 @@ final class BrefAdapterException extends RuntimeException
 
     /**
      * The Runtime API's own invocation event body failed to decode as
-     * JSON, or decoded to something other than a JSON array/object — a
+     * JSON, or decoded to something other than a JSON array/object, a
      * protocol-boundary failure, not application input. Thrown so it's
      * posted to the invocation error endpoint rather than silently
      * becoming an empty, plausible-looking GET / request that reaches

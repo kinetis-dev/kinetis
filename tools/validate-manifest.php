@@ -3,24 +3,24 @@
 declare(strict_types=1);
 
 /**
- * The checks CI runs against packages.manifest.json — see CLAUDE.md and
- * tools/README.md for the full flow:
+ * The checks CI runs against packages.manifest.json (see CLAUDE.md and
+ * tools/README.md for the full flow):
  *
- *   1. Manifest schema — the shape every check below indexes into.
+ *   1. Manifest schema: the shape every check below indexes into.
  *      Runs first and alone: an invalid manifest is rejected before
  *      anything reads it.
  *   2. Cycle detection over the requires graph.
  *   3. Cross-manifest version consistency: two packages sharing an
  *      external dependency declare the same constraint for it.
  *   4. Generated-file drift (reuses tools/generate-composer.php).
- *   5. Version-bump completeness — the release trigger's own integrity
+ *   5. Version-bump completeness: the release trigger's own integrity
  *      check, comparing the current manifest against its state at the
  *      comparison base and holding every change to
  *      tools/version-policy.php's one-step transition rule.
- *   6. Content-bump completeness — the counterpart check 5 can't see:
- *      check 5 only compares manifest *entries*, so a change to a
+ *   6. Content-bump completeness: the counterpart check 5 can't see.
+ *      Check 5 only compares manifest *entries*, so a change to a
  *      package's own files with no manifest change (a compose file, a
- *      bootstrap, a README) is invisible to it — and an unbumped
+ *      bootstrap, a README) is invisible to it, and an unbumped
  *      version means the release pipeline never tags the new content
  *      at all, so the split repo silently stays on the old tag. This
  *      check diffs each package's tracked files against the same base
@@ -29,7 +29,7 @@ declare(strict_types=1);
  *      and refreshes constantly without semantic change). Uncommitted
  *      brand-new files are invisible to a local run (git diff only sees
  *      tracked paths); the post-push CI run sees everything.
- *   7. Workflow coverage — every package in the manifest has a job in
+ *   7. Workflow coverage: every package in the manifest has a job in
  *      ci.yml and in infection.yml, and every job in those two maps
  *      back to a package. Adding a package without wiring it into CI
  *      leaves it untested while everything still passes. Exemptions are
@@ -49,8 +49,8 @@ declare(strict_types=1);
  *      defaults.phpstanRules, so a rule added to the framework reaches
  *      every package that analyses with the framework's rules.
  *
- * A separate check — does each package's committed composer.lock still
- * match its composer.json — is just `composer validate --strict`, run
+ * A separate check (does each package's committed composer.lock still
+ * match its composer.json) is just `composer validate --strict`, run
  * directly, no new code needed for it.
  *
  * Usage: php tools/validate-manifest.php [--base=<ref>]
@@ -92,7 +92,7 @@ const MANIFEST_REQUIRED_PACKAGE_KEYS = ['name', 'description', 'namespace', 'ver
 /**
  * Check 1. Everything below assumes a manifest that got through here,
  * so this reports every problem it finds rather than stopping at the
- * first — a manifest is edited by hand and one run should name all of
+ * first: a manifest is edited by hand and one run should name all of
  * the mistakes in it.
  *
  * @param array<string, mixed> $manifest
@@ -357,13 +357,13 @@ function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): a
 /**
  * Check 6: a package whose own files changed needs a version bump,
  * whether or not its manifest entry moved. composer.lock is the one
- * exclusion — deleted from release commits, refreshed constantly
+ * exclusion, deleted from release commits and refreshed constantly
  * without semantic change. A package with no old manifest entry is
  * brand new and exempt, matching check 5's own rule.
  *
- * A file moved between packages arrives here as two paths — a deletion
+ * A file moved between packages arrives here as two paths (a deletion
  * under the package that lost it and an addition under the one that
- * gained it — because changedPackagePaths() turns git's rename
+ * gained it), because changedPackagePaths() turns git's rename
  * detection off. Both packages are attributed, and both need their own
  * bump: the source package's next release drops that file, which is a
  * change its consumers see.
@@ -424,8 +424,8 @@ const WORKFLOW_ONLY = [
 /**
  * Reads the package directories a workflow's matrix declares.
  *
- * Matched on `dir:` rather than `name:` because the two differ — the
- * framework package is called `core` in both workflows — and the
+ * Matched on `dir:` rather than `name:` because the two differ (the
+ * framework package is called `core` in both workflows) and the
  * directory is what maps back to a manifest key.
  *
  * @return list<string> manifest keys, e.g. 'framework', plus any
@@ -496,12 +496,12 @@ function checkCoverageWiring(array $generated, array $read): array
     $problems = [];
 
     foreach (array_diff($generated, $read) as $key) {
-        $problems[] = "{$key} has a coverage report generated by sonarqube.yml that sonar-project.properties never reads — "
+        $problems[] = "{$key} has a coverage report generated by sonarqube.yml that sonar-project.properties never reads: "
             . 'add packages/' . $key . '/coverage.xml to sonar.php.coverage.reportPaths, or the package reads as 0% covered.';
     }
 
     foreach (array_diff($read, $generated) as $key) {
-        $problems[] = "sonar-project.properties reads packages/{$key}/coverage.xml, which sonarqube.yml never generates — "
+        $problems[] = "sonar-project.properties reads packages/{$key}/coverage.xml, which sonarqube.yml never generates: "
             . "add {$key} to its coverage loop, or drop the path.";
     }
 
@@ -521,14 +521,14 @@ function checkWorkflowCoverage(array $manifest, array $ciPackages, array $infect
 
     foreach ($packages as $key) {
         if (!in_array($key, $ciPackages, true)) {
-            $problems[] = "{$key} has no job in ci.yml — add one to its matrix.";
+            $problems[] = "{$key} has no job in ci.yml: add one to its matrix.";
         }
 
         if (in_array($key, $infectionPackages, true) || isset(INFECTION_EXEMPT[$key])) {
             continue;
         }
 
-        $problems[] = "{$key} has no job in infection.yml — add one with a threshold below its measured score, "
+        $problems[] = "{$key} has no job in infection.yml: add one with a threshold below its measured score, "
             . 'or add it to INFECTION_EXEMPT here with the reason.';
     }
 
@@ -538,7 +538,7 @@ function checkWorkflowCoverage(array $manifest, array $ciPackages, array $infect
                 continue;
             }
 
-            $problems[] = "{$workflow} has a job for \"{$key}\", which is not a manifest package — "
+            $problems[] = "{$workflow} has a job for \"{$key}\", which is not a manifest package: "
                 . 'remove it, or add it to WORKFLOW_ONLY here with the reason.';
         }
     }
@@ -561,7 +561,7 @@ const SKELETON_EXPORT_IGNORES = [
  * leave its tests and quality configuration behind. The skeleton is the
  * opposite: its archive *is* the generated application, so an
  * export-ignored phpstan.neon, phpunit.xml or tests hands the user a
- * project with no test suite and no static analysis — and with it none
+ * project with no test suite and no static analysis, and with it none
  * of the defaults.phpstanRules that guard persistent-worker correctness
  * in application code. The monorepo never reads the archive, so nothing
  * else here would notice.
@@ -585,7 +585,7 @@ function checkSkeletonArchive(string $gitattributesPath): array
 
     return ['packages/skeleton/.gitattributes must read exactly, and only: '
         . implode(', ', SKELETON_EXPORT_IGNORES)
-        . ' — a generated application needs everything else, tests, phpunit.xml and phpstan.neon included.'];
+        . '. A generated application needs everything else, tests, phpunit.xml and phpstan.neon included.'];
 }
 
 /** A rule registered as a `services` class or a `rules` list entry. */
@@ -615,7 +615,7 @@ function checkPhpstanRules(array $rules, array $neonByPackage): array
 
         if ($missing !== []) {
             $problems[] = "packages/{$key}/phpstan.neon registers a Kinetis\\Linting rule but not "
-                . implode(', ', $missing) . ' — register every rule in defaults.phpstanRules.';
+                . implode(', ', $missing) . ': register every rule in defaults.phpstanRules.';
         }
     }
 
@@ -672,7 +672,7 @@ function run(string $workingDirectory, array $command, array $environment = []):
 
 /**
  * Runs git and returns stdout, or null when git exited non-zero.
- * Nothing here interprets a failure — the caller knows whether "no such
+ * Nothing here interprets a failure: the caller knows whether "no such
  * ref" is an answer or a fault.
  */
 function git(string $workingDirectory, string ...$arguments): ?string
@@ -708,7 +708,7 @@ function headParent(string $workingDirectory): ?string
         if (trim((string) git($workingDirectory, 'rev-parse', '--is-shallow-repository')) === 'true') {
             throw new GitUnavailable(
                 'HEAD records no parent and the repository is shallow, so this checkout cannot tell a first '
-                . 'commit from a truncated history — fetch full history.',
+                . 'commit from a truncated history: fetch full history.',
             );
         }
 
@@ -719,7 +719,7 @@ function headParent(string $workingDirectory): ?string
 
     if ($parent === null || trim($parent) === '') {
         throw new GitUnavailable(
-            "HEAD names {$fields[1]} as its parent, and this checkout cannot read it — fetch full history.",
+            "HEAD names {$fields[1]} as its parent, and this checkout cannot read it: fetch full history.",
         );
     }
 
@@ -731,7 +731,7 @@ function headParent(string $workingDirectory): ?string
  * given, GITHUB_EVENT_BEFORE when the push trigger set it, HEAD's first
  * parent otherwise.
  *
- * Returns null only for a commit proven to have no parent — the
+ * Returns null only for a commit proven to have no parent: the
  * repository's first, which has nothing behind it to compare against.
  * Every other history this cannot read throws, because a base that was
  * asked for and could not be read is a question nobody answered rather
@@ -763,7 +763,7 @@ function comparisonBase(?string $override, string $workingDirectory): ?string
 
         throw new GitUnavailable(
             "Comparison base '{$named}' is not a commit this checkout can read"
-            . ($shallow === 'true' ? ' — the repository is shallow; fetch full history.' : '.'),
+            . ($shallow === 'true' ? ': the repository is shallow; fetch full history.' : '.'),
         );
     }
 
@@ -932,7 +932,7 @@ function validatorMain(array $argv = []): int
 
     $stale = findStalePackages($manifest);
     reportCheck('generated-drift', $stale === [] ? [] : [
-        'Stale: ' . implode(', ', $stale) . ' — run: php tools/generate-composer.php',
+        'Stale: ' . implode(', ', $stale) . '. Run: php tools/generate-composer.php',
     ], $ok);
 
     try {
@@ -944,8 +944,8 @@ function validatorMain(array $argv = []): int
     }
 
     if ($history['skipped']) {
-        echo "[version-bump] Skipped — no earlier commit to compare against.\n";
-        echo "[content-bump] Skipped — no earlier commit to compare against.\n";
+        echo "[version-bump] Skipped: no earlier commit to compare against.\n";
+        echo "[content-bump] Skipped: no earlier commit to compare against.\n";
     } else {
         reportCheck('version-bump', $history['versionBump'], $ok);
         reportCheck('content-bump', $history['contentBump'], $ok);

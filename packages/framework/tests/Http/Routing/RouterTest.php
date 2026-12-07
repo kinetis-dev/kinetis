@@ -107,7 +107,7 @@ final class RouterTest extends TestCase
             self::fail('Expected a MethodNotAllowedException.');
         } catch (MethodNotAllowedException $e) {
             // Deterministic and deduplicated regardless of registration
-            // order — Route::compareForMatching()'s own content-based
+            // order; Route::compareForMatching()'s own content-based
             // tiebreak (httpMethod alphabetically, once every path
             // segment ties) is what actually produces this order now,
             // not whichever method UserController happened to declare
@@ -184,7 +184,7 @@ final class RouterTest extends TestCase
         $router = new Router();
         $router->register(DuplicateRouteControllerA::class);
 
-        // A different placeholder name doesn't change which paths match —
+        // A different placeholder name doesn't change which paths match:
         // /dup/{key} claims exactly the requests /dup/{id} already owns.
         $this->expectException(DuplicateRouteException::class);
 
@@ -199,7 +199,7 @@ final class RouterTest extends TestCase
             $router->register(AtomicRegistrationFailureController::class);
             self::fail('Expected an InvalidRoutePathException.');
         } catch (InvalidRoutePathException) {
-            // Expected — the whole point of this test.
+            // Expected: the whole point of this test.
         }
 
         self::assertSame([], $router->routes());
@@ -216,7 +216,7 @@ final class RouterTest extends TestCase
                 $router->register(AtomicRegistrationFailureController::class);
                 self::fail("Expected an InvalidRoutePathException on attempt {$attempt}.");
             } catch (InvalidRoutePathException) {
-                // A failed attempt must never be marked registered — retried
+                // A failed attempt must never be marked registered; retried
                 // here to prove the second attempt fails identically rather
                 // than silently no-opping the way a successful class would.
             }
@@ -262,7 +262,7 @@ final class RouterTest extends TestCase
             $router->register(SameControllerConflictController::class);
             self::fail('Expected a DuplicateRouteException.');
         } catch (DuplicateRouteException) {
-            // Expected — the whole point of this test.
+            // Expected: the whole point of this test.
         }
 
         self::assertSame([], $router->routes());
@@ -272,7 +272,7 @@ final class RouterTest extends TestCase
     {
         $router = new Router();
         // byId() (the unconstrained placeholder) is declared, and therefore
-        // reflected, before self() (the static segment) — a router matching
+        // reflected, before self() (the static segment); a router matching
         // in registration/reflection order would resolve "/scoped/self" to
         // byId() instead.
         $router->register(PlaceholderBeforeStaticController::class);
@@ -300,7 +300,7 @@ final class RouterTest extends TestCase
         $router = new Router();
         // template() (the mixed "report-{id}.pdf" route) is declared,
         // and therefore reflected, before exact() (the fully literal
-        // "report-2026.pdf" route) — proving the exact route still wins
+        // "report-2026.pdf" route), proving the exact route still wins
         // for the path it also matches.
         $router->register(MixedAndExactSegmentController::class);
 
@@ -349,7 +349,7 @@ final class RouterTest extends TestCase
             $router->register(UserController::class, []);
             self::fail('Expected a ConflictingRegistrationContextException.');
         } catch (ConflictingRegistrationContextException) {
-            // Expected — the routes committed under the first, real
+            // Expected: the routes committed under the first, real
             // context must remain exactly as they were.
         }
 
@@ -367,7 +367,7 @@ final class RouterTest extends TestCase
         // The compiled artifact carries no record of the original
         // $globalMiddleware context, so a later live register() call
         // for the same class can never be verified as compatible with
-        // it — rejected rather than trusted.
+        // it, so it is rejected rather than trusted.
         $this->expectException(ConflictingRegistrationContextException::class);
         $reconstructed->register(UserController::class);
     }
@@ -377,7 +377,7 @@ final class RouterTest extends TestCase
         $router = new Router();
 
         // The #[Get] belongs to the parent while #[Hidden], #[Middleware]
-        // and everything else on the child would go unread — registering
+        // and everything else on the child would go unread; registering
         // it would honour one class's attributes and ignore the other's.
         $this->expectException(AttributeScopeException::class);
         $this->expectExceptionMessage(AbstractRouted::class);
@@ -421,7 +421,7 @@ final class RouterTest extends TestCase
         // Canonicalized, not order-dependent: routes() is now sorted by
         // Route::compareForMatching() (a deeper path sorts ahead of a
         // shallower one that could never actually compete with it for
-        // the same request), not registration order — this test only
+        // the same request), not registration order; this test only
         // cares that both paths were correctly prefixed.
         self::assertEqualsCanonicalizing(
             ['/users', '/users/{id}'],
@@ -434,10 +434,10 @@ final class RouterTest extends TestCase
         $router = new Router();
         $router->register(PrefixedOrderController::class);
 
-        // Declared as '/orders/' — the trailing slash is normalised away.
+        // Declared as '/orders/'; the trailing slash is normalised away.
         // A missing *leading* slash is rejected instead; see
         // test_a_route_prefix_must_start_with_a_slash. Canonicalized, not
-        // order-dependent — see the identical note above.
+        // order-dependent; see the identical note above.
         self::assertEqualsCanonicalizing(
             ['/orders', '/orders/{id}'],
             array_map(fn ($r) => $r->pathTemplate, $router->routes()),
@@ -465,7 +465,7 @@ final class RouterTest extends TestCase
         $router = new Router();
 
         $this->expectException(InvalidRoutePathException::class);
-        $this->expectExceptionMessage('declares the path "users" — a route path must start with "/"');
+        $this->expectExceptionMessage('declares the path "users"; a route path must start with "/"');
 
         $router->register(UnrootedPathController::class);
     }

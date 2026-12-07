@@ -9,7 +9,7 @@ use Kinetis\Queue\Job;
 
 /**
  * Deliberately begins a transaction and never commits or rolls it back,
- * then returns normally — proving the cleanup the bridge registers on the
+ * then returns normally, proving the cleanup the bridge registers on the
  * job's own RequestScope, when the job resolves its guard, is what
  * actually closes it, not the job itself. The HTTP equivalent of this
  * fixture is DanglingTransactionController.

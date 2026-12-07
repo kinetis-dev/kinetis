@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Http;
 
 /**
- * Classifies a Content-Type header value by the media type it names —
+ * Classifies a Content-Type header value by the media type it names,
  * the one place every request-body path in this framework decides
  * whether a body is form-encoded or JSON.
  *
@@ -18,7 +18,7 @@ namespace Kinetis\Http;
  *
  * {@see of()} is the single parse behind every predicate: everything
  * before the first `;`, surrounding whitespace removed, lowercased
- * through strtolower(), which is ASCII-only and locale-independent — a
+ * through strtolower(), which is ASCII-only and locale-independent: a
  * Turkish locale can't turn an `I` into a dotless one here. The
  * parameters after that `;` are not this class's to read:
  * {@see \Kinetis\Http\Form\MultipartEnvelope} holds them to one strict
@@ -36,7 +36,7 @@ final class MediaType
     /**
      * The bare media type a Content-Type header value names, ready to
      * compare against a lowercase literal. A request carrying no
-     * Content-Type at all — `getHeaderLine()` returning `''` — yields
+     * Content-Type at all (`getHeaderLine()` returning `''`) yields
      * `''`, which matches nothing here.
      */
     public static function of(string $contentType): string
@@ -93,7 +93,7 @@ final class MediaType
     }
 
     /**
-     * Any `multipart/*` media type, not just the form one — what a
+     * Any `multipart/*` media type, not just the form one: what a
      * `multipart/form-data` part may never itself declare. See
      * {@see \Kinetis\Http\Form\MultipartEnvelope} for why a nested
      * envelope is refused rather than parsed.

@@ -35,7 +35,7 @@ through every global middleware, and a global middleware returning its
 own response never reaches that handler.
 
 Global middleware is resolved from `AppScope` when `Kernel` is
-constructed, so one instance serves every request the worker handles —
+constructed, so one instance serves every request the worker handles:
 the "singleton via the container" pattern {doc}`container` documents for
 a plain service. Resolving `RequestScope` through `AppScope`, directly or
 as a constructor dependency, throws `DisconnectedRequestScopeException`
@@ -52,8 +52,8 @@ through constructor injection.
 
 `#[AsGlobalMiddleware]`, `#[AsOpenApiMiddleware]` and
 `#[AsMiddlewareGroup]` are found by one project-wide scan, restricted by
-`MIDDLEWARE_DISCOVERY_PATHS` — comma-separated sub-paths relative to each
-PSR-4 base directory — and compiled into the production cache alongside
+`MIDDLEWARE_DISCOVERY_PATHS` (comma-separated sub-paths relative to each
+PSR-4 base directory) and compiled into the production cache alongside
 the route table (see {doc}`caching`).
 
 `priority` is an integer from `0` to `100`, defaulting to `50`; higher
@@ -90,8 +90,8 @@ reference to a group no class declares throws
 startup rather than on the first request to that route. Group membership
 alone never runs a middleware. The OpenAPI generator expands a route's
 references through the same `Http\Attributes\Middleware::expandGroups()`,
-so what a route is documented as running is what it runs — see
-{ref}`openapi-security`.
+so what a route is documented as running is what it runs (see
+{ref}`openapi-security`).
 
 All of a route's middleware are constructed before the first one runs.
 A controller can constructor-inject what a middleware registered, because
@@ -188,8 +188,8 @@ which closes the endpoint when no `CurrentUserInterface` was registered.
 
 `POST /broadcasting/auth` follows the same shape with a `broadcasting`
 group, which `kinetis/broadcasting`'s controller references. Joining it
-with `#[AsMiddlewareGroup('broadcasting')]` — a thin subclass of either
-auth package's middleware is enough — makes a channel authorizer taking
+with `#[AsMiddlewareGroup('broadcasting')]` (a thin subclass of either
+auth package's middleware is enough) makes a channel authorizer taking
 `CurrentUserInterface` reachable on that route alone. The package
 contributes `BroadcastOriginMiddleware` at priority 100; see
 {doc}`broadcasting`'s "Securing the endpoint".
@@ -210,7 +210,7 @@ every `Kernel` rather than offered as an option.
 ### Logging is best-effort
 
 An uncaught exception is logged through the bound
-`Psr\Log\LoggerInterface` — an `error_log()`-backed logger by default,
+`Psr\Log\LoggerInterface`: an `error_log()`-backed logger by default,
 so the trail exists where the response body is not visible.
 A registered logger that itself throws cannot prevent the `500`, and an
 exception message that is not valid UTF-8 still produces a valid JSON
@@ -219,13 +219,13 @@ body: observability never defeats this boundary.
 ### Declared statuses
 
 An `HttpStatusExceptionInterface` is answered with its declared status
-and its `getMessage()` in `{"error": ...}`, unlogged — a well-formed
+and its `getMessage()` in `{"error": ...}`, unlogged: a well-formed
 declared HTTP error, not a framework fault. That holds for a declared
 `4xx` and a declared `5xx` alike.
 
 `httpStatus()` must return a value from 400 to 599 inclusive and must not
-throw. Both rules are enforced: a status outside that range, or
-`httpStatus()` throwing, is treated as a broken implementation — logged
+throw. Both rules are enforced. A status outside that range, or
+`httpStatus()` throwing, is treated as a broken implementation, logged
 with the original exception, plus the mapping failure as context where
 there is one, and answered with the generic `500`, never a
 `1xx`/`2xx`/`3xx` response and never an exception escaping this
@@ -258,30 +258,30 @@ violation paths onto dotted keys with their messages; it is lossy, and
 A renderer that throws cannot defeat the boundary: the original
 validation failure is logged with the rendering failure as context, and
 the request gets the generic `500`. A validation failure rendered
-normally is not logged — it reports a client mistake, not a framework
+normally is not logged: it reports a client mistake, not a framework
 fault.
 
 ### A disposal failure never masks the real outcome
 
 `Kernel` disposes each request's `RequestScope` after
-`ExceptionHandlerMiddleware`'s boundary has already decided the outcome —
-a route or controller `Throwable` already propagating, or a response
-that has not left the process yet — with an explicit precedence for what
+`ExceptionHandlerMiddleware`'s boundary has already decided the outcome
+(a route or controller `Throwable` already propagating, or a response
+that has not left the process yet), with an explicit precedence for what
 happens if that disposal itself fails (see {doc}`container` for why this
 matters):
 
-- **A route or controller failure was already in flight** — a declared
-  `HttpStatusExceptionInterface`, or any other uncaught exception — its
+- **A route or controller failure was already in flight** (a declared
+  `HttpStatusExceptionInterface`, or any other uncaught exception): its
   exact status, message, and identity are unaffected by a disposal
   failure on top of it. The disposal failure is logged separately,
   through `AppScope`'s own logger (the request's own scope is already
   disposed, so it cannot safely resolve one), and never appears as a
   second response.
 - **The handler succeeded, and nothing has been returned to the client
-  yet** — a disposal failure has nothing to compete with, so it becomes
+  yet**: a disposal failure has nothing to compete with, so it becomes
   the ordinary generic `500`, logged exactly once, with the same
   development-versus-production detail rules as any other failure.
-- **The response streams its own body** — its scope is disposed after the
+- **The response streams its own body**: its scope is disposed after the
   last byte instead of before `handle()` returns (see {doc}`container`),
   by which point the status, the headers and part of the body are on the
   wire. A disposal failure there is logged through `AppScope`'s own
@@ -330,7 +330,7 @@ that terminates TLS.
 
 Leaving `SECURITY_HSTS_MAX_AGE` unset sends no header, so a policy a
 browser already cached stays as it is. Setting it to `0` sends
-`Strict-Transport-Security: max-age=0` — RFC 6797's withdrawal. A
+`Strict-Transport-Security: max-age=0`: RFC 6797's withdrawal. A
 withdrawal is sent on its own; `includeSubDomains` and `preload` qualify
 only a positive max-age. `SECURITY_HSTS_INCLUDE_SUBDOMAINS` defaults to
 `true` and `SECURITY_HSTS_PRELOAD` to `false`. A negative max-age throws
@@ -343,7 +343,7 @@ default.
 
 `SECURITY_COOP` cuts the `window.opener` link between your pages and the
 windows around them. `same-origin-allow-popups` keeps popups your own
-pages open — which is how an OAuth or payment popup reports back — while
+pages open (which is how an OAuth or payment popup reports back), while
 `same-origin` also severs the link when one of your pages *is* the popup.
 
 `SECURITY_CORP` set to `same-origin` stops other origins embedding your
@@ -359,7 +359,7 @@ subresource opt in, and blocks each one that has not. It is what
 
 The Swagger UI page at `/openapi` loads `swagger-ui-dist` from a CDN,
 which a `script-src` of `'self'` would block, so it sends its own
-policy — narrower than a typical application-wide one, with a
+policy, narrower than a typical application-wide one, with a
 per-response nonce for its inline script and `connect-src 'self'` so it
 can fetch its own document and nothing else. Because a header already on
 the response is never replaced, the application's policy governs every
@@ -377,7 +377,7 @@ in order.
 **The declared `Content-Length` is checked first**, so a request that
 labels itself oversized is refused without being read.
 
-**Then the body is staged** — read once, incrementally, counted, into a
+**Then the body is staged**: read once, incrementally, counted, into a
 seekable `php://memory` stream, and rewound. This is what bounds a
 request with no `Content-Length`, or one that under-reports its size. It
 happens for every request, not only for forms. Staging and size
@@ -390,7 +390,7 @@ handler untouched apart from being staged.
 **Then a form is parsed.** For `application/x-www-form-urlencoded` and
 `multipart/form-data` on a method that carries a body, the staged bytes
 are read into `getParsedBody()`/`getUploadedFiles()` under
-`Kinetis\Http\Form\FormLimits` — the byte ceiling plus six ceilings a
+`Kinetis\Http\Form\FormLimits`: the byte ceiling plus six ceilings a
 byte count cannot express: input variables, file parts, nesting depth,
 multipart parts, header lines per part, and bytes per header line. The
 body stays readable afterwards. Nothing is truncated: a form past any
@@ -408,7 +408,7 @@ reads the whole body into memory before the PHP worker runs. Under
 `kinetis/bref-adapter`, API Gateway has already accepted and materialized
 the body, up to Lambda's 6 MB invocation payload limit. Under FrankenPHP
 and PHP-FPM, `enable_post_data_reading=0` is what makes the body
-Kinetis's to bound — PHP's own `post_max_size`/`max_input_vars` never see
+Kinetis's to bound: PHP's own `post_max_size`/`max_input_vars` never see
 it. See {doc}`runtime-adapters`.
 
 ## `CorsMiddleware`
@@ -432,7 +432,7 @@ which runs only after a route has matched. Registered globally,
 `CorsMiddleware` answers the preflight before routing runs.
 
 A request with no `Origin` header, or an `Origin` not on the allow list,
-passes through untouched — no CORS headers added, no error status. The
+passes through untouched: no CORS headers added, no error status. The
 browser's same-origin policy blocks a disallowed cross-origin response
 once it does not see an `Access-Control-Allow-Origin` naming it; nothing
 server-side needs to reject the request.
@@ -451,12 +451,12 @@ several representations depending on the request's CORS-relevant
 headers.
 
 `Vary: Origin` is added whenever the middleware is configured to allow
-anything at all (`allowedOrigins` or `allowedOriginPatterns` non-empty) —
+anything at all (`allowedOrigins` or `allowedOriginPatterns` non-empty),
 including the disallowed or absent-`Origin` pass-through response, and
 including a literal `allowedOrigins: ['*']` allow-list. A wildcard
 allow-list always answers with the literal `*` value once an `Origin` is
 present, but a request with no `Origin` takes a different branch (no
-`Access-Control-Allow-Origin` header at all) — two response shapes a
+`Access-Control-Allow-Origin` header at all): two response shapes a
 cache keyed only on method and URI cannot otherwise tell apart. Only a
 completely unconfigured `CorsMiddleware`, where every request takes the
 same pass-through branch, adds no `Vary` token.
@@ -464,7 +464,7 @@ same pass-through branch, adds no `Vary` token.
 An `OPTIONS` request from an allowed origin adds `Vary:
 Access-Control-Request-Method` on both sides of the preflight boundary:
 a preflight is answered directly by `CorsMiddleware`, while an ordinary
-`OPTIONS` request (the header absent) falls through to routing — most
+`OPTIONS` request (the header absent) falls through to routing: most
 commonly a `405` if the path has other methods registered, or whatever
 an application's own `OPTIONS` route returns.
 
@@ -497,7 +497,7 @@ generic can tell an unescaped dot from an intended wildcard, which is
 why escaping stays the application's responsibility.
 
 Patterns are compiled at construction, and one that cannot compile
-raises `InvalidArgumentException` there — at request time it would match
+raises `InvalidArgumentException` there; at request time it would match
 nothing and deny every origin it was written to allow. A policy beyond
 pattern matching, such as a per-tenant allow-list, is an application
 middleware.
@@ -513,7 +513,7 @@ adding a trusted proxy, or moving the policy into a subclass leaves the
 counters a running deployment holds where they are.
 
 The window is fixed. Both the policy ID and the client identifier are
-sha256-hashed before they reach the cache — not for concealment, but
+sha256-hashed before they reach the cache, not for concealment, but
 because PSR-16 forbids `{}()/\@:` in a key, and a bare IPv6 address is
 full of colons.
 
@@ -525,7 +525,7 @@ arguments needs no binding.
 ### Why the cache must count atomically
 
 The given cache must implement `Kinetis\SimpleCache\AtomicCounterInterface`
-— `RedisSimpleCache` does — and construction throws
+(`RedisSimpleCache` does), and construction throws
 `Exception\RateLimitUnavailableException` for any cache that does not,
 `NullSimpleCache` included.
 
@@ -543,8 +543,8 @@ Implementing the interface for another backend is two methods,
 ### Configuration checked at construction
 
 Each trusted-proxy range is parsed when the middleware is constructed.
-One that cannot be — a prefix length outside 0-32 for IPv4 or 0-128 for
-IPv6, or an address that isn't one — raises
+One that cannot be (a prefix length outside 0-32 for IPv4 or 0-128 for
+IPv6, or an address that isn't one) raises
 `Exception\InvalidRateLimitConfigException` there rather than on the
 first request, since the list decides who may set `X-Forwarded-For`. A
 blank policy ID raises the same exception, and `maxAttempts` and
@@ -557,7 +557,7 @@ healthy.
 
 When a request comes through more than one trusted hop, the
 `X-Forwarded-For` chain is walked from the end backward, skipping every
-entry that is itself a trusted proxy — the first untrusted entry is the
+entry that is itself a trusted proxy: the first untrusted entry is the
 client. That walk is `Kinetis\Http\TrustedProxies`': the same
 implementation and range grammar the runtime adapters apply before
 letting a forwarded header decide a request's scheme (see
@@ -565,7 +565,7 @@ letting a forwarded header decide a request's scheme (see
 
 The *policy* it walks is this middleware's own, built from the list given
 to its constructor. It is a separate instance from the one the adapters
-were handed, and it may name a narrower set of edges — a rate limiter
+were handed, and it may name a narrower set of edges: a rate limiter
 can be told to believe fewer hops than the application trusts for a
 request's scheme. `REMOTE_ADDR` itself is never rewritten: the transport
 peer stays what connected, and the client behind an edge is derived from
@@ -574,8 +574,8 @@ it when a bucket is keyed.
 ### One check per policy per request
 
 `process()` records its decision as a request attribute, so the same
-policy ID reached twice for one request — globally and again on the
-matched route — reads that decision back instead of incrementing again.
+policy ID reached twice for one request (globally and again on the
+matched route) reads that decision back instead of incrementing again.
 
 `X-RateLimit-Limit` and `X-RateLimit-Remaining` follow the same rule from
 the other direction: the policy that ran closest to the controller is the
@@ -592,13 +592,13 @@ IP identifier otherwise. It counts through the same atomic primitive.
 
 ## See also
 
-- {doc}`middleware` — the task guide this page supports.
-- {doc}`bootstrapping` — registering global middleware and replacing
+- {doc}`middleware`: the task guide this page supports.
+- {doc}`bootstrapping`: registering global middleware and replacing
   default bindings.
-- {doc}`container` — `AppScope`, `RequestScope`, disposal, and the
+- {doc}`container`: `AppScope`, `RequestScope`, disposal, and the
   initializers every request scope runs.
-- {doc}`core-concepts` — the request lifecycle both pipelines sit inside.
-- {doc}`runtime-adapters` — request bodies and forwarded headers under
+- {doc}`core-concepts`: the request lifecycle both pipelines sit inside.
+- {doc}`runtime-adapters`: request bodies and forwarded headers under
   each runtime.
-- {doc}`appendix-routing-validation` — binding and validation behind the
+- {doc}`appendix-routing-validation`: binding and validation behind the
   route pipeline.

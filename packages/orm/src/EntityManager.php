@@ -128,8 +128,8 @@ final class EntityManager
     private WeakMap $snapshots;
 
     /**
-     * Entities awaiting insert, in scheduling order — persist() order, then
-     * the order a flush discovered them in — keyed by object id, each with
+     * Entities awaiting insert, in scheduling order (persist() order, then
+     * the order a flush discovered them in), keyed by object id, each with
      * the identifier it was scheduled with: null when generated. Holding the
      * entity keeps its object id from being reused.
      *
@@ -1038,7 +1038,7 @@ final class EntityManager
     /**
      * The aggregate below $entity: every managed entity to delete, and every
      * entity awaiting insert whose insert is cancelled. Iterative and
-     * cycle-safe, and atomic — it changes nothing, so a refusal anywhere
+     * cycle-safe, and atomic: it changes nothing, so a refusal anywhere
      * leaves the unit of work as it was.
      *
      * @param array<int, array{object, int|string|null}> $inserts the entities awaiting insert to cancel from
@@ -1365,7 +1365,7 @@ final class EntityManager
 
     /**
      * What an owning join collection holds: its targets, the identifier each
-     * one already has, and the value a join row names it by — a Reference
+     * one already has, and the value a join row names it by: a Reference
      * where an insert of this flush generates that identifier. One link is
      * one join row and this manager holds one object per row, so an object
      * appearing twice is a duplicate row.
@@ -1848,8 +1848,8 @@ final class EntityManager
     }
 
     /**
-     * Runs one statement matching a single row by its identifier — an UPDATE,
-     * a fix-up or a DELETE — and reads the rows it affected: more than one is
+     * Runs one statement matching a single row by its identifier (an UPDATE,
+     * a fix-up or a DELETE) and reads the rows it affected: more than one is
      * an ambiguous identifier, and none is a stale version, a row another
      * writer removed, or an UPDATE whose row already held every value.
      *

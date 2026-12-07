@@ -12,7 +12,7 @@ use Kinetis\Validation\Hydrator;
 /**
  * Everything a normal HTTP request needs: the route table, each route's
  * parameter-binding plan, the validation plan for every DTO reachable
- * from an HTTP route specifically (not every DTO in the app — see
+ * from an HTTP route specifically (not every DTO in the app; see
  * Compiler), every #[AsGlobalMiddleware]/#[AsOpenApiMiddleware]-discovered
  * class, and every #[AsMiddlewareGroup]-declared group keyed by name (see
  * Kinetis\Http\Middleware\GlobalMiddlewareDiscovery), all already sorted
@@ -67,15 +67,15 @@ final readonly class HttpCache
     private const string ARTIFACT_COMPONENT = 'HttpCache route';
 
     /**
-     * Validates every top-level field's presence, type, and — via
-     * `ArtifactValidation::exactKeys()` — that no *extra* field is
+     * Validates every top-level field's presence, type, and (via
+     * `ArtifactValidation::exactKeys()`) that no *extra* field is
      * present either, matching `toArray()`'s own shape exactly rather
      * than merely tolerating a superset of it. Every route entry gets
      * the identical treatment, matching the shape `Router::fromArray()`
      * (next) actually consumes. `httpBindingPlans`/`hydrationPlans`
      * are validated by `Kinetis\Http\Dispatcher::validateBindingPlans()`/
-     * `Kinetis\Validation\Hydrator::validatePlans()` — the abstractions
-     * that own those plan shapes — rather than re-deriving their own
+     * `Kinetis\Validation\Hydrator::validatePlans()`, the abstractions
+     * that own those plan shapes, rather than re-deriving their own
      * recursive validation rules a second time here.
      *
      * @param array<string, mixed> $data

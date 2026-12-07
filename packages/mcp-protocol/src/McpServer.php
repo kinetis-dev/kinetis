@@ -17,7 +17,7 @@ use Throwable;
  * just encode whatever comes back.
  *
  * Stateless. It holds immutable server metadata and the consumer
- * reference, and nothing else — no negotiated version, no session, no
+ * reference, and nothing else: no negotiated version, no session, no
  * arguments, no progress token and no result survive a call. That is what
  * lets the same instance sit behind a persistent stdio process and behind
  * a stateless HTTP route at once. It follows that initialization ordering
@@ -32,7 +32,7 @@ use Throwable;
  * to raise.
  *
  * A tool that ran and failed is an ordinary result carrying
- * `isError: true` — the MCP convention, so an agent sees "the tool ran and
+ * `isError: true`, the MCP convention, so an agent sees "the tool ran and
  * refused" rather than a transport failure. Only a malformed request, an
  * unknown method, an unknown tool or resource name, or an unexpected
  * failure becomes a JSON-RPC error. An unexpected failure is contained
@@ -41,8 +41,8 @@ use Throwable;
  * process must not be crashed by one bad message either.
  *
  * Containment covers the response itself, not only the exceptions on the
- * way to it. Every envelope this returns — a dispatched result, a
- * protocol error, and a rejected envelope's own error alike — is checked
+ * way to it. Every envelope this returns (a dispatched result, a
+ * protocol error, and a rejected envelope's own error alike) is checked
  * for encodability before it leaves, see {@see sendable()}, so nothing a
  * caller or a consumer supplies can hand a transport bytes that fail to
  * encode and end the process writing them.
@@ -66,7 +66,7 @@ final readonly class McpServer implements MessageHandler
     public function handle(array $message, ?Closure $emit = null, ?object $context = null): ?array
     {
         // Defends this public array boundary itself rather than trusting
-        // that a caller already decoded through JsonRpcCodec — the same
+        // that a caller already decoded through JsonRpcCodec: the same
         // rules either way, so a message built directly gets identical
         // treatment to one off the wire.
         $validated = JsonRpcCodec::validate($message);
@@ -91,7 +91,7 @@ final readonly class McpServer implements MessageHandler
         $message = $validated['message'];
 
         // Every notification this revision defines from client to server
-        // — `initialized`, `cancelled`, `progress`, `roots/list_changed` —
+        // (`initialized`, `cancelled`, `progress`, `roots/list_changed`)
         // asks this server for nothing: it runs no long operation a client
         // can cancel, sends no request to report progress on, and reads no
         // roots. So a notification is answered with nothing and does
@@ -134,7 +134,7 @@ final readonly class McpServer implements MessageHandler
      *
      * A consumer chooses the bytes in a tool result, a resource's text and
      * a `JsonRpcException`'s own message and data, and any of them can be
-     * a string PHP accepts and JSON cannot — invalid UTF-8 most
+     * a string PHP accepts and JSON cannot, invalid UTF-8 most
      * obviously. Left to the transport, that becomes a `JsonException`
      * thrown while writing the frame, which ends a persistent stdio
      * process on one bad message and loses every message queued behind it.
@@ -143,7 +143,7 @@ final readonly class McpServer implements MessageHandler
      *
      * The replacement says only that the server failed: the bytes that
      * could not be encoded are the reason and never the payload. They are
-     * not repaired either — substituting them would hand a client altered
+     * not repaired either: substituting them would hand a client altered
      * content under a successful result, which is a worse answer than an
      * honest failure.
      *

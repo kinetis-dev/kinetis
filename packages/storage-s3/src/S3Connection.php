@@ -37,8 +37,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * one connection static keys of its own, for an S3-compatible service
  * whose keys must not reach the process-wide AWS_* variables every other
  * AWS client reads. Without them, credentials come from AsyncAws's
- * standard chain — AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, the shared
- * credentials and config files, or an IAM role — built here rather than
+ * standard chain (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, the shared
+ * credentials and config files, or an IAM role), built here rather than
  * left to AsyncAws's own default; see credentialProvider().
  *
  * @internal
@@ -46,8 +46,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final readonly class S3Connection
 {
     /**
-     * Seconds. Applied to each S3 request on its own — connect, idle and
-     * total transfer — not as one deadline across a Flysystem operation
+     * Seconds. Applied to each S3 request on its own (connect, idle and
+     * total transfer), not as one deadline across a Flysystem operation
      * that issues several, such as a paginated deleteDirectory().
      */
     private const DEFAULT_TIMEOUT = 60.0;
@@ -216,7 +216,7 @@ final readonly class S3Connection
      * reaches the network is handed $transport.
      * ChainProvider::createDefaultChain() builds ConfigurationProvider
      * with no client, and that provider is the one that calls STS when
-     * AWS_ROLE_ARN is set — with no client it constructs a blocking
+     * AWS_ROLE_ARN is set. With no client it constructs a blocking
      * Symfony transport and assumes the role on the worker thread, on
      * first resolution and again on every expiry.
      *

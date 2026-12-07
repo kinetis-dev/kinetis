@@ -10,8 +10,8 @@ use Kinetis\Tests\Fixtures\FixtureHttpStatusException;
 use RuntimeException;
 
 /**
- * Registers two onDispose callbacks on its own scope — the first always
- * throws, the second records that it ran — then throws a real, well-
+ * Registers two onDispose callbacks on its own scope (the first always
+ * throws, the second records that it ran), then throws a real, well-
  * behaved HttpStatusExceptionInterface. Proves the declared status
  * survives even when the scope's own disposal also fails afterward, and
  * that RequestScope::dispose()'s own "every callback runs, even after an

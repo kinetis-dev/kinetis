@@ -9,7 +9,7 @@ use Kinetis\Http\CurrentUserInterface;
 
 /**
  * Returns presence data with a valid `user_id` but a value elsewhere
- * that `json_encode()` itself cannot encode (invalid UTF-8) — a real
+ * that `json_encode()` itself cannot encode (invalid UTF-8), a real
  * application authorizer bug distinct from a missing/malformed
  * `user_id`.
  */

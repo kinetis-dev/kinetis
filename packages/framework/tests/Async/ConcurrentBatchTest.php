@@ -61,7 +61,7 @@ final class ConcurrentBatchTest extends TestCase
         $batch = new ConcurrentBatch(2, null);
         ($batch->jobFor(0, static fn (): string => 'finished'))();
 
-        // Task 1 parks its Fiber with nothing registered to resume it —
+        // Task 1 parks its Fiber with nothing registered to resume it:
         // the loop runs dry with the caller still waiting.
         $fiber = new Fiber(static function () use ($batch): void {
             ($batch->jobFor(1, static function (): void {

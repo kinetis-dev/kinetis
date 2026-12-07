@@ -12,7 +12,7 @@ use JsonSerializable;
  * default-English sentence a client with no rule vocabulary of its own
  * can show, and the values that sentence was built from.
  *
- * The path is a list of segments — `['items', 2, 'quantity']` — never a
+ * The path is a list of segments (`['items', 2, 'quantity']`), never a
  * pre-joined string, so a member name containing a dot and a list index
  * stay unambiguous all the way to the transport edge, and no
  * source-specific spelling (a JSON Pointer, say, which would be false
@@ -24,9 +24,9 @@ use JsonSerializable;
  * it as-is; `$parameters` carries the values the message was built
  * from, so a renderer rebuilds or translates the sentence without
  * parsing it. Every parameter value is a scalar, null, or a list of
- * scalars, and every float among them is finite — JSON has no spelling
+ * scalars, and every float among them is finite (JSON has no spelling
  * for INF or NAN, so a violation carrying one would encode to nothing a
- * client could read — leaving a JSON encoder nothing to convert and
+ * client could read), leaving a JSON encoder nothing to convert and
  * nothing to refuse.
  *
  * jsonSerialize() is that encoding, and both transports share it: the
@@ -74,8 +74,8 @@ final readonly class Violation implements JsonSerializable
     /**
      * The same violation one level deeper: `$segments` are prepended in
      * order, so a nested DTO's own `['quantity']` becomes
-     * `['items', 2, 'quantity']` under its list element. The only
-     * operation nesting needs — the code, message and parameters
+     * `['items', 2, 'quantity']` under its list element. That is the only
+     * operation nesting needs, since the code, message and parameters
      * describe the failure itself, never the route taken to it.
      */
     public function under(string|int ...$segments): self

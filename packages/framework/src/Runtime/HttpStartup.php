@@ -35,7 +35,7 @@ use Throwable;
  * None of this sits inside the adapter's request loop: the {@see Kernel}
  * handed to that loop is what creates and disposes a `RequestScope`
  * around each request served. How often the program itself executes is
- * the SAPI's to decide — once per FrankenPHP worker thread, for that
+ * the SAPI's to decide: once per FrankenPHP worker thread, for that
  * thread's whole life, and once for each request under a boot-per-request
  * SAPI, which re-enters the script every time.
  *
@@ -49,7 +49,7 @@ use Throwable;
  *    sections and package bootstraps live from source on every boot,
  *    through one {@see DiscoveryContext} that lives only as long as that
  *    discovery. Production resolves them through
- *    {@see BootSequence::resolveHttp()} — the published artifact, or one
+ *    {@see BootSequence::resolveHttp()}: the published artifact, or one
  *    fresh compile published as the very artifact `kinetis build`
  *    produces when there is none this build can use.
  * 3. `FormLimits` and `TrustedProxies` are registered before the
@@ -58,7 +58,7 @@ use Throwable;
  *    bindings at `boot()`, and the last write before that lock wins.
  * 4. The discovered or reconstructed plugin instances and
  *    `EventListenerRegistry` bind before that same chain, for the same
- *    reason — {@see BootSequence::run()} owns that ordering.
+ *    reason; {@see BootSequence::run()} owns that ordering.
  * 5. The bootstrap phases are reported to telemetry only after `boot()`,
  *    since they run before any backend could exist and are measured with
  *    plain timestamps until one does.
@@ -101,7 +101,7 @@ final class HttpStartup
 
     /**
      * Hands the Kernel to the detected adapter's own request loop, then
-     * disposes the application once that loop returns — which for a
+     * disposes the application once that loop returns, which for a
      * persistent runtime is the worker shutting down, and for a
      * boot-per-request SAPI is the end of the one request this process
      * served. An app-scoped resource opened at boot is closed there,
@@ -120,14 +120,14 @@ final class HttpStartup
     /**
      * Startup up to, but not including, handing the Kernel to the
      * adapter's loop, exposing the booted container, the Kernel and the
-     * adapter — which is how a test observes a real boot without
+     * adapter, which is how a test observes a real boot without
      * entering a SAPI loop that never returns.
      *
      * `$detectAdapter` replaces {@see RuntimeDetector::detect()}, taking
      * the proxy policy the booted container settled on and returning the
      * adapter to drive. It is how a deployment pins one adapter instead
      * of letting detection choose, and how a test sees what reached it.
-     * `null` — what `run()` passes — detects the runtime this process is
+     * `null` (what `run()` passes) detects the runtime this process is
      * actually in.
      *
      * @param (callable(TrustedProxies): RuntimeAdapterInterface)|null $detectAdapter
@@ -161,8 +161,8 @@ final class HttpStartup
                 // resolveHttp() is the entire "use the artifact, or compile
                 // fresh" decision: .kinetis-cache/compiled.php has to be
                 // present, the right format, and reconstruct into live
-                // objects — Router/EventListenerRegistry/every plugin
-                // instance included, not just the raw DTOs — or it counts as
+                // objects (Router/EventListenerRegistry/every plugin
+                // instance included, not just the raw DTOs), or it counts as
                 // absent and the compile runs exactly once. See its own
                 // docblock.
                 $resolved = BootSequence::resolveHttp(
@@ -183,7 +183,7 @@ final class HttpStartup
                 $context = new DiscoveryContext($projectRoot);
                 // Middleware before routes: RouteDiscovery needs the global
                 // middleware list to resolve any #[RoutePrefix] those classes
-                // declare into every route's own path — see
+                // declare into every route's own path; see
                 // Router::register()'s own doc comment. That one pass also
                 // covers #[AsOpenApiMiddleware] and #[AsMiddlewareGroup], so
                 // all three lists come out of it at once.

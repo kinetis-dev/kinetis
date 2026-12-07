@@ -91,15 +91,15 @@ class-name order.
 ### Middleware that needs constructor arguments
 
 An attribute cannot supply constructor arguments. A global middleware
-that needs them — `CorsMiddleware`'s allowed origins, for example — is
+that needs them (`CorsMiddleware`'s allowed origins, for example) is
 bound and registered on `AppScope` in your project's `bootstrap.php`, which
 runs once at startup, before `AppScope::boot()` locks the container.
 [Registering global middleware](bootstrapping.md#registering-global-middleware)
 shows the file.
 
 `$app->middleware()` belongs in `bootstrap.php` and nowhere else. Called
-after boot — from a controller, a route middleware, or any other code
-running during a request — it throws `ContainerException` instead of
+after boot (from a controller, a route middleware, or any other code
+running during a request) it throws `ContainerException` instead of
 registering anything.
 
 Explicitly registered middleware runs outside every discovered class, in
@@ -225,8 +225,8 @@ A route or controller references the group with an `@` prefix:
 public function refund(int $id): array { /* ... */ }
 ```
 
-Members run by priority, highest first — `AuthMiddleware` at `90`, then
-`RequireAdminMiddleware` at the default `50` — with equal priorities in
+Members run by priority, highest first (`AuthMiddleware` at `90`, then
+`RequireAdminMiddleware` at the default `50`) with equal priorities in
 class-name order. The attribute is repeatable, so a class can belong to
 several groups at a different priority in each. A group reference expands
 where it is declared, so it mixes freely with plain class references.
@@ -239,7 +239,7 @@ each route's groups expanded into the classes that run (see {doc}`cli`).
 A member that describes its own OpenAPI security documents every route
 referencing the group, and a thin subclass carrying
 `#[AsMiddlewareGroup]` inherits that description from the middleware it
-extends — which is how {doc}`auth` and {doc}`auth-jwt` reach a grouped
+extends, which is how {doc}`auth` and {doc}`auth-jwt` reach a grouped
 endpoint. See {ref}`openapi-security`.
 
 ### Groups for framework and package endpoints
@@ -338,11 +338,11 @@ with the generic `500`.
 
 A failed validation reaches `ExceptionHandlerMiddleware` as a
 `ValidationException` and is rendered as the `422` problem document shown
-in {doc}`routing-validation`. A request body the framework cannot read —
-the `400`, `413` and `415` in {doc}`routing-validation`'s "The request
-body" — is answered before validation and never reaches this renderer.
-To answer differently — a `303` back to an
-HTML form, a re-rendered page — implement
+in {doc}`routing-validation`. A request body the framework cannot read
+(the `400`, `413` and `415` in {doc}`routing-validation`'s "The request
+body") is answered before validation and never reaches this renderer.
+To answer differently (a `303` back to an
+HTML form, a re-rendered page), implement
 `Kinetis\Http\ValidationExceptionRendererInterface` and bind it in
 `bootstrap.php`, as [Binding an application
 service](bootstrapping.md#binding-an-application-service) shows:
@@ -355,8 +355,8 @@ $app->bind(ValidationExceptionRendererInterface::class, FormRedirectRenderer::cl
 
 `render(ValidationException $exception, ServerRequestInterface $request):
 ResponseInterface` decides the whole response, any status included. It
-reads `$exception->violations` — each a `Kinetis\Validation\Violation`
-with `path`, `code`, `message` and `parameters` — or
+reads `$exception->violations` (each a `Kinetis\Validation\Violation`
+with `path`, `code`, `message` and `parameters`), or
 `$exception->grouped()`, which maps dotted field names to messages for an
 HTML form.
 
@@ -505,8 +505,8 @@ with PHP's `memory_limit` and the number of requests a worker serves at
 once.
 ```
 
-Some runtimes enforce their own ceiling before PHP receives the body —
-RoadRunner's `http.max_request_size`, Lambda's payload limit — and the
+Some runtimes enforce their own ceiling before PHP receives the body
+(RoadRunner's `http.max_request_size`, Lambda's payload limit), and the
 SAPI adapters require `enable_post_data_reading=0`. See
 {doc}`runtime-adapters`.
 
@@ -563,8 +563,8 @@ Every CORS response carries the `Vary` tokens a shared cache needs; see
 ## Rate limiting
 
 `RateLimitMiddleware` counts requests per client in fixed windows. It
-needs a cache that counts atomically — `RedisSimpleCache`, bound when
-`REDIS_URL` or `REDIS_HOST` is configured (see {doc}`redis`) — and throws
+needs a cache that counts atomically (`RedisSimpleCache`, bound when
+`REDIS_URL` or `REDIS_HOST` is configured; see {doc}`redis`) and throws
 at construction otherwise, rather than running without enforcing a limit.
 
 A policy is a subclass that fixes a **policy ID** and its limits. The ID
@@ -652,7 +652,7 @@ identity](appendix-middleware.md#forwarded-client-identity).
 
 A generous global policy and a strict route policy can guard the same
 request, each with its own ID and counter. The same policy registered
-twice for one request — globally and on the route — counts once.
+twice for one request (globally and on the route) counts once.
 
 ```{warning}
 Changing a policy's ID starts new counters. During a rolling deploy, old
@@ -698,13 +698,13 @@ subclass above needs no binding.
 
 ## See also
 
-- {doc}`bootstrapping` — where global middleware and application
+- {doc}`bootstrapping`: where global middleware and application
   services are registered.
-- {doc}`appendix-middleware` — pipeline mechanics and the built-in
+- {doc}`appendix-middleware`: pipeline mechanics and the built-in
   middleware contracts.
-- {doc}`routing-validation` — the routes and validation this pipeline
+- {doc}`routing-validation`: the routes and validation this pipeline
   wraps.
-- {doc}`auth` — ready-made authentication middleware.
-- {doc}`container` — `AppScope`, `RequestScope` and worker-lifetime
+- {doc}`auth`: ready-made authentication middleware.
+- {doc}`container`: `AppScope`, `RequestScope` and worker-lifetime
   services.
-- {doc}`logging` — the logger `ExceptionHandlerMiddleware` writes to.
+- {doc}`logging`: the logger `ExceptionHandlerMiddleware` writes to.

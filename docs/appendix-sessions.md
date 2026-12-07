@@ -3,12 +3,12 @@
 The contracts behind {doc}`session`: expiry, cookie name prefixes, how a
 presented cookie id is verified, how a CSRF check interacts with the
 session lifecycle, when writes reach the store, and what a custom store
-must honour. For the task-first path — drivers, middleware, forms,
-JavaScript clients and cookie settings — see {doc}`session`.
+must honour. For the task-first path (drivers, middleware, forms,
+JavaScript clients and cookie settings) see {doc}`session`.
 
 ## Expiry and lifetime
 
-**A session is live only while its expiry is strictly in the future** —
+**A session is live only while its expiry is strictly in the future**:
 `expires_at > now` for `sql`, the identical boundary for `file`'s own
 `expiresAt`. A session expiring at exactly the current second is already
 expired on both. `redis` has no boundary of its own to state: expiry is
@@ -19,7 +19,7 @@ sessions never touched again stay until `session:gc` sweeps them. An
 expired `sql` session is invisible to reads, and its row stays until
 `session:gc` deletes it.
 
-**`SESSION_LIFETIME` is checked the same way regardless of driver** — it
+**`SESSION_LIFETIME` is checked the same way regardless of driver**: it
 must be a positive number of seconds, and adding it to the current Unix
 timestamp must stay inside PHP's integer range. Every driver applies
 both, `redis` included, even though it never computes an absolute
@@ -54,7 +54,7 @@ them.
 
 `__Secure-` tells the browser to refuse the cookie unless it is marked
 `Secure`. `__Host-` refuses it unless it is `Secure`, `Path=/`, and
-carries no `Domain` — which pins it to exactly one host, so a
+carries no `Domain`, which pins it to exactly one host, so a
 compromised sibling subdomain cannot overwrite the session cookie.
 Kinetis already writes cookies that satisfy both, so either prefix works
 as soon as `SESSION_SECURE` is on.
@@ -70,10 +70,10 @@ is an ordinary name that no browser enforces anything about.
 ## Presented cookie ids
 
 `SessionMiddleware` filters a cookie value against the id shape
-(32 lowercase hex characters) before it reaches `Session` — a malformed
+(32 lowercase hex characters) before it reaches `Session`: a malformed
 value is treated as no cookie at all, and a fresh id is minted. That
 check is about *shape*, not *existence*: a wellformed id the store has
-never issued — fabricated, or one that expired — is the session-fixation
+never issued (fabricated, or one that expired) is the session-fixation
 primitive `regenerate()` defends against from a different angle.
 Kinetis closes it at the source instead of relying only on the
 application calling `regenerate()`: on the first real access to the
@@ -83,13 +83,13 @@ exposed or written under it. A stored id, including one whose payload is
 an empty array, is left exactly as presented.
 
 That rotation is lazy: it changes only in-memory state and persists
-nothing by itself. A read-only check against a rejected cookie —
-`get()`, `has()`, or a CSRF check — still performs the one store read
+nothing by itself. A read-only check against a rejected cookie
+(`get()`, `has()`, or a CSRF check) still performs the one store read
 needed to learn the cookie is unknown (unlike the same check against a
 brand-new session with no cookie at all, which touches the store not at
 all), but writes nothing and sends no cookie. Something that needs a
 stable identity still gets one, persisted under the already-rotated
-fresh id and never the rejected one — a mutation, an explicit call to
+fresh id and never the rejected one: a mutation, an explicit call to
 `id()`, or generating a token via `csrfToken()`.
 
 This closes the identifier itself; it says nothing about what an
@@ -103,7 +103,7 @@ exists for.
 other method it takes the `X-CSRF-Token` header when it is non-empty,
 otherwise a string `_token` member of `getParsedBody()`, which only
 form-encoded and multipart bodies populate. With no `Session` registered
-on the request — `SessionMiddleware` missing or declared after it — it
+on the request (`SessionMiddleware` missing or declared after it), it
 answers `500` naming the declaration-order mistake. A missing or
 mismatched token answers `403` with the body
 `{"error": "CSRF token mismatch."}`.
@@ -116,8 +116,8 @@ never what creates one: an attacker sending unlimited wrong tokens
 against cookies the store has never heard of cannot force one stored
 session per request.
 
-A mismatch against an existing session leaves it untouched — not just
-unwritten, but its flash data, TTL and cookie exactly as they were,
+A mismatch against an existing session leaves it untouched (not just
+unwritten, but its flash data, TTL and cookie exactly as they were),
 because checking the token alone never runs the per-request flash aging
 a real access would. A *matching* token enters the session's normal
 lifecycle the moment it is confirmed, flash aging included, reusing the
@@ -164,7 +164,7 @@ The guarantee covers exactly that case. A request that itself calls
 `regenerate()` writes under a *new* id, which creation always allows, so
 a rotation running alongside a logout is not coordinated with it and can
 carry the session forward under the new id. Call `regenerate()` from the
-request that changes privilege — the login or elevation itself.
+request that changes privilege: the login or elevation itself.
 
 "Last-write-wins" is not "a reader might see a half-written file" for a
 newly created session: the file store writes to a temporary file in the
@@ -181,12 +181,12 @@ nothing.
 ## File store permissions
 
 The file store's session directory must have no group or world
-permissions at all — checked against the directory's real, current mode
+permissions at all. This is checked against the directory's real, current mode
 on every construction, so an existing, externally provisioned directory
 is refused rather than silently narrowed; the store never changes the
 permissions of a directory it did not create itself. Every session
 file's resulting mode is verified as private (`0600`) before it becomes
-the live session — a `chmod()` reporting success is not trusted on its
+the live session: a `chmod()` reporting success is not trusted on its
 own, since the file's actual permissions are read back and compared.
 Either check failing, like every other write failure, cleans up the
 temporary file and throws rather than publishing something that was
@@ -195,8 +195,8 @@ never confirmed private.
 (custom-stores)=
 ## Custom stores
 
-`SessionStoreInterface` is four methods — `read`, `create`, `update`,
-`destroy` — and anything implementing it can be bound in `bootstrap.php`
+`SessionStoreInterface` is four methods (`read`, `create`, `update`,
+`destroy`) and anything implementing it can be bound in `bootstrap.php`
 to replace what `SESSION_DRIVER` would have picked:
 
 ```{code-block} php
@@ -216,13 +216,13 @@ expired. `update()` must return `false` when the id has no live record
 left, so a custom store honours the terminal rule above; throw only for
 a real storage or encoding failure. A store that keeps expired records
 joins `session:gc` by also implementing
-`GarbageCollectableStoreInterface` — one method, `gc(): int`, returning
+`GarbageCollectableStoreInterface`: one method, `gc(): int`, returning
 how many sessions it removed.
 
 ## See also
 
-- {doc}`session` — the task-first guide.
-- {doc}`appendix-configuration` — every `SESSION_*` key.
-- {doc}`appendix-packages` — `Kinetis\Session` in the package map.
-- {doc}`telemetry` — wrapping a store for tracing with the same
+- {doc}`session`: the task-first guide.
+- {doc}`appendix-configuration`: every `SESSION_*` key.
+- {doc}`appendix-packages`: `Kinetis\Session` in the package map.
+- {doc}`telemetry`: wrapping a store for tracing with the same
   `bootstrap.php` rebind pattern.

@@ -132,7 +132,7 @@ final class BuildCommandTest extends TestCase
      * The default a plan may carry, through the command a deploy
      * pipeline actually runs: an enum case compiles into the hydration
      * plan, is written as a `var_export()` literal, and comes back out
-     * of the published file as the same case — which is what makes the
+     * of the published file as the same case, which is what makes the
      * hydration below produce it without the DTO's own default ever
      * being evaluated again.
      */
@@ -156,7 +156,7 @@ final class BuildCommandTest extends TestCase
      * as it was. A real DTO whose constructor default is a live object
      * (PHP 8.1's "new in initializers") is the genuine way a compile
      * pass reaches a value no plan may carry, refused by
-     * Kinetis\Reflection\ParameterDefault as the plan is derived —
+     * Kinetis\Reflection\ParameterDefault as the plan is derived,
      * reached here through the actual BuildCommand a deploy pipeline
      * runs, so the build a developer runs and the first request a
      * worker serves fail on the same declaration.
@@ -175,7 +175,7 @@ final class BuildCommandTest extends TestCase
             $command->run();
             self::fail('Expected the rebuild to fail against the poisoned fixture.');
         } catch (UnsupportedDefaultValueException) {
-            // Expected — see writePoisonedFixture()'s own docblock.
+            // Expected; see writePoisonedFixture()'s own docblock.
         }
 
         $after = (new CacheStore($this->projectRoot . '/.kinetis-cache'))->load();
@@ -187,7 +187,7 @@ final class BuildCommandTest extends TestCase
      * A build reconstructs the whole artifact through the same contracts
      * a boot enforces before publishing any of it, so an installed
      * package whose compiled data its own fromArray() rejects fails the
-     * command — the exception leaves run() before its success line, and
+     * command: the exception leaves run() before its success line, and
      * the artifact a previous build published stays exactly as it was
      * rather than being replaced by one every worker rejects and
      * recompiles.
@@ -234,7 +234,7 @@ final class BuildCommandTest extends TestCase
 
     /**
      * Installs a package declaring $discoveryClass as its extra.kinetis
-     * discovery class, through a real vendor/composer/installed.json — so
+     * discovery class, through a real vendor/composer/installed.json, so
      * PackageDiscovery finds it, the compile calls its compile(), and the
      * build reconstructs the result exactly as a production build does.
      *
@@ -321,7 +321,7 @@ final class BuildCommandTest extends TestCase
 
     /**
      * A real, scannable PSR-4 project whose one route's #[Body] DTO has
-     * a constructor default that is a live object — Compiler::
+     * a constructor default that is a live object; Compiler::
      * compileProject() reflects it via the real ReflectionParameter::
      * getDefaultValue() path (which genuinely returns the instantiated
      * object for a "new in initializers" default, not a compile-time
@@ -374,14 +374,14 @@ final class BuildCommandTest extends TestCase
      * map, plus the src/ directory the files below go into.
      *
      * NamespaceScanner derives class *names* straight from that map,
-     * independent of the real Composer autoloader — but actually
+     * independent of the real Composer autoloader, but actually
      * reflecting one of those names (AttributeScope::isRegistrable(),
      * which this discovery pass calls on every candidate it finds) still
      * needs PHP's own autoloading to resolve it, and an ad-hoc fixture
      * root was never composer install'd, so nothing already knows about
      * it. Registering it on the real, already-active ClassLoader is what
      * a real project's generated vendor/autoload.php does implicitly,
-     * being generated from the identical composer.json — the loop below
+     * being generated from the identical composer.json; the loop below
      * is the test-only stand-in for that step.
      *
      * @return string the fully-qualified namespace the fixture files declare
@@ -411,7 +411,7 @@ final class BuildCommandTest extends TestCase
             return;
         }
 
-        // Not glob('*') — the cache lives under the dot-directory
+        // Not glob('*'): the cache lives under the dot-directory
         // .kinetis-cache, which a bare "*" glob pattern never matches.
         foreach (array_diff(scandir($directory) ?: [], ['.', '..']) as $name) {
             $entry = $directory . '/' . $name;

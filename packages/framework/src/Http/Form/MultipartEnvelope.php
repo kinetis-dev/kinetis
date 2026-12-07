@@ -11,7 +11,7 @@ use Kinetis\Http\MediaType;
  * The `multipart/form-data` contract every Kinetis runtime holds a body
  * to, and the bounded scan that enforces it: where each delimiter is,
  * what each part's header lines say, and where each part's bytes start
- * and end — with {@see FormLimits}' structural ceilings applied while
+ * and end, with {@see FormLimits}' structural ceilings applied while
  * the scan runs, before anything materializes a part.
  *
  * **Why a scan rather than a parse.** A parser expands the whole body
@@ -27,7 +27,7 @@ use Kinetis\Http\MediaType;
  * - **Every part, named or not.** A part with no usable
  *   `Content-Disposition` name becomes neither a field nor a file, so a
  *   count taken from `getParsedBody()`/`getUploadedFiles()` cannot see
- *   it — and a body of nothing but unnamed parts would cost a parser
+ *   it, and a body of nothing but unnamed parts would cost a parser
  *   everything while appearing empty.
  * - **Header lines, not header names.** A part repeating one header a
  *   thousand times has one entry in any parser's header map and a
@@ -39,7 +39,7 @@ use Kinetis\Http\MediaType;
  * whether a part's bytes are decoded before they are handed over, and
  * what a `Content-Disposition` parameter says. Kinetis accepts one
  * reading, the byte-literal RFC 7578 subset, and refuses everything a
- * second reading exists for — so a form means the same thing under
+ * second reading exists for, so a form means the same thing under
  * FrankenPHP, Lambda and RoadRunner:
  *
  * - **The root `Content-Type` names exactly one boundary.** Its
@@ -53,11 +53,11 @@ use Kinetis\Http\MediaType;
  * - **A delimiter is `CRLF--boundary` followed by CRLF, or by `--` and
  *   then CRLF or the end of the body.** Nothing else is one. A line
  *   whose boundary token is only a prefix (`--boundaryX`), or that
- *   carries transport padding before its CRLF, is part of the payload —
+ *   carries transport padding before its CRLF, is part of the payload,
  *   preserved byte for byte, not a split point and not an error. A line
  *   that a parser splitting on `\n` would take as a delimiter while this
- *   one does not — a boundary after a bare LF, a stray CR before the
- *   CRLF — is refused outright: the two readings are two different
+ *   one does not (a boundary after a bare LF, a stray CR before the
+ *   CRLF) is refused outright: the two readings are two different
  *   forms.
  * - **A part's bytes are the bytes on the wire.**
  *   `Content-Transfer-Encoding` may only be `7bit` or `binary`, the two
@@ -67,7 +67,7 @@ use Kinetis\Http\MediaType;
  *   RFC 7578 §4.7 does not use the header at all.
  * - **A part's metadata is the text on the wire.** No RFC 2047 encoded
  *   words, no RFC 5987 `name*=`/`filename*=` extended parameters, no
- *   escapes inside a quoted value — each of them is decoded by one
+ *   escapes inside a quoted value; each of them is decoded by one
  *   parser and passed through by another, and the extended form decodes
  *   through `mb_convert_encoding()`, where a charset the client invented
  *   raises a `ValueError` from the middle of a parse.
@@ -77,7 +77,7 @@ use Kinetis\Http\MediaType;
  * - **A part's header lines are ordinary, complete header lines.** No
  *   obs-fold continuation, no line without a name, no control
  *   characters, and at most one each of `Content-Disposition`,
- *   `Content-Type` and `Content-Transfer-Encoding` — a repeat is
+ *   `Content-Type` and `Content-Transfer-Encoding`; a repeat is
  *   last-wins to one parser, first-wins to another, and neither to a
  *   third.
  *
@@ -145,7 +145,7 @@ final class MultipartEnvelope
 
             if ($next === null) {
                 // A body whose last part is never closed. Parsed
-                // leniently it yields a plausible, shorter form — the
+                // leniently it yields a plausible, shorter form, the
                 // outcome this framework never hands on.
                 throw UnparseableFormBodyException::unreadableMultipart();
             }
@@ -171,15 +171,15 @@ final class MultipartEnvelope
      *
      * A `boundary` is the one header parameter that decides where a
      * body's parts begin and end, so a header carrying two of them, or
-     * carrying syntax no parameter grammar covers, has no single answer
-     * — and the parsers behind this scan each pick their own. The whole
+     * carrying syntax no parameter grammar covers, has no single answer,
+     * and the parsers behind this scan each pick their own. The whole
      * section is therefore held to {@see parameters()}' grammar before
      * any of them sees the header: `boundary` exactly once, spelled in
      * the lowercase every client sends, and nothing unparseable beside
      * it.
      *
-     * A header naming no boundary at all is the separate, ordinary case
-     * — nothing to split the body at, rather than two ways to split it.
+     * A header naming no boundary at all is the separate, ordinary case:
+     * nothing to split the body at, rather than two ways to split it.
      */
     private static function boundary(string $contentType): string
     {
@@ -199,8 +199,8 @@ final class MultipartEnvelope
     }
 
     /**
-     * The offset of the next complete delimiter line at or after $from —
-     * the offset of its leading CRLF — or null when the body holds no
+     * The offset of the next complete delimiter line at or after $from
+     * (the offset of its leading CRLF), or null when the body holds no
      * further one.
      *
      * Every occurrence of the boundary token is examined rather than
@@ -236,7 +236,7 @@ final class MultipartEnvelope
     /**
      * What may follow the boundary token for the line to be a delimiter
      * at all: the CRLF that ends it, or the closing `--` and then CRLF
-     * or the end of the body. Transport padding is not accepted — RFC
+     * or the end of the body. Transport padding is not accepted; RFC
      * 2046 allows it and no client sends it, and a padded line is
      * payload to the parsers this contract has to agree with.
      */
@@ -302,7 +302,7 @@ final class MultipartEnvelope
     private static function readPart(string $raw, FormLimits $limits): MultipartPart
     {
         // A part with no headers at all begins with the blank line
-        // itself, so there is no CRLFCRLF to find — the terminator is the
+        // itself, so there is no CRLFCRLF to find; the terminator is the
         // whole header section. Legal, and the shape an unnamed padding
         // part takes, which is exactly the one this scan exists to count.
         if (str_starts_with($raw, "\r\n")) {
@@ -324,7 +324,7 @@ final class MultipartEnvelope
         $seen = 0;
 
         foreach ($lines as $line) {
-            // Counted before it is read, and every line counts — a
+            // Counted before it is read, and every line counts: a
             // repeated name is a repeated line here, which is the number
             // this ceiling exists to bound.
             $limits->assertPartHeaderCount(++$seen);
@@ -348,10 +348,10 @@ final class MultipartEnvelope
     }
 
     /**
-     * One header line, as a name/value pair. A line that is not one —
-     * folded onto the previous line, carrying no name, or carrying a
-     * control character a log line or a header map could be broken with
-     * — ends the parse rather than being repaired into something
+     * One header line, as a name/value pair. A line that is not one
+     * (folded onto the previous line, carrying no name, or carrying a
+     * control character a log line or a header map could be broken with)
+     * ends the parse rather than being repaired into something
      * plausible.
      *
      * @return array{0: string, 1: string}
@@ -376,7 +376,7 @@ final class MultipartEnvelope
     }
 
     /**
-     * The rules a part's headers carry beyond being well-formed lines —
+     * The rules a part's headers carry beyond being well-formed lines;
      * see this class's own docblock for what each one is protecting, and
      * why it is a refusal rather than a normalization.
      *
@@ -419,7 +419,7 @@ final class MultipartEnvelope
     }
 
     /**
-     * The first value for a header name — first, not last, so a part
+     * The first value for a header name: first, not last, so a part
      * repeating a header cannot append a second meaning that overrides
      * the one a scanner reading forwards would have taken. Only reached
      * for headers {@see assertPartContract()} has already held to one
@@ -441,8 +441,8 @@ final class MultipartEnvelope
     /**
      * A `Content-Disposition`'s parameters, as the wire spells them.
      *
-     * What survives — `form-data; name="user[address][city]";
-     * filename="café.txt"` — is what a browser sends, returned exactly as
+     * What survives (`form-data; name="user[address][city]";
+     * filename="café.txt"`) is what a browser sends, returned exactly as
      * sent: {@see FormFieldName} is what makes a name safe to register,
      * and nothing here interprets a filename at all. A header outside
      * the grammar is a part two parsers read differently, which is a
@@ -464,7 +464,7 @@ final class MultipartEnvelope
     /**
      * The parameters after a header value's media type or disposition
      * type, or null when the section is not spelled in the one grammar
-     * this framework accepts — the same grammar for the root
+     * this framework accepts, the same grammar for the root
      * `Content-Type` and for a part's own headers, so one body cannot be
      * held to two.
      *
@@ -496,7 +496,7 @@ final class MultipartEnvelope
             // name=token or name="text", anchored at both ends: a
             // parameter name in the lowercase every client spells it in,
             // and a quoted value holding no quote, backslash, semicolon
-            // or control character — the four a parser splitting on `;`
+            // or control character: the four a parser splitting on `;`
             // and stripping quotes reads differently from one that does
             // not.
             $matched = preg_match('/^([a-z0-9!#$%&\'*+.^_`|~-]+)=(?:"([^"\\\\;\x00-\x1F\x7F]*)"|([a-zA-Z0-9!#$%&\'*+.^_`|~-]+))$/', $segment, $captured);

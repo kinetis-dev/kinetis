@@ -8,7 +8,7 @@ use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
 /**
- * A seekable stream whose reads always throw — a body-read failure
+ * A seekable stream whose reads always throw: a body-read failure
  * distinct from the non-seekable case. The failure message is a
  * sentinel: nothing this package raises may carry it.
  */

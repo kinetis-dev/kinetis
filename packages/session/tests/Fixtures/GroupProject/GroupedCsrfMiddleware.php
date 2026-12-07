@@ -9,7 +9,7 @@ use Kinetis\Session\Middleware\CsrfMiddleware;
 
 /**
  * The `session` group's other member, at the attribute's default
- * priority (50) — lower than GroupedSessionMiddleware's 60, so it runs
+ * priority (50), lower than GroupedSessionMiddleware's 60, so it runs
  * after Session has already registered on the request scope. Nothing
  * beyond the attribute is added.
  */

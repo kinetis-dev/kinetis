@@ -56,7 +56,7 @@ final class JwkSetTest extends TestCase
 
     /**
      * The three kids a `kid => PEM` map could not have published
-     * together — see JwkSetParser.
+     * together; see JwkSetParser.
      */
     public function test_publishes_a_decimal_kid_alongside_its_lookalikes(): void
     {

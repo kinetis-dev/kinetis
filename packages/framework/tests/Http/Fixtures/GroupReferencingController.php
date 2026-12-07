@@ -8,7 +8,7 @@ use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\Attributes\Middleware;
 
 /**
- * References a middleware *group* rather than a real class — proves a
+ * References a middleware *group* rather than a real class; proves a
  * `@name` reference never contributes a prefix, since group membership
  * isn't resolved until Kernel construction, well after routing. Whether
  * "@some-group" is actually declared anywhere is irrelevant to Router

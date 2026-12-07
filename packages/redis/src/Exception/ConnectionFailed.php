@@ -14,7 +14,7 @@ use Amp\Redis\RedisException;
  * under a connection still being set up. The command was not executed,
  * so retrying it is safe.
  *
- * Messages name the endpoint's host and port only — never a URI, a
+ * Messages name the endpoint's host and port only, never a URI, a
  * password, or any other credential.
  */
 final class ConnectionFailed extends RedisException

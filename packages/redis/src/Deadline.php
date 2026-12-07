@@ -12,7 +12,7 @@ use Amp\TimeoutCancellation;
  * monotonic clock so a system time adjustment cannot extend or collapse
  * it. The same instance covers connection establishment, TLS, AUTH,
  * SELECT, the write, the reply, cluster discovery, and every redirect
- * hop of that operation — a redirect does not buy more time.
+ * hop of that operation; a redirect does not buy more time.
  *
  * Cluster discovery carves a share of what remaining() reports for each
  * seed it tries, so no one seed can spend the whole budget. Every such

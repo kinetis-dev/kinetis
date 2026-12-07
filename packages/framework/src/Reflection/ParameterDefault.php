@@ -14,7 +14,7 @@ use UnitEnum;
  * being the same: `Kinetis\Validation\Hydrator`'s hydration plan and
  * `Kinetis\Http\Dispatcher`'s HTTP binding plan.
  *
- * A plan is derived once and reused — memoized for a persistent
+ * A plan is derived once and reused, memoized for a persistent
  * worker's whole lifetime, and written verbatim into
  * `.kinetis-cache/compiled.php` by `kinetis build`. A captured default
  * is therefore the same value on every request that reaches it, which
@@ -25,9 +25,9 @@ use UnitEnum;
  *
  * Every other object is refused here, where the plan is derived. `new
  * DateTimeImmutable()` as a default reads as "the moment this parameter
- * goes unfilled"; captured into a plan it is one moment — the first
+ * goes unfilled"; captured into a plan it is one moment (the first
  * request's under a persistent worker, the build's in a compiled
- * artifact — handed to every request after it. Persisting one is a
+ * artifact) handed to every request after it. Persisting one is a
  * second problem on top: `var_export()` renders an object as a
  * `::__set_state()` call few classes implement, so most such defaults
  * have no artifact to reload at all. Rejecting at derivation is what
@@ -41,7 +41,7 @@ use UnitEnum;
 final class ParameterDefault
 {
     /**
-     * $parameter's default value, or null when it declares none — the
+     * $parameter's default value, or null when it declares none, the
      * same pairing every plan writes alongside its own `hasDefault`,
      * which is what tells "defaulted to null" from "no default at all".
      *

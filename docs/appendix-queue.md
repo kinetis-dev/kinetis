@@ -12,8 +12,8 @@ Delivery is at-least-once for accepted jobs while workers are running: a
 job the backend holds is delivered until a worker settles it, and can be
 delivered more than once. It is not a promise of eventual execution.
 Nothing is delivered while the backend is unavailable, and a job the
-backend deletes — an SQS message outliving its retention period, a
-purged queue — is gone.
+backend deletes (an SQS message outliving its retention period, a
+purged queue) is gone.
 
 Redis, SQL and RabbitMQ reserve the job a `pop()` finds in one atomic
 step, so two workers popping at the same instant never receive the same
@@ -24,11 +24,11 @@ concurrently. On every backend a reservation is not exclusivity for all
 time, and the same job body reaches a worker again when:
 
 - a worker stops after the job's effect and before its settlement
-  reaches the backend — a crash, a `SIGKILL` after the grace period, or
+  reaches the backend: a crash, a `SIGKILL` after the grace period, or
   a settlement whose transport failed;
 - a reservation expires while its job is still running (a Redis lease,
   an SQL reservation, an SQS visibility timeout), so a second worker
-  runs the job alongside the first — which the worker's own renewal
+  runs the job alongside the first, which the worker's own renewal
   prevents only while it keeps running and the handler keeps yielding
   (see [Reservation renewal](#reservation-renewal));
 - SQS delivers a message again on its own, even within its visibility
@@ -117,8 +117,8 @@ Every backend implements `pop($timeoutSeconds, $queues)` identically:
   left of the deadline. SQS waits in whole seconds, the smallest unit
   `WaitTimeSeconds` accepts, so its wait can outlast the deadline by up
   to a second, and it checks the deadline again as soon as that wait
-  returns empty. An operation already in flight — a reserve, a receive,
-  a settlement — runs to completion or to its transport's own timeout.
+  returns empty. An operation already in flight (a reserve, a receive,
+  a settlement) runs to completion or to its transport's own timeout.
 
 Every wait suspends the calling Fiber rather than blocking the event
 loop.
@@ -126,8 +126,8 @@ loop.
 ### Delivery receipts and stale settlements
 
 `QueuedJob::$handle` is a delivery receipt: it identifies one delivery of
-a job, not the logical job. The same job reaching a worker again — after
-a `release()`, or after a reservation expired — carries a different
+a job, not the logical job. The same job reaching a worker again (after
+a `release()`, or after a reservation expired) carries a different
 handle, and `ack()`, `release()` and `fail()` settle only the delivery
 their handle names.
 
@@ -139,8 +139,8 @@ The exception's `$operation` property is the attempted
 
 | Backend | Fenced settlements |
 |---|---|
-| Redis | `ack()`, `release()` and `fail()` — each acts only while the exact envelope the handle names is still leased |
-| SQL | `ack()`, `release()` and `fail()` — each matches the row id and the `reserved_token` its reservation wrote, and reads back the affected-row count |
+| Redis | `ack()`, `release()` and `fail()`: each acts only while the exact envelope the handle names is still leased |
+| SQL | `ack()`, `release()` and `fail()`: each matches the row id and the `reserved_token` its reservation wrote, and reads back the affected-row count |
 | SQS | None. SQS answers an expired or reused receipt handle itself, and that answer propagates unchanged |
 | RabbitMQ | None. A delivery tag is scoped to its channel, and reusing one is a channel-level protocol error |
 
@@ -153,7 +153,7 @@ and a duplicate effect.
 `push()` runs every constructor argument through
 `Kinetis\Queue\JobSerializer`, which reads each constructor parameter's
 value from a same-named property and enforces one wire contract for
-every backend — what JSON can represent, since every durable backend
+every backend: what JSON can represent, since every durable backend
 stores the payload as JSON:
 
 - `null`, `bool`, `int`, a finite `float` (not `NAN` or `INF`), and a
@@ -165,8 +165,8 @@ stores the payload as JSON:
   rejection rather than an exhausted worker.
 - A `BackedEnum` case and a `DateTimeImmutable` instance (the exact
   class, not a subclass), as a top-level argument only. Each is written
-  in scalar form — the enum's backing value, or an RFC 3339 timestamp
-  with microseconds — and restored from the constructor parameter's
+  in scalar form (the enum's backing value, or an RFC 3339 timestamp
+  with microseconds) and restored from the constructor parameter's
   declared type, so it comes back as an equal value rather than the same
   object. That type must be a single named type: the enum's own class, or
   `DateTimeImmutable`. A union, an intersection, `mixed`, an untyped
@@ -174,8 +174,8 @@ stores the payload as JSON:
   are rejected, as are the same values nested inside an array, because
   nothing in them says what a bare string or int should become.
 
-Anything else — a resource, a `Closure`, another object, invalid UTF-8,
-raw binary data — raises
+Anything else (a resource, a `Closure`, another object, invalid UTF-8,
+raw binary data) raises
 `Kinetis\Queue\Exception\UnserializableJobException` at `push()`, and so
 does a constructor parameter with no same-named property. The message
 names the constructor argument and, for a nested value, its location: a
@@ -188,8 +188,8 @@ On the worker, `JobSerializer::deserializeJob()` checks the stored class
 and arguments against the current code. A class that no longer exists or
 no longer implements `Job`, a missing required argument, an argument
 matching no parameter, a value its parameter type cannot restore, or a
-throwing constructor raises `Kinetis\Queue\Exception\JobReconstructionException`
-— schema drift between the pushing and popping code, handled as the
+throwing constructor raises `Kinetis\Queue\Exception\JobReconstructionException`:
+schema drift between the pushing and popping code, handled as the
 job's own failure.
 
 ## Reservation and recovery
@@ -204,8 +204,8 @@ job's own failure.
 | RabbitMQ | An unacked `basic.get` delivery | Requeued by the broker as soon as the connection drops | Unchanged: only `release()` writes the count |
 
 Each row describes a worker that stopped renewing. A reservation a live
-worker holds is extended while its job runs — see
-[Reservation renewal](#reservation-renewal).
+worker holds is extended while its job runs (see
+[Reservation renewal](#reservation-renewal)).
 
 For Redis, the old envelope remains in `leased` after its worker dies and
 until a later `pop()` reclaims it. A non-empty leased set therefore proves
@@ -231,8 +231,8 @@ receipt and get no API of their own.
 | Redis | One Lua script reading Redis `TIME` and resetting the leased member's expiry with `ZADD ... XX` | The exact leased envelope; `XX` never adds a member back |
 | SQL | One `UPDATE` restamping `reserved_at` with the worker's `time()` | `WHERE id = ? AND reserved_token = ?` |
 | SQS | One `ChangeMessageVisibility` restoring the full `QUEUE_VISIBILITY_TIMEOUT_SECONDS` | The `ReceiptHandle`, which SQS scopes to the receive |
-| RabbitMQ | None. The channel holds the unacknowledged delivery for as long as the connection lives | — |
-| `SyncQueue` | None. The job runs inline with no reservation | — |
+| RabbitMQ | None. The channel holds the unacknowledged delivery for as long as the connection lives | None |
+| `SyncQueue` | None. The job runs inline with no reservation | None |
 
 **`renew()` claims nothing about whether the delivery was still
 current.** MySQL and Redis both report zero changed rows or members for
@@ -244,7 +244,7 @@ errors propagate as they do from any other operation, and `QueueWorker`
 contains them.
 
 Repeating a renewal is supported, and one failure says nothing about
-whether a later attempt will fail — but it is not idempotent: every
+whether a later attempt will fail, but it is not idempotent: every
 successful call moves the reservation window forward from that call.
 `renew()` may return synchronously when it needs no I/O; I/O must
 suspend its Fiber rather than block the event-loop thread, bounded by
@@ -253,7 +253,7 @@ call still in flight and cannot abandon one.
 
 While a job runs, the worker owns one Revolt repeat watcher at half the
 backend's window. It is unreferenced, so it never keeps the event loop
-alive on its own — a referenced one would hide the empty-loop condition
+alive on its own: a referenced one would hide the empty-loop condition
 `Kinetis\Async\ConcurrentBatch` reads as a task deadlock. At most one
 renewal is in flight: a tick arriving while the previous call has not
 answered is dropped rather than opening a second request against the
@@ -272,8 +272,8 @@ account for.
 
 A failed renewal call is counted, not acted on. Later ticks keep trying,
 because one refused write does not mean the rest of the lease is
-unextendable. Once the settlement has been attempted — and its
-lifecycle event dispatched, when it succeeded — the worker logs one
+unextendable. Once the settlement has been attempted (and its
+lifecycle event dispatched, when it succeeded) the worker logs one
 `error` carrying the failure count and the last exception, still logged
 when the settlement itself threw and never in place of that exception.
 No event, no exception, no retry policy and no worker restart follow
@@ -304,14 +304,14 @@ mechanism that backend gives a delayed `push()`:
 |---|---|---|
 | Redis | The replacement is written into the `delayed` sorted set with a due score instead of onto `pending`, chosen inside the same fenced script | None |
 | SQL | The one `UPDATE` also sets `available_at` to `now + $delaySeconds` | None |
-| SQS | The delay *is* the new `VisibilityTimeout` | 43200 seconds — `ChangeMessageVisibility`'s request field, wider than `DelaySeconds`; SQS refuses one beyond the message's own remaining 12 hours |
-| RabbitMQ | The replacement is published into the [delay ladder](#rabbitmq) rather than onto the real queue, confirmed before the original is nacked | 4,194,303 seconds — the ladder's |
+| SQS | The delay *is* the new `VisibilityTimeout` | 43200 seconds: `ChangeMessageVisibility`'s request field, wider than `DelaySeconds`; SQS refuses one beyond the message's own remaining 12 hours |
+| RabbitMQ | The replacement is published into the [delay ladder](#rabbitmq) rather than onto the real queue, confirmed before the original is nacked | 4,194,303 seconds: the ladder's |
 
 Every backend validates `$delaySeconds` through
 `QueueContract::assertValidReleaseDelay()` before telemetry,
 serialization or any I/O: negative is rejected. There is no universal
-ceiling — how long a backend can hold a job is the backend's own
-property — so SQS and RabbitMQ each raise against their own limit on top
+ceiling (how long a backend can hold a job is the backend's own
+property), so SQS and RabbitMQ each raise against their own limit on top
 of that check. `SyncQueue` runs the same check and stores nothing.
 
 A crashed delivery reclaimed after its lease or reservation expired is
@@ -345,7 +345,7 @@ unreserved job on a queue, delayed jobs included, and returns how many
 that call removed. It never removes a reservation, including one past
 its timeout: a clear has no handover to make, and the worker holding it
 may still be running the job. The return value is not a `size()` taken alongside
-it — the queue accepts pushes throughout, so the two are separate
+it: the queue accepts pushes throughout, so the two are separate
 observations of a moving number. A cleared job is not copied anywhere,
 not even with {doc}`queue-failed-jobs` installed.
 
@@ -378,8 +378,8 @@ refuses to run without `--force`, and clears each queue in turn.
 6. Stop the heartbeat: cancel the watcher and wait out any renewal still
    in flight, so nothing of it survives into the settlement. A wait that
    fails propagates from here, and step 7 never runs.
-7. Settle the delivery — recording a job given up on first, when a
-   recorder is bound — then report the outcome, a renewal failure
+7. Settle the delivery (recording a job given up on first, when a
+   recorder is bound), then report the outcome, a renewal failure
    included, after the settlement attempt and never instead of it.
 8. Dispose the scope and run `gc_collect_cycles()`.
 
@@ -392,7 +392,7 @@ Only step 5 decides the outcome. The one other durable write is a
 failed-job record, made before `fail()` and never instead of it (see
 [Recording a job before `fail()`](#recording-a-job-before-fail)). A job that returns is acked. A job that
 throws is failed when `QueuedJob::$attempts` has reached the effective
-cap — the job's own `maxAttempts`, else the worker's default — and
+cap (the job's own `maxAttempts`, else the worker's default) and
 released otherwise. The default is `QueueWorker`'s `$defaultMaxAttempts`
 (`QUEUE_MAX_ATTEMPTS` under `queue:work`), `0` when unset, and must not
 be negative. With a cap of `0` or `1` a failing job is never retried.
@@ -406,15 +406,15 @@ delay(attempt) = min(900, $retryBaseDelaySeconds * 2 ** min(attempt - 1, 10))
 
 `$retryBaseDelaySeconds` is `QueueWorker`'s fourth constructor argument,
 `QUEUE_RETRY_BASE_DELAY_SECONDS` under `queue:work`, `5` when unset, and
-admitted in the range `0`–`900`; `0` selects immediate retries. The
+admitted in the range `0` to `900`; `0` selects immediate retries. The
 900-second ceiling is worker policy, not a backend limit, and is a code
 constant rather than a second setting. The exponent is capped so the
 doubling cannot overflow on a high attempt count. The schedule carries
 no jitter: a delayed release is already spread across whenever each
 worker's own attempt failed.
 
-The worker computes the delay only on the retrying path — `fail()` takes
-none — and never sleeps or retains the job's request scope while the
+The worker computes the delay only on the retrying path (`fail()` takes
+none) and never sleeps or retains the job's request scope while the
 delay runs. `Events\JobReleased` carries no delay field; the failure
 log line and its `job` context report it instead:
 
@@ -431,8 +431,8 @@ backend still holds the payload.
 
 ### Recording a job before `fail()`
 
-With a `Kinetis\Queue\FailedJobRecorderInterface` bound — which
-installing {doc}`queue-failed-jobs` does — the final-failure path runs in
+With a `Kinetis\Queue\FailedJobRecorderInterface` bound (which
+installing {doc}`queue-failed-jobs` does) the final-failure path runs in
 this order:
 
 1. Log the final failure, best-effort as above.
@@ -459,7 +459,7 @@ continues:
 
 - `Kinetis\Queue\Events\JobSettlementLost` is dispatched with the job
   class, queue, attempt number, the attempted operation, the stale
-  exception, and — on the release and fail paths — the job's own
+  exception, and, on the release and fail paths, the job's own
   exception.
 - A warning-level log line reports the same thing.
 - The job's span still closes. A lost `ack()` closes carrying the stale
@@ -495,8 +495,8 @@ signal. Its supervisor's kill ends whatever job is running, and the
 backend's recovery redelivers it.
 
 `SIGTERM` and `SIGINT` are the only two signals registered. A supervisor
-that sends another — a container whose image declares a different
-`STOPSIGNAL`, such as the `SIGQUIT` the official PHP FPM images carry —
+that sends another (a container whose image declares a different
+`STOPSIGNAL`, such as the `SIGQUIT` the official PHP FPM images carry)
 ends the process with the same outcome as a missing `ext-pcntl`, and
 without the startup warning. Graceful shutdown needs both halves:
 `ext-pcntl` loaded, and one of those two signals actually delivered.
@@ -525,7 +525,7 @@ exception propagates and stops the worker, as a failing settlement does.
 
 The job's scope is disposed after the transition and its observers, and
 also while an exception from `ack()`, `release()` or `fail()` is
-propagating — {doc}`container` explains why a plain `finally` dispose is
+propagating: {doc}`container` explains why a plain `finally` dispose is
 unsafe. A disposal failure never touches the backend, so it cannot
 trigger a second transition, and it never escapes `processNext()` or
 stops `run()`. It is logged through `AppScope`'s logger, since the job's
@@ -550,9 +550,9 @@ the reservation was reclaimed.
 
 Each backend routes its decode step through
 `QueueContract::settleIfMalformed()`. When decoding raises
-`Kinetis\Queue\Exception\MalformedQueuedJobDataException` — invalid
+`Kinetis\Queue\Exception\MalformedQueuedJobDataException` (invalid
 JSON, a missing or wrongly shaped `class`, `args` or `metadata`, an
-out-of-range counter, an invalid stored queue name — the backend removes
+out-of-range counter, an invalid stored queue name) the backend removes
 the message with its own primitive:
 
 | Backend | Removal |
@@ -566,7 +566,7 @@ the message with its own primitive:
 which `QueueWorker` logs before continuing.
 
 Only `MalformedQueuedJobDataException` triggers removal. Any other
-exception during decoding — a defect in a decoder, for instance —
+exception during decoding (a defect in a decoder, for instance)
 propagates and stops the worker, leaving the message for the backend's
 own recovery once the defect is fixed. A transport failure is never
 treated as malformed data either, and a removal that itself fails
@@ -578,10 +578,10 @@ propagates as the transport failure it is.
 |---|---|---|---|
 | `InvalidQueueArgumentException` | A queue name, queue list, delay, timeout or attempt count is invalid | Nothing was sent | Propagates to the caller |
 | `UnserializableJobException` | A constructor argument has no wire form, or a parameter has no same-named property | Nothing was sent | Propagates from `push()` |
-| `QueueUnavailableException` | A connection's selector names a backend whose package is not installed; the message names the selector | — | Propagates when the queue is resolved or built |
-| `Kinetis\Config\Exception\MissingConfigException` | The requested connection's selector is unset: `queue:work --connection=<name>` or a direct `QueueFactory` call | — | Propagates before any queue is built |
-| `InvalidArgumentException` | A selector names an unknown backend, or `queue:work` receives a bare, empty or invalid `--connection` | — | Propagates before any queue is built |
-| `QueueNotClearableException` | `ClearableQueueInterface` is resolved against a backend that cannot clear | — | Propagates when resolved |
+| `QueueUnavailableException` | A connection's selector names a backend whose package is not installed; the message names the selector |  Nothing was sent | Propagates when the queue is resolved or built |
+| `Kinetis\Config\Exception\MissingConfigException` | The requested connection's selector is unset: `queue:work --connection=<name>` or a direct `QueueFactory` call |  Nothing was sent | Propagates before any queue is built |
+| `InvalidArgumentException` | A selector names an unknown backend, or `queue:work` receives a bare, empty or invalid `--connection` |  Nothing was sent | Propagates before any queue is built |
+| `QueueNotClearableException` | `ClearableQueueInterface` is resolved against a backend that cannot clear |  Nothing was sent | Propagates when resolved |
 | `JobReconstructionException` | Stored class or arguments no longer match the code | The reserved delivery | Job failure: released or failed under the cap |
 | `UnresolvableJobParameterException` | A `handle()` parameter is untyped or scalar | The reserved delivery | Job failure |
 | `MalformedJobSettledException` | A reserved message failed to decode and was removed | Message deleted | Worker logs a warning and continues |
@@ -619,12 +619,12 @@ This package's bootstrap binds one connection to `QueueInterface`: the
 one `QUEUE_CONNECTION_NAME` names, `default` when unset or blank. Any
 other value must follow the connection-name grammar below, or
 registration throws `InvalidArgumentException` naming
-`QUEUE_CONNECTION_NAME` — whether or not a selector is configured. With
+`QUEUE_CONNECTION_NAME`, whether or not a selector is configured. With
 a valid name, it stays inert while that connection's selector is unset,
 and core's synchronous listener invoker stands. The bootstrap wiring
 below applies only when it binds.
 
-`queue:work` runs the bound `QueueInterface` — this bootstrap's or the
+`queue:work` runs the bound `QueueInterface`: this bootstrap's or the
 application's own. `queue:work --connection=<name>` builds that
 connection through `QueueFactory` instead and never resolves the
 binding, so `--connection=default` runs the connection the unscoped
@@ -641,8 +641,8 @@ any startup output.
 Application code that clears a queue names
 `Kinetis\Queue\ClearableQueueInterface` in its constructor. With a
 bound connection, this package's bootstrap binds it by resolving
-the application's `QueueInterface` — including a queue the application's
-own `bootstrap.php` bound — and returning that queue when it can clear,
+the application's `QueueInterface` (including a queue the application's
+own `bootstrap.php` bound) and returning that queue when it can clear,
 or raising `Kinetis\Queue\Exception\QueueNotClearableException`, naming
 the backend, when it cannot. Code that only pushes keeps taking
 `QueueInterface`.
@@ -704,14 +704,14 @@ event's serialized constructor arguments, so:
   that must stop propagation runs inline.
 - it is pushed when the event is dispatched, outside any transaction the
   caller holds, so a dispatch inside one can run before the commit or
-  survive a rollback — see {doc}`events`'s
-  [Dispatching inside a transaction](events.md#dispatching-inside-a-transaction).
+  survive a rollback (see {doc}`events`'s
+  [Dispatching inside a transaction](events.md#dispatching-inside-a-transaction)).
 
 ### Connection ownership
 
 A queue backend lives for the whole worker, so the connection behind it
 is application-scoped: opened once, and closed once when that worker
-ends. `Kinetis\Queue\DisposableQueueInterface` is where that lives —
+ends. `Kinetis\Queue\DisposableQueueInterface` is where that lives:
 `dispose()`, extending `QueueInterface`, declared by `SqlQueue`,
 `RedisQueue` and `RabbitMqQueue`. `Kinetis\QueueSqs\SqsQueue` does not
 declare it: its transport is an HTTP client with no queue-owned
@@ -728,7 +728,7 @@ Ownership travels with construction, not with the type:
   `Thesis\Amqp\Client`'s `disconnect()`.
 - **A constructor called directly** receives a client or link the caller
   already owns and closes none of it. `dispose()` is then a no-op, and
-  closing that transport stays with whoever opened it — which is what
+  closing that transport stays with whoever opened it, which is what
   keeps a link shared with the rest of the application usable after the
   queue is finished with it. A caller that wants the queue to own what
   it passed supplies the closing operation as the constructor's last
@@ -760,7 +760,7 @@ $app->onDispose($queue->dispose(...));
 
 ### Multiple backends
 
-Different queues can live on different backends — Redis for
+Different queues can live on different backends: Redis for
 low-latency jobs beside SQL for jobs that ride along with a database's
 backups. Give each its own named connection and selector, and let the
 bootstrap bind the one most code pushes to:
@@ -775,7 +775,7 @@ DB_LEDGER_HOST=10.0.0.6
 DB_LEDGER_NAME=ledger
 ```
 
-Each backend reads its own keys under its connection name —
+Each backend reads its own keys under its connection name:
 `REDIS_FAST_*` and `QUEUE_FAST_VISIBILITY_TIMEOUT_SECONDS` for the
 first, `DB_LEDGER_*` and `QUEUE_LEDGER_VISIBILITY_TIMEOUT_SECONDS` for
 the second. `QueueInterface` resolves to the `fast` connection, with its
@@ -784,7 +784,7 @@ bootstrap.
 
 Code pushing to the second connection needs a type of its own. Give it
 an application class, and build its queue the way the bootstrap builds
-the first — on first use, through `QueueFactory`, registering the
+the first, on first use, through `QueueFactory`, registering the
 disposal of the connection it opened:
 
 ```{code-block} php
@@ -823,10 +823,10 @@ Neither side names a backend: moving `ledger` to another one is a
 configuration change. A caller that needs one backend's own API, such
 as `SqlQueue::pushOn()`, calls that backend's own factory instead,
 which returns the concrete class. Constructing a backend directly means
-supplying its transport — `SqlQueue` takes a
+supplying its transport (`SqlQueue` takes a
 `Kinetis\Persistence\Contract\SqlLink`, and `RedisQueue` takes an
 `Amp\Redis\RedisClient` built over {doc}`redis`'s client as
-`new RedisClient($client->link())` — and a transport supplied that way
+`new RedisClient($client->link())`), and a transport supplied that way
 stays the caller's to close.
 
 Run a worker per connection, with `--queue` matching the queues pushed
@@ -862,7 +862,7 @@ script, which Redis executes as an indivisible unit:
   `QUEUE_VISIBILITY_TIMEOUT_SECONDS`, and only then removes it from
   `pending`, so a failing `leased` key cannot destroy the only copy.
 - **Release and reclaim** check that the exact old envelope is still
-  leased, write its replacement — with the attempt count advanced — onto
+  leased, write its replacement (with the attempt count advanced) onto
   `pending`, or into `delayed` with a due score when `release()` carried
   a delay, and then remove the old envelope. The choice of destination
   is inside the same script as the check, so a delayed retry is as
@@ -977,15 +977,15 @@ whose `reserved_at` is null.
 - `ack()` and `fail()` call `DeleteMessage`. `release()` calls
   `ChangeMessageVisibility` with its `$delaySeconds` as the new
   `VisibilityTimeout`, so the message and its attributes survive
-  unchanged; on a call SQS accepts, the new timeout counts from the call
-  — `0` making it visible immediately. Two limits apply. The request
+  unchanged; on a call SQS accepts, the new timeout counts from the call,
+  `0` making it visible immediately. Two limits apply. The request
   field accepts 0 to 43200 seconds, which this backend raises against
   before any transport. SQS separately refuses a timeout longer than the
   time left in that received message's own 12-hour maximum and does not
   recalculate down to it; how much is left is service state, so an
   in-range value is a request SQS may still refuse. Every mutation
-  resolves at its call site, so that refusal — like any service or
-  network failure — fails the queue operation itself with nothing
+  resolves at its call site, so that refusal (like any service or
+  network failure) fails the queue operation itself with nothing
   settled.
 - `renew()` calls `ChangeMessageVisibility` with that same configured
   window, counted from the call. AWS counts a message's own 12-hour
@@ -1020,8 +1020,8 @@ whose `reserved_at` is null.
 mode. Every publish is `mandatory` and persistent, and waits for the
 broker's answer, because `Channel::publish()` returning means only that
 the frames reached the socket. Any answer other than an acknowledgement
-— `Nacked`, `Unrouted`, `Canceled`, `Waiting`, or no confirmation at all
-on a channel outside confirm mode — raises
+(`Nacked`, `Unrouted`, `Canceled`, `Waiting`, or no confirmation at all
+on a channel outside confirm mode) raises
 `Kinetis\QueueRabbitMq\Exception\PublishNotConfirmedException`.
 Mandatory publishing turns a queue deleted under a worker into that
 exception rather than a silent drop, and adds the
@@ -1032,8 +1032,8 @@ message by; that header travels with the job.
 requeue. `release()` publishes a replacement carrying the incremented
 `attempts` header, waits for its confirmation, and then nacks the
 original without requeue. A `release()` carrying a delay publishes that
-replacement into the delay ladder below instead of onto the real queue —
-the same publication path a delayed `push()` takes — and the
+replacement into the delay ladder below instead of onto the real queue
+(the same publication path a delayed `push()` takes) and the
 confirm-then-nack order is the same. AMQP 0-9-1 has no cross-message
 transaction:
 
@@ -1065,8 +1065,8 @@ hour-long one. Each queue instead gets up to 22 holding tiers,
 `{queue}.delay.1s`, `.delay.2s`, `.delay.4s` and so on to
 `.delay.2097152s`, each with an `x-message-ttl` of its own length and a
 matching `{queue}.delay.{seconds}s.in` topic exchange. A delay is spent
-as the binary sum of the tiers — 3600 seconds is 2048 + 1024 + 512 + 16
-— and every message in a tier owes that tier's wait, so nothing in it is
+as the binary sum of the tiers (3600 seconds is 2048 + 1024 + 512 + 16),
+and every message in a tier owes that tier's wait, so nothing in it is
 held up by a message owing longer.
 
 The delay's bit pattern travels as the routing key. Each tier's exchange
@@ -1075,7 +1075,7 @@ whose bit is clear straight to the next exchange down; each holding
 queue dead-letters into the next exchange down, and the lowest tier into
 the real queue. Dead-lettering preserves the routing key, so nothing
 polls between hops. A delayed `push()` enters at its highest set bit and
-declares the tiers up to it — twelve for an hour — while `size()` and
+declares the tiers up to it (twelve for an hour), while `size()` and
 `clear()` declare all 22, since a job parked by another process can be
 in any of them. Tiers are ordinary durable queues, empty except while a
 job waits, and need no configuration; a queue those operations have run

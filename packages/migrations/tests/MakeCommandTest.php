@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * migrate:make needs no database, so what it prints is proven here in a
- * real project directory — the ProjectRoot the entry point binds, which
+ * real project directory: the ProjectRoot the entry point binds, which
  * is how the command finds the project it runs in.
  */
 final class MakeCommandTest extends TestCase

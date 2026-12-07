@@ -11,7 +11,7 @@ use InvalidArgumentException;
 
 /**
  * A lower bound on how many elements a list-shaped `array` field
- * carries — a plain `array` property or a #[ListOf] one, both of which
+ * carries: a plain `array` property or a #[ListOf] one, both of which
  * Hydrator has already established is a JSON array by the time a
  * constraint runs.
  */

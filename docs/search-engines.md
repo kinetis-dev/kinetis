@@ -20,7 +20,7 @@ engine-specific setup.
 Configure one origin for the installed engine:
 
 ```{code-block} text
-:caption: .env — OpenSearch
+:caption: .env for OpenSearch
 
 SEARCH_OPENSEARCH_HOST=https://search.internal:9200
 SEARCH_OPENSEARCH_USERNAME=app
@@ -94,7 +94,7 @@ request automatically. The full failure contract is in
 
 Where a replay or a reordered delivery could overwrite newer data, pass
 a `WriteCondition` to `index()` or `delete()` and let the engine refuse
-the stale write with a `409` — {ref}`search-reference-conditions`.
+the stale write with a `409` (see {ref}`search-reference-conditions`).
 
 ## More than one engine or connection
 
@@ -106,7 +106,7 @@ with the engine factory and scoped keys described in
 
 ## See also
 
-- {doc}`search-opensearch` and {doc}`search-elasticsearch` — setup for
+- {doc}`search-opensearch` and {doc}`search-elasticsearch`: setup for
   each engine.
-- {doc}`appendix-search` — configuration, client and transport contracts.
-- {doc}`telemetry` — tracing search calls.
+- {doc}`appendix-search`: configuration, client and transport contracts.
+- {doc}`telemetry`: tracing search calls.

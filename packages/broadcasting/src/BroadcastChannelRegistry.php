@@ -22,14 +22,14 @@ use ReflectionNamedType;
  * and signature at registration time rather than at the first real
  * request.
  *
- * Implements `CacheableDiscoveryInterface` — declared as this package's
+ * Implements `CacheableDiscoveryInterface`, declared as this package's
  * `extra.kinetis` `discovery` class, so the framework compiles, caches,
  * and binds an instance of this class before `PackageBootstrap` runs.
  * `compile()` is the live-discovery path `BroadcastChannelDiscovery`
  * already provides, reduced to plain data by `toArray()`.
  *
  * Registration is append-only into a fresh registry, and every overlap
- * is a conflict — see {@see ChannelDefinition::overlaps()}. At most one
+ * is a conflict; see {@see ChannelDefinition::overlaps()}. At most one
  * authorizer therefore claims a channel name, so `match()` carries no
  * precedence, ordering, or fallthrough of its own, and an application
  * needing a special case for one name branches on it inside a single
@@ -81,7 +81,7 @@ final class BroadcastChannelRegistry implements CacheableDiscoveryInterface
     }
 
     /**
-     * $channelName never carries a `private-`/`presence-` prefix — the
+     * $channelName never carries a `private-`/`presence-` prefix; the
      * caller strips it before matching, since the prefix selects which
      * auth response to build, not which pattern applies.
      */
@@ -99,7 +99,7 @@ final class BroadcastChannelRegistry implements CacheableDiscoveryInterface
     }
 
     /**
-     * The `CacheableDiscoveryInterface` half of the compile path —
+     * The `CacheableDiscoveryInterface` half of the compile path:
      * `fromArray()` below satisfies the other half, its `self` return
      * type being interface-compatible with `static` for this `final`
      * class.

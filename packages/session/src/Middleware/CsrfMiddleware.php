@@ -15,19 +15,19 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Synchronizer-token CSRF protection: state-changing requests must carry
  * the token bound to the session, via an `X-CSRF-Token` header or a
- * `_token` body field. Safe methods (GET/HEAD/OPTIONS) pass untouched —
+ * `_token` body field. Safe methods (GET/HEAD/OPTIONS) pass untouched:
  * they are what fetches the token in the first place, through
  * `Session::csrfToken()` rendered into a page or handed to a client.
  *
  * Route middleware, stacked *after* SessionMiddleware in declaration
- * order — it reads the Session that middleware registered:
+ * order; it reads the Session that middleware registered:
  *
  *     #[Middleware(SessionMiddleware::class)]
  *     #[Middleware(CsrfMiddleware::class)]
  *
  * A missing or mismatched token is a 403 with a stable JSON body; the
  * comparison goes through {@see Session::verifyCsrfToken()}, never
- * `Session::csrfToken()` — that method generates a token (and, for a
+ * `Session::csrfToken()`; that method generates a token (and, for a
  * cookie the store has never heard of, would allocate a whole session)
  * on demand, so using it here would mean a submitted-but-wrong token
  * could itself create and persist a session merely by being checked.
@@ -41,7 +41,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * extension is an otherwise-empty subclass carrying
  * `#[AsMiddlewareGroup]` to join this middleware to a discovered named
  * group. `readonly` propagates to any subclass (PHP requires it), so
- * that subclass is `final readonly` — nothing beyond the attribute
+ * that subclass is `final readonly`; nothing beyond the attribute
  * belongs on it, and configuration stays on this class's own constructor
  * dependencies.
  */
@@ -60,7 +60,7 @@ readonly class CsrfMiddleware implements MiddlewareInterface
 
         if (!$this->scope->isRegistered(Session::class)) {
             // isRegistered(), not has(): has() also reports true for any
-            // autowirable class, so it would never actually catch this —
+            // autowirable class, so it would never actually catch this:
             // Session is a plain, autowirable class regardless of
             // whether SessionMiddleware ever registered a real one.
             // Declaration-order mistake, not an attack: without

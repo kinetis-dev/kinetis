@@ -36,9 +36,9 @@ tutorial, then read whichever section you have reached.
 ## Working with data
 
 - [Database](https://kinetis.dev/docs/persistence.html): Install kinetis/database-bridge, configure MySQL or PostgreSQL, inject a link and run transactions.
-- [Query Builder](https://kinetis.dev/docs/query-builder.html): kinetis/query-builder: a thin, parameterized SQL query builder — not an ORM.
-- [ORM](https://kinetis.dev/docs/orm.html): kinetis/orm: a data mapper over the query builder — attributed entities, typed repositories, and a unit of work with an identity map, change tracking and a transactional flush, wired into Kinetis by kinetis/database-bridge.
-- [Migrations](https://kinetis.dev/docs/migrations.html): kinetis/migrations: a thin database migration runner — raw SQL up()/down(), no schema-diffing, with the migrate commands on vendor/bin/kinetis.
+- [Query Builder](https://kinetis.dev/docs/query-builder.html): kinetis/query-builder: a thin, parameterized SQL query builder, not an ORM.
+- [ORM](https://kinetis.dev/docs/orm.html): kinetis/orm: a data mapper over the query builder (attributed entities, typed repositories, and a unit of work with an identity map, change tracking and a transactional flush), wired into Kinetis by kinetis/database-bridge.
+- [Migrations](https://kinetis.dev/docs/migrations.html): kinetis/migrations: a thin database migration runner (raw SQL up()/down(), no schema-diffing) with the migrate commands on vendor/bin/kinetis.
 
 ## Background work
 
@@ -55,7 +55,7 @@ tutorial, then read whichever section you have reached.
 - [Authentication](https://kinetis.dev/docs/auth.html): kinetis/auth: opaque Bearer-token authentication middleware.
 - [JWT Authentication](https://kinetis.dev/docs/auth-jwt.html): kinetis/auth-jwt: stateless JWT authentication (HS256/RS256), with optional per-token revocation.
 - [Sessions & CSRF](https://kinetis.dev/docs/session.html): Choose a session store, pass a CSRF token to a view and submit it through a form or request header.
-- [Authorization](https://kinetis.dev/docs/authorization.html): kinetis/authorization: ability-based authorization — Gate wraps any callable Policy check, with no attribute, registry, or type-based dispatch.
+- [Authorization](https://kinetis.dev/docs/authorization.html): kinetis/authorization: ability-based authorization; Gate wraps any callable Policy check, with no attribute, registry, or type-based dispatch.
 
 ## Runtime and performance
 
@@ -68,7 +68,7 @@ tutorial, then read whichever section you have reached.
 ## Observability
 
 - [Logging](https://kinetis.dev/docs/logging.html): PSR-3 logging: the default error_log() logger, and where Kinetis logs on its own.
-- [Telemetry](https://kinetis.dev/docs/telemetry.html): kinetis/telemetry: OpenTelemetry tracing — request spans, SQL/queue decorators, a traced HTTP transport, OTLP export over the Revolt-backed client.
+- [Telemetry](https://kinetis.dev/docs/telemetry.html): kinetis/telemetry: OpenTelemetry tracing (request spans, SQL/queue decorators, a traced HTTP transport, OTLP export over the Revolt-backed client).
 
 ## Integrations
 
@@ -76,21 +76,21 @@ tutorial, then read whichever section you have reached.
 - [Storage (S3)](https://kinetis.dev/docs/storage-s3.html): Configure an S3 bucket, credentials, visibility and permissions.
 - [Mailer](https://kinetis.dev/docs/mailer.html): kinetis/mailer: mail sending via Symfony\Component\Mailer, non-blocking via kinetis/revolt-http-client for API-based transports.
 - [Broadcasting](https://kinetis.dev/docs/broadcasting.html): kinetis/broadcasting: real-time broadcasting through Pusher-protocol servers (Soketi, Reverb, Pusher), Mercure, or Centrifugo, with private/presence channel authorization.
-- [HTTP Client](https://kinetis.dev/docs/revolt-http-client.html): kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()) — usable standalone, no Kinetis required.
+- [HTTP Client](https://kinetis.dev/docs/revolt-http-client.html): kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()), usable standalone with no Kinetis required.
 - [Redis](https://kinetis.dev/docs/redis.html): Configure a PSR-16 cache over Redis, TLS and Redis Cluster in a Kinetis application.
 - [Search engines](https://kinetis.dev/docs/search-engines.html): Install OpenSearch or Elasticsearch, configure a connection, index documents and search them.
 - [Search (OpenSearch)](https://kinetis.dev/docs/search-opensearch.html): kinetis/search-opensearch: OpenSearch client construction, non-blocking via kinetis/revolt-http-client.
 - [Search (Elasticsearch)](https://kinetis.dev/docs/search-elasticsearch.html): Configure the Elasticsearch client, client major version and API-key authentication.
-- [AWS request signing (SigV4)](https://kinetis.dev/docs/aws-sigv4.html): kinetis/aws-sigv4: a PSR-18 client signing requests with AWS Signature Version 4 for one configured origin, non-blocking via kinetis/revolt-http-client — usable standalone.
-- [Neuron AI](https://kinetis.dev/docs/neuron.html): kinetis/neuron: Neuron AI agents on Kinetis — providers over kinetis/revolt-http-client (non-blocking, origin-pinned, bounded), the application's MCP tools in process, remote MCP servers, browser streaming, GenAI inference spans, and a PHPStan rule flagging the Neuron features unsafe in a persistent worker.
+- [AWS request signing (SigV4)](https://kinetis.dev/docs/aws-sigv4.html): kinetis/aws-sigv4: a PSR-18 client signing requests with AWS Signature Version 4 for one configured origin, non-blocking via kinetis/revolt-http-client, usable standalone.
+- [Neuron AI](https://kinetis.dev/docs/neuron.html): kinetis/neuron: Neuron AI agents on Kinetis, with providers over kinetis/revolt-http-client (non-blocking, origin-pinned, bounded), the application's MCP tools in process, remote MCP servers, browser streaming, GenAI inference spans, and a PHPStan rule flagging the Neuron features unsafe in a persistent worker.
 
 ## AI agents
 
-- [Model Context Protocol (MCP)](https://kinetis.dev/docs/mcp.html): kinetis/mcp: the native Model Context Protocol server — tools, resources, stdio and HTTP transports, on MCP 2025-06-18.
+- [Model Context Protocol (MCP)](https://kinetis.dev/docs/mcp.html): kinetis/mcp: the native Model Context Protocol server (tools, resources, stdio and HTTP transports) on MCP 2025-06-18.
 - [MCP Documentation Server](https://kinetis.dev/docs/mcp-docs.html): kinetis/mcp-docs: a standalone, framework-agnostic MCP server serving these pages as resources, whole, as bounded line windows or through a literal search of one page.
-- [Orbitron](https://kinetis.dev/docs/orbitron.html): kinetis/orbitron: a development-only construction harness — a portable Kinetis context document, the installed kinetis/* package inventory, a project-layout verification and one previewable health-endpoint scaffold, from a shell or over its own MCP server.
+- [Orbitron](https://kinetis.dev/docs/orbitron.html): kinetis/orbitron: a development-only construction harness (a portable Kinetis context document, the installed kinetis/* package inventory, a project-layout verification and one previewable health-endpoint scaffold, from a shell or over its own MCP server).
 - [Agent Workflow](https://kinetis.dev/docs/agent-workflow.html): Entry point for an agent: the installed-version boundary, and where to route a task.
-- [Application Recipes](https://kinetis.dev/docs/application-recipes.html): Routing recipes for common application tasks: the right pages, lifecycle/I-O boundary, security checks and verification for each, and coordinating work across processes — pacing a host, unique jobs and per-type concurrency.
+- [Application Recipes](https://kinetis.dev/docs/application-recipes.html): Routing recipes for common application tasks: the right pages, lifecycle/I-O boundary, security checks and verification for each, and coordinating work across processes (pacing a host, unique jobs and per-type concurrency).
 - [Agent Correctness Review](https://kinetis.dev/docs/agent-correctness.html): A review checklist for persistent-worker, I/O, security and integrity correctness before calling a change done.
 
 ## Reference

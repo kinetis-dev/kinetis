@@ -13,9 +13,9 @@ use Attribute;
  * is backed by: a rule reading a raw backing value would report
  * `not_a_priority` for every value the enum resolved correctly.
  *
- * Its keyword describes the wire value the rule's own check implies —
- * a case at least this priority is a backing value at least this
- * large — which is the half of the contract a document states.
+ * Its keyword describes the wire value the rule's own check implies
+ * (a case at least this priority is a backing value at least this
+ * large), which is the half of the contract a document states.
  */
 #[Attribute(Attribute::TARGET_PARAMETER | Attribute::TARGET_PROPERTY)]
 final readonly class MinimumPriority implements Constraint

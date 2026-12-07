@@ -194,15 +194,15 @@ final class ExceptionHandlerMiddlewareTest extends TestCase
         self::assertSame(500, $response->getStatusCode());
         $decoded = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
-        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE
-        // — see ErrorResponseTest's own identical assertion for why this
+        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE;
+        // see ErrorResponseTest's own identical assertion for why this
         // is the precise string, not an approximate one.
         self::assertSame("bad: \u{FFFD}( end", $decoded['message']);
     }
 
     /**
      * An HttpStatusExceptionInterface's own message is exactly as
-     * arbitrary as a generic exception's — it must keep its declared
+     * arbitrary as a generic exception's; it must keep its declared
      * status and produce parseable JSON, not fall through to a 500 from
      * an uncaught JsonException.
      */
@@ -218,14 +218,14 @@ final class ExceptionHandlerMiddlewareTest extends TestCase
         self::assertSame(400, $response->getStatusCode());
         $decoded = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
-        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE
-        // — see ErrorResponseTest's own identical assertion for why this
+        // The exact, deterministic result of JSON_INVALID_UTF8_SUBSTITUTE;
+        // see ErrorResponseTest's own identical assertion for why this
         // is the precise string, not an approximate one.
         self::assertSame("bad: \u{FFFD}( end", $decoded['error']);
     }
 
     /**
-     * httpStatus() itself throwing must not escape process() — the exact
+     * httpStatus() itself throwing must not escape process(), the exact
      * defect this issue closes: a sibling catch clause never sees an
      * exception thrown from inside another catch's own body, so
      * converting HttpStatusExceptionInterface has to be inside the same
@@ -245,8 +245,8 @@ final class ExceptionHandlerMiddlewareTest extends TestCase
         self::assertSame(['error' => 'Internal server error.'], json_decode((string) $response->getBody(), true));
 
         self::assertCount(1, $logger->records);
-        // The original, broken exception — not a generic "something
-        // went wrong" placeholder — is what gets logged.
+        // The original, broken exception (not a generic "something
+        // went wrong" placeholder) is what gets logged.
         self::assertInstanceOf(ConfigurableHttpStatusException::class, $logger->records[0]['context']['exception']);
         self::assertSame('broken', $logger->records[0]['context']['message']);
         // Plus the secondary failure that made mapping impossible,
@@ -318,7 +318,7 @@ final class ExceptionHandlerMiddlewareTest extends TestCase
         self::assertSame($status, $response->getStatusCode());
         self::assertSame(['error' => 'a real declared error'], json_decode((string) $response->getBody(), true));
         // A valid, well-formed HttpStatusExceptionInterface is not a
-        // framework bug — it must never be logged as one.
+        // framework bug; it must never be logged as one.
         self::assertCount(0, $logger->records);
     }
 
@@ -345,9 +345,9 @@ final class ExceptionHandlerMiddlewareTest extends TestCase
     }
 
     /**
-     * The development counterpart: the detailed 500 body — describing
+     * The development counterpart: the detailed 500 body (describing
      * the original ConfigurableHttpStatusException, not the mapping
-     * failure or the logger's own failure — must still come back.
+     * failure or the logger's own failure) must still come back.
      */
     public function test_a_malformed_http_status_exception_with_a_throwing_logger_still_becomes_a_development_500(): void
     {

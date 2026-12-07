@@ -23,7 +23,7 @@ API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
 Kinetis is deliberately unopinionated about how your application
-organizes authorization checks — there's no required Policy convention,
+organizes authorization checks: there's no required Policy convention,
 no ability-name registry, and nothing here inspects an object's class to
 decide which code answers a check. `Gate` is a small, generic wrapper:
 hand it any callable and it normalizes the result into an allow/deny
@@ -51,7 +51,7 @@ final readonly class PostController
 ```
 
 `$this->postPolicy->update(...)` is PHP's own first-class callable
-syntax — `PostPolicy` is a plain, constructor-injected class with plain
+syntax; `PostPolicy` is a plain, constructor-injected class with plain
 methods, resolved and called exactly like any other service. `Gate` never
 sees `PostPolicy` exist as a concept.
 
@@ -59,7 +59,7 @@ sees `PostPolicy` exist as a concept.
 
 Nothing to register. `AuthorizationException` declares its own `403`
 through core's `Kinetis\Http\Exception\HttpStatusExceptionInterface`,
-so `ExceptionHandlerMiddleware` — included unconditionally — returns a
+so `ExceptionHandlerMiddleware`, included unconditionally, returns a
 denied `Gate::authorize()` call as that response from any route.
 
 `Gate` itself needs no explicit binding either: it has no constructor
@@ -67,32 +67,32 @@ dependencies, so plain autowiring resolves it wherever a controller
 constructor-injects it.
 
 Nothing else. There's no middleware, no attribute to discover, no
-registry, and no "Policy" concept this package enforces — `PostPolicy`
+registry, and no "Policy" concept this package enforces; `PostPolicy`
 above is only a name a developer chose.
 
 ## The three methods
 
-- `authorize($user, $check, ...$arguments): void` — throws
+- `authorize($user, $check, ...$arguments): void`: throws
   `AuthorizationException` on denial, which core returns as a `403`. Use
   it when a denial should hard-stop the request.
-- `allows($user, $check, ...$arguments): bool` — reports the decision
+- `allows($user, $check, ...$arguments): bool`: reports the decision
   instead of acting on it: a denial is `false`, not an exception. Use it
   to branch, or to shape a response value
   (`'canEdit' => $gate->allows(...)`).
-- `denies($user, $check, ...$arguments): bool` — the exact inverse of
+- `denies($user, $check, ...$arguments): bool`: the exact inverse of
   `allows()`, for guard-clause style (`if ($gate->denies(...)) { ... }`).
 
 Neither `allows()` nor `denies()` catches anything the check itself
-throws — a check that fails outright is a failure, not a denial.
+throws; a check that fails outright is a failure, not a denial.
 
-`$check` is any `callable(CurrentUserInterface, mixed...): bool|AuthorizationResponse`
-— a first-class callable reference to a method, a plain closure, or a
+`$check` is any `callable(CurrentUserInterface, mixed...): bool|AuthorizationResponse`:
+a first-class callable reference to a method, a plain closure, or a
 `Gate::allows()`-independent function. Returning a plain `bool` covers the
 ordinary case; returning `AuthorizationResponse::deny('a specific reason')`
 lets a denial carry a message more useful than the generic default.
 
 `$check` may also be typed against a concrete `CurrentUserInterface`
-implementation richer than the interface itself — [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt)'s
+implementation richer than the interface itself: [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt)'s
 `JwtUser`, say, whose `claim()`/`claims()` already carry everything the
 token decoded, with no query needed. `Gate`'s methods are generic over the
 user type (`@template TUser of CurrentUserInterface`) precisely so this
@@ -111,4 +111,4 @@ Documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

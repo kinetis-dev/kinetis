@@ -37,13 +37,13 @@ final class FpmAdapterTest extends TestCase
 
     /**
      * `enable_post_data_reading` is `PHP_INI_PERDIR`, so a process that
-     * started without it cannot turn it off — which is exactly why this
+     * started without it cannot turn it off, which is exactly why this
      * adapter refuses rather than degrades, and why the working path is
      * proven where the setting can actually be set: the conformance
      * suites, which spawn `php -S -d enable_post_data_reading=0` and run
      * the real FPM and FrankenPHP containers under the same ini. Here,
-     * under an unconfigured CLI, the only correct outcome is the refusal
-     * — and the handler never running is the half that matters.
+     * under an unconfigured CLI, the only correct outcome is the refusal,
+     * and the handler never running is the half that matters.
      */
     public function test_a_sapi_that_still_reads_the_body_itself_is_refused_before_the_handler(): void
     {

@@ -25,16 +25,16 @@ use Throwable;
  * Registered unconditionally as global middleware by Kernel, inside only
  * SecurityHeadersMiddleware and a registered CorsMiddleware (see
  * GlobalMiddlewareOrder::resolve() for the exact order). An uncaught
- * exception from anywhere in the pipeline — a controller, a route-level
- * middleware, application code in general — is caught here instead of propagating
+ * exception from anywhere in the pipeline (a controller, a route-level
+ * middleware, application code in general) is caught here instead of propagating
  * out of Kernel::handle() entirely: a Kinetis\Validation\Exception\ValidationException
  * becomes whatever $renderer answers with, one implementing
  * Kinetis\Http\Exception\HttpStatusExceptionInterface becomes the status
  * it declares, everything else becomes a 500.
  *
  * Resolved through the container (see Kernel), so $logger is whatever
- * LoggerInterface AppScope::boot() ended up binding — the consumer's own
- * registration if they made one, the environment's default otherwise —
+ * LoggerInterface AppScope::boot() ended up binding: the consumer's own
+ * registration if they made one, the environment's default otherwise;
  * and $environment is the AppEnvironment boot() registered. In
  * development, the 500 body carries the exception's class, message, and
  * file:line so a mistake is diagnosable straight from the response;
@@ -45,14 +45,14 @@ use Throwable;
  * This is the boundary that guarantees a 500 for anything else in the
  * pipeline, so it must not have a boundary-shaped hole of its own: the
  * logger call goes through SafeLogger, and the development body's JSON
- * encoding tolerates an exception message that isn't valid UTF-8 — a
+ * encoding tolerates an exception message that isn't valid UTF-8: a
  * consumer's own logger throwing, or an exception constructed from
  * arbitrary bytes, must never be the reason this class fails to produce
  * the response it exists to guarantee.
  *
  * **Converting an `HttpStatusExceptionInterface` is itself inside the
  * terminal boundary, not a sibling catch of it.** A single `catch
- * (Throwable $e)` — not two sibling `catch` clauses — is what makes this
+ * (Throwable $e)` (not two sibling `catch` clauses) is what makes this
  * possible: PHP never lets a later sibling `catch` see an exception
  * thrown from inside an earlier one's own body, so a naive `catch
  * (HttpStatusExceptionInterface) {} catch (Throwable) {}` pair would let
@@ -60,20 +60,20 @@ use Throwable;
  * `ErrorResponse::create()` can't even construct a response for) escape
  * this method entirely. Instead, the one catch block tries the
  * `HttpStatusExceptionInterface` conversion itself, inside its own nested
- * try — `tryHttpStatusResponse()` — and falls through to the exact same
+ * try (`tryHttpStatusResponse()`) and falls through to the exact same
  * generic-500 path any other uncaught `Throwable` takes on any failure:
  * `httpStatus()` throwing, or returning something outside the 400-599
  * range the interface requires (see its own docblock). The fallback is
  * logged with the *original* exception, plus the mapping failure itself
  * (a `HttpStatusMappingException`) as extra context when there was a
- * concrete secondary `Throwable` to report — never silently discarded.
+ * concrete secondary `Throwable` to report, never silently discarded.
  *
  * A `ValidationException` is recognized first, and rendered inside the
  * same kind of nested boundary: an application-bound
  * `ValidationExceptionRendererInterface` is arbitrary application code,
  * so if `render()` throws, the original validation failure is logged
  * with that rendering failure as context and the request gets the same
- * generic 500. Nothing about the returned response is second-guessed —
+ * generic 500. Nothing about the returned response is second-guessed;
  * see that interface's own docblock for why every status is legal. A
  * validation failure rendered normally is not logged: it is the
  * client's mistake being reported, not a framework fault.
@@ -118,9 +118,9 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
                 $response = $this->tryHttpStatusResponse($e, $mappingFailure);
 
                 if ($response !== null) {
-                    // A well-formed declared HTTP error — a valid
+                    // A well-formed declared HTTP error (a valid
                     // 4xx or 5xx a satellite package's own exception
-                    // raised from inside a controller — not logged as
+                    // raised from inside a controller), not logged as
                     // a framework bug, and not gated behind
                     // $environment: the exception's own message is
                     // already meant to be shown.
@@ -128,7 +128,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
                 }
             }
 
-            // Best-effort: logging here is diagnostic, not load-bearing —
+            // Best-effort: logging here is diagnostic, not load-bearing:
             // a consumer-supplied logger that itself throws must never
             // escape this catch-all and defeat the 500 it exists to
             // guarantee. See SafeLogger's own docblock.
@@ -155,7 +155,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
 
     /**
      * Returns the rendered validation response, or null when the bound
-     * renderer itself threw — in which case $renderFailure carries what
+     * renderer itself threw, in which case $renderFailure carries what
      * it threw, for process()'s own generic-500 fallback to log
      * alongside the validation failure that was being rendered.
      *
@@ -175,7 +175,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
 
     /**
      * Returns the declared-status response, or null when $e's own
-     * HttpStatusExceptionInterface implementation is broken —
+     * HttpStatusExceptionInterface implementation is broken:
      * httpStatus() itself threw, or returned something outside the
      * 400-599 range the interface requires. null is process()'s signal
      * to fall through to the same generic path any other uncaught
@@ -183,7 +183,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
      * describing what went wrong, for that same fallback to log.
      *
      * $e is typed as the native intersection Throwable&HttpStatusExceptionInterface,
-     * not just HttpStatusExceptionInterface — the caller only ever has
+     * not just HttpStatusExceptionInterface; the caller only ever has
      * one because it came from a caught Throwable already narrowed by
      * instanceof, and this expresses that locally rather than requiring
      * the public interface itself to extend Throwable, which no real
@@ -230,7 +230,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
             // either, so $e->getFile() is not provably safe just because
             // it looks like a path. Applying the flag to the whole
             // json_encode() call, rather than trying to single out which
-            // field might need it, is what makes that distinction moot —
+            // field might need it, is what makes that distinction moot:
             // nothing here has to be proven safe individually for this
             // diagnostic 500 to never fail to encode.
             body: json_encode([

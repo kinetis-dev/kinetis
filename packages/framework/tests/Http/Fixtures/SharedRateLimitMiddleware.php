@@ -8,8 +8,8 @@ use Kinetis\Http\Middleware\RateLimitMiddleware;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * The thin subclass an application writes so #[Middleware(...)] — which
- * carries only a class-string — reaches a policy with a real ID and
+ * The thin subclass an application writes so #[Middleware(...)] (which
+ * carries only a class-string) reaches a policy with a real ID and
  * limits. Registered both globally and on a route by
  * RateLimitMiddlewareTest, which is the redundant-registration shape the
  * per-request dedup exists for.

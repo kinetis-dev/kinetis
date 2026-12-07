@@ -20,7 +20,7 @@ use ReflectionClass;
 /**
  * The queued half of the ping-pong scenario. Two things are worth
  * pinning: that running it marks the ping ponged, and that it survives
- * the round trip through the queue at all — a job whose constructor
+ * the round trip through the queue at all: a job whose constructor
  * arguments cannot be reconstructed is only discovered when a worker
  * tries to run it, which is somewhere else entirely.
  */
@@ -55,7 +55,7 @@ final class PongJobTest extends TestCase
      * JobSerializer reads each constructor parameter off a same-named
      * property. A job that computes its arguments into differently-named
      * properties cannot be reconstructed, and the failure surfaces at
-     * push time — this proves it round-trips.
+     * push time; this proves it round-trips.
      */
     public function test_survives_the_queue_round_trip(): void
     {

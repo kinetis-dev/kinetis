@@ -26,7 +26,7 @@ Builds a real `OpenSearch\Client` (from `opensearch-project/opensearch-php`)
 through OpenSearch's own `TransportFactory`/`HttpTransport` construction
 path, over [`kinetis/search`](https://github.com/kinetis-dev/search)'s
 Revolt-native HTTP transport instead of the default blocking one. The
-returned object is the real, un-wrapped client — nothing Kinetis-specific
+returned object is the real, un-wrapped client; nothing Kinetis-specific
 sits on top of it.
 
 Each call is one wire attempt against one origin, bounded by one deadline
@@ -75,13 +75,13 @@ this engine's prefix:
 |---|---|---|
 | `SEARCH_OPENSEARCH_HOST` | *(required)* | One `http(s)://host[:port]` origin. |
 | `SEARCH_OPENSEARCH_PLAINTEXT` | `false` | Accept an `http` origin. |
-| `SEARCH_OPENSEARCH_TIMEOUT` | `30` | Seconds per request — idle and total. Must be positive. |
+| `SEARCH_OPENSEARCH_TIMEOUT` | `30` | Seconds per request, idle and total. Must be positive. |
 | `SEARCH_OPENSEARCH_MAX_RESPONSE_BYTES` | `8388608` | Largest response body accepted. Must be positive. |
-| `SEARCH_OPENSEARCH_USERNAME` | — | Basic-auth user. |
-| `SEARCH_OPENSEARCH_PASSWORD` | — | Basic-auth password. |
-| `SEARCH_OPENSEARCH_VERIFY_PEER` | `true` | Verify the server certificate — `false` accepts a self-signed one on a security-enabled cluster. |
+| `SEARCH_OPENSEARCH_USERNAME` | none | Basic-auth user. |
+| `SEARCH_OPENSEARCH_PASSWORD` | none | Basic-auth password. |
+| `SEARCH_OPENSEARCH_VERIFY_PEER` | `true` | Verify the server certificate; `false` accepts a self-signed one on a security-enabled cluster. |
 
-Every key is scoped — `SEARCH_OPENSEARCH_HOST` + `logs` →
+Every key is scoped: `SEARCH_OPENSEARCH_HOST` + `logs` →
 `SEARCH_LOGS_OPENSEARCH_HOST`. Full reference:
 [kinetis.dev/docs/search-engines.html](https://kinetis.dev/docs/search-engines.html).
 
@@ -89,7 +89,7 @@ Every key is scoped — `SEARCH_OPENSEARCH_HOST` + `logs` →
 query and a fragment are all refused: the official client's endpoints are
 root-relative, so a base path would be dropped rather than honoured, and
 credentials belong in the username and password keys. There is no
-multi-node selector or failover — put a load balancer in front of a
+multi-node selector or failover: put a load balancer in front of a
 multi-node cluster and point this at it.
 
 An unusable host, an `http` origin without the opt-in, and a
@@ -103,7 +103,7 @@ status as.
 
 `fromConfig()`'s optional `$transportDecorator` parameter wraps the
 fully-configured PSR-18 adapter right before `TransportFactory` gets
-it — the seam [`kinetis/telemetry`](https://github.com/kinetis-dev/telemetry)'s `TracingSearchTransport` plugs
+it, the seam [`kinetis/telemetry`](https://github.com/kinetis-dev/telemetry)'s `TracingSearchTransport` plugs
 into, without duplicating the transport's own config-reading logic.
 
 ## Installation
@@ -118,4 +118,4 @@ Full documentation:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

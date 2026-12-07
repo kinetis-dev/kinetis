@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 final class ProjectRootTest extends TestCase
 {
     /**
-     * vendor/bin/phpunit is itself a real Composer-generated bin-proxy —
+     * vendor/bin/phpunit is itself a real Composer-generated bin-proxy:
      * it sets $GLOBALS['_composer_bin_dir'] unconditionally before PHPUnit
      * runs a single test, for the whole process. Passing composerBinDir:
      * null alone doesn't exercise the "absent" fallback branch unless that

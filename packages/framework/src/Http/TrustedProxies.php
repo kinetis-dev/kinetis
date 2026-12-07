@@ -10,7 +10,7 @@ use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use SensitiveParameter;
 
 /**
- * Which peers may speak for a client — the one policy every runtime
+ * Which peers may speak for a client: the one policy every runtime
  * consults before letting a forwarded header decide anything.
  *
  * `X-Forwarded-Proto` and `X-Forwarded-For` are ordinary request headers:
@@ -25,8 +25,8 @@ use SensitiveParameter;
  *
  * A deployment names its edge explicitly through `TRUSTED_PROXIES`, a
  * comma-separated list of addresses and CIDR ranges. Only when the peer
- * that actually connected matches one of them is a forwarded header read
- * — and then it has to be readable: a trusted proxy sending a scheme
+ * that actually connected matches one of them is a forwarded header read,
+ * and then it has to be readable: a trusted proxy sending a scheme
  * that is neither `http` nor `https`, or sending several, is a
  * {@see UntrustedForwardedHeaderException} rather than a value to guess
  * at, because the peer that could have gotten it right is the one that
@@ -36,8 +36,8 @@ use SensitiveParameter;
  * runtime adapters build the application's own from `TRUSTED_PROXIES`
  * and ask {@see forwardedScheme()} before the Kernel exists;
  * {@see \Kinetis\Http\Middleware\RateLimitMiddleware} builds one from
- * the ranges that policy was configured with — a limiter may trust a
- * narrower set than the application does — and asks
+ * the ranges that policy was configured with (a limiter may trust a
+ * narrower set than the application does) and asks
  * {@see clientAddress()} while keying a bucket. Neither rewrites
  * `REMOTE_ADDR`: the transport peer stays what actually connected, and
  * the client behind an edge is derived from it on demand rather than
@@ -71,7 +71,7 @@ final readonly class TrustedProxies
 
     /**
      * `TRUSTED_PROXIES`, comma-separated. Absent or empty means an empty
-     * policy — no peer is an edge, and no forwarded header is read.
+     * policy: no peer is an edge, and no forwarded header is read.
      */
     public static function fromConfig(#[SensitiveParameter] Config $config): self
     {
@@ -108,7 +108,7 @@ final readonly class TrustedProxies
 
     /**
      * The scheme a trusted edge says the client used, or null when there
-     * is no edge to believe — no policy, an untrusted peer, or no header
+     * is no edge to believe: no policy, an untrusted peer, or no header
      * at all. Null means "keep the scheme this environment serves"; it
      * never means "assume http".
      *
@@ -122,9 +122,9 @@ final readonly class TrustedProxies
         }
 
         // A folded or repeated header names more than one scheme for one
-        // request. There is no rule that picks the right one — the first
+        // request. There is no rule that picks the right one: the first
         // entry is the client's hop under one convention and the last
-        // under another — so a trusted proxy that sends several has to be
+        // under another, so a trusted proxy that sends several has to be
         // fixed, not guessed at.
         $scheme = strtolower(trim($forwardedProto));
 
@@ -201,8 +201,8 @@ final readonly class TrustedProxies
      * string logic for each.
      *
      * An exact address is compared the same way, not as text. One IPv6
-     * address has many spellings — `2001:db8::1`,
-     * `2001:0db8:0000:0000:0000:0000:0000:0001`, `2001:DB8::1` — and a
+     * address has many spellings (`2001:db8::1`,
+     * `2001:0db8:0000:0000:0000:0000:0000:0001`, `2001:DB8::1`), and a
      * peer arrives spelled however whatever is in front of it spells it,
      * which is not how an operator wrote `TRUSTED_PROXIES`. A textual
      * comparison reads two spellings of one edge as two different hosts,

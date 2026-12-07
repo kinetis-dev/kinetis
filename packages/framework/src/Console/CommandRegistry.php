@@ -15,7 +15,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 
 /**
- * Reflects a class for #[Command] methods — the same shape
+ * Reflects a class for #[Command] methods, the same shape
  * Router::register()/McpRegistry::register() already use for their own
  * attributes. Validates each method's signature at registration time
  * (zero parameters, or exactly one CommandArguments-typed one) rather
@@ -86,7 +86,7 @@ final class CommandRegistry
     }
 
     /**
-     * Dumps every registered command's fields verbatim — all already
+     * Dumps every registered command's fields verbatim; all already
      * plain scalars, so nothing here needs reflection to reverse. Used by
      * Kinetis\Cache\Compiler.
      *
@@ -109,9 +109,9 @@ final class CommandRegistry
 
     /**
      * Reconstructs a CommandRegistry from toArray()'s output with zero
-     * reflection — the compiled-cache load path's counterpart to
+     * reflection, the compiled-cache load path's counterpart to
      * register(). Re-checks the same duplicate-name invariant register()
-     * enforces rather than trusting a compiled artifact still holds it —
+     * enforces rather than trusting a compiled artifact still holds it:
      * a hand-edited or otherwise corrupt file could carry two commands
      * sharing a name even though `toArray()` itself never would.
      *
@@ -136,7 +136,7 @@ final class CommandRegistry
             $name = ArtifactValidation::string($command, self::ARTIFACT_COMPONENT, 'name');
 
             // The same duplicate-name check register() applies at
-            // registration time — a compiled artifact carrying two
+            // registration time; a compiled artifact carrying two
             // commands sharing a name bypasses that live invariant
             // otherwise.
             if ($registry->findCommand($name) !== null) {

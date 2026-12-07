@@ -13,7 +13,7 @@ html[data-theme="dark"] .bd-article section > p > strong:only-child { color: #F5
 
 *Persistent Workers, Non-Blocking I/O.*
 
-**Optimized for long-running processes, but equally snappy on PHP-FPM and serverless environments. One codebase — any runtime.**
+**Optimized for long-running processes, but equally snappy on PHP-FPM and serverless environments. One codebase: any runtime.**
 
 - Typed requests and responses.
 - OpenAPI generated from your code rather than maintained beside it.
@@ -60,7 +60,7 @@ when you need them, and the framework depends on none of them.
 **Write an endpoint, get the rest**
 
 - Routes, request binding, and validation declared with native PHP
-  attributes — no YAML, no XML, no config file to keep in step with the
+  attributes: no YAML, no XML, no config file to keep in step with the
   code.
 - Typed DTOs in and out. A malformed request is an RFC 9457 `422`
   carrying every violation at once, before your controller runs.
@@ -78,43 +78,43 @@ when you need them, and the framework depends on none of them.
 
 **More functionality in separate packages**
 
-- **Data** — a fluent query builder with pagination, database migrations,
+- **Data**: a fluent query builder with pagination, database migrations,
   and request-scoped transaction safety.
-- **Background work** — queues on Redis, SQL, Amazon SQS, or RabbitMQ,
+- **Background work**: queues on Redis, SQL, Amazon SQS, or RabbitMQ,
   with retries, delays, priorities, graceful shutdown, and failed jobs
   kept for retry.
-- **Auth** — bearer tokens or JWT, refresh tokens, and per-token
+- **Auth**: bearer tokens or JWT, refresh tokens, and per-token
   revocation.
-- **Web essentials** — sessions with CSRF protection, rate limiting, CORS,
+- **Web essentials**: sessions with CSRF protection, rate limiting, CORS,
   security headers, and a body-size cap, all opt-in middleware.
-- **Infrastructure** — file storage on local disk or S3, mail, OpenSearch,
+- **Infrastructure**: file storage on local disk or S3, mail, OpenSearch,
   AWS request signing, and OpenTelemetry tracing that spans your queue
   workers too.
 
 **Built for agents, not adapted for them**
 
 - A native Model Context Protocol server (`kinetis/mcp`), over stdio or
-  HTTP — installing the package is the whole setup.
+  HTTP: installing the package is the whole setup.
 - Tools and resources declared with attributes and validated exactly like
-  HTTP routes — one definition, two audiences.
+  HTTP routes: one definition, two audiences.
 - Orbitron (`kinetis/orbitron`), the development-only harness that hands
   your own coding agent this project's Kinetis context, its installed
-  package inventory, a layout verification and one previewable scaffold —
+  package inventory, a layout verification and one previewable scaffold,
   from a shell or, over MCP, also the exact source of any package this
   project has installed. See {doc}`orbitron`.
 - These docs as MCP resources, whole, as bounded line windows or through
   a literal search of one page, so an agent reads the framework's
   documentation instead of recalling it.
-  Orbitron serves them on its own connection, and `kinetis/mcp-docs` —
-  which owns the catalogue and the fetch — installs on its own for
+  Orbitron serves them on its own connection, and `kinetis/mcp-docs`
+  (which owns the catalogue and the fetch) installs on its own for
   documentation without the harness. See {doc}`mcp-docs`.
 
 ## Long-running or classic, same code
 
 Kinetis targets FrankenPHP's worker mode first: one warm process serving
 request after request. **The same application code runs unchanged under
-classic nginx and PHP-FPM** — on RoadRunner, and on AWS Lambda via Bref
-— because the runtime is an adapter Kinetis talks to, not an assumption
+classic nginx and PHP-FPM**, on RoadRunner, and on AWS Lambda via Bref,
+because the runtime is an adapter Kinetis talks to, not an assumption
 baked into the framework. Deploy the way you deploy today, and move to a
 worker when it suits you.
 
@@ -140,7 +140,7 @@ test coverage above 90%. The benchmarks are
 :link-type: doc
 
 Start here. Install Kinetis, write a controller, then build a real-time
-application on it — a database, a queue, a scheduled command, live
+application on it: a database, a queue, a scheduled command, live
 updates over a WebSocket, and a tool an AI agent can call.
 ```
 
@@ -175,9 +175,9 @@ one request, instead of one after another.
 Kinetis does not force every application through a generic dashboard or
 prebuilt scaffold. Orbitron instead equips the MCP-capable coding agent
 you already use with Kinetis context, project inspection, verification,
-controlled scaffolding and this documentation — one server to register,
+controlled scaffolding and this documentation: one server to register,
 so it builds against the packages and versions actually installed.
-Orbitron contains no model — you bring the agent.
+Orbitron contains no model: you bring the agent.
 ```
 ````
 

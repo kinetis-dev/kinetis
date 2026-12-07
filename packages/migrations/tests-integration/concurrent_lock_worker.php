@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * One racing process for concurrent_lock.php — connects, runs migrate()
+ * One racing process for concurrent_lock.php: connects, runs migrate()
  * once, and writes the outcome to $argv[3] as JSON. A genuinely separate
  * PHP CLI process (spawned via proc_open in the parent script), not a
  * Fiber or thread within one process.

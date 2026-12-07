@@ -9,10 +9,10 @@ myst:
 
 Routing guidance for an AI coding agent: compact routes for tasks that
 recur across Kinetis applications. Each recipe names the pages that hold
-the actual contract and routes to them rather than restating it — read
+the actual contract and routes to them rather than restating it: read
 those before writing code. Start at {doc}`agent-workflow` if a task does
 not match one of these. A human developer wants the linked guides
-directly — {doc}`routing-validation`, {doc}`session`,
+directly: {doc}`routing-validation`, {doc}`session`,
 {doc}`query-builder`, and the rest each recipe below routes through.
 
 ## JSON HTTP endpoint with request DTO validation
@@ -23,7 +23,7 @@ directly — {doc}`routing-validation`, {doc}`session`,
   input persists past it.
 - **Security/integrity**: the body is decoded and validated before the
   controller runs, so neither a malformed nor an invalid request reaches
-  application code — put every constraint on the DTO, not in checks
+  application code; put every constraint on the DTO, not in checks
   scattered through the controller.
 - **Statuses**: the framework fixes these, and no controller or
   renderer chooses them. A body that is not valid JSON, or not a JSON
@@ -48,7 +48,7 @@ directly — {doc}`routing-validation`, {doc}`session`,
   compiled once, like the rest of the route; nothing about it varies per
   request.
 - **Security/integrity**: a `where` fragment decides whether the route
-  admits a path — a mismatch is a `404` and no controller runs — while
+  admits a path (a mismatch is a `404` and no controller runs), while
   the parameter's type and validation attributes still decide the value,
   whose failure is a `422`. Registration rejects a fragment that is not
   self-contained or uses `(*ACCEPT)`, so a fragment cannot detach the
@@ -82,8 +82,8 @@ directly — {doc}`routing-validation`, {doc}`session`,
   "Rendering validation failures".
 - **Verification**: a `TestClient` submission with a missing or wrong
   token asserting the refusal, one with a valid token and an invalid
-  field asserting the default `422` problem document, and — only when
-  the application installs a custom renderer — a test of that renderer's
+  field asserting the default `422` problem document, and (only when
+  the application installs a custom renderer) a test of that renderer's
   own response instead of assuming automatic form rendering.
 - **Non-goal**: a CSRF token as the only protection on a state change
   that also needs its own authorization check.
@@ -92,29 +92,29 @@ directly — {doc}`routing-validation`, {doc}`session`,
 
 - **Guides**: {doc}`query-builder`, {doc}`persistence`.
 - **Lifecycle/I-O**: the link resolves from the shared connection
-  `kinetis/database-bridge` registers on `AppScope` — under a
-  persistent worker, its connection pool — not a request-scoped object;
+  `kinetis/database-bridge` registers on `AppScope` (under a
+  persistent worker, its connection pool), not a request-scoped object;
   a query still suspends the calling Fiber rather than blocking the
   worker.
 - **Security/integrity**: page size and any filter come through the
   same validated DTO as the rest of the request, and every value binds
   as a parameter rather than being interpolated into SQL.
 - **Verification**: an integration test against a real database
-  asserting the page boundary — the right rows, in order, with a stable
-  cursor across an intervening write.
+  asserting the page boundary (the right rows, in order, with a stable
+  cursor across an intervening write).
 - **Non-goal**: an unbounded `SELECT`, or an `OFFSET` walk over a table
   the application does not control the size of.
 
 ## Transactional mutation with explicit failure behavior
 
-- **Guides**: {doc}`persistence` — "Transactions", "When a write's
-  outcome is unknown", "Unique violations".
+- **Guides**: {doc}`persistence` ("Transactions", "When a write's
+  outcome is unknown", "Unique violations").
 - **Lifecycle/I-O**: one `TransactionGuard` per unit of work; every
   statement runs on the transaction it hands the callback, never the
   outer link.
 - **Security/integrity**: a unique key settles a race instead of a
   read-then-write check, and a `COMMIT` that throws leaves the outcome
-  unknown — never retried as though it were a rollback.
+  unknown, never retried as though it were a rollback.
 - **Verification**: a test that fails a statement mid-transaction and
   asserts nothing committed, plus one that exercises the
   unique-violation path.
@@ -123,9 +123,9 @@ directly — {doc}`routing-validation`, {doc}`session`,
 
 ## Application with a second database
 
-- **Guides**: {doc}`persistence` — "Options and more connections";
-  {doc}`appendix-database` — "Registering connections in
-  `bootstrap.php`"; {doc}`orm` — "Entities on other connections";
+- **Guides**: {doc}`persistence` ("Options and more connections");
+  {doc}`appendix-database` ("Registering connections in
+  `bootstrap.php`"); {doc}`orm` ("Entities on other connections");
   {doc}`query-builder` for a named link queried without the ORM.
 - **Lifecycle/I-O**: the bridge builds, injects and closes the default
   connection. With the ORM, it also wires every connection an entity
@@ -135,8 +135,8 @@ directly — {doc}`routing-validation`, {doc}`session`,
   link. A named link queried without the ORM is explicit application
   wiring, down to who closes it.
 - **Security/integrity**: a named connection reads every key under its
-  own name — for `reporting`, `DB_REPORTING_DRIVER` rather than
-  `DB_DRIVER` — so nothing it needs comes from the default connection's
+  own name (for `reporting`, `DB_REPORTING_DRIVER` rather than
+  `DB_DRIVER`), so nothing it needs comes from the default connection's
   settings. Only the default is injected by type: code on the named
   connection asks `EntityManagerRegistry` for its manager, or is passed
   the named link explicitly. No relationship, flush or transaction spans
@@ -149,9 +149,9 @@ directly — {doc}`routing-validation`, {doc}`session`,
 
 ## Application with more than one search engine or connection
 
-- **Guides**: {doc}`search-engines` — "More than one engine or
-  connection"; {doc}`appendix-search` — "Named connections", "Why the
-  client is short-lived", and "OpenSearch client internals";
+- **Guides**: {doc}`search-engines` ("More than one engine or
+  connection"); {doc}`appendix-search` ("Named connections", "Why the
+  client is short-lived", and "OpenSearch client internals");
   {doc}`bootstrapping`; {doc}`container`.
 - **Lifecycle/I-O**: construct each named connection with its engine factory
   and bind it under an application-owned identity in `AppScope`. Follow the
@@ -178,7 +178,7 @@ directly — {doc}`routing-validation`, {doc}`session`,
   ({doc}`queue-redis`, {doc}`queue-sql`, {doc}`queue-sqs`,
   {doc}`queue-rabbitmq`), {doc}`appendix-queue`, and
   {doc}`appendix-redis` when Redis owns the effect.
-- **Lifecycle/I-O**: a job's constructor arguments are its whole state —
+- **Lifecycle/I-O**: a job's constructor arguments are its whole state;
   nothing request-scoped from the code that pushed it survives to the
   worker that runs it.
 - **Security/integrity**: delivery is at least once, so a handler that
@@ -189,8 +189,8 @@ directly — {doc}`routing-validation`, {doc}`session`,
   is not enlisted in a transaction the caller has open: the job is enqueued
   even if that transaction rolls back. `kinetis/queue-sql`'s
   `SqlQueue::pushOn()` is the one backend API that places the row on a
-  transaction the caller supplies, so the enqueue commits with the work —
-  see {doc}`queue-sql`.
+  transaction the caller supplies, so the enqueue commits with the work
+  (see {doc}`queue-sql`).
 - **Verification**: run the handler twice with the same identifier and
   assert one effect, and exercise the permanent-failure path at
   `maxAttempts`. If the work must eventually complete, verify the recovery,
@@ -198,7 +198,7 @@ directly — {doc}`routing-validation`, {doc}`session`,
   the queue's ability to make further progress.
 - **Non-goal**: treating delivery as exactly-once. Leaving `maxAttempts`
   unset defers to the worker's `QUEUE_MAX_ATTEMPTS`, which defaults to
-  `0` and gives up after the first failed attempt — no setting retries a
+  `0` and gives up after the first failed attempt: no setting retries a
   job forever. A released job is held by the backend for the
   exponentially-backed-off delay `QUEUE_RETRY_BASE_DELAY_SECONDS`
   produces, so a retry lands later rather than at once.
@@ -232,7 +232,7 @@ directly — {doc}`routing-validation`, {doc}`session`,
   whatever deadline is waiting on it, and `withMaxResponseBytes()`
   bounds the reply.
 - **Security/integrity**: a `Transport` or `Timeout` failure on a
-  non-idempotent write means the request may already have taken effect —
+  non-idempotent write means the request may already have taken effect;
   look up the result, or use the API's own idempotency key, rather than
   resending it blind.
 - **Verification**: a test against a mock HTTP client for the timeout
@@ -250,8 +250,8 @@ directly — {doc}`routing-validation`, {doc}`session`,
 - **Security/integrity**: authorize every `private-`/`presence-` channel
   with `#[BroadcastChannel]`; an unauthorized subscription is refused
   before it reaches the broker.
-- **Verification**: a test of the authorizer method's own logic — accept
-  and reject cases — rather than a live broker.
+- **Verification**: a test of the authorizer method's own logic (accept
+  and reject cases) rather than a live broker.
 - **Non-goal**: reading the trigger request's success as proof a
   subscribed client received the event. This package reports whether the
   broker accepted the event, not whether, or when, any client saw it.
@@ -269,38 +269,38 @@ directly — {doc}`routing-validation`, {doc}`session`,
   domain logic, plus a separate test that drives the registered
   definition through `McpServer::handle()` (see {doc}`appendix-mcp`'s
   "Malformed requests") to exercise `McpDispatcher` argument hydration,
-  validation, and the MCP result envelope — a direct method call
-  bypasses both.
+  validation, and the MCP result envelope (a direct method call
+  bypasses both).
 - **Non-goal**: this documentation. `mcp-docs` serves only its own fixed
   page catalogue, whether reached directly or through Orbitron; an
   application's own tools and resources are `kinetis/mcp`'s job.
 
 ## Application on a non-default runtime adapter
 
-- **Guides**: {doc}`runtime-adapters` — "Choose a runtime", "Choose an
-  adapter explicitly"; {doc}`container`; {doc}`persistence` — "Driver
-  selection"; {doc}`testing` — "Conformance-testing a runtime adapter";
-  {doc}`appendix-testing` — "What each run proves".
+- **Guides**: {doc}`runtime-adapters` ("Choose a runtime", "Choose an
+  adapter explicitly"); {doc}`container`; {doc}`persistence` ("Driver
+  selection"); {doc}`testing` ("Conformance-testing a runtime adapter");
+  {doc}`appendix-testing` ("What each run proves").
 - **Lifecycle/I-O**: `RequestScope` resolves fresh on every invocation
   under every adapter, persistent ones (FrankenPHP worker mode,
-  RoadRunner, Lambda) included — request identity, request data and
+  RoadRunner, Lambda) included; request identity, request data and
   callbacks belong there and nowhere else. `AppScope` bindings, and any
   other state a process keeps outside `RequestScope` (a static, a
   global, a resident Fiber), can outlive one request on a persistent
-  adapter and must never carry a request's identity, callbacks or data —
-  see {doc}`container`'s `AppScope`/`RequestScope` split.
+  adapter and must never carry a request's identity, callbacks or data
+  (see {doc}`container`'s `AppScope`/`RequestScope` split).
 - **Security/integrity**: `DB_DRIVER=auto` selects the driver the chosen
-  runtime supports — see {doc}`persistence`'s "Driver selection". Do not
+  runtime supports (see {doc}`persistence`'s "Driver selection"). Do not
   infer or force a driver value observed under one runtime onto another;
   let the runtime choose it, or set it deliberately per that section's
   two documented exceptions.
 - **Verification**: {ref}`testing-reference-conformance`'s "What each
-  run proves" states each adapter's own proof limit — Lambda's shared
+  run proves" states each adapter's own proof limit; Lambda's shared
   conformance run is in-process and proves the event conversion alone,
   RoadRunner's runs against a real spawned `rr serve` process, and
   FrankenPHP's and PHP-FPM's run under their real SAPI in CI. When the
-  open question is process lifecycle itself — whether `RequestScope`
-  actually resets between invocations on the chosen adapter — drive one
+  open question is process lifecycle itself (whether `RequestScope`
+  actually resets between invocations on the chosen adapter), drive one
   bounded real invocation or request sequence through that adapter's own
   runtime rather than the in-process driver call; the conformance suite
   alone does not establish that for every adapter.
@@ -769,6 +769,6 @@ The `migrate` commands already serialize across processes:
 
 ## See also
 
-- {doc}`agent-workflow` — establishing installed versions and routing a
+- {doc}`agent-workflow`: establishing installed versions and routing a
   task here in the first place.
-- {doc}`agent-correctness` — the review checklist once a change is made.
+- {doc}`agent-correctness`: the review checklist once a change is made.

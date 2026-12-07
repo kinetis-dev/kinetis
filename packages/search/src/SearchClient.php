@@ -17,15 +17,15 @@ use Kinetis\Search\Exception\SearchRequestException;
  *
  * This is a call and result contract, not a query language. A search
  * body is the engine's own query DSL, passed through untouched: the two
- * engines agree on the common ground — `match`, `term`, `range`, `bool`,
- * `aggs`, `from`, `size`, `sort` — and diverge past it, and normalizing
+ * engines agree on the common ground (`match`, `term`, `range`, `bool`,
+ * `aggs`, `from`, `size`, `sort`) and diverge past it, and normalizing
  * that divergence is not something this interface pretends to do. The
  * result envelopes are the ones both engines share, so
  * `$result['hits']['hits']` and `$result['hits']['total']['value']` mean
  * the same thing on either.
  *
- * Anything outside these five calls — index management, mappings,
- * aliases, aggregation-only requests, ES|QL, point-in-time readers — is
+ * Anything outside these five calls (index management, mappings,
+ * aliases, aggregation-only requests, ES|QL, point-in-time readers) is
  * reached through the engine client itself, which each package binds
  * unwrapped beside this one.
  *
@@ -51,7 +51,7 @@ interface SearchClient
      * $condition is a precondition the engine evaluates for $id before
      * applying the write, and a refused write is a
      * {@see SearchRequestException} carrying 409. What each form admits
-     * is {@see WriteCondition}'s own contract — an external version
+     * is {@see WriteCondition}'s own contract: an external version
      * creates a document that is not there yet, where
      * {@see WriteCondition::ifUnchanged()} requires an existing one. A
      * condition names the document it applies to, so $id is required
@@ -108,13 +108,13 @@ interface SearchClient
 
     /**
      * $index is one index, alias, or comma-separated list of either.
-     * $body is the engine's own search body — query, aggregations,
-     * paging and sorting together — and travels unchanged.
+     * $body is the engine's own search body (query, aggregations,
+     * paging and sorting together) and travels unchanged.
      *
      * An index that does not exist is a {@see SearchRequestException}
      * carrying 404, not an empty result: absence is an answer only where
      * one document was named. An empty body is the one exception to the
-     * non-empty rule the other calls follow — both engines read it as
+     * non-empty rule the other calls follow: both engines read it as
      * match-all.
      *
      * @param array<string, mixed> $body
@@ -131,7 +131,7 @@ interface SearchClient
      * one per operation in the order they were given: a bulk request
      * answers 200 with failures inside it, so a caller that ignores
      * `errors` silently drops writes. Deleting a document that is not
-     * there is not a rejection — that item reports 404 and `errors`
+     * there is not a rejection; that item reports 404 and `errors`
      * stays false.
      *
      * The batch carries at least one operation, and arrives whole rather

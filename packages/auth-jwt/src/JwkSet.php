@@ -7,7 +7,7 @@ namespace Kinetis\AuthJwt;
 use Kinetis\AuthJwt\Exception\JwtConfigurationException;
 
 /**
- * Builds an RFC 7517 JWK Set from one or more PublishedRsaKey values —
+ * Builds an RFC 7517 JWK Set from one or more PublishedRsaKey values,
  * the publishing half of JwtVerificationKeys::jwks(), whose consuming
  * half is JwkSetParser. RSA only: an HS256 key is symmetric and is never
  * published, and this does not cover other asymmetric key types.
@@ -16,7 +16,7 @@ use Kinetis\AuthJwt\Exception\JwtConfigurationException;
  * document can never advertise a key or algorithm this package's own
  * verifier refuses.
  *
- * Returns a plain array, not a JSON string — a route method returning it
+ * Returns a plain array, not a JSON string: a route method returning it
  * is JSON-encoded automatically the same way any other Kinetis route
  * return value is. Nothing registers such a route; a consumer's own
  * controller calls this.
@@ -47,14 +47,14 @@ final class JwkSet
         foreach ($keys as $key) {
             if (!$key instanceof PublishedRsaKey) {
                 throw JwtConfigurationException::invalidJwkSet(
-                    'publishing accepts only PublishedRsaKey values — a kid belongs in one of those, not '
+                    'publishing accepts only PublishedRsaKey values; a kid belongs in one of those, not '
                     . 'in a PHP array key',
                 );
             }
 
             if (in_array($key->kid, $claimedKids, true)) {
                 throw JwtConfigurationException::invalidJwkSet(
-                    "more than one key is published under the kid \"{$key->kid}\" — a token naming it "
+                    "more than one key is published under the kid \"{$key->kid}\"; a token naming it "
                     . 'would select no one key',
                 );
             }

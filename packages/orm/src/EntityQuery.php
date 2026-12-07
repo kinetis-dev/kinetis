@@ -32,8 +32,8 @@ use Kinetis\QueryBuilder\Query;
  * Every terminal checks its EntityManager again once its SQL returns, so a
  * manager closed while the Fiber was suspended in that SQL is refused
  * rather than answered. In a manager OrmFactory::transaction() bound, what
- * a terminal throws from Query onward — a refusal Query raises before SQL
- * included — fails the whole session.
+ * a terminal throws from Query onward (a refusal Query raises before SQL
+ * included) fails the whole session.
  *
  * Like Query, one instance accumulates one query.
  *

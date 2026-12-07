@@ -25,7 +25,7 @@ API-first applications, developed in the
 A PSR-15 route middleware that validates an `Authorization: Bearer <token>`
 header and registers the resolved user on the current request as
 `CurrentUserInterface`, plus a token generator. Storage is entirely up to
-you — the package has no opinion on where tokens live.
+you; the package has no opinion on where tokens live.
 
 ```php
 use Kinetis\Http\Attributes\Get;
@@ -68,4 +68,4 @@ Requires PHP 8.4 or 8.5 and [`kinetis/framework`](https://github.com/kinetis-dev
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

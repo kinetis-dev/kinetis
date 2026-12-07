@@ -55,7 +55,7 @@ never on the first `issue()` or request, and throw
 `Exception\JwtConfigurationException` for:
 
 - an algorithm outside the six, or from the other family than the
-  constructor — `RS256` handed to `hmacSecret()`, `HS256` handed to
+  constructor: `RS256` handed to `hmacSecret()`, `HS256` handed to
   `rsaPublicKey()`;
 - an HMAC secret shorter than the table's minimum, the digest length
   [RFC 7518 §3.2](https://www.rfc-editor.org/rfc/rfc7518#section-3.2)
@@ -133,7 +133,7 @@ A token reaches verification only when:
 - it has exactly three segments, the header segment at most 4,096
   characters;
 - every segment is non-empty and is the one canonical unpadded base64url
-  spelling of its bytes — no `=` padding, no `+` or `/`, no unused pad
+  spelling of its bytes: no `=` padding, no `+` or `/`, no unused pad
   bits set;
 - the header decodes to a JSON object of at most 2,048 bytes and nesting
   depth 8 that names no member twice at any depth, with names compared
@@ -186,7 +186,7 @@ not fetch a URL or refresh; an application that needs a changed document
 builds a new `JwtAuthenticator`.
 
 It returns a set whose every key is usable, or throws
-`Exception\JwtConfigurationException` — never a partial set. It refuses:
+`Exception\JwtConfigurationException`, never a partial set. It refuses:
 
 - a document that is not a JSON object, exceeds 65,536 bytes or nesting
   depth 8, or names a member twice at any depth;

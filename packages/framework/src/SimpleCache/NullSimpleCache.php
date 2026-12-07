@@ -8,7 +8,7 @@ use DateInterval;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * The default CacheInterface binding when Redis isn't configured — a
+ * The default CacheInterface binding when Redis isn't configured: a
  * sensible default nobody has to opt into. Always misses, never actually
  * stores anything, so a feature built against CacheInterface (a rate
  * limiter, ...) degrades to "not enforced" rather than throwing a

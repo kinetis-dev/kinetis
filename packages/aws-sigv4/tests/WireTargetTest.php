@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
  * signing, so the transport underneath has nothing left to change.
  *
  * Every assertion below reads the Symfony transport underneath the owned
- * PSR-18 boundary — the last place the request exists before it leaves
+ * PSR-18 boundary, the last place the request exists before it leaves
  * the process.
  */
 final class WireTargetTest extends TestCase
@@ -33,7 +33,7 @@ final class WireTargetTest extends TestCase
     private const string ORIGIN = 'https://example.amazonaws.com';
 
     /**
-     * The date of AWS's own published SigV4 test vectors — see
+     * The date of AWS's own published SigV4 test vectors; see
      * {@see SigV4SigningClientTest::test_matches_the_aws_published_get_vanilla_test_vector},
      * which pins the credentials, region and service alongside it.
      */
@@ -43,7 +43,7 @@ final class WireTargetTest extends TestCase
      * AWS's ground truth for "get-vanilla": a GET on the path `/`, no
      * query string, no body. Every target below that names the root path
      * once normalized produces that same canonical request, so it has to
-     * produce this same signature — which is what makes the assertion
+     * produce this same signature, which is what makes the assertion
      * evidence about the target that was signed rather than a
      * restatement of what this package computed.
      */
@@ -213,7 +213,7 @@ final class WireTargetTest extends TestCase
 
     /**
      * PSR-7 requires no encoding of its own, so a target can arrive
-     * carrying characters that have no place in a request line — see
+     * carrying characters that have no place in a request line; see
      * {@see RawUri}. They are encoded here, before signing, rather than
      * by the transport afterwards, which would leave the signature
      * covering the raw bytes and the wire carrying the encoded ones.

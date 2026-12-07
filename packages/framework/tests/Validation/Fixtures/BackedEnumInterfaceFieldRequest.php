@@ -8,7 +8,7 @@ use BackedEnum;
 
 /**
  * The BackedEnum interface itself, not an enum backed by anything. It
- * has no cases to admit — its inherited cases() is abstract — so the
+ * has no cases to admit (its inherited cases() is abstract), so the
  * field keeps the instance-only shape every interface-typed field has.
  */
 final readonly class BackedEnumInterfaceFieldRequest

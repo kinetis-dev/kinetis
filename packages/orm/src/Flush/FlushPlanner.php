@@ -43,7 +43,7 @@ use SplMinHeap;
  * breaks one loop at a time by deferring a nullable foreign key: the insert
  * sends NULL and a fix-up writes the key once both rows exist, and a loop
  * among rows all being deleted is nullified before the deletes. A fix-up
- * matches no version and advances none — it completes an insert before the
+ * matches no version and advances none: it completes an insert before the
  * row is externally visible, or precedes a delete. A loop no nullable
  * foreign key breaks is refused before SQL rather than through a
  * backend-specific deferred constraint.
@@ -290,8 +290,8 @@ final class FlushPlanner
     /**
      * A link row exists only once both rows it names do, so each endpoint
      * awaiting insert runs first and hands the link its key. An endpoint this
-     * flush removes — a row it deletes, or one whose insert an aggregate
-     * removal cancelled — leaves the link unwritable.
+     * flush removes (a row it deletes, or one whose insert an aggregate
+     * removal cancelled) leaves the link unwritable.
      *
      * @param Draft $node
      * @throws InvalidEntityStateException

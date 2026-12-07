@@ -19,9 +19,9 @@ use RuntimeException;
  * The seam every framework hook runs through. Three properties matter
  * and none is obvious from reading one method: the holder must forward
  * every hook to whatever backend is installed; the default backend must
- * do nothing at all — an application with kinetis/telemetry absent still
+ * do nothing at all: an application with kinetis/telemetry absent still
  * calls these on every request; and a backend that fails must never let
- * that failure become application behavior — instrumentation is
+ * that failure become application behavior; instrumentation is
  * observational, not a decision-maker.
  *
  * All three are checked by reflecting over the interface rather than by
@@ -126,7 +126,7 @@ final class TelemetryHolderTest extends TestCase
     }
 
     /**
-     * Telemetry is the one place a backend's own failure is contained —
+     * Telemetry is the one place a backend's own failure is contained:
      * instrumentation must never become application behavior. A void
      * hook completes normally rather than propagating the backend's
      * exception.
@@ -141,7 +141,7 @@ final class TelemetryHolderTest extends TestCase
     }
 
     /**
-     * Every hook on the interface, not just phase() — reflected the same
+     * Every hook on the interface, not just phase(), reflected the same
      * way test_every_hook_is_forwarded_to_the_installed_backend() already
      * is, so a hook added later is covered automatically rather than
      * silently leaving one pair unguarded. Covers all three return
@@ -167,7 +167,7 @@ final class TelemetryHolderTest extends TestCase
     }
 
     /**
-     * swap() is configuration, not a backend call — it must never be
+     * swap() is configuration, not a backend call; it must never be
      * treated as one of the guarded hooks, and a backend that throws from
      * every real hook must not make swapping to (or away from) it fail
      * either.
@@ -184,7 +184,7 @@ final class TelemetryHolderTest extends TestCase
     }
 
     /**
-     * A backend's exception message is not framework-controlled content —
+     * A backend's exception message is not framework-controlled content:
      * it can legitimately embed SQL text, a job's metadata, a credential,
      * or a controller argument the backend happened to include while
      * describing its own failure. The diagnostic `reportHookFailure()`

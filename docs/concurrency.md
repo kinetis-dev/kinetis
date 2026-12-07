@@ -1,6 +1,6 @@
 # Concurrency
 
-A request often needs several independent answers — a row, a count, a
+A request often needs several independent answers: a row, a count, a
 cached value, an upstream call. `concurrently()` starts them together and
 returns every result:
 
@@ -77,15 +77,15 @@ same time. `DB_DRIVER=auto` gives PHP-FPM one blocking PDO connection;
 with the tasks ordered as shown, both queries finish before the Redis
 read starts. Code that needs query overlap runs under a persistent worker.
 Forcing `DB_DRIVER=native` under PHP-FPM builds and discards a connection
-pool on every request — {doc}`performance-tuning`'s "What not to tune"
+pool on every request: {doc}`performance-tuning`'s "What not to tune"
 gives the cost.
 ```
 
 `concurrently()` overlaps one request's own work. It does not let a
 worker take a second request while the first waits: a FrankenPHP thread
 or a RoadRunner process serves one request at a time, and cross-request
-capacity comes from the worker count — see {doc}`runtime-adapters`'s
-"Sizing FrankenPHP's worker threads".
+capacity comes from the worker count (see {doc}`runtime-adapters`'s
+"Sizing FrankenPHP's worker threads").
 
 ## When a task fails
 
@@ -112,8 +112,8 @@ helper that fans out internally, is correct.
 ```{important}
 Tasks run on reused Fibers, and a Fiber that ran one task may run a task
 from a later request. Do not keep state keyed on the current Fiber, or
-attach Fiber-local state that outlives the task — see
-{ref}`runtime-reference-fibers`.
+attach Fiber-local state that outlives the task (see
+{ref}`runtime-reference-fibers`).
 ```
 
 ## Timers and sockets
@@ -194,8 +194,8 @@ naming the replacement for its category:
 | Sleep | `sleep()`, `usleep()`, `time_nanosleep()`, `time_sleep_until()` | `Kinetis\Async\Timer::delay()` inside a Fiber, such as a `concurrently()` task |
 | Sockets | `fsockopen()`, `pfsockopen()`, `stream_socket_client()` | `Kinetis\Async\Socket` or another Revolt-aware socket; {doc}`revolt-http-client` for HTTP |
 | curl waits | `curl_exec()`, `curl_multi_select()` | {doc}`revolt-http-client` |
-| Database connections | `new PDO`, `new mysqli`, `mysqli_connect()`, `pg_connect()`, `pg_pconnect()` | an injected `SqlLink`, `MysqlLink`, or `PostgresLink` — see {doc}`persistence` |
-| Child processes | `exec()`, `shell_exec()`, `system()`, `passthru()`, `proc_open()`, `popen()` | a separate short-lived or external process, or an audited short-lived console command — never a persistent worker, `queue:work` included |
+| Database connections | `new PDO`, `new mysqli`, `mysqli_connect()`, `pg_connect()`, `pg_pconnect()` | an injected `SqlLink`, `MysqlLink`, or `PostgresLink` (see {doc}`persistence`) |
+| Child processes | `exec()`, `shell_exec()`, `system()`, `passthru()`, `proc_open()`, `popen()` | a separate short-lived or external process, or an audited short-lived console command, never a persistent worker, `queue:work` included |
 | HTTP transport selection | `find()` on `Http\Discovery\Psr18ClientDiscovery`, `HttpClientDiscovery`, and `HttpAsyncClientDiscovery`; `create()` and `createForBaseUri()` on `Symfony\Component\HttpClient\HttpClient`; `new Http\Discovery\Psr18Client`, `new Symfony\Component\HttpClient\HttplugClient`, and `new Symfony\Component\HttpClient\Psr18Client` with the client argument absent or a literal `null`; `new GuzzleHttp\Client` | an explicitly injected Revolt-backed client, below |
 
 `curl_multi_exec()` is not reported: it advances transfers without
@@ -212,7 +212,7 @@ Neuron AI calls curl inside its own code, where this rule does not look;
 ### Injecting the HTTP transport
 
 `php-http/discovery` returns the first supported client it finds
-installed — Guzzle, a curl or socket adapter, Symfony's. Symfony's
+installed: Guzzle, a curl or socket adapter, Symfony's. Symfony's
 `HttpClient::create()` prefers `CurlHttpClient` over `AmpHttpClient`
 when ext-curl supports HTTP/2, even with `amphp/http-client` installed.
 Guzzle's default handler is curl, or PHP streams without it. None of
@@ -240,8 +240,8 @@ a known non-null transport like the one above uses it and is not reported.
 
 ### Audited exceptions
 
-Code that never runs inside a persistent worker — an audited short-lived
-console command, a build script — can block without stalling other work.
+Code that never runs inside a persistent worker (an audited short-lived
+console command, a build script) can block without stalling other work.
 Exempt it with PHPStan's standard ignores, by identifier and path, with
 the reason beside it:
 
@@ -262,8 +262,8 @@ it instead.
 
 ### What the rule does not see
 
-- **Dynamic calls.** A function or class named by an expression —
-  `$function()`, `new $class()`, `call_user_func('sleep', 1)` — is not
+- **Dynamic calls.** A function or class named by an expression
+  (`$function()`, `new $class()`, `call_user_func('sleep', 1)`) is not
   reported.
 - **Nullable client arguments.** The rule treats the client argument of
   these adapters as intentional injection unless it is a literal `null`. An
@@ -284,11 +284,11 @@ responsive. {ref}`loop-liveness` observes that directly in a test.
 
 ## See also
 
-- {doc}`persistence` — driver selection, pools, and `TransactionGuard`.
-- {doc}`redis` and {doc}`revolt-http-client` — the non-blocking Redis and
+- {doc}`persistence`: driver selection, pools, and `TransactionGuard`.
+- {doc}`redis` and {doc}`revolt-http-client`: the non-blocking Redis and
   HTTP clients.
-- {doc}`performance-tuning` — the worker × connection budget and tuning
+- {doc}`performance-tuning`: the worker × connection budget and tuning
   by workload shape.
-- {doc}`telemetry` — overlapping tasks as overlapping spans.
-- {doc}`appendix-runtime` — Fiber scheduling, resident Fibers, and what
+- {doc}`telemetry`: overlapping tasks as overlapping spans.
+- {doc}`appendix-runtime`: Fiber scheduling, resident Fibers, and what
   each client waits on.

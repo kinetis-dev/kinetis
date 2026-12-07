@@ -10,7 +10,7 @@ use Kinetis\Validation\Constraints\MinItems;
 use PHPUnit\Framework\TestCase;
 
 /**
- * #[MinItems]/#[MaxItems]' own boundaries, invoked directly — where the
+ * #[MinItems]/#[MaxItems]' own boundaries, invoked directly, where the
  * bound flips, what the constructor refuses, and what a value Hydrator
  * would never have let through gets back. Their codes, parameters and
  * schema keywords are in ConstraintCatalogueTest, and their behavior on
@@ -53,8 +53,8 @@ final class ItemCountTest extends TestCase
 
     /**
      * A negative bound describes no list at all, so it fails where the
-     * constraint is first instantiated — during hydration or schema
-     * generation — rather than silently admitting everything.
+     * constraint is first instantiated (during hydration or schema
+     * generation) rather than silently admitting everything.
      */
     public function test_a_negative_min_items_bound_is_refused_at_construction(): void
     {
@@ -73,7 +73,7 @@ final class ItemCountTest extends TestCase
     }
 
     /**
-     * Type mismatch stays Hydrator's responsibility — a non-list never
+     * Type mismatch stays Hydrator's responsibility; a non-list never
      * reaches these constraints through a real request. Invoked
      * directly they still answer with a list-shape message rather than
      * counting something that has no count. The message names the JSON

@@ -11,14 +11,14 @@ use Revolt\EventLoop;
 /**
  * A non-blocking TCP client. connect()/read()/write() suspend the calling
  * Fiber while the underlying stream isn't ready, registering a Revolt
- * watcher that resumes it — the worker is free to run other Fibers (or
+ * watcher that resumes it; the worker is free to run other Fibers (or
  * process other watchers) for the duration instead of blocking on socket
  * I/O. This wraps low-level socket operations directly on top of Revolt,
  * rather than hand-rolling a reactor; concurrently() is what actually
  * runs multiple Sockets side by side.
  *
- * Calling these methods outside a Fiber is a programming error — there
- * would be nothing to resume — and surfaces as PHP's own FiberError from
+ * Calling these methods outside a Fiber is a programming error (there
+ * would be nothing to resume) and surfaces as PHP's own FiberError from
  * the Fiber::suspend() call, not a silent hang.
  */
 final class Socket
@@ -30,9 +30,9 @@ final class Socket
     /**
      * $timeoutSeconds bounds the connect itself only (not read()/write());
      * null (the default) waits indefinitely. A stream becoming writable is
-     * not on its own proof the connection actually succeeded — a refused
+     * not on its own proof the connection actually succeeded (a refused
      * or reset connection can make the stream both readable and writable
-     * too — so this also checks stream_socket_get_name($stream, true) (the
+     * too), so this also checks stream_socket_get_name($stream, true) (the
      * remote peer name) afterward, which is only available on a genuinely
      * established connection.
      */
@@ -132,7 +132,7 @@ final class Socket
 
     /**
      * Returns true once the stream becomes writable, or false if
-     * $timeoutSeconds elapses first — null (the default) waits
+     * $timeoutSeconds elapses first; null (the default) waits
      * indefinitely, the same behavior this had before a timeout was
      * possible at all.
      */
@@ -149,11 +149,11 @@ final class Socket
             // analysis for a closure capturing $timeoutWatcherId by
             // reference only sees the value at the point this closure is
             // *defined* (null), not that the enclosing scope reassigns it
-            // afterward — a genuine watcher ID does reach here whenever
+            // afterward: a genuine watcher ID does reach here whenever
             // $timeoutSeconds was given and the writable watcher fires
             // first.
             if ($timeoutWatcherId !== null) { // @phpstan-ignore notIdentical.alwaysFalse
-                /** @psalm-suppress NoValue Verified in isolation — see above. */
+                /** @psalm-suppress NoValue Verified in isolation; see above. */
                 EventLoop::cancel($timeoutWatcherId);
             }
 

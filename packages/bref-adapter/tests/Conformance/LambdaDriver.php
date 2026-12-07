@@ -21,7 +21,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
 
 /**
- * Drives BrefLambdaAdapter::handleEvent() in-process — the same code
+ * Drives BrefLambdaAdapter::handleEvent() in-process, the same code
  * run() drives per invocation, minus the Runtime API poll/post around
  * it, which the end-to-end tests cover against a real fake server.
  *
@@ -113,7 +113,7 @@ final class LambdaDriver implements RuntimeAdapterDriver
     public function supportsStreaming(): bool
     {
         // The Runtime API's poll/respond contract is one invocation, one
-        // payload — responseToPayload() refuses a streamed response.
+        // payload; responseToPayload() refuses a streamed response.
         return false;
     }
 
@@ -135,7 +135,7 @@ final class LambdaDriver implements RuntimeAdapterDriver
     {
         // There is no connecting client here: an invocation arrives over
         // the Runtime API, and `x-forwarded-proto` is API Gateway's own
-        // field on an event it built. The gateway is the edge, always —
+        // field on an event it built. The gateway is the edge, always,
         // and the value is still validated rather than believed, which
         // LambdaRequestIdentity does.
         return true;
@@ -146,14 +146,14 @@ final class LambdaDriver implements RuntimeAdapterDriver
     {
         // An HTTP API and a Function URL terminate TLS themselves and
         // expose no plaintext listener, so an event naming `http` is one
-        // the platform cannot have delivered — see LambdaRequestIdentity.
+        // the platform cannot have delivered; see LambdaRequestIdentity.
         return false;
     }
 
     /**
      * The event API Gateway would build from this wire request. Every
      * field here is one API Gateway sets itself, filled the way it
-     * really fills it — `domainName` from the authority the client
+     * really fills it: `domainName` from the authority the client
      * addressed, `x-forwarded-proto`/`x-forwarded-port` from the
      * termination it did, repeated headers already folded, cookies
      * lifted out of the headers into their own list, a body that isn't
@@ -178,7 +178,7 @@ final class LambdaDriver implements RuntimeAdapterDriver
         // API Gateway forwards the client's own Content-Length; the body
         // field carries the bytes, but the header is what the application
         // gets to read before touching them. Only synthesized when the
-        // request didn't declare one — a supplied value is forwarded as
+        // request didn't declare one; a supplied value is forwarded as
         // given, which is what the suite checks.
         if ($request->body !== '' && !isset($headers['content-length'])) {
             $headers['content-length'] = (string) strlen($request->body);
@@ -202,7 +202,7 @@ final class LambdaDriver implements RuntimeAdapterDriver
             'rawQueryString' => $request->queryString,
             'headers' => $headers,
             // Present because a real event carries it, and not what the
-            // adapter builds query parameters from — see
+            // adapter builds query parameters from; see
             // Kinetis\BrefAdapter\LambdaRequestIdentity.
             'queryStringParameters' => array_filter($queryParams, is_string(...)),
             'requestContext' => [
@@ -226,7 +226,7 @@ final class LambdaDriver implements RuntimeAdapterDriver
 
     /**
      * The domain the client addressed, and the port it named if it named
-     * one — API Gateway takes `domainName` from exactly that and
+     * one; API Gateway takes `domainName` from exactly that and
      * republishes the port as `x-forwarded-port`. A request that
      * declared no `Host` reached the gateway's own domain.
      *

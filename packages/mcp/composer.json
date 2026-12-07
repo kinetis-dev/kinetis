@@ -1,6 +1,6 @@
 {
     "name": "kinetis/mcp",
-    "description": "The Model Context Protocol server for Kinetis — tools and resources declared with attributes and validated like HTTP routes, served over stdio and as an ordinary /mcp route.",
+    "description": "The Model Context Protocol server for Kinetis: tools and resources declared with attributes and validated like HTTP routes, served over stdio and as an ordinary /mcp route.",
     "type": "library",
     "license": "MIT",
     "authors": [

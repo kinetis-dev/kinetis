@@ -21,7 +21,7 @@ installer, no update lock and no registration of its own.
 `setup.sh` installs into `KINETIS_MCP_DOCS_DIR`, or `~/.kinetis-mcp-docs`
 when it is unset. It accepts no argument, or `codex`, and nothing else.
 Before writing anything it checks that the Docker daemon answers and
-that the chosen client's CLI — `claude` or `codex` — is on `PATH`.
+that the chosen client's CLI (`claude` or `codex`) is on `PATH`.
 
 The directory must be absent, empty, or already carry the marker file
 the script writes into every install it owns: `.kinetis-mcp-docs`, a
@@ -47,8 +47,8 @@ install directory while it:
    install succeeded.
 
 The script then sends four messages through the command it is about to
-register — `initialize`, `notifications/initialized`, `resources/list`,
-and `resources/read` for `kinetis://docs/index` — and requires exactly
+register (`initialize`, `notifications/initialized`, `resources/list`,
+and `resources/read` for `kinetis://docs/index`) and requires exactly
 three responses carrying `serverInfo`, `resources` and `contents`. The
 notification must draw nothing. The timestamp from step 3 turns that
 run's update check into a no-op.
@@ -67,8 +67,8 @@ not the session reads a page. It takes the same `.update.lock` and reads
 `.last-update-check`. When more than 86,400 seconds have passed, it runs
 `composer update kinetis/mcp-docs --with-all-dependencies`, which stays
 within `^1.0`, and records the time only when the update succeeded. A
-spawn inside the window starts immediately; a failed update — no
-network, say — starts the installed server anyway, and the next spawn
+spawn inside the window starts immediately; a failed update (no
+network, say) starts the installed server anyway, and the next spawn
 retries rather than waiting out the window.
 
 A spawn that finds the lock held waits for it, so it starts from a
@@ -88,7 +88,7 @@ The server speaks MCP `2025-06-18` and no other revision, over
 "Stdio framing" are the wire contract, shared with the application MCP
 server. `initialize` always answers with `2025-06-18`, whichever revision
 the client asked for. Its result declares empty `tools` and `resources`
-capabilities — no `listChanged` and no `subscribe` — names the server
+capabilities (no `listChanged` and no `subscribe`) names the server
 `kinetis-mcp-docs` at the version Composer records for the installed
 `kinetis/mcp-docs` package, and carries `instructions`
 telling the agent to read these pages rather than answer from memory,
@@ -116,11 +116,11 @@ There are two tools and no prompts or subscriptions.
 | Code | Answered when |
 |---|---|
 | `-32700` | The line is not valid JSON. |
-| `-32600` | The JSON is not an object — a top-level array (a batch) included — or `jsonrpc` is not `"2.0"`, `method` is missing or empty, or `id` is not a string or an integer. |
+| `-32600` | The JSON is not an object (a top-level array, a batch included), or `jsonrpc` is not `"2.0"`, `method` is missing or empty, or `id` is not a string or an integer. |
 | `-32601` | The method is not in the table, including `notifications/initialized` sent with an `id`. |
-| `-32602` | `params` is present and not an object — an array, a scalar or `null` — or `initialize` lacks a valid `protocolVersion`, `capabilities` or `clientInfo`, `resources/read` lacks `uri`, `tools/call` names an unknown tool or arguments outside that tool's schema, or a list request carries `cursor`. |
+| `-32602` | `params` is present and not an object (an array, a scalar or `null`), or `initialize` lacks a valid `protocolVersion`, `capabilities` or `clientInfo`, `resources/read` lacks `uri`, `tools/call` names an unknown tool or arguments outside that tool's schema, or a list request carries `cursor`. |
 | `-32002` | `resources/read` names a URI outside the catalogue; `error.data.uri` carries it. No fetch is made. |
-| `-32603` | The page could not be served or is not valid UTF-8. The message is `Could not read "<uri>": ` followed by the URL and the reason — GitHub's `Retry-After` included when it sent one — and the same goes to stderr. |
+| `-32603` | The page could not be served or is not valid UTF-8. The message is `Could not read "<uri>": ` followed by the URL and the reason (GitHub's `Retry-After` included when it sent one) and the same goes to stderr. |
 
 A window or a search the tool ran and refused is not an error code: it
 is an ordinary result carrying `isError: true` and the document
@@ -129,7 +129,7 @@ described below, so the reason stays readable.
 A parse error, a batch and an unreadable `id` answer under `id: null`;
 any other error answers under the request's own `id`.
 
-A notification — a valid envelope with no `id` — is never answered and
+A notification (a valid envelope with no `id`) is never answered and
 never dispatched, whatever its method or `params` shape: JSON-RPC 2.0
 gives its sender no response to read, and a frame matching no outstanding
 request can desynchronize a strict client. A message that fails the
@@ -154,7 +154,7 @@ page, for when that is what is needed. It is annotated read-only,
 non-destructive, idempotent and open-world: it changes nothing, and it
 reaches the documentation origin on every call.
 
-Its schema is closed — `additionalProperties: false` — and admits three
+Its schema is closed (`additionalProperties: false`) and admits three
 members:
 
 | Argument | Contract |
@@ -200,7 +200,7 @@ change between the calls; a release tag never changes.
 Two bounds end a window, whichever comes first: `lineCount` lines, and
 32,768 bytes of `content`. A line that would carry the response past
 the byte ceiling ends the window before it rather than being split, so
-`endLine` can fall short of the lines asked for — some pages carry
+`endLine` can fall short of the lines asked for: some pages carry
 single lines of several kilobytes, which is why a line count alone does
 not bound a response. The first line of a window is always returned,
 whatever its size: a window carrying nothing would leave a caller no
@@ -235,8 +235,8 @@ Its schema is closed and admits three members:
 | `query` | Required string of 1 to 256 characters, counted in Unicode code points as JSON Schema's `maxLength` counts them. |
 | `startLine` | Optional integer from 1, default 1. The first line scanned. |
 
-A missing, misspelled, mistyped or out-of-range argument — the window's
-`lineCount` included — is `-32602`, decided before any page is fetched.
+A missing, misspelled, mistyped or out-of-range argument (the window's
+`lineCount` included) is `-32602`, decided before any page is fetched.
 
 A success is one JSON text document:
 
@@ -285,7 +285,7 @@ Two sources are read, each a GitHub repository's `docs/` directory:
 
 Each catalogue entry names a `package`, and the page is read at that
 package's release tag: `<name without vendor>/v<X.Y.Z>`, from the
-version `Composer\InstalledVersions` reports — `kinetis/queue` 1.4.2 is
+version `Composer\InstalledVersions` reports; `kinetis/queue` 1.4.2 is
 read at `queue/v1.4.2`. The release pipeline creates that tag on the
 monorepo commit each package release was split from. The page is read
 from `main` instead, with the reason in `warnings`, when the package is
@@ -360,7 +360,7 @@ documentation build publishes it at `https://kinetis.dev/docs/catalogue.json`.
 
 ## See also
 
-- {doc}`mcp-docs` — setup and use.
-- {doc}`orbitron` — the harness that composes this package to serve the
+- {doc}`mcp-docs`: setup and use.
+- {doc}`orbitron`: the harness that composes this package to serve the
   same resources from one project-local connection.
-- {doc}`appendix-packages` — `Kinetis\McpDocs` in the package map.
+- {doc}`appendix-packages`: `Kinetis\McpDocs` in the package map.

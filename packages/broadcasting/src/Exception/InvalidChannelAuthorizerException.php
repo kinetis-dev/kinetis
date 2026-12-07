@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * Thrown at {@see \Kinetis\Broadcasting\BroadcastChannelRegistry::register()}
- * time — a malformed `#[BroadcastChannel]` method fails fast at
+ * time: a malformed `#[BroadcastChannel]` method fails fast at
  * registration, not the first time a client happens to try authorizing
  * against it, the same discipline `EventListenerRegistry` already applies
  * to a malformed `#[Listener]` method. `fromArray()` reclassifies these
@@ -50,7 +50,7 @@ final class InvalidChannelAuthorizerException extends RuntimeException
 
     /**
      * Every pair of patterns some channel name could match is rejected,
-     * an identical pair included — see
+     * an identical pair included; see
      * {@see \Kinetis\Broadcasting\ChannelDefinition::overlaps()} for the
      * rule. There is no precedence between two authorizers, so the only
      * way a channel name has one answer is for exactly one pattern to
@@ -59,7 +59,7 @@ final class InvalidChannelAuthorizerException extends RuntimeException
     public static function overlappingPattern(string $pattern, string $existingPattern, string $existingClass, string $existingMethod): self
     {
         return new self(sprintf(
-            'The channel pattern "%s" overlaps "%s", already registered by %s::%s() — some channel name matches '
+            'The channel pattern "%s" overlaps "%s", already registered by %s::%s(); some channel name matches '
                 . 'both, and no precedence decides between two authorizers. Give the patterns a different segment '
                 . 'count or an unequal literal segment, or handle both cases inside one authorizer.',
             $pattern,
@@ -71,7 +71,7 @@ final class InvalidChannelAuthorizerException extends RuntimeException
 
     /**
      * A segment is either one literal or exactly one whole `{name}`
-     * placeholder — `orders`, `{orderId}`. A brace anywhere else in a
+     * placeholder: `orders`, `{orderId}`. A brace anywhere else in a
      * segment (`order-{id}`, `{a}-{b}`, `orders.{id`) and an empty
      * segment are both rejected, so a placeholder always spans a whole
      * channel-name segment and a pattern's segment count is fixed by its
@@ -80,13 +80,13 @@ final class InvalidChannelAuthorizerException extends RuntimeException
     public static function malformedSegment(string $pattern, string $segment): self
     {
         return new self(
-            "The channel pattern \"{$pattern}\" has the invalid segment \"{$segment}\" — each dot-separated "
+            "The channel pattern \"{$pattern}\" has the invalid segment \"{$segment}\"; each dot-separated "
                 . 'segment must be either a non-empty literal or exactly one whole {name} placeholder.',
         );
     }
 
     /**
-     * A placeholder name must be unique across the whole pattern —
+     * A placeholder name must be unique across the whole pattern:
      * `orders.{id}.{id}` would otherwise compile to a PCRE regex with
      * two capture groups sharing one name. PHP's own
      * parameter-name-uniqueness rule makes that unreachable through a
@@ -96,7 +96,7 @@ final class InvalidChannelAuthorizerException extends RuntimeException
     public static function duplicatePlaceholderName(string $pattern, string $name): self
     {
         return new self(
-            "The channel pattern \"{$pattern}\" uses the placeholder name \"{$name}\" more than once — "
+            "The channel pattern \"{$pattern}\" uses the placeholder name \"{$name}\" more than once; "
                 . 'every placeholder in a pattern must have a distinct name.',
         );
     }

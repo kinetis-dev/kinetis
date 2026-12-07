@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  * SqlConnectionFactory::singleSession() builds closes instead, and the
  * run stops where its session did.
  *
- * The first migration abandons a transaction — begun and dropped, so its
+ * The first migration abandons a transaction, begun and dropped, so its
  * destructor hands the session back with no ROLLBACK on the wire, which
  * is what a migration can do to lose the session without failing on its
  * own account.
@@ -130,7 +130,7 @@ final class MigrationSessionLossTest extends TestCase
         $host = \getenv('MYSQL_HOST');
 
         if ($host === false || $host === '') {
-            self::markTestSkipped('MYSQL_HOST is not set — real-backend migration tests are environment-gated.');
+            self::markTestSkipped('MYSQL_HOST is not set; real-backend migration tests are environment-gated.');
         }
 
         return new ConnectionDefinition(

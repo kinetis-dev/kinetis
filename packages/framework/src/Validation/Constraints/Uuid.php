@@ -14,8 +14,8 @@ use Attribute;
  *
  * Version and variant are deliberately not policy here. They are fields
  * of the identifier, not of its spelling, and a rule reading them would
- * reject values RFC 9562 defines and applications issue — the nil and
- * max UUIDs, and versions 6, 7 and 8 — for identifiers a client has no
+ * reject values RFC 9562 defines and applications issue (the nil and
+ * max UUIDs, and versions 6, 7 and 8) for identifiers a client has no
  * way to change. `format: uuid` states the same string form, so the
  * published document and the check agree.
  *

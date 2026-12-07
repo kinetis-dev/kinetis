@@ -89,7 +89,7 @@ final class DispatcherTest extends TestCase
      * A binding failure is a thrown ValidationException carrying every
      * violation, not a response: Dispatcher renders none, so route
      * middleware can catch it and the terminal
-     * ExceptionHandlerMiddleware renders whatever reaches it — see
+     * ExceptionHandlerMiddleware renders whatever reaches it; see
      * KernelValidationRenderingTest for that end of the contract.
      *
      * grouped() is what these assertions read, since what they pin is
@@ -319,7 +319,7 @@ final class DispatcherTest extends TestCase
 
     /**
      * The 415 lands before the container is asked for the controller, so
-     * a constructor — or a factory registered for it — runs no
+     * a constructor (or a factory registered for it) runs no
      * application side effect on behalf of a request that is refused.
      * The accepted request that follows proves the counter is live.
      */
@@ -533,7 +533,7 @@ final class DispatcherTest extends TestCase
     }
 
     // --- A syntactically invalid or non-object JSON body is a 400,
-    // distinct from a field-validation failure — never silently
+    // distinct from a field-validation failure, never silently
     // treated as an empty/default body. ---
 
     public function test_malformed_json_body_returns_400(): void
@@ -587,7 +587,7 @@ final class DispatcherTest extends TestCase
         $response = $this->dispatcher()->dispatch($match, $request);
 
         // An all-optional #[Body] DTO with no data at all is exactly what
-        // an empty body should produce — the fields fall back to their
+        // an empty body should produce: the fields fall back to their
         // own defaults, the same as a plain `{}` body already does.
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
@@ -840,7 +840,7 @@ final class DispatcherTest extends TestCase
         $app = new AppScope();
         $app->boot();
 
-        // Binding plans keyed for a completely different route — this one
+        // Binding plans keyed for a completely different route; this one
         // must still dispatch correctly via live derivePlan().
         $dispatcher = new Dispatcher($app, ['SomeOther\Class::method' => []]);
         $match = $this->router()->match('GET', '/users/42');
@@ -909,7 +909,7 @@ final class DispatcherTest extends TestCase
     }
 
     // KINETIS-75: proving real dispatch outcomes match exactly what
-    // JsonSchema now declares — a defaultless nullable field rejects
+    // JsonSchema now declares: a defaultless nullable field rejects
     // omission but accepts an explicit null; a defaulted nullable field
     // (scalar, nested DTO, or #[ListOf] array) accepts both omission and
     // an explicit null.
@@ -1022,7 +1022,7 @@ final class DispatcherTest extends TestCase
     }
 
     // Runtime HTTP coverage for a wrong-shaped plain-array #[Body] field
-    // and the supported builtin set, through a real dispatched request —
+    // and the supported builtin set, through a real dispatched request,
     // not just a Hydrator unit call.
 
     public function test_a_wrong_shaped_plain_array_body_field_fails_validation_not_a_type_error(): void
@@ -1050,7 +1050,7 @@ final class DispatcherTest extends TestCase
         self::assertSame(['tags' => ['a', 'b'], 'optionalTags' => null], json_decode((string) $response->getBody(), true));
     }
 
-    // The requested end-to-end plain *nullable* array case — distinct
+    // The requested end-to-end plain *nullable* array case, distinct
     // from #[ListOf]'s own nullable-array coverage in NullableFieldsController,
     // which additionally hydrates each element as a nested DTO.
 
@@ -1115,7 +1115,7 @@ final class DispatcherTest extends TestCase
      * The real gap array_is_list() alone cannot close: a JSON object
      * whose own keys happen to look like a sequential list
      * ({"0":"a","1":"b"}) decodes to the identical PHP shape a real JSON
-     * array does — array_is_list() is true for both. This can only be
+     * array does: array_is_list() is true for both. This can only be
      * constructed as a literal raw JSON string, deliberately: PHP's own
      * json_encode() would turn an equivalent PHP array back into a real
      * JSON array ([...]), which is exactly why this needs a real,
@@ -1180,7 +1180,7 @@ final class DispatcherTest extends TestCase
 
     /**
      * A #[ListOf] element is genuinely expected to be an object (a
-     * nested DTO) — proves the JsonObject unwrap in hydrateListItem()
+     * nested DTO), which proves the JsonObject unwrap in hydrateListItem()
      * actually hydrates it, through a real request with real JSON bytes,
      * rather than passing the raw marker through unchanged.
      */
@@ -1201,7 +1201,7 @@ final class DispatcherTest extends TestCase
     }
 
     /**
-     * mixed must never leak a JsonObject wrapper to application code —
+     * mixed must never leak a JsonObject wrapper to application code:
      * a real JSON object value for a mixed-typed field arrives as the
      * plain nested array it always did, through a real dispatched
      * request with real JSON bytes.
@@ -1220,8 +1220,8 @@ final class DispatcherTest extends TestCase
     }
 
     // A form-encoded #[Body] shares its DTO class with the JSON-body path
-    // — the same field can arrive either way depending on the client's own
-    // Content-Type — so a `bool`-typed field gets the identical
+    // (the same field can arrive either way depending on the client's own
+    // Content-Type), so a `bool`-typed field gets the identical
     // "true"/"false" literal normalization #[Query]/path already has,
     // scoped to form-encoded requests so a JSON request for the same DTO
     // class still rejects a wrong-shaped value. See "Form-encoded
@@ -1246,7 +1246,7 @@ final class DispatcherTest extends TestCase
 
     /**
      * A spelling that is neither the normalized "true"/"false" form nor
-     * the raw PHP literal still fails — the normalization narrows the
+     * the raw PHP literal still fails; the normalization narrows the
      * accepted spellings rather than making the check pass once form
      * encoding is involved at all.
      */
@@ -1371,7 +1371,7 @@ final class DispatcherTest extends TestCase
     }
 
     // A #[Query]/path value is a raw string, never an already-decoded JSON
-    // value the way a #[Body] field's is — the shared type-mismatch check
+    // value the way a #[Body] field's is; the shared type-mismatch check
     // is identical, but the value reaching it is normalized by source
     // first. Proven here through real dispatched requests.
 
@@ -1455,7 +1455,7 @@ final class DispatcherTest extends TestCase
     /**
      * Text naming no case is a closed-set violation carrying the enum's
      * own backing values, exactly as a #[Body] DTO's enum field reports
-     * it — never a TypeError raised as the controller is invoked.
+     * it, never a TypeError raised as the controller is invoked.
      */
     public function test_a_query_value_naming_no_enum_case_is_a_validation_violation(): void
     {
@@ -1508,7 +1508,7 @@ final class DispatcherTest extends TestCase
 
     /**
      * A unit enum's cases have no backing value, so no query string can
-     * name one — rejected at the same `Router::register()` boundary
+     * name one, so it is rejected at the same `Router::register()` boundary
      * every other unsatisfiable declaration is, rather than admitted
      * with no scalar type and left to explode at invocation.
      */
@@ -1565,10 +1565,10 @@ final class DispatcherTest extends TestCase
     /**
      * A query or path value carries text only, so a parameter typed
      * outside Hydrator::SUPPORTED_BUILTIN_TYPES is rejected at
-     * register() itself — the boundary every route passes through
+     * register() itself, the boundary every route passes through
      * regardless of deployment shape (live discovery, or
      * Kinetis\Cache\Compiler's AOT build, which discovers routes through
-     * this same call) — rather than deferred to a first dispatch that
+     * this same call), rather than deferred to a first dispatch that
      * could never succeed.
      */
     public function test_an_unsupported_builtin_query_parameter_is_rejected_at_registration(): void
@@ -1594,8 +1594,8 @@ final class DispatcherTest extends TestCase
     /**
      * The presence union `T|Absent` is a DTO constructor field's
      * contract, filled from a JSON member that is either there or not. A
-     * query key has no such member — an absent one is already answered by
-     * the parameter's own default — so the declaration is rejected at the
+     * query key has no such member (an absent one is already answered by
+     * the parameter's own default), so the declaration is rejected at the
      * same registration boundary rather than quietly binding like
      * `mixed`, which its own published schema would contradict.
      */
@@ -1620,7 +1620,7 @@ final class DispatcherTest extends TestCase
     }
 
     /**
-     * A route placeholder always captures one string — an
+     * A route placeholder always captures one string: an
      * array/iterable-typed path parameter can never be satisfied by any
      * request, unlike a #[Query] array. Rejected the same way, at
      * registration.
@@ -1636,7 +1636,7 @@ final class DispatcherTest extends TestCase
     }
 
     // An array/iterable-typed #[Query] parameter is bound from the
-    // repeated-key wire form, `?tags=a&tags=b` — the OpenAPI spec's own
+    // repeated-key wire form, `?tags=a&tags=b`, the OpenAPI spec's own
     // default array serialization, and the one form that satisfies it.
     // PSR-7's getQueryParams() (built from PHP's native parse_str())
     // cannot represent that form at all, so every check below dispatches
@@ -1670,8 +1670,8 @@ final class DispatcherTest extends TestCase
     }
 
     /**
-     * PHP's bracket spelling sends a different key — the name on the
-     * wire is `tags[]`, not `tags` — so it satisfies no #[Query('tags')]
+     * PHP's bracket spelling sends a different key (the name on the
+     * wire is `tags[]`, not `tags`), so it satisfies no #[Query('tags')]
      * parameter: the value is missing, and the parameter's own default
      * is what the controller sees, exactly as for a request that never
      * mentioned the key at all.
@@ -1724,9 +1724,9 @@ final class DispatcherTest extends TestCase
     // identically each time can be captured. ---
 
     /**
-     * Rejected at register() — the boundary every route passes through
+     * Rejected at register() (the boundary every route passes through
      * regardless of deployment shape, the same one the impossible
-     * #[Query]/path declarations above are caught at — so a live worker
+     * #[Query]/path declarations above are caught at), so a live worker
      * and Kinetis\Cache\Compiler's own AOT build fail on this
      * declaration identically, rather than one of them shipping a route
      * that hands every request the first request's DateTimeImmutable.

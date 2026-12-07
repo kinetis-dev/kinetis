@@ -11,7 +11,7 @@
     </testsuites>
     <php>
         <!--
-            BrefLambdaAdapter logs through error_log() — STDERR by
+            BrefLambdaAdapter logs through error_log(), STDERR by
             default: handleEvent() writes a fixed line for a malformed
             request body on the way to its 400, and run() writes one
             type-only line for every invocation error. This suite

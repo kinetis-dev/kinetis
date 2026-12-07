@@ -14,9 +14,9 @@ use SensitiveParameter;
  * `SigV4SigningClient` signs for, parsed by this package rather than by
  * `parse_url()`.
  *
- * `parse_url()` accepts inputs no HTTP origin may take — a host holding
+ * `parse_url()` accepts inputs no HTTP origin may take (a host holding
  * a percent-encoded delimiter, a port that is not a number, a
- * backslash where a slash is expected — and reports nothing about the
+ * backslash where a slash is expected) and reports nothing about the
  * components it discards, so a value it accepts is not an origin a
  * signature may be trusted against. The grammar here is the accepted
  * one, and everything outside it is rejected:
@@ -24,7 +24,7 @@ use SensitiveParameter;
  * - scheme: `http` or `https`, case-insensitive, always written as
  *   `scheme://`.
  * - authority: a host, optionally followed by `:` and a decimal port in
- *   1–65535. No userinfo, no percent sign.
+ *   1 to 65535. No userinfo, no percent sign.
  * - host: a registered name of dot-separated LDH labels, or a
  *   dotted-quad IPv4 address. An IPv6 origin is out of scope.
  * - path: empty, or `/`-prefixed and built from unreserved,
@@ -147,7 +147,7 @@ final class TrustedOrigin
      * segment-wise so `/production` does not pass for the base path
      * `/prod`. An origin with no base path covers every path.
      *
-     * $path must already be normalized — see {@see WireTarget}. A path
+     * $path must already be normalized; see {@see WireTarget}. A path
      * still carrying `..`, or an escape spelling one, is not the path
      * that will be sent, and this answers about the one it is given.
      */
@@ -230,7 +230,7 @@ final class TrustedOrigin
 
     /**
      * A base path is rejected rather than repaired when it carries a `.`
-     * or `..` segment — an origin is configuration, and configuration
+     * or `..` segment: an origin is configuration, and configuration
      * that does not say what it means is a mistake to report, not one to
      * resolve. What is left is put into the same wire form every request
      * path is, so the two compare as written; a trailing slash is

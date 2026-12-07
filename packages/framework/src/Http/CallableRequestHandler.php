@@ -10,7 +10,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Adapts a plain closure to PSR-15's RequestHandlerInterface — the
+ * Adapts a plain closure to PSR-15's RequestHandlerInterface, the
  * terminal handler at the innermost end of a MiddlewarePipeline is
  * usually "just call this one method," not a class worth naming on its
  * own. Typed as Closure rather than callable: PHP doesn't allow callable

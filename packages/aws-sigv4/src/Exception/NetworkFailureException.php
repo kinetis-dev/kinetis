@@ -11,14 +11,14 @@ use SensitiveParameter;
 /**
  * The signed request never got an answer: the connection could not be
  * made, was lost, or timed out. PSR-18 requires this case to be
- * distinguishable from a failure about the request itself — retrying is
- * meaningful here and pointless there — so it is its own type
+ * distinguishable from a failure about the request itself (retrying is
+ * meaningful here and pointless there), so it is its own type
  * implementing `NetworkExceptionInterface` rather than a variant message
  * on {@see TransportFailureException}.
  *
  * The distinction is the transport's own: this package owns a PSR-18
  * boundary, and the classification that boundary makes is the one
- * carried across. Nothing else about the underlying failure survives —
+ * carried across. Nothing else about the underlying failure survives;
  * see {@see ClientFailureException} for the request, message and cause
  * rules every failure in this namespace shares.
  *

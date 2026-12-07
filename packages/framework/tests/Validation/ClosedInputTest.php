@@ -153,8 +153,8 @@ final class ClosedInputTest extends TestCase
     }
 
     /**
-     * A form body carries members that are not fields — a CSRF token, the
-     * submit button's own name, a honeypot — and a Native caller hands
+     * A form body carries members that are not fields (a CSRF token, the
+     * submit button's own name, a honeypot), and a Native caller hands
      * over PHP values it already holds, often wider than the DTO. Neither
      * is a client mistake, so neither is closed.
      */
@@ -187,7 +187,7 @@ final class ClosedInputTest extends TestCase
     }
 
     /**
-     * What the runtime enforces is what the document promises — including
+     * What the runtime enforces is what the document promises, including
      * nested objects, and including the object that holds an open
      * #[ObjectMap] property.
      */

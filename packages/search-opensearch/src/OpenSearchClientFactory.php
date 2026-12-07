@@ -36,7 +36,7 @@ final class OpenSearchClientFactory
     /**
      * $transportDecorator wraps the fully-configured PSR-18 client
      * (origin policy, deadline, response bound, auth and TLS already
-     * applied) right before it is handed to TransportFactory — the seam
+     * applied) right before it is handed to TransportFactory: the seam
      * kinetis/telemetry's TracingSearchTransport uses.
      *
      * Construction reaches no network: an unreachable cluster is not a

@@ -6,12 +6,12 @@ namespace Kinetis\Cache\Exception;
 
 /**
  * @internal Shared field-extraction helpers for a compiled artifact's
- * own `fromArray()` — every one throws `InvalidCacheArtifactException`
+ * own `fromArray()`: every one throws `InvalidCacheArtifactException`
  * for a missing or wrong-typed field, rather than letting a raw
  * missing-array-key warning, followed by a `TypeError` several calls
  * deeper (once the resulting `null` reaches a non-nullable typed
  * constructor parameter), escape from inside construction. Not part of
- * any class's own public contract — each `fromArray()` using this is
+ * any class's own public contract; each `fromArray()` using this is
  * what actually declares `@throws CacheArtifactExceptionInterface`.
  */
 final class ArtifactValidation
@@ -88,7 +88,7 @@ final class ArtifactValidation
     }
 
     /**
-     * `array()` above, plus every key must be a real string — the shape
+     * `array()` above, plus every key must be a real string: the shape
      * each section of the compiled artifact carries, and what a
      * section's own `fromArray()` declares it takes.
      *
@@ -112,7 +112,7 @@ final class ArtifactValidation
     }
 
     /**
-     * `array()` above, plus every element must itself be an array — the
+     * `array()` above, plus every element must itself be an array: the
      * shape every entry list (routes, commands) in this codebase uses.
      *
      * @param array<array-key, mixed> $data
@@ -137,7 +137,7 @@ final class ArtifactValidation
     }
 
     /**
-     * `array()` above, plus every element must itself be a string — the
+     * `array()` above, plus every element must itself be a string: the
      * shape every declared class-string list (global/OpenAPI middleware,
      * package bootstraps, a route's own middleware references, a
      * channel's placeholder names) uses.
@@ -164,7 +164,7 @@ final class ArtifactValidation
     }
 
     /**
-     * A string-keyed map of string values — the shape a route's `where`
+     * A string-keyed map of string values: the shape a route's `where`
      * constraints use. A numeric key is refused, since PHP stores a
      * numeric-looking string key as an int.
      *
@@ -190,7 +190,7 @@ final class ArtifactValidation
     }
 
     /**
-     * A string-keyed map whose every value is itself a `list<string>` —
+     * A string-keyed map whose every value is itself a `list<string>`:
      * the shape `HttpCache::$middlewareGroups` uses. Every key must be a
      * real string too, the same numeric-array-key footgun `listOfStrings()`'s
      * siblings across this codebase already guard against.
@@ -229,7 +229,7 @@ final class ArtifactValidation
      * The `list<array{class: class-string, args: array<int|string, mixed>}>`
      * shape every constraint-descriptor list in this codebase uses
      * (`Dispatcher`'s `HttpBindingPlan`, `Hydrator`'s
-     * `HydrationPlanParameter`) — validated once, shared by both owning
+     * `HydrationPlanParameter`), validated once, shared by both owning
      * abstractions, rather than duplicated in each. `args`' own contents
      * are never validated beyond "an array": the specific constraint
      * class's own constructor signature is what actually gives them
@@ -261,11 +261,11 @@ final class ArtifactValidation
 
     /**
      * Rejects any key the given entry carries beyond `$expectedKeys` (in
-     * either direction — missing or extra), enforcing the *exact*
+     * either direction: missing or extra), enforcing the *exact*
      * shape `toArray()` itself produces rather than merely tolerating
      * whatever fields happen to be present. Field-presence/type
      * mismatches are already caught by the `string()`/`int()`/etc.
-     * helpers above; this catches the complementary case — an entry
+     * helpers above; this catches the complementary case: an entry
      * carrying a field none of them ever asked for, which those helpers
      * alone would silently ignore.
      *

@@ -13,8 +13,8 @@ use Attribute;
  * Schema's `format: date-time` names: a `YYYY-MM-DD` date, `T`, a
  * `HH:MM:SS` time with an optional fraction of any length, and either
  * `Z` or a signed `HH:MM` offset. The two letters may be upper or lower
- * case, as RFC 3339 permits, and `-00:00` — its spelling for "the
- * offset is unknown" — is an offset like any other.
+ * case, as RFC 3339 permits, and `-00:00` (its spelling for "the
+ * offset is unknown") is an offset like any other.
  *
  * Two things RFC 3339 allows are not admitted. A leap second (`:60`) is
  * not a second this rule counts, because nothing downstream of a
@@ -56,7 +56,7 @@ final readonly class DateTime implements Constraint
      * The numbers the grammar has already shaped. A `Z` offset leaves
      * the two trailing groups unmatched, and PCRE reports trailing
      * unmatched groups by omitting them, so their absence is the
-     * difference between `Z` and an explicit offset — nothing left to
+     * difference between `Z` and an explicit offset, nothing left to
      * range-check rather than a missing one.
      *
      * @param list<string> $parts

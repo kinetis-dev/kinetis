@@ -13,7 +13,7 @@ use Psr\Http\Client\RequestExceptionInterface;
  * read, a signature that cannot be computed, and a transport rejecting
  * the request before it goes anywhere all land here.
  *
- * Not `final` — it exists to be extended by the concrete failures in
+ * Not `final`: it exists to be extended by the concrete failures in
  * this namespace, each `final` with its own fixed message. See
  * {@see ClientFailureException} for the request, message and cause
  * rules every failure here shares.

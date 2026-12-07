@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A class-typed controller method parameter is resolved from the request
- * container — the mechanism that lets one controller serve a public
+ * container, the mechanism that lets one controller serve a public
  * route and a middleware-guarded one, since a constructor is shared by
  * every route on its class and a method signature is not.
  */

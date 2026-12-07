@@ -20,7 +20,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * The response is complete before sendRequest() returns. Symfony's
  * clients hand back a lazy response whose body is fetched as the caller
  * reads it, and an engine transport reads that body after this method
- * has returned — outside any decorator wrapped around this client, and
+ * has returned, outside any decorator wrapped around this client, and
  * as whatever exception the PSR-7 stream underneath happens to raise.
  * Buffering the status, headers and body here puts every body-phase
  * transport failure and the response-size limit inside the one call, so

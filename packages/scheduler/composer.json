@@ -1,6 +1,6 @@
 {
     "name": "kinetis/scheduler",
-    "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
+    "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule]: each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
     "type": "library",
     "license": "MIT",
     "authors": [

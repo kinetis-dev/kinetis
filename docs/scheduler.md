@@ -317,9 +317,9 @@ times" describes for the queue's own columns.
 
 ## See also
 
-- {doc}`queue` — workers, retries and the at-least-once contract every
+- {doc}`queue`: workers, retries and the at-least-once contract every
   scheduled job runs under.
-- {doc}`queue-sql` — the backend that makes enqueueing exactly-once.
-- {doc}`cli` — writing commands, and external schedulers.
-- {doc}`application-recipes` — "Work that falls due", for due times
+- {doc}`queue-sql`: the backend that makes enqueueing exactly-once.
+- {doc}`cli`: writing commands, and external schedulers.
+- {doc}`application-recipes`: "Work that falls due", for due times
   stored in data.

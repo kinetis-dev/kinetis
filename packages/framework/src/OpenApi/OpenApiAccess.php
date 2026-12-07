@@ -12,7 +12,7 @@ use Kinetis\Http\Routing\Router;
  * Whether this process serves `/openapi.json` and `/openapi`.
  *
  * Discovery always registers both routes, and `kinetis build` always
- * compiles them — registering them conditionally would push the decision
+ * compiles them; registering them conditionally would push the decision
  * into the build, and a production image would then answer according to
  * whichever environment compiled it rather than the one it is running
  * in. The decision is applied where a process composes its Kernel:
@@ -33,7 +33,7 @@ final readonly class OpenApiAccess
      *
      * Matched against the raw APP_ENV string rather than
      * {@see \Kinetis\Runtime\AppEnvironment}, which resolves every
-     * unrecognized name to Production — a deployment with a `staging`
+     * unrecognized name to Production: a deployment with a `staging`
      * environment can name it here and have it mean staging.
      */
     public static function fromConfig(Config $config): self

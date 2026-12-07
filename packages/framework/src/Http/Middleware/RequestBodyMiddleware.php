@@ -23,8 +23,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * {@see GlobalMiddlewareOrder}, inside ExceptionHandlerMiddleware and
  * outside every application middleware except a registered
  * {@see CorsMiddleware}, which never reads the body and runs outside so
- * its headers reach this class's own 400 and 413. Nothing downstream — a
- * consumer's own middleware included — ever sees a body that has not
+ * its headers reach this class's own 400 and 413. Nothing downstream (a
+ * consumer's own middleware included) ever sees a body that has not
  * been through it.
  *
  * Runtime adapters do not do any of this. Each one turns its transport
@@ -39,8 +39,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * The declared `Content-Length` is checked first, so an honestly-labeled
  * oversized request is refused without being read. Then the body is
- * staged — read once, incrementally, counted, into a seekable temporary
- * stream — and rewound. Then, for the media types that arrive as a form
+ * staged (read once, incrementally, counted, into a seekable temporary
+ * stream) and rewound. Then, for the media types that arrive as a form
  * rather than as raw bytes, it is parsed and attached as
  * `getParsedBody()`/`getUploadedFiles()`.
  *
@@ -50,10 +50,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * can fail: by the time a handler reaches it there is no limit left to
  * enforce. `read()` and `getContents()` still answer from wherever the
  * cursor stands, so a consumer that needs the whole body casts to
- * string — which rewinds first — or rewinds explicitly. Reading it in
+ * string (which rewinds first) or rewinds explicitly. Reading it in
  * full is what a counting stream wrapper cannot make safe: `Stringable`
  * forbids `__toString()` from throwing, so such a wrapper has to answer
- * a cast with an empty string once the cap is crossed — which a handler,
+ * a cast with an empty string once the cap is crossed, which a handler,
  * or any vendor middleware in between, reads as an absent optional body
  * and carries on with. A raw or binary body reaches the handler
  * untouched apart from being staged, and a body this class parsed is
@@ -61,11 +61,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Two answers to a bad body, and only two. One that cannot be parsed is
  * a `400` carrying the fixed
- * {@see RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE} — never the
+ * {@see RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE}, never the
  * parser's own text, which is assembled from the input that failed; see
  * {@see UnparseableFormBodyException}. One too large or too complicated
  * is a `413` naming the ceiling it met and nothing from the request.
- * Anything else — a temporary stream that would not open, a bug —
+ * Anything else (a temporary stream that would not open, a bug)
  * propagates to ExceptionHandlerMiddleware, because it is this worker's
  * failure and not a client's.
  *

@@ -26,7 +26,7 @@ final class FrankenPhpAdapterTest extends TestCase
     {
         // The php:8.4-cli-alpine image this suite runs in has no FrankenPHP
         // extension loaded, so frankenphp_handle_request() never exists
-        // here — which is exactly the guard clause this test exercises.
+        // here, which is exactly the guard clause this test exercises.
         self::assertFalse(function_exists('frankenphp_handle_request'));
 
         $this->expectException(RuntimeUnavailableException::class);

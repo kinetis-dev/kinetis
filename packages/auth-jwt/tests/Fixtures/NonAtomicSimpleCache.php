@@ -8,7 +8,7 @@ use DateInterval;
 use Psr\SimpleCache\CacheInterface;
 
 /**
- * A PSR-16 cache and nothing more — what a consumer brings when they
+ * A PSR-16 cache and nothing more: what a consumer brings when they
  * register a third-party implementation of their own. Stands in for the
  * one case RefreshTokenStore refuses: a cache with no way to consume a
  * token without reading it first. Mirrors core's own
