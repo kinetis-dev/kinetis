@@ -1,0 +1,90 @@
+{
+    "name": "kinetis/event-sourcing",
+    "description": "Event-sourced aggregates for Kinetis: an EventSauce message and aggregate repository over the non-blocking SQL clients of kinetis/persistence, appending a stream in one multi-row INSERT guarded by a unique version key, and dispatching each recorded event to Kinetis listeners in the same transaction.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Alon Noy"
+        }
+    ],
+    "require": {
+        "php": ">=8.4 <8.6",
+        "kinetis/framework": "dev-main",
+        "kinetis/persistence": "dev-main",
+        "kinetis/database-bridge": "dev-main",
+        "eventsauce/clock": "^1.2",
+        "eventsauce/eventsauce": "^3.9"
+    },
+    "require-dev": {
+        "infection/infection": "^0.35.15",
+        "kinetis/migrations": "dev-main",
+        "kinetis/orm": "dev-main",
+        "kinetis/query-builder": "dev-main",
+        "kinetis/queue": "dev-main",
+        "kinetis/queue-sql": "dev-main",
+        "phpstan/phpstan": "^2.2.8",
+        "phpunit/phpunit": "^13.3.3",
+        "vimeo/psalm": "^7.29.0"
+    },
+    "suggest": {
+        "kinetis/queue-sql": "Enlists a queued listener's job in the transaction that appends the events, when the SQL queue shares that database: the job commits or rolls back with them."
+    },
+    "autoload": {
+        "psr-4": {
+            "Kinetis\\EventSourcing\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kinetis\\EventSourcing\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "kinetis": {
+            "bootstrap": "Kinetis\\EventSourcing\\PackageBootstrap"
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../queue"
+        },
+        {
+            "type": "path",
+            "url": "../queue-sql"
+        },
+        {
+            "type": "path",
+            "url": "../query-builder"
+        },
+        {
+            "type": "path",
+            "url": "../orm"
+        },
+        {
+            "type": "path",
+            "url": "../migrations"
+        },
+        {
+            "type": "path",
+            "url": "../framework"
+        },
+        {
+            "type": "path",
+            "url": "../persistence"
+        },
+        {
+            "type": "path",
+            "url": "../database-bridge"
+        }
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

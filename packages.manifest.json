@@ -938,6 +938,35 @@
                 "bootstrap": "Kinetis\\Broadcasting\\PackageBootstrap",
                 "discovery": "Kinetis\\Broadcasting\\BroadcastChannelRegistry"
             }
+        },
+        "event-sourcing": {
+            "name": "kinetis/event-sourcing",
+            "description": "Event-sourced aggregates for Kinetis: an EventSauce message and aggregate repository over the non-blocking SQL clients of kinetis/persistence, appending a stream in one multi-row INSERT guarded by a unique version key, and dispatching each recorded event to Kinetis listeners in the same transaction.",
+            "namespace": "Kinetis\\EventSourcing\\",
+            "testNamespace": "Kinetis\\EventSourcing\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "persistence",
+                "database-bridge"
+            ],
+            "requiresDev": [
+                "queue",
+                "queue-sql",
+                "query-builder",
+                "orm",
+                "migrations"
+            ],
+            "require": {
+                "eventsauce/clock": "^1.2",
+                "eventsauce/eventsauce": "^3.9"
+            },
+            "suggest": {
+                "kinetis/queue-sql": "Enlists a queued listener's job in the transaction that appends the events, when the SQL queue shares that database: the job commits or rolls back with them."
+            },
+            "kinetis": {
+                "bootstrap": "Kinetis\\EventSourcing\\PackageBootstrap"
+            }
         }
     }
 }

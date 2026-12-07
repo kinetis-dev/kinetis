@@ -239,6 +239,9 @@ event is refused with `InvalidArgumentException`, because listeners that
 run after the commit cannot stop one another; dispatch it through
 `EventDispatcher`.
 
+{doc}`event-sourcing` dispatches every event an aggregate records this
+way, on the transaction that appends it.
+
 ## Events Kinetis itself dispatches
 
 Everything above is about events *you* define, like `OrderPlaced`. A

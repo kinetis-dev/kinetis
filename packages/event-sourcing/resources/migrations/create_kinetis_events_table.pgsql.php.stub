@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Migrations\Migration;
+
+// Postgres version. Copy this file into your own migrations/ directory
+// (see kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261207120000_create_kinetis_events_table.php.
+// Required by Kinetis\EventSourcing\SqlMessageRepository.
+//
+// BIGSERIAL is the Postgres equivalent of MySQL's BIGINT UNSIGNED
+// AUTO_INCREMENT; see the .mysql. sibling stub. Migrations are raw SQL by
+// design, so there is no shared, dialect-abstracted version of this file.
+//
+// The table is append-only. The unique constraint decides which of two
+// writers appending the same stream version wins, and serves every stream
+// read. Postgres compares VARCHAR byte-exactly under its default
+// collation, which the MySQL stub has to ask for with VARBINARY.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_events (
+                id BIGSERIAL PRIMARY KEY,
+                aggregate_type VARCHAR(255) NOT NULL,
+                aggregate_root_id VARCHAR(255) NOT NULL,
+                version INTEGER NOT NULL CHECK (version > 0),
+                payload TEXT NOT NULL,
+                CONSTRAINT kinetis_events_stream_version_unique UNIQUE (aggregate_type, aggregate_root_id, version)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_events');
+    }
+};

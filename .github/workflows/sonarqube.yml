@@ -168,9 +168,11 @@ jobs:
         # bind-mounts, which git (invoked internally by Composer for
         # path-repo version resolution) refuses by default.
         #
-        # Four packages at a time rather than sequentially — every
-        # package that touches the shared databases uses its own table
-        # names, so their suites don't collide. Each package's output
+        # Four packages at a time rather than sequentially. orm,
+        # queue-sql and event-sourcing all create kinetis_queue_jobs (the
+        # table name SqlQueue fixes) in the shared databases, so they run
+        # one after another once the parallel batch finishes; every other
+        # package uses its own table names. Each package's output
         # goes to its own log file, printed only on failure so the step's
         # own log stays readable.
         run: |
@@ -203,11 +205,12 @@ jobs:
             } > "/tmp/cov-logs/$pkg.log" 2>&1 || echo "$pkg" >> /tmp/cov-failed
             echo "$pkg done"
           }
-          for pkg in framework persistence database-bridge redis cache-redis auth auth-jwt authorization bref-adapter roadrunner-adapter mailer broadcasting mcp-protocol mcp mcp-docs migrations orbitron pingpong query-builder orm views views-php views-latte views-twig queue queue-redis queue-sql queue-rabbitmq queue-sqs queue-failed-jobs scheduler i18n revolt-http-client aws-sigv4 neuron search search-opensearch search-elasticsearch session skeleton storage storage-s3 telemetry; do
+          for pkg in framework persistence database-bridge redis cache-redis auth auth-jwt authorization bref-adapter roadrunner-adapter mailer broadcasting mcp-protocol mcp mcp-docs migrations orbitron pingpong query-builder views views-php views-latte views-twig queue queue-redis queue-rabbitmq queue-sqs queue-failed-jobs scheduler i18n revolt-http-client aws-sigv4 neuron search search-opensearch search-elasticsearch session skeleton storage storage-s3 telemetry; do
             run_pkg "$pkg" &
             while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 1; done
           done
           wait
+          for pkg in orm queue-sql event-sourcing; do run_pkg "$pkg"; done
           if [ -s /tmp/cov-failed ]; then
             while read -r pkg; do
               echo "::group::$pkg failed"

@@ -131,6 +131,7 @@ jobs:
           - { name: queue-sqs, dir: packages/queue-sqs, phpunit: true }
           - { name: queue-rabbitmq, dir: packages/queue-rabbitmq, phpunit: true }
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, phpunit: true }
+          - { name: event-sourcing, dir: packages/event-sourcing, phpunit: true }
           - { name: scheduler, dir: packages/scheduler, phpunit: true }
           # ext-intl is a hard `require` the stock Alpine images lack.
           # Composer's platform check is bypassed for the install. PHPUnit

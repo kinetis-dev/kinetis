@@ -86,6 +86,12 @@
             "package": "kinetis/orm"
         },
         {
+            "path": "event-sourcing.md",
+            "title": "Event sourcing",
+            "description": "kinetis/event-sourcing: store aggregates as their events in SQL, dispatch each event to listeners in the same transaction, and settle concurrent appends with a unique key",
+            "package": "kinetis/event-sourcing"
+        },
+        {
             "path": "migrations.md",
             "title": "Migrations",
             "description": "kinetis/migrations: a thin database migration runner — raw SQL up()/down(), no schema-diffing",

@@ -17,6 +17,10 @@ transaction that stores it. This page builds one `Order` aggregate and
 its read side. Each linked section is the authoritative contract for the
 rule it names.
 
+The aggregate's state is stored as its row, and its events are
+dispatched, not stored as the record of that state. {doc}`event-sourcing`
+stores an aggregate as its events instead.
+
 ## Value objects
 
 A typed identifier and a single-column value object each map one column
@@ -440,7 +444,5 @@ the order's id, so a second run writes the same row.
   the container constructs it with its dependencies, and calling it
   directly gives the same transaction and error handling with no
   dispatch indirection.
-- **Event sourcing.** The aggregate's state is stored as its row, and
-  its events are dispatched, not stored as the record of that state.
 - **Mapping files.** The mapping is the attributes on the classes,
   discovered and compiled as {doc}`orm`'s "Entity discovery" describes.

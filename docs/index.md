@@ -217,6 +217,7 @@ persistence
 query-builder
 orm
 domain-models
+event-sourcing
 migrations
 ```
 
