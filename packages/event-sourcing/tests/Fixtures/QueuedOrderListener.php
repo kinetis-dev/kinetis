@@ -14,5 +14,8 @@ final readonly class QueuedOrderListener implements ShouldQueue
     public function placed(OrderPlaced $event): void {}
 
     #[Listener]
+    public function shipped(OrderShipped $event): void {}
+
+    #[Listener]
     public function addressed(OrderAddressed $event): void {}
 }
