@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bc525ca1c4947596ac2422f5bd53e837",
+    "content-hash": "9a6a3859f3e3eb0c8d9ea6fc12c95013",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -75,7 +75,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "ed3b5e0a82183c9eb4bfa15b17783d15eb784cc8"
+                "reference": "24199530b5a1b98fee22865d5d2ab182b0d9b0a3"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -94,8 +94,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "nikic/php-parser": "^5.8.0",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {

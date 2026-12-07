@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c382ad778457f65e8c5c3731661ea0fe",
+    "content-hash": "dd1a05f7cb2c4cbf269b9b1a16f54fb4",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1378,7 +1378,7 @@
             "dist": {
                 "type": "path",
                 "url": "../broadcasting",
-                "reference": "00be7645431263d35b9fe8cd466e54f3f548070d"
+                "reference": "eee63eaa9a97a6dc442a240eaa21026ea9d2a0c6"
             },
             "require": {
                 "firebase/php-jwt": "^7.1.0",
@@ -1389,8 +1389,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1430,7 +1430,7 @@
             "dist": {
                 "type": "path",
                 "url": "../cache-redis",
-                "reference": "fdb51f432bf50e127fc3babf121f86f887197e32"
+                "reference": "f2971665a4c4d04434d6b1c74d7f45b7cd08e5c2"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -1443,8 +1443,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1469,7 +1469,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "PSR-16 SimpleCache for Kinetis, backed by Redis (single-node or Cluster) over kinetis/redis — non-blocking, Revolt-native, with TLS support.",
+            "description": "PSR-16 SimpleCache for Kinetis, backed by Redis (single-node or Cluster) over kinetis/redis: non-blocking, Revolt-native, with TLS support.",
             "transport-options": {
                 "relative": true
             }
@@ -1480,7 +1480,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "197ae3cfda5608039a51951e0ebc923e8ec3885e"
+                "reference": "01c257c66d0824b9e41a471564311ab4b907d241"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1500,8 +1500,8 @@
                 "kinetis/query-builder": "dev-main",
                 "kinetis/queue": "dev-main",
                 "nyholm/psr7": "^1.8.2",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
@@ -1545,7 +1545,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "ed3b5e0a82183c9eb4bfa15b17783d15eb784cc8"
+                "reference": "24199530b5a1b98fee22865d5d2ab182b0d9b0a3"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1564,8 +1564,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "nikic/php-parser": "^5.8.0",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
@@ -1610,7 +1610,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "26fe74efe799bc6a85929b87438ebff0ee8ab305"
+                "reference": "542b1b49ed7ca5307d256259f53effef058de533"
             },
             "require": {
                 "composer-runtime-api": "^2.0",
@@ -1627,8 +1627,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/auth": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1657,7 +1657,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "The Model Context Protocol server for Kinetis — tools and resources declared with attributes and validated like HTTP routes, served over stdio and as an ordinary /mcp route.",
+            "description": "The Model Context Protocol server for Kinetis: tools and resources declared with attributes and validated like HTTP routes, served over stdio and as an ordinary /mcp route.",
             "transport-options": {
                 "relative": true
             }
@@ -1668,15 +1668,15 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "4bda350322e4086943075a3ec05d2ab9ac819084"
+                "reference": "fffb4da072828bd87ee39af034cc166e1cdc4e91"
             },
             "require": {
                 "php": ">=8.4 <8.6"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1698,7 +1698,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Model Context Protocol 2025-06-18 over JSON-RPC 2.0 — envelope validation, typed tool and resource contracts, progress notifications, and checked newline-delimited stdio framing. Requires PHP only.",
+            "description": "Model Context Protocol 2025-06-18 over JSON-RPC 2.0: envelope validation, typed tool and resource contracts, progress notifications, and checked newline-delimited stdio framing. Requires PHP only.",
             "transport-options": {
                 "relative": true
             }
@@ -1709,7 +1709,7 @@
             "dist": {
                 "type": "path",
                 "url": "../migrations",
-                "reference": "815e886100b7b968d8a33c3a07334e7df8777d72"
+                "reference": "b8ee6475ee11c7137cfe710769c22aa04c21b3cb"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
@@ -1719,8 +1719,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
@@ -1751,7 +1751,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "A thin database migration runner and migrate commands for Kinetis — raw SQL up()/down() migrations for the default connection and named ones, no fluent DDL builder, no schema-diffing.",
+            "description": "A thin database migration runner and migrate commands for Kinetis: raw SQL up()/down() migrations for the default connection and named ones, no fluent DDL builder, no schema-diffing.",
             "transport-options": {
                 "relative": true
             }
@@ -1762,7 +1762,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "5eb705feaae74de967a0114a32b76a47f6e9bf34"
+                "reference": "46605d78c6cd28a325427af6c286384c6749e06c"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -1775,8 +1775,8 @@
                 "kinetis/framework": "dev-main",
                 "kinetis/queue": "dev-main",
                 "kinetis/queue-sql": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1812,7 +1812,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "86e75f5c6758d76ac4875e9eb26c1c4f5aa37055"
+                "reference": "692da06bf0dbab8b4600a1b933f50c730402857a"
             },
             "require": {
                 "php": ">=8.4 <8.6",
@@ -1825,15 +1825,15 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
-                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient) — the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
-                "ext-pdo_mysql": "Needed by the PDO MySQL driver (Kinetis\\Persistence\\Driver\\PdoMysqlClient) — the auto driver's choice everywhere else, PHP-FPM included.",
-                "ext-pdo_pgsql": "Needed by the PDO Postgres driver (Kinetis\\Persistence\\Driver\\PdoPgsqlClient) — the auto driver's choice everywhere else, PHP-FPM included.",
-                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient) — the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
+                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
+                "ext-pdo_mysql": "Needed by the PDO MySQL driver (Kinetis\\Persistence\\Driver\\PdoMysqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
+                "ext-pdo_pgsql": "Needed by the PDO Postgres driver (Kinetis\\Persistence\\Driver\\PdoPgsqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
+                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
                 "ext-sockets": "Needed alongside ext-pgsql by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), which ends a connection's transport with socket_shutdown() to abandon a statement without blocking the event loop."
             },
             "type": "library",
@@ -1866,7 +1866,7 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "96e237820e5ee04b443da0d0978f864f38c88298"
+                "reference": "fbc33cc3d9e18ba520a7981fb56997411bf27d19"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -1875,8 +1875,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -1912,7 +1912,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue",
-                "reference": "75f33a588cec24db8ad9029ed59b307743ef28ca"
+                "reference": "7d224edad3bbfa0fe3c7e05aec9e0be435a47451"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1923,8 +1923,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
@@ -1956,7 +1956,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "A backend-agnostic background job queue for Kinetis — no fluent job-scheduling DSL. Redis, SQL, SQS, and RabbitMQ backends each live in their own separate package.",
+            "description": "A backend-agnostic background job queue for Kinetis, with no fluent job-scheduling DSL. Redis, SQL, SQS, and RabbitMQ backends each live in their own separate package.",
             "transport-options": {
                 "relative": true
             }
@@ -1967,7 +1967,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue-redis",
-                "reference": "c5b561686c48aa580101b6ac76f8f59888e23771"
+                "reference": "f6bc466511dd48a0fc9a3e73113eb1fe407e24ab"
             },
             "require": {
                 "amphp/redis": "^2.0.4",
@@ -1979,8 +1979,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -2005,7 +2005,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "A Redis-backed queue implementation for kinetis/queue's QueueInterface — finite leases over pending/leased/delayed keys, so a crashed worker's job is redelivered rather than stranded.",
+            "description": "A Redis-backed queue implementation for kinetis/queue's QueueInterface: finite leases over pending/leased/delayed keys, so a crashed worker's job is redelivered rather than stranded.",
             "transport-options": {
                 "relative": true
             }
@@ -2016,7 +2016,7 @@
             "dist": {
                 "type": "path",
                 "url": "../redis",
-                "reference": "4cb72015429126f2727c1af931eb0ab7a2436088"
+                "reference": "84ebc24d44826fce2099aaabe764a6cf76dcda0f"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -2028,8 +2028,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -2065,7 +2065,7 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "bd0cb48dd374e0633f31081c173d899e196066a6"
+                "reference": "514524e43030985fc168b1dd89e9ed8aaedea9ea"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
@@ -2078,8 +2078,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -2104,7 +2104,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "A Revolt-native, Fiber-suspending implementation of Symfony's HttpClientInterface — usable standalone by any project (AsyncAws or otherwise), not only Kinetis.",
+            "description": "A Revolt-native, Fiber-suspending implementation of Symfony's HttpClientInterface, usable standalone by any project (AsyncAws or otherwise), not only Kinetis.",
             "transport-options": {
                 "relative": true
             }
@@ -2115,7 +2115,7 @@
             "dist": {
                 "type": "path",
                 "url": "../scheduler",
-                "reference": "d2fba054e63ad9695e08bde5c69109c6016bff17"
+                "reference": "eccd9f799533d634aa9fd4ec031dc1b8dcbc0d26"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
@@ -2133,8 +2133,8 @@
                 "infection/infection": "^0.35.15",
                 "kinetis/migrations": "dev-main",
                 "kinetis/queue-sql": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
@@ -2166,7 +2166,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule] — each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
+            "description": "Recurring jobs and commands for Kinetis, declared with #[Schedule]: each due slot is claimed once in MySQL/Postgres and enqueued at least once for the existing queue worker, exactly once with kinetis/queue-sql.",
             "transport-options": {
                 "relative": true
             }
@@ -2177,7 +2177,7 @@
             "dist": {
                 "type": "path",
                 "url": "../views",
-                "reference": "33e5b15d906f92913f58fb18e3d60a2c29e1c444"
+                "reference": "307aedd6293075ef4baaae6c85d01a8b9c9dbe61"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -2185,8 +2185,8 @@
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -2224,7 +2224,7 @@
             "dist": {
                 "type": "path",
                 "url": "../views-php",
-                "reference": "2a559bd545e1ba519ce704ddb120c9771e0623a6"
+                "reference": "4c8d8ad4d49012c5dc87964abbab7f7a1cecc614"
             },
             "require": {
                 "kinetis/views": "dev-main",
@@ -2237,8 +2237,8 @@
             "require-dev": {
                 "infection/infection": "^0.35.15",
                 "kinetis/framework": "dev-main",
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "type": "library",
@@ -5183,11 +5183,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.3.7",
+            "version": "2.4.0",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
-                "reference": "90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
                 "shasum": ""
             },
             "require": {
@@ -5243,21 +5243,21 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-19T10:31:11+00:00",
-            "published-time": "2026-11-19T10:31:27+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
-            "version": "14.5.2",
+            "version": "14.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/php-code-coverage.git",
-                "reference": "2f122b9b48af71ad9b4448368febc26af86534c9"
+                "reference": "49ea4372ef9e87b61f2ce19b22e068ec4ce7cd69"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/php-code-coverage/zipball/2f122b9b48af71ad9b4448368febc26af86534c9",
-                "reference": "2f122b9b48af71ad9b4448368febc26af86534c9",
+                "url": "https://api.github.com/repos/sebastianbergmann/php-code-coverage/zipball/49ea4372ef9e87b61f2ce19b22e068ec4ce7cd69",
+                "reference": "49ea4372ef9e87b61f2ce19b22e068ec4ce7cd69",
                 "shasum": ""
             },
             "require": {
@@ -5265,17 +5265,17 @@
                 "ext-libxml": "*",
                 "ext-mbstring": "*",
                 "ext-xmlwriter": "*",
-                "nikic/php-parser": "^5.9.0",
+                "nikic/php-parser": "^5.10.0",
                 "php": ">=8.4",
                 "phpunit/php-text-template": "^6.0.1",
                 "sebastian/complexity": "^6.0",
                 "sebastian/environment": "^9.3.3",
                 "sebastian/git-state": "^1.1.0",
                 "sebastian/lines-of-code": "^5.0.2",
-                "sebastian/version": "^7.0.1"
+                "sebastian/version": "^7.1.0"
             },
             "require-dev": {
-                "phpunit/phpunit": "^13.4.6"
+                "phpunit/phpunit": "^13.4.8"
             },
             "suggest": {
                 "ext-pcov": "PHP extension that provides line coverage",
@@ -5284,7 +5284,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "14.5.x-dev"
+                    "dev-main": "14.6.x-dev"
                 }
             },
             "autoload": {
@@ -5313,7 +5313,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/php-code-coverage/issues",
                 "security": "https://github.com/sebastianbergmann/php-code-coverage/security/policy",
-                "source": "https://github.com/sebastianbergmann/php-code-coverage/tree/14.5.2"
+                "source": "https://github.com/sebastianbergmann/php-code-coverage/tree/14.6.0"
             },
             "funding": [
                 {
@@ -5327,14 +5327,10 @@
                 {
                     "url": "https://thanks.dev/u/gh/sebastianbergmann",
                     "type": "thanks_dev"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/phpunit/php-code-coverage",
-                    "type": "tidelift"
                 }
             ],
-            "time": "2026-11-09T05:24:08+00:00",
-            "published-time": "2026-11-09T05:25:09+00:00"
+            "time": "2026-12-04T04:04:35+00:00",
+            "published-time": "2026-12-04T04:04:58+00:00"
         },
         {
             "name": "phpunit/php-file-iterator",
@@ -5635,16 +5631,16 @@
         },
         {
             "name": "phpunit/phpunit",
-            "version": "13.4.8",
+            "version": "13.5.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/phpunit.git",
-                "reference": "291e66a76eb39f2fb8f880d38edc30dbd7acd9a2"
+                "reference": "ede8276846c273958e0ba99365099573ddaa8a39"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/291e66a76eb39f2fb8f880d38edc30dbd7acd9a2",
-                "reference": "291e66a76eb39f2fb8f880d38edc30dbd7acd9a2",
+                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/ede8276846c273958e0ba99365099573ddaa8a39",
+                "reference": "ede8276846c273958e0ba99365099573ddaa8a39",
                 "shasum": ""
             },
             "require": {
@@ -5658,7 +5654,7 @@
                 "phar-io/manifest": "^2.0.4",
                 "phar-io/version": "^3.2.1",
                 "php": ">=8.4.1",
-                "phpunit/php-code-coverage": "^14.5.2",
+                "phpunit/php-code-coverage": "^14.6.0",
                 "phpunit/php-file-iterator": "^7.0.2",
                 "phpunit/php-invoker": "^7.0.0",
                 "phpunit/php-text-template": "^6.0.1",
@@ -5675,6 +5671,7 @@
                 "sebastian/recursion-context": "^8.0.1",
                 "sebastian/type": "^7.0.2",
                 "sebastian/version": "^7.1.0",
+                "sebastian/version-requirement": "^1.0.0",
                 "staabm/side-effects-detector": "^1.0.5"
             },
             "bin": [
@@ -5683,7 +5680,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "13.4-dev"
+                    "dev-main": "13.5-dev"
                 }
             },
             "autoload": {
@@ -5715,7 +5712,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/phpunit/issues",
                 "security": "https://github.com/sebastianbergmann/phpunit/security/policy",
-                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.4.8"
+                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.5.1"
             },
             "funding": [
                 {
@@ -5723,8 +5720,8 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-11-19T12:17:15+00:00",
-            "published-time": "2026-11-19T12:18:28+00:00"
+            "time": "2026-12-04T09:37:08+00:00",
+            "published-time": "2026-12-04T09:38:22+00:00"
         },
         {
             "name": "psalm/plugin-laravel",
@@ -7175,6 +7172,76 @@
             ],
             "time": "2026-11-09T06:31:27+00:00",
             "published-time": "2026-11-09T06:31:50+00:00"
+        },
+        {
+            "name": "sebastian/version-requirement",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/sebastianbergmann/version-requirement.git",
+                "reference": "890c5d66baec71e3b3c0b9f7fdd162122b9216aa"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/sebastianbergmann/version-requirement/zipball/890c5d66baec71e3b3c0b9f7fdd162122b9216aa",
+                "reference": "890c5d66baec71e3b3c0b9f7fdd162122b9216aa",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.4"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^13.4.5"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "1.0-dev"
+                }
+            },
+            "autoload": {
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "authors": [
+                {
+                    "name": "Sebastian Bergmann",
+                    "email": "sebastian@phpunit.de",
+                    "role": "lead"
+                }
+            ],
+            "description": "Library for working with version requirements",
+            "homepage": "https://github.com/sebastianbergmann/version-requirement",
+            "support": {
+                "issues": "https://github.com/sebastianbergmann/version-requirement/issues",
+                "security": "https://github.com/sebastianbergmann/version-requirement/security/policy",
+                "source": "https://github.com/sebastianbergmann/version-requirement/tree/1.0.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/sebastianbergmann",
+                    "type": "github"
+                },
+                {
+                    "url": "https://liberapay.com/sebastianbergmann",
+                    "type": "liberapay"
+                },
+                {
+                    "url": "https://thanks.dev/u/gh/sebastianbergmann",
+                    "type": "thanks_dev"
+                },
+                {
+                    "url": "https://tidelift.com/funding/github/packagist/sebastian/version-requirement",
+                    "type": "tidelift"
+                }
+            ],
+            "time": "2026-10-30T08:44:29+00:00",
+            "published-time": "2026-10-30T08:45:17+00:00"
         },
         {
             "name": "spatie/array-to-xml",
