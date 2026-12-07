@@ -304,6 +304,69 @@ jobs:
           MYSQL_HOST: 127.0.0.1
           POSTGRES_HOST: 127.0.0.1
 
+  event-sourcing:
+    name: event-sourcing (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.4', '8.5']
+        mysql:
+          - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
+          - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
+    services:
+      mysql:
+        image: ${{ matrix.mysql.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="${{ matrix.mysql.healthCmd }}"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mysqli, pgsql, sockets
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+      - name: Install dependencies
+        working-directory: packages/event-sourcing
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Env-gated PHPUnit integration suite
+        # tests/Integration/ skips without MYSQL_HOST/POSTGRES_HOST, so the
+        # ci.yml run of the same suite stays database-free. Its cases append
+        # and read streams, race two writers and enlist queued listeners on
+        # native mysqli and ext-pgsql connections, ORM sessions included.
+        working-directory: packages/event-sourcing
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+          POSTGRES_HOST: 127.0.0.1
+
   queue-failed-jobs:
     name: queue-failed-jobs (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest

@@ -148,6 +148,8 @@ jobs:
           - { name: queue-sqs, dir: packages/queue-sqs, minMsi: 55, minCoveredMsi: 55 }
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, minMsi: 50, minCoveredMsi: 50 }
           # Provisional until its first Infection run reports a score.
+          - { name: event-sourcing, dir: packages/event-sourcing, minMsi: 50, minCoveredMsi: 50 }
+          # Provisional until its first Infection run reports a score.
           - { name: scheduler, dir: packages/scheduler, minMsi: 50, minCoveredMsi: 50 }
           # Provisional until its first Infection run reports a score.
           - { name: i18n, dir: packages/i18n, minMsi: 50, minCoveredMsi: 50, needsIntl: true, composerFlags: "--ignore-platform-req=ext-intl" }
