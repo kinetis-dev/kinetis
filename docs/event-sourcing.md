@@ -282,7 +282,7 @@ aggregate class in `aggregate_type`. Two consequences:
   name, and stored rows no longer resolve. Map the old name explicitly or
   upcast it, as below.
 - The mapping does not round-trip an underscore in a class name:
-  `Order_Line` is stored as `order_line` and read back as `OrderLine`.
+  `Order_line` is stored as `order_line` and read back as `OrderLine`.
 
 To pin names, rebind `ClassNameInflector` in `bootstrap.php`
 ({doc}`bootstrapping`). The serializer and header decorator resolve it,
