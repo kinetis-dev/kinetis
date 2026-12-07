@@ -15,6 +15,7 @@ use EventSauce\EventSourcing\Serialization\PayloadSerializerSupportingObjectMapp
 use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
 use Kinetis\Container\PackageBootstrapInterface;
+use Kinetis\Container\RequestScope;
 
 /**
  * Declared via extra.kinetis and run ahead of the application's own
@@ -25,6 +26,10 @@ use Kinetis\Container\PackageBootstrapInterface;
  * request-neutral and bound once per worker. The payload serializer is
  * constructed explicitly: left to itself, ConstructingMessageSerializer
  * resolves a process-wide static chosen from an environment variable.
+ *
+ * AggregateRepositories is bound on every request scope: it holds the
+ * request's TransactionGuard and TransactionalEventDispatcher, so it never
+ * reaches the application scope.
  */
 final class PackageBootstrap implements PackageBootstrapInterface
 {
@@ -45,6 +50,10 @@ final class PackageBootstrap implements PackageBootstrapInterface
             $inflector = $app->get(ClassNameInflector::class);
 
             return new DefaultHeadersDecorator($inflector, new SystemClock());
+        });
+
+        $app->onRequestScopeCreated(static function (RequestScope $scope): void {
+            $scope->bind(AggregateRepositories::class);
         });
     }
 }

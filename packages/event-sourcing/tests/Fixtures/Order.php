@@ -17,6 +17,8 @@ final class Order implements AggregateRoot
 
     public bool $shipped = false;
 
+    public string $street = '';
+
     /** @var list<string> */
     public array $notes = [];
 
@@ -33,6 +35,11 @@ final class Order implements AggregateRoot
         $this->recordThat(new OrderShipped($this->aggregateRootId->toString()));
     }
 
+    public function address(string $street): void
+    {
+        $this->recordThat(new OrderAddressed(new Address($street)));
+    }
+
     public function note(string $text): void
     {
         $this->recordThat(new OrderNoted($text));
@@ -46,6 +53,11 @@ final class Order implements AggregateRoot
     private function applyOrderShipped(OrderShipped $event): void
     {
         $this->shipped = true;
+    }
+
+    private function applyOrderAddressed(OrderAddressed $event): void
+    {
+        $this->street = $event->address->street;
     }
 
     private function applyOrderNoted(OrderNoted $event): void
