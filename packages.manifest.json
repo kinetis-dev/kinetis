@@ -12,8 +12,8 @@
         "phpVersion": ">=8.4 <8.6",
         "requireDev": {
             "infection/infection": "^0.35.15",
-            "phpstan/phpstan": "^2.2.8",
-            "phpunit/phpunit": "^13.3.3",
+            "phpstan/phpstan": "^2.4.0",
+            "phpunit/phpunit": "^13.5.1",
             "vimeo/psalm": "^7.29.0"
         },
         "phpstanRules": [
@@ -763,8 +763,8 @@
             "version": "1.4.19",
             "type": "project",
             "requireDevOverride": {
-                "phpstan/phpstan": "^2.2.8",
-                "phpunit/phpunit": "^13.3.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
                 "vimeo/psalm": "^7.29.0"
             },
             "requires": [
