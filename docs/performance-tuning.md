@@ -20,6 +20,10 @@ first. This page builds on both. The fan-out figures assume the native
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
+The AMPHP runtime runs as CLI PHP, where opcache and the JIT are off by
+default; enabling them is worth 30–50% throughput (see
+{ref}`PHP settings <php-settings>` in {doc}`amphp-runtime`).
+
 ## The connection budget
 
 Under a persistent worker (FrankenPHP, RoadRunner or the amphp

@@ -36,14 +36,55 @@ It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
 The native PostgreSQL driver additionally needs `ext-pgsql` and
 `ext-sockets`.
 
+(php-settings)=
+
+### PHP settings
+
+The server runs as CLI PHP, whose defaults leave opcache and the JIT
+off, so every request compiles its scripts and runs without the JIT.
+The server processes inherit the supervisor's settings; there is no
+per-worker setting. Set these in `php.ini` or a `conf.d` file:
+
+```{code-block} ini
+opcache.enable=1
+opcache.enable_cli=1
+opcache.validate_timestamps=0
+opcache.memory_consumption=192
+opcache.interned_strings_buffer=16
+opcache.max_accelerated_files=20000
+opcache.jit=tracing
+opcache.jit_buffer_size=64M
+```
+
+Leave `opcache.save_comments` at its default: Kinetis reads attributes
+and docblocks. With `opcache.validate_timestamps=0` PHP never rechecks a
+script on disk, so restart the server after every deploy. The example
+image below sets all of the above.
+
+Measured with the same application and adapter on 2 processes and 2
+CPUs (wrk, 16 connections), varying only `opcache.jit`, in requests per
+second:
+
+| Route | `tracing` | `function` | `disable` (opcache on) |
+| --- | --- | --- | --- |
+| `/plaintext` | 72.7k | 61.8k | 47.9k |
+| `/json` | 72.2k | 60.3k | 46.0k |
+| `/db` | 36.0k | 31.4k | 27.5k |
+| `/fortunes` | 31.0k | 26.8k | 24.3k |
+
+The supervisor logs one warning at start, before it forks, when opcache
+is not running for the CLI (`opcache.enable_cli=1`) or when the JIT is
+off (`opcache.jit=tracing` with a non-zero `opcache.jit_buffer_size`).
+It never refuses to start.
+
 ### The image
 
 The package ships an example image,
 `vendor/kinetis/amphp-adapter/Dockerfile`
 ([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/amphp-adapter/Dockerfile)).
 On pinned PHP and Composer images, it installs the extensions above
-(`ext-intl` for `kinetis/i18n` as well) and the application's
-dependencies, runs `kinetis build`, and starts `vendor/bin/kinetis-amphp`
+(`ext-intl` for `kinetis/i18n` as well), the PHP settings above and the
+application's dependencies, runs `kinetis build`, and starts `vendor/bin/kinetis-amphp`
 with a health check on `/__kinetis/health`. Its comments say what to
 change for PostgreSQL or without `kinetis/i18n`. Copy it to the
 application's root and build there:
