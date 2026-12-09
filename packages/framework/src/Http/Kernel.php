@@ -39,7 +39,7 @@ use Throwable;
  * routing/dispatch and disposed once the response is settled, before
  * `handle()` returns for an ordinary buffered response, and for a
  * StreamableResponseInterface on whichever settlement reaches its lease
- * first, see `deferDisposal()` and `settlePendingStream()`.
+ * first, see `deferDisposal()`.
  * `/openapi.json` and `/openapi` are ordinary routes on a discovered
  * controller ({@see \Kinetis\Http\OpenApi\DocumentationController}), not
  * something this class intercepts. Whether they are served is decided by
@@ -84,13 +84,9 @@ use Throwable;
  * `Kinetis\Cache`), null by default, meaning every request behaves
  * exactly as it always has, with live reflection throughout.
  *
- * `$pendingStream` is the one piece of mutable state on this class: the
- * lease for the streamed response this Kernel handed back most recently,
- * held only until that stream is settled: emitted, abandoned, displaced
- * from the response leaving the global pipeline, or found still pending
- * by the next request. A Kernel belongs to one worker thread
- * (`bootstrap.php` runs per thread), so this is per-thread state, not
- * shared.
+ * Nothing about a request is kept on this class between calls, so
+ * `handle()` may be entered again, from another Fiber, before an earlier
+ * call returns or its streamed response is emitted.
  */
 final class Kernel
 {
@@ -100,8 +96,6 @@ final class Kernel
     private readonly array $groups;
 
     private readonly RequestHandlerInterface $globalPipeline;
-
-    private ?StreamScopeLease $pendingStream = null;
 
     public function __construct(
         private readonly AppScope $app,
@@ -166,8 +160,6 @@ final class Kernel
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $this->releaseUnsettledStream();
-
         // Around the whole global pipeline, so the request's telemetry
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
@@ -177,44 +169,14 @@ final class Kernel
         try {
             $response = $this->globalPipeline->handle($request);
         } catch (Throwable $e) {
-            $this->settlePendingStream(null);
             $telemetry->requestEnded($requestToken, $e);
 
             throw $e;
         }
 
-        $this->settlePendingStream($response);
         $telemetry->requestEnded($requestToken, $response);
 
         return $response;
-    }
-
-    /**
-     * Releases the lease this request opened, unless $final is still the
-     * wrapper carrying it.
-     *
-     * Global middleware takes delivery of whatever `dispatchCore()`
-     * produced and is under no obligation to hand it back: it can answer
-     * with a buffered response, with a stream of its own, or with an
-     * exception; $final is null for the last of those. In every one of
-     * them the wrapper has left the response chain and nothing
-     * downstream will ever emit or abandon it, so its scope is released
-     * here, while the request that opened it is still on the stack. A
-     * `with*` clone is the one response that is not a replacement: it
-     * carries the same lease, so settling it stays the adapter's to do.
-     * A response built *around* the wrapper carries no lease and is
-     * settled here like any other.
-     */
-    private function settlePendingStream(?ResponseInterface $final): void
-    {
-        $lease = $this->pendingStream;
-
-        if ($lease === null || ($final instanceof StreamedResponse && $final->carries($lease))) {
-            return;
-        }
-
-        $this->pendingStream = null;
-        $lease->release();
     }
 
     /**
@@ -299,8 +261,9 @@ final class Kernel
      * from under the emitter. Ownership of the release sits in one
      * {@see StreamScopeLease}, which the wrapper holds and every `with*`
      * clone of it carries, so a header or status edit after dispatch
-     * hands on a response that still owns the scope, and one this class
-     * still recognizes as its own when the pipeline returns.
+     * hands on a response that still owns the scope. A wrapper nothing
+     * settles is released when its last reference is dropped, see
+     * {@see StreamScopeLease}.
      *
      * Status, headers, protocol version and reason phrase all come from
      * $response, which the wrapper composes unchanged.
@@ -318,48 +281,7 @@ final class Kernel
             $this->isPersistent,
         );
 
-        $this->pendingStream = $lease;
-
         return new StreamedResponse($response, $response->getEmitter(), $lease);
-    }
-
-    /**
-     * The defensive path, for a streamed response an owner neither
-     * emitted nor abandoned.
-     *
-     * The wrapper is returned to the caller, so anything up the stack can
-     * hold the last reference to it past the request: a direct caller
-     * that reads its status and drops it, an exception trace pinning it
-     * as a frame argument, an adapter that refuses a stream it cannot
-     * emit without abandoning it first. Every one of those leaves a live
-     * RequestScope from a finished request, which is exactly what must
-     * not reach the next one in a persistent worker. Kernel is the only
-     * owner that knows the next request has started, so it releases at
-     * the top of `handle()`, ahead of the global pipeline, which can
-     * answer a request outright (a CORS preflight, a rejected body, a
-     * rate limit) without ever reaching `dispatchCore()`. The warning
-     * names the request whose scope was carried this far.
-     */
-    private function releaseUnsettledStream(): void
-    {
-        $lease = $this->pendingStream;
-        $this->pendingStream = null;
-
-        if ($lease === null || $lease->isReleased()) {
-            return;
-        }
-
-        SafeLogger::logFrom(
-            fn (): LoggerInterface => $this->app->get(LoggerInterface::class),
-            LogLevel::WARNING,
-            'Streamed response for {method} {path} was neither emitted nor abandoned; releasing its request scope.',
-            [
-                'method' => $lease->method,
-                'path' => $lease->path,
-            ],
-        );
-
-        $lease->release();
     }
 
     private function matchAndDispatch(RequestScope $scope, ServerRequestInterface $request): ResponseInterface

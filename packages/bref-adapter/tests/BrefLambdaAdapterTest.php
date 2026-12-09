@@ -362,8 +362,7 @@ final class BrefLambdaAdapterTest extends TestCase
      * One invocation carries one payload, so a streamed response is
      * abandoned before the refusal is raised: that releases the request
      * scope the Kernel is holding open for the emitter, on this
-     * invocation, rather than leaving it live across the freeze until
-     * the next one.
+     * invocation.
      */
     public function test_a_streaming_response_is_abandoned_before_the_refusal_is_raised(): void
     {

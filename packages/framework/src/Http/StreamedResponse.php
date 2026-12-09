@@ -64,18 +64,6 @@ final class StreamedResponse implements ResponseInterface, StreamableResponseInt
         $this->lease?->release();
     }
 
-    /**
-     * Whether $lease is the one this response settles: true for the
-     * wrapper it was issued to and for every `with*` clone of that
-     * wrapper, false for any other response. This is how Kernel tells a
-     * clone of its own wrapper from a stream a middleware put in its
-     * place.
-     */
-    public function carries(StreamScopeLease $lease): bool
-    {
-        return $this->lease === $lease;
-    }
-
     #[\Override]
     public function getProtocolVersion(): string
     {

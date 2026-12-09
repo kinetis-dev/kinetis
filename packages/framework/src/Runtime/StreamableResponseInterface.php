@@ -37,11 +37,10 @@ interface StreamableResponseInterface
      * A stream `Kinetis\Http\Kernel` hands back holds that request's own
      * RequestScope open for its emitter to resolve from, so a runtime
      * adapter that cannot stream calls this and settles the request there
-     * rather than leaving a live scope behind it. A middleware that
-     * answers with a response of its own needs no such call: the Kernel
-     * settles the stream it displaced before `handle()` returns. Doing
-     * nothing is the correct implementation for a response that holds
-     * nothing.
+     * rather than leaving a live scope behind it. A stream nothing
+     * settles is released, with a warning, on the loop turn after its
+     * last reference is dropped. Doing nothing is the correct
+     * implementation for a response that holds nothing.
      */
     public function abandon(): void;
 }

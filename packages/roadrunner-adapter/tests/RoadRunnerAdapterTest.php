@@ -361,7 +361,7 @@ final class RoadRunnerAdapterTest extends TestCase
      * This worker never writes the body, so the response is abandoned
      * before the refusal goes back: that releases the request scope the
      * Kernel is holding open for the emitter, on the request that
-     * created it, rather than leaving it live until the next one arrives.
+     * created it.
      */
     public function test_a_streaming_response_is_abandoned_before_the_501_is_returned(): void
     {

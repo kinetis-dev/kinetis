@@ -168,22 +168,6 @@ final class StreamedResponseTest extends TestCase
     }
 
     /**
-     * How the Kernel tells a clone of the wrapper it built (which still
-     * owns the request scope, and which an adapter will settle) from a
-     * response a middleware put in its place.
-     */
-    public function test_the_response_and_its_clones_carry_the_lease_they_were_built_with(): void
-    {
-        $lease = $this->lease();
-        $response = $this->streamed(lease: $lease);
-
-        self::assertTrue($response->carries($lease));
-        self::assertTrue($response->withHeader('X-New', 'v')->withStatus(206)->carries($lease));
-        self::assertFalse($this->streamed(lease: $this->lease())->carries($lease));
-        self::assertFalse($this->streamed()->carries($lease));
-    }
-
-    /**
      * A response holding nothing (a controller's own stream, whose
      * scope belongs to the Kernel wrapper composing it) has nothing to
      * release, and abandoning it is not an error.

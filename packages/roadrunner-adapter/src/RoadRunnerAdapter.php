@@ -220,8 +220,8 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
         if ($response instanceof StreamableResponseInterface) {
             // Abandoned, not dropped: this worker never writes the body,
             // so the request scope the emitter would have resolved from
-            // is released here rather than staying live until the next
-            // request reaches the Kernel.
+            // is released here, without the warning an unsettled stream
+            // gets when its last reference goes.
             $response->abandon();
 
             // A real, ordinary HTTP response, not Worker::error(),

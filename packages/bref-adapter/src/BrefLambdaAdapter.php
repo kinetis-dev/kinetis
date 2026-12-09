@@ -16,6 +16,7 @@ use Kinetis\Runtime\UnobservableClientConnection;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
 use stdClass;
 use Throwable;
 
@@ -136,6 +137,25 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
                 error_log('Lambda invocation failed: ' . get_debug_type($e));
                 $this->postError($requestId, $e);
             }
+
+            self::settleInvocation();
+        }
+    }
+
+    /**
+     * Runs what the loop already holds for the finished invocation, such
+     * as the release of a streamed response's request scope that nothing
+     * settled, before the next poll can freeze the environment. Never
+     * waits for an empty loop.
+     */
+    private static function settleInvocation(): void
+    {
+        try {
+            $suspension = EventLoop::getSuspension();
+            EventLoop::defer($suspension->resume(...));
+            $suspension->suspend();
+        } catch (Throwable $e) {
+            error_log('Event loop work left by the finished invocation failed: ' . get_debug_type($e));
         }
     }
 
@@ -411,8 +431,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         // different invocation model this next/response-polling adapter
         // doesn't implement. Abandoned before the refusal is raised: this
         // invocation never writes the body, so the request scope the
-        // emitter would have resolved from is released here rather than
-        // staying live across the freeze until the next invocation.
+        // emitter would have resolved from is released here, without the
+        // warning an unsettled stream gets when its last reference goes.
         if ($response instanceof StreamableResponseInterface) {
             $response->abandon();
 

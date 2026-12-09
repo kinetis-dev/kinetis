@@ -33,11 +33,9 @@ final class StreamProbe
     public static ?ResponseInterface $displaced = null;
 
     /**
-     * A Kernel holds a reference to itself through its own global
-     * pipeline, so a previous test's Kernel (and the pending lease on
-     * it) survives until a collection cycle runs. Forcing one here
-     * means a destructor from an earlier request records into that
-     * request's log, never into the one being set up.
+     * A previous test's objects can sit in a reference cycle until a
+     * collection runs. Forcing one here means a destructor from an
+     * earlier request runs before the one being set up starts recording.
      */
     public static function reset(): void
     {
