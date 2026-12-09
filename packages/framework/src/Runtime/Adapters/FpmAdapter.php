@@ -7,7 +7,6 @@ namespace Kinetis\Runtime\Adapters;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\RuntimeAdapterInterface;
-use Kinetis\Runtime\SapiClientConnection;
 use Kinetis\Runtime\SuperglobalsBridge;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -27,7 +26,7 @@ final class FpmAdapter implements RuntimeAdapterInterface
     ) {}
 
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     #[\Override]
     public function run(callable $handler): void
@@ -43,11 +42,5 @@ final class FpmAdapter implements RuntimeAdapterInterface
     public function isPersistent(): bool
     {
         return false;
-    }
-
-    #[\Override]
-    public function clientConnection(): ClientConnectionInterface
-    {
-        return new SapiClientConnection();
     }
 }

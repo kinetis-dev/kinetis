@@ -14,7 +14,8 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Stands in for a detected runtime adapter: keeps the proxy policy it
  * was handed, and serves the one request it was built with (if any)
- * through the handler while `run()` is still active, instead of
+ * through the handler, with the client connection it was built with,
+ * while `run()` is still active, instead of
  * entering a request loop that never returns.
  *
  * The handler is deliberately not kept past `run()`. A real loop only
@@ -37,7 +38,7 @@ final class RecordingAdapter implements RuntimeAdapterInterface
     public function run(callable $handler): void
     {
         if ($this->request !== null) {
-            $this->response = $handler($this->request);
+            $this->response = $handler($this->request, $this->connection);
         }
     }
 
@@ -45,11 +46,5 @@ final class RecordingAdapter implements RuntimeAdapterInterface
     public function isPersistent(): bool
     {
         return $this->persistent;
-    }
-
-    #[\Override]
-    public function clientConnection(): ClientConnectionInterface
-    {
-        return $this->connection;
     }
 }

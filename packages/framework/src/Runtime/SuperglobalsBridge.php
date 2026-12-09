@@ -63,7 +63,11 @@ final class SuperglobalsBridge
      * this rather than requestFromGlobals()+emit() directly, so the
      * policy lives in one place instead of being duplicated in each.
      *
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * The request's client connection is a {@see SapiClientConnection}:
+     * the SAPI serves one request at a time and resets the aborted mark
+     * at every request startup.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public static function handle(callable $handler, TrustedProxies $trustedProxies): void
     {
@@ -76,7 +80,7 @@ final class SuperglobalsBridge
             return;
         }
 
-        self::emit($handler($request));
+        self::emit($handler($request, new SapiClientConnection()));
     }
 
     public static function requestFromGlobals(TrustedProxies $trustedProxies): ServerRequestInterface

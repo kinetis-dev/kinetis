@@ -110,7 +110,7 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
     ) {}
 
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     #[\Override]
     public function run(callable $handler): void
@@ -172,16 +172,6 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * Never reports the client gone: this adapter emits no stream, so a
-     * request has no write that could observe a departure.
-     */
-    #[\Override]
-    public function clientConnection(): ClientConnectionInterface
-    {
-        return new UnobservableClientConnection();
-    }
-
-    /**
      * One request, from the raw PSR-7 request `PSR7Worker::waitRequest()`
      * built to the response to hand to `respond()`: the RoadRunner
      * counterpart of `SuperglobalsBridge::handle()`, and like it the one
@@ -193,7 +183,11 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
      * `ServerRequestInterface`, without a real `rr` binary in the loop,
      * the same reasoning `BrefLambdaAdapter::handleEvent()` is public for.
      *
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * The client connection it passes never reports the client gone:
+     * this adapter emits no stream, so a request has no write that could
+     * observe a departure.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public static function handle(
         ServerRequestInterface $request,
@@ -215,7 +209,7 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
             return ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE);
         }
 
-        $response = $handler($request);
+        $response = $handler($request, new UnobservableClientConnection());
 
         if ($response instanceof StreamableResponseInterface) {
             // Abandoned, not dropped: this worker never writes the body,

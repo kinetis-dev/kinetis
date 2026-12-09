@@ -25,7 +25,7 @@ use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Throwable;
@@ -63,10 +63,10 @@ use Throwable;
  * response's disposal happens after `handle()` has returned, so the flag
  * travels with its {@see StreamScopeLease}.
  *
- * `$clientConnection` (also from the driving adapter) is bound into
- * every RequestScope as {@see ClientConnectionInterface}. The default
- * never reports a departure, which is what a test or a hand-built Kernel
- * gets.
+ * The connection `handle()` is given for a request is bound into that
+ * request's RequestScope as {@see ClientConnectionInterface}; the adapter
+ * passes one per request. A caller that passes none, a test or a
+ * hand-built Kernel, gets one that never reports a departure.
  *
  * Every request runs through a global PSR-15 middleware pipeline, in the
  * order {@see GlobalMiddlewareOrder::resolve()} computes from `$app`'s
@@ -95,13 +95,13 @@ final class Kernel
     /** @var array<string, list<class-string>> */
     private readonly array $groups;
 
-    private readonly RequestHandlerInterface $globalPipeline;
+    /** @var list<MiddlewareInterface> */
+    private readonly array $globalMiddleware;
 
     public function __construct(
         private readonly AppScope $app,
         private readonly Router $router,
         private readonly bool $isPersistent = false,
-        private readonly ClientConnectionInterface $clientConnection = new UnobservableClientConnection(),
         private readonly ?HttpCache $httpCache = null,
         /** @var list<class-string> */
         private readonly array $discoveredGlobalMiddleware = [],
@@ -149,25 +149,36 @@ final class Kernel
             $this->groups,
         );
 
+        /** @var list<MiddlewareInterface> $globalMiddleware */
         $globalMiddleware = array_map($this->app->get(...), $order);
-
-        $this->globalPipeline = new MiddlewarePipeline(
-            $globalMiddleware,
-            new CallableRequestHandler($this->dispatchCore(...)),
-        );
-
+        $this->globalMiddleware = $globalMiddleware;
     }
 
-    public function handle(ServerRequestInterface $request): ResponseInterface
-    {
+    /**
+     * Handles one request. $connection answers whether this request's
+     * client has left; the adapter serving the request passes its own.
+     */
+    public function handle(
+        ServerRequestInterface $request,
+        ClientConnectionInterface $connection = new UnobservableClientConnection(),
+    ): ResponseInterface {
         // Around the whole global pipeline, so the request's telemetry
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
         $telemetry = Telemetry::global();
         $requestToken = $telemetry->requestStarted($request);
 
+        // Built per request around this request's own connection, so
+        // nothing about one request is held where another can reach it.
+        $pipeline = new MiddlewarePipeline(
+            $this->globalMiddleware,
+            new CallableRequestHandler(
+                fn (ServerRequestInterface $request): ResponseInterface => $this->dispatchCore($request, $connection),
+            ),
+        );
+
         try {
-            $response = $this->globalPipeline->handle($request);
+            $response = $pipeline->handle($request);
         } catch (Throwable $e) {
             $telemetry->requestEnded($requestToken, $e);
 
@@ -208,7 +219,7 @@ final class Kernel
         }
     }
 
-    private function dispatchCore(ServerRequestInterface $request): ResponseInterface
+    private function dispatchCore(ServerRequestInterface $request, ClientConnectionInterface $connection): ResponseInterface
     {
         $scope = $this->app->createRequestScope();
 
@@ -222,7 +233,7 @@ final class Kernel
         $scope->instance(OpenApiDocumentProvider::class, $this->openApiDocuments);
         // Per request rather than in AppScope: the answer is about the
         // request in flight, so an app-scoped service must not hold it.
-        $scope->instance(ClientConnectionInterface::class, $this->clientConnection);
+        $scope->instance(ClientConnectionInterface::class, $connection);
 
         try {
             $response = $this->matchAndDispatch($scope, $request);

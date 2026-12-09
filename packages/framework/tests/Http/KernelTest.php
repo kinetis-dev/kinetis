@@ -25,6 +25,7 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\OpenApi\OpenApiAccess;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\UnobservableClientConnection;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
 use Kinetis\Tests\Http\Fixtures\AppScopedConnectionWatcher;
 use Kinetis\Tests\Http\Fixtures\ClientConnectionController;
@@ -452,24 +453,30 @@ final class KernelTest extends TestCase
     // --- The client connection ---
 
     /**
-     * The connection handed to the Kernel is what a controller reads,
-     * through its constructor and through a route-method parameter alike.
+     * The connection passed with a request is what that request's
+     * controller reads, through its constructor and through a
+     * route-method parameter alike, and the next call on the same Kernel
+     * reads its own.
      */
-    public function test_a_controller_reads_the_client_connection_the_kernel_was_given(): void
+    public function test_each_request_reads_the_client_connection_passed_with_it(): void
     {
         $app = new AppScope();
         $app->boot();
         $router = new Router();
         $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+        $request = new ServerRequest('GET', '/client-connection');
 
-        $response = (new Kernel($app, $router, clientConnection: new GoneClientConnection()))
-            ->handle(new ServerRequest('GET', '/client-connection'));
+        $gone = $kernel->handle($request, new GoneClientConnection());
+        $connected = $kernel->handle($request, new UnobservableClientConnection());
+        $goneAgain = $kernel->handle($request, new GoneClientConnection());
 
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $response->getBody(), true));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $gone->getBody(), true));
+        self::assertSame(['constructor' => false, 'parameter' => false], json_decode((string) $connected->getBody(), true));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $goneAgain->getBody(), true));
     }
 
-    public function test_a_kernel_given_no_client_connection_never_reports_the_client_gone(): void
+    public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void
     {
         $app = new AppScope();
         $app->boot();
@@ -494,9 +501,9 @@ final class KernelTest extends TestCase
         $app->boot();
         $router = new Router();
         $router->register(ClientConnectionController::class);
-        $kernel = new Kernel($app, $router, clientConnection: new GoneClientConnection());
+        $kernel = new Kernel($app, $router);
 
-        $response = $kernel->handle(new ServerRequest('GET', '/client-connection/app-scoped'));
+        $response = $kernel->handle(new ServerRequest('GET', '/client-connection/app-scoped'), new GoneClientConnection());
 
         self::assertSame(500, $response->getStatusCode());
         /** @var array{message: string} $body */

@@ -12,6 +12,7 @@ use Kinetis\Http\StreamedResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\RoadRunnerAdapter\Exception\RoadRunnerAdapterException;
 use Kinetis\RoadRunnerAdapter\RoadRunnerAdapter;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\RuntimeAdapterInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Nyholm\Psr7\Response;
@@ -49,12 +50,22 @@ final class RoadRunnerAdapterTest extends TestCase
         self::assertTrue((new RoadRunnerAdapter(self::proxies()))->isPersistent());
     }
 
-    public function test_never_reports_the_client_gone(): void
+    public function test_passes_a_connection_that_never_reports_the_client_gone(): void
     {
-        $connection = (new RoadRunnerAdapter(self::proxies()))->clientConnection();
+        $received = null;
 
-        self::assertInstanceOf(UnobservableClientConnection::class, $connection);
-        self::assertFalse($connection->isGone());
+        RoadRunnerAdapter::handle(
+            self::request('GET', '/'),
+            static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use (&$received): Response {
+                $received = $connection;
+
+                return new Response(204);
+            },
+            self::proxies(),
+        );
+
+        self::assertInstanceOf(UnobservableClientConnection::class, $received);
+        self::assertFalse($received->isGone());
     }
 
     /**

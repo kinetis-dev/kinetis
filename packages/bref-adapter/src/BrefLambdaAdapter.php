@@ -104,7 +104,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     ) {}
 
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     #[\Override]
     public function run(callable $handler): void
@@ -166,16 +166,6 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     /**
-     * Never reports the client gone: the Runtime API carries no client
-     * connection, and this adapter emits no stream.
-     */
-    #[\Override]
-    public function clientConnection(): ClientConnectionInterface
-    {
-        return new UnobservableClientConnection();
-    }
-
-    /**
      * One invocation, from a decoded event to the payload to post back:
      * the Lambda counterpart of SuperglobalsBridge::handle(), and like it
      * the one place a failure that happens *before* $handler is turned
@@ -192,11 +182,15 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * ceilings, the same `413` and the same `400` every other runtime
      * applies to the same bytes.
      *
+     * The client connection it passes never reports the client gone: the
+     * Runtime API carries no client connection, and this adapter emits no
+     * stream.
+     *
      * Public so the runtime conformance suite can drive exactly the code
      * run() drives, without a Runtime API in the loop.
      *
      * @param array<string,mixed> $event
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      * @return array{statusCode:int,headers:array<string,string>,cookies:list<string>,body:string,isBase64Encoded:bool}
      */
     public static function handleEvent(array $event, callable $handler): array
@@ -212,7 +206,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             return self::responseToPayload(ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE));
         }
 
-        return self::responseToPayload($handler($request));
+        return self::responseToPayload($handler($request, new UnobservableClientConnection()));
     }
 
     /**

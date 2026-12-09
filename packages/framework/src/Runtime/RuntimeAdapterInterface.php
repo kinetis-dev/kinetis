@@ -36,7 +36,12 @@ interface RuntimeAdapterInterface
      * per request with the PSR-7 request that arrived and emitting whatever
      * PSR-7 response it returns back to the environment.
      *
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * The second argument tells whether that request's client has left.
+     * {@see \Kinetis\Http\Kernel} binds it into the request's
+     * RequestScope. A runtime that cannot observe a departure passes
+     * {@see UnobservableClientConnection}.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public function run(callable $handler): void;
 
@@ -49,13 +54,4 @@ interface RuntimeAdapterInterface
      * {@see \Kinetis\Http\StreamScopeLease}.
      */
     public function isPersistent(): bool;
-
-    /**
-     * How this runtime tells whether the client of the request in flight
-     * has left. The instance lives as long as the worker and holds no
-     * request state: it answers for whichever request is being served.
-     * {@see HttpStartup} hands it to {@see \Kinetis\Http\Kernel}, which
-     * binds it into every request's RequestScope.
-     */
-    public function clientConnection(): ClientConnectionInterface;
 }

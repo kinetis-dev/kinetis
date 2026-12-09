@@ -18,10 +18,8 @@ use Kinetis\Http\TrustedProxies;
 use Kinetis\Instrumentation\NullTelemetry;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Runtime\Adapters\FpmAdapter;
-use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\HttpStartup;
 use Kinetis\Runtime\RuntimeAdapterInterface;
-use Kinetis\Runtime\UnobservableClientConnection;
 use Kinetis\Tests\Http\Fixtures\GoneClientConnection;
 use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Runtime\Fixtures\RecordingAdapter;
@@ -275,15 +273,26 @@ final class HttpStartupTest extends TestCase
         self::assertSame(0, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }
 
-    public function test_requests_read_the_client_connection_the_adapter_reports(): void
+    public function test_a_request_reads_the_client_connection_the_adapter_passes_with_it(): void
     {
         putenv('APP_ENV=development');
 
-        $response = HttpStartup::assemble($this->projectRoot, static fn (TrustedProxies $proxies): RecordingAdapter => new RecordingAdapter($proxies, connection: new GoneClientConnection()))
-            ->kernel
-            ->handle(new ServerRequest('GET', '/startup-connection'));
+        $adapter = null;
+        $started = HttpStartup::assemble(
+            $this->projectRoot,
+            static function (TrustedProxies $proxies) use (&$adapter): RecordingAdapter {
+                return $adapter = new RecordingAdapter(
+                    $proxies,
+                    request: new ServerRequest('GET', '/startup-connection'),
+                    connection: new GoneClientConnection(),
+                );
+            },
+        );
 
-        self::assertSame('"gone"', (string) $response->getBody());
+        $started->serve();
+
+        self::assertInstanceOf(RecordingAdapter::class, $adapter);
+        self::assertSame('"gone"', (string) $adapter->response?->getBody());
     }
 
     public function test_startup_detects_the_runtime_this_process_is_actually_running_in(): void
@@ -353,12 +362,6 @@ final class HttpStartupTest extends TestCase
             public function isPersistent(): bool
             {
                 return false;
-            }
-
-            #[\Override]
-            public function clientConnection(): ClientConnectionInterface
-            {
-                return new UnobservableClientConnection();
             }
         });
 

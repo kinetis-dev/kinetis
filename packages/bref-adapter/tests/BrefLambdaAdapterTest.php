@@ -11,10 +11,12 @@ use Kinetis\Container\AppScope;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\StreamScopeLease;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * What only a Lambda event can exhibit, with no cross-adapter contract
@@ -35,12 +37,21 @@ final class BrefLambdaAdapterTest extends TestCase
         self::assertTrue((new BrefLambdaAdapter('127.0.0.1:9001'))->isPersistent());
     }
 
-    public function test_never_reports_the_client_gone(): void
+    public function test_passes_a_connection_that_never_reports_the_client_gone(): void
     {
-        $connection = (new BrefLambdaAdapter('127.0.0.1:9001'))->clientConnection();
+        $received = null;
 
-        self::assertInstanceOf(UnobservableClientConnection::class, $connection);
-        self::assertFalse($connection->isGone());
+        BrefLambdaAdapter::handleEvent(
+            self::event(),
+            static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use (&$received): Response {
+                $received = $connection;
+
+                return new Response(204);
+            },
+        );
+
+        self::assertInstanceOf(UnobservableClientConnection::class, $received);
+        self::assertFalse($received->isGone());
     }
 
     /**
