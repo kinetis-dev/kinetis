@@ -21,11 +21,15 @@ use Kinetis\SimpleCache\DisposableCacheInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\SimpleCache\UnavailableSimpleCache;
 use Closure;
+use Fiber;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
+use Revolt\EventLoop;
+use Revolt\EventLoop\Suspension;
 use Throwable;
+use WeakMap;
 
 /**
  * The persistent, worker-lifetime container. Services registered here are
@@ -42,6 +46,15 @@ use Throwable;
  * entry point that owns the scope calls it once the process (or the
  * test) that created it is finished with it, so an application-scoped
  * resource opened at boot is closed rather than abandoned.
+ *
+ * Several Fibers may resolve at once, and a factory may suspend. A
+ * resolution chain belongs to the Fiber running it (`{main}` included),
+ * so cycle detection never sees another Fiber's chain. A Fiber that asks
+ * for a shared binding another Fiber is constructing waits for that
+ * construction and receives the same instance, or the same exception.
+ * Before it waits, it follows the chain of Fibers each waiting on the
+ * next: one that leads back to itself is a cycle across Fibers, raised
+ * as a CircularDependencyException instead of a wait that never ends.
  */
 final class AppScope implements ContainerInterface
 {
@@ -54,8 +67,38 @@ final class AppScope implements ContainerInterface
     /** @var array<string, Binding> */
     private array $bindings = [];
 
-    /** @var array<string, true> */
-    private array $resolving = [];
+    /**
+     * Each resolving Fiber's chain of ids in progress, keyed by the
+     * Fiber, or by this scope for `{main}`, which has no Fiber object.
+     * An entry is removed once its chain is empty, and a Fiber that ends
+     * mid-chain takes its entry with it.
+     *
+     * @var WeakMap<object, array<string, true>>
+     */
+    private WeakMap $resolving;
+
+    /**
+     * The Fiber (or this scope, for `{main}`) constructing each shared
+     * binding right now.
+     *
+     * @var array<string, object>
+     */
+    private array $owners = [];
+
+    /**
+     * The Fibers waiting for each shared binding under construction.
+     *
+     * @var array<string, list<Suspension<mixed>>>
+     */
+    private array $waiters = [];
+
+    /**
+     * The id each waiting Fiber waits for, which is what the cycle check
+     * across Fibers follows.
+     *
+     * @var WeakMap<object, string>
+     */
+    private WeakMap $waitingOn;
 
     /** @var list<class-string<MiddlewareInterface>> */
     private array $middleware = [];
@@ -72,6 +115,12 @@ final class AppScope implements ContainerInterface
     private bool $booted = false;
 
     private bool $disposed = false;
+
+    public function __construct()
+    {
+        $this->resolving = new WeakMap();
+        $this->waitingOn = new WeakMap();
+    }
 
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
     {
@@ -454,9 +503,11 @@ final class AppScope implements ContainerInterface
         // replacing a collection that holds objects or callables destroys
         // them, and PHP surfaces a __destruct() exception from the
         // assignment itself. Each such release is contained so one of them
-        // cannot abandon the collections after it. `resolving`,
-        // `middleware` and `openApiMiddleware` admit only `true` and
-        // class-name strings, which destroy nothing.
+        // cannot abandon the collections after it. `middleware` and
+        // `openApiMiddleware` admit only class-name strings, which destroy
+        // nothing. The resolution state is left alone: a Fiber still
+        // resolving or waiting unwinds through it, and every later
+        // resolve() is refused before it reads any of it.
 
         try {
             $this->bindings = [];
@@ -465,7 +516,6 @@ final class AppScope implements ContainerInterface
             $firstError ??= $e;
         }
 
-        $this->resolving = [];
         $this->middleware = [];
         $this->openApiMiddleware = [];
 
@@ -501,43 +551,139 @@ final class AppScope implements ContainerInterface
             return $binding->resolved();
         }
 
+        $fiber = Fiber::getCurrent() ?? $this;
+        $chain = $this->resolving[$fiber] ?? [];
+
         // RequestScope only exists per request; resolving it here
         // would otherwise autowire a disconnected, unbooted one.
         if ($binding === null && $id === RequestScope::class) {
-            throw DisconnectedRequestScopeException::forPath([...array_keys($this->resolving), $id]);
+            throw DisconnectedRequestScopeException::forPath([...array_keys($chain), $id]);
         }
 
-        if (isset($this->resolving[$id])) {
-            throw CircularDependencyException::forPath([...array_keys($this->resolving), $id]);
+        if (isset($chain[$id])) {
+            throw CircularDependencyException::forPath([...array_keys($chain), $id]);
         }
 
         if ($binding === null && !class_exists($id)) {
             throw NotFoundException::forId($id);
         }
 
-        $this->resolving[$id] = true;
+        $owns = $binding !== null && $binding->shared;
+
+        if ($owns && isset($this->owners[$id])) {
+            return $this->awaitConstruction($fiber, $chain, $id);
+        }
+
+        if ($owns) {
+            $this->owners[$id] = $fiber;
+        }
+
+        $failure = null;
 
         try {
-            $instance = $binding !== null
-                ? ($binding->factory)($this)
-                : Autowire::instantiate($id, $this);
+            $this->resolving[$fiber] = [...$chain, $id => true];
+
+            try {
+                $instance = $binding !== null
+                    ? ($binding->factory)($this)
+                    : Autowire::instantiate($id, $this);
+            } finally {
+                if ($chain === []) {
+                    unset($this->resolving[$fiber]);
+                } else {
+                    $this->resolving[$fiber] = $chain;
+                }
+            }
+
+            // An explicit shared binding remembers its instance for next
+            // time: the registered-singleton contract. An id with no
+            // binding at all, autowired purely because the class exists,
+            // deliberately does not: an unregistered class is never
+            // promoted to a hidden worker-lifetime singleton, the same
+            // "never promoted" guarantee RequestScope makes, applied to the
+            // parent scope's own public API. Anything genuinely needing one
+            // shared instance registers it explicitly before boot().
+            if ($owns) {
+                $binding->remember($instance);
+            }
+
+            return $instance;
+        } catch (Throwable $e) {
+            $failure = $e;
+
+            throw $e;
         } finally {
-            unset($this->resolving[$id]);
+            if ($owns) {
+                $this->settleConstruction($id, $binding, $failure);
+            }
+        }
+    }
+
+    /**
+     * Waits for the Fiber constructing $id and returns what it built, or
+     * raises what it raised. A wait whose chain of waiting owners leads
+     * back to $fiber would never end, so it is refused as a cycle
+     * instead, its path running through every Fiber on that chain.
+     *
+     * @param array<string, true> $chain
+     */
+    private function awaitConstruction(object $fiber, array $chain, string $id): mixed
+    {
+        $path = [...array_keys($chain), $id];
+        $owned = $id;
+        $owner = $this->owners[$id];
+
+        while (true) {
+            $ownerChain = array_keys($this->resolving[$owner] ?? []);
+            $position = array_search($owned, $ownerChain, true);
+            $path = [...$path, ...($position === false ? [] : array_slice($ownerChain, $position + 1))];
+
+            if ($owner === $fiber) {
+                throw CircularDependencyException::forPath($path);
+            }
+
+            // A waiter whose construction has just settled has not run
+            // again yet, so it may still name an id nobody owns any more.
+            $next = $this->waitingOn[$owner] ?? null;
+
+            if ($next === null || !isset($this->owners[$next])) {
+                break;
+            }
+
+            $path[] = $next;
+            $owned = $next;
+            $owner = $this->owners[$next];
         }
 
-        // An explicit shared binding remembers its instance for next time:
-        // the registered-singleton contract. An id with no binding at all,
-        // autowired purely because the class exists, deliberately does not:
-        // an unregistered class is never promoted to a hidden
-        // worker-lifetime singleton, the same "never promoted" guarantee
-        // RequestScope makes, applied to the parent scope's own public API.
-        // Anything genuinely needing one shared instance registers it
-        // explicitly before boot().
-        if ($binding !== null && $binding->shared) {
-            $binding->remember($instance);
-        }
+        $suspension = EventLoop::getSuspension();
+        $this->waiters[$id][] = $suspension;
+        $this->waitingOn[$fiber] = $id;
 
-        return $instance;
+        try {
+            return $suspension->suspend();
+        } finally {
+            unset($this->waitingOn[$fiber]);
+        }
+    }
+
+    /**
+     * Ends the construction of $id and hands its outcome to every Fiber
+     * waiting for it: the remembered instance, or the very exception the
+     * constructing Fiber raised. Nothing is remembered on failure, so a
+     * later resolution constructs again.
+     */
+    private function settleConstruction(string $id, Binding $binding, ?Throwable $failure): void
+    {
+        $waiters = $this->waiters[$id] ?? [];
+        unset($this->owners[$id], $this->waiters[$id]);
+
+        foreach ($waiters as $waiter) {
+            if ($failure !== null) {
+                $waiter->throw($failure);
+            } else {
+                $waiter->resume($binding->resolved());
+            }
+        }
     }
 
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure
