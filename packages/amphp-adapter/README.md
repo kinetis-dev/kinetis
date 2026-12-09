@@ -33,9 +33,12 @@ vendor/bin/kinetis-amphp
 ```
 
 The entrypoint replaces `public/index.php`; the application itself does
-not change. It needs `ext-pcntl` and `ext-posix`, and `ext-mysqli` for
-the native MySQL driver, which the runtime selects and warms to its full
-pool at boot.
+not change. It runs on PHP `>=8.4 <8.6` and needs `ext-pcntl` and
+`ext-posix`, `ext-mysqli` for the native MySQL driver, which the runtime
+selects and warms to its full pool at boot, and `ext-event` once a
+process can hold about 1000 file descriptors. The native PostgreSQL
+driver also needs `ext-pgsql` and `ext-sockets`. This package's
+`Dockerfile` is an example image for an application.
 
 | Variable | Default | Meaning |
 |---|---|---|

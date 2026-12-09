@@ -190,7 +190,10 @@ and under FrankenPHP the Go server's client sockets share the process's
 descriptor table, so descriptor numbers pass 1024 under load. Install
 `ext-event` (`pecl install event`) in any image that uses those clients;
 Revolt selects it automatically. This is a correctness requirement, not
-tuning. `ext-ev` and `ext-uv` also work; `ext-uv`'s only release is a
+tuning. Under the amphp runtime every client connection is a descriptor
+the process's own loop watches, up to `APP_MAX_CONNECTIONS` (1000 by
+default), so it needs `ext-event` whatever clients the application uses;
+its example image installs it (see {doc}`amphp-runtime`). `ext-ev` and `ext-uv` also work; `ext-uv`'s only release is a
 beta that must be pinned (`pecl install uv-0.3.0`).
 
 The native MySQL driver registers no socket watcher, but mysqli's own

@@ -21,32 +21,39 @@ environment, binds the listening socket, and forks the server processes.
 Each process boots the application through `HttpStartup`, the same boot
 `public/index.php` runs, and then serves.
 
-It needs Linux or macOS with `ext-pcntl` and `ext-posix`, and `ext-mysqli`
-for the native MySQL driver. An image for it:
+It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
 
-```{code-block} dockerfile
-:caption: Dockerfile
+- `ext-pcntl` and `ext-posix`, for the supervisor;
+- `ext-mysqli`, for the native MySQL driver;
+- `ext-event`, required once a process can hold about 1000 file
+  descriptors, which the default settings allow. Without it Revolt uses
+  its `stream_select()` driver, which cannot watch a descriptor numbered
+  1024 or above, and every client connection is a descriptor the
+  process's loop watches: `APP_MAX_CONNECTIONS` defaults to 1000, and the
+  database pool and other clients add their own (see
+  {doc}`runtime-adapters`'s "Install `ext-event`").
 
-FROM php:8.5-cli-alpine
-RUN apk add --no-cache icu-dev \
- && docker-php-ext-install pcntl mysqli intl
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+The native PostgreSQL driver additionally needs `ext-pgsql` and
+`ext-sockets`.
 
-WORKDIR /app
-COPY . .
-RUN composer install --no-dev --classmap-authoritative --no-interaction \
- && vendor/bin/kinetis build
+### The image
 
-ENV APP_ENV=production APP_HOST=0.0.0.0 APP_PORT=8080
-EXPOSE 8080
-STOPSIGNAL SIGTERM
-CMD ["vendor/bin/kinetis-amphp"]
+The package ships an example image,
+`vendor/kinetis/amphp-adapter/Dockerfile`
+([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/amphp-adapter/Dockerfile)).
+On pinned PHP and Composer images, it installs the extensions above
+(`ext-intl` for `kinetis/i18n` as well) and the application's
+dependencies, runs `kinetis build`, and starts `vendor/bin/kinetis-amphp`
+with a health check on `/__kinetis/health`. Its comments say what to
+change for PostgreSQL or without `kinetis/i18n`. Copy it to the
+application's root and build there:
+
+```{code-block} bash
+cp vendor/kinetis/amphp-adapter/Dockerfile .
+printf 'vendor\n.kinetis-cache\n' > .dockerignore
+docker build -t app .
+docker run -p 8080:8080 --env-file .env app
 ```
-
-`intl` is for `kinetis/i18n`; leave it out when the application does not
-install that package. `ext-event` is optional: Revolt uses it ahead of
-its `stream_select()` driver when it is loaded (see
-{doc}`runtime-adapters`'s "Install `ext-event`").
 
 ## Settings
 
