@@ -6,6 +6,7 @@ namespace Kinetis\Http\Middleware;
 
 use InvalidArgumentException;
 use Kinetis\Config\Config;
+use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -133,11 +134,36 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         }
 
         $response = $handler->handle($request);
+        $missing = [];
 
         foreach ($headers as $name => $value) {
             if (!$response->hasHeader($name)) {
-                $response = $response->withHeader($name, $value);
+                $missing[$name] = $value;
             }
+        }
+
+        if ($missing === []) {
+            return $response;
+        }
+
+        // PSR-7 adds one header per clone. A Nyholm response holds nothing
+        // but what its accessors return, so it is rebuilt once with every
+        // missing header instead; none of them is present in any case,
+        // so the union cannot merge two spellings of one name. Any other
+        // implementation, a subclass included, may carry more state than
+        // PSR-7 exposes and goes through withHeader().
+        if ($response::class === Response::class) {
+            return new Response(
+                $response->getStatusCode(),
+                $response->getHeaders() + $missing,
+                $response->getBody(),
+                $response->getProtocolVersion(),
+                $response->getReasonPhrase(),
+            );
+        }
+
+        foreach ($missing as $name => $value) {
+            $response = $response->withHeader($name, $value);
         }
 
         return $response;
