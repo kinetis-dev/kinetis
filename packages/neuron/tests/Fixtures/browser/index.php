@@ -7,8 +7,9 @@ declare(strict_types=1);
 // because FrankenPHP's php-server routes a worker through the document
 // root's index.php. RuntimeDetector picks the adapter as an application
 // does, and the handler answers the way docs/neuron.md shows: a
-// request-scoped provider whose client stops when the adapter's client
-// connection reports the browser gone, streamed through AgentStream.
+// request-scoped provider whose client stops when the client connection
+// the adapter passes with the request reports the browser gone, streamed
+// through AgentStream.
 //
 // POST / with the JSON body {"mark": "{file}"}, {file} under
 // KINETIS_NEURON_STATE_DIR, runs one answer from the stand-in provider
@@ -29,6 +30,7 @@ use Kinetis\Http\TrustedProxies;
 use Kinetis\Neuron\AgentStream;
 use Kinetis\Neuron\NeuronHttpClient;
 use Kinetis\RevoltHttpClient\Http;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\RuntimeDetector;
 use NeuronAI\Agent\Adapters\VercelAIAdapter;
 use NeuronAI\Agent\Agent;
@@ -44,11 +46,10 @@ $base = 'http://' . getenv('KINETIS_NEURON_PROVIDER') . '/v1';
 $stateDir = getenv('KINETIS_NEURON_STATE_DIR') . '/';
 $client = new NeuronHttpClient(new Http()->withTimeout(30), $base);
 $runtime = RuntimeDetector::detect(TrustedProxies::fromList([]));
-$connection = $runtime->clientConnection();
 
 $inStateDir = static fn (mixed $file): bool => is_string($file) && str_starts_with($file, $stateDir);
 
-$probe = static function (string $file) use ($connection): ResponseInterface {
+$probe = static function (string $file, ClientConnectionInterface $connection): ResponseInterface {
     return new StreamedResponse(PlainTextResponse::create(''), static function () use ($file, $connection): void {
         echo "ok\n";
         flush();
@@ -57,7 +58,7 @@ $probe = static function (string $file) use ($connection): ResponseInterface {
     });
 };
 
-$answer = static function (string $mark) use ($client, $base, $connection): ResponseInterface {
+$answer = static function (string $mark, ClientConnectionInterface $connection) use ($client, $base): ResponseInterface {
     $adapter = new VercelAIAdapter();
     $run = Agent::make()
         ->setAiProvider(new OpenAILike(
@@ -87,20 +88,20 @@ $answer = static function (string $mark) use ($client, $base, $connection): Resp
     });
 };
 
-$runtime->run(static function (ServerRequestInterface $request) use ($inStateDir, $probe, $answer): ResponseInterface {
+$runtime->run(static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use ($inStateDir, $probe, $answer): ResponseInterface {
     if ($request->getMethod() === 'POST') {
         $body = json_decode((string) $request->getBody(), true);
         $mark = is_array($body) ? $body['mark'] ?? null : null;
 
         if ($inStateDir($mark)) {
-            return $answer($mark);
+            return $answer($mark, $connection);
         }
     }
 
     $file = $request->getQueryParams()['probe'] ?? null;
 
     if ($inStateDir($file)) {
-        return $probe($file);
+        return $probe($file, $connection);
     }
 
     return PlainTextResponse::create('', 204);

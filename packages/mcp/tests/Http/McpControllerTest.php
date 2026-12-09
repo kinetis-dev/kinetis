@@ -1231,19 +1231,14 @@ final class McpControllerTest extends TestCase
         $app->boot();
         $router = new Router();
         $router->register(McpController::class);
-        $kernel = new Kernel(
-            $app,
-            $router,
-            middlewareGroups: ['mcp' => [McpOriginMiddleware::class]],
-            clientConnection: $connection ?? new UnobservableClientConnection(),
-        );
+        $kernel = new Kernel($app, $router, middlewareGroups: ['mcp' => [McpOriginMiddleware::class]]);
 
         $response = $kernel->handle($this->mcpRequest([
             'jsonrpc' => '2.0',
             'id' => 1,
             'method' => 'tools/call',
             'params' => ['name' => $tool, ...($arguments === [] ? [] : ['arguments' => $arguments]), '_meta' => ['progressToken' => 'tok']],
-        ]));
+        ]), $connection ?? new UnobservableClientConnection());
         self::assertInstanceOf(StreamedResponse::class, $response);
 
         return $response;

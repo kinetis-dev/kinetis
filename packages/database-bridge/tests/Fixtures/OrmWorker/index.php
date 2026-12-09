@@ -16,7 +16,8 @@ declare(strict_types=1);
 //
 // Every response carries X-Worker, a token drawn once per execution of this
 // script, so two responses carrying one token came from one persistent
-// worker, and X-Persistent, the adapter's own isPersistent().
+// worker, and X-Collects-Cycles, the adapter's own
+// collectsCyclesAfterRequest().
 
 require __DIR__ . '/../../../vendor/autoload.php';
 
@@ -30,6 +31,7 @@ use Kinetis\Http\Kernel;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\Orm\Metadata\MetadataRegistry;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\RuntimeDetector;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -45,10 +47,10 @@ $router = new Router();
 $router->register(OrmWorkerController::class);
 
 $adapter = RuntimeDetector::detect(TrustedProxies::fromConfig($config));
-$kernel = new Kernel($app, $router, isPersistent: $adapter->isPersistent());
+$kernel = new Kernel($app, $router, collectsCyclesAfterRequest: $adapter->collectsCyclesAfterRequest());
 $worker = bin2hex(random_bytes(8));
-$persistent = $adapter->isPersistent() ? 'true' : 'false';
+$collectsCycles = $adapter->collectsCyclesAfterRequest() ? 'true' : 'false';
 
-$adapter->run(static fn (ServerRequestInterface $request): ResponseInterface => $kernel->handle($request)
+$adapter->run(static fn (ServerRequestInterface $request, ClientConnectionInterface $connection): ResponseInterface => $kernel->handle($request, $connection)
     ->withHeader('X-Worker', $worker)
-    ->withHeader('X-Persistent', $persistent));
+    ->withHeader('X-Collects-Cycles', $collectsCycles));
