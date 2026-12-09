@@ -54,6 +54,18 @@ per-request state can't quietly become one shared object every request
 that context ever serves. A service that should be one shared instance is
 registered with `bind()`/`instance()` before `boot()`.
 
+**A shared factory runs once, even when Fibers resolve it at the same
+time.** A factory may suspend, for example while it opens a connection.
+A Fiber that asks for a shared binding another Fiber is still
+constructing waits for that construction and receives the same
+instance. If the factory throws, every waiting Fiber receives that same
+exception, nothing is cached, and the next `get()` runs the factory
+again. Each Fiber's resolution chain is its own, so a cycle is reported
+only for a real one: an id its own chain is already building, or Fibers
+that would each wait on the other's construction, which raises
+`CircularDependencyException` instead of waiting forever. A non-shared
+binding is built by each Fiber that asks for it.
+
 That fallback reaches only as far as reflection can: the id must name a
 declared, instantiable class (never an interface, an abstract class or
 an enum) and every one of its constructor parameters must itself
