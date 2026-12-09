@@ -65,7 +65,10 @@ the link:
 - **A named connection.** Explicit application wiring throughout,
   including its lifetime, except for a connection an entity names that
   `bootstrap.php` does not bind as `db.<name>`: the ORM wiring builds that
-  one on first use and closes it when the application scope is disposed.
+  one from its `DB_<NAME>_*` keys and closes it when the application scope
+  is disposed. It is built at boot, beside the default link, whenever
+  `DB_<NAME>_CONNECTION` is set, so a `db.<name>` binding replaces a link
+  that was already opened, as a replaced default link does.
 
 The bridge also binds the dialect-neutral `SqlLink` as an uncached alias
 that resolves the dialect contract on every lookup. Both types inject the

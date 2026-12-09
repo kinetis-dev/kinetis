@@ -117,10 +117,10 @@ following automatically, through the `extra.kinetis` declaration in its
   `DB_CONNECTION`, resolving either throws
   `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`. A
   named connection's link is your `bootstrap.php`'s `db.<name>` binding,
-  which stays yours to close, or else one built from its `DB_<NAME>_*`
-  keys and closed with the application scope; with neither, resolving the
-  registry throws `DatabaseNotConfiguredException` naming
-  `DB_<NAME>_CONNECTION`. See
+  which stays yours to close, or else one built at boot from its
+  `DB_<NAME>_*` keys and closed with the application scope; with
+  neither, resolving the registry throws `DatabaseNotConfiguredException`
+  naming `DB_<NAME>_CONNECTION`. See
   [kinetis.dev/docs/orm.html](https://kinetis.dev/docs/orm.html).
 
 [`kinetis/migrations`](https://github.com/kinetis-dev/migrations)

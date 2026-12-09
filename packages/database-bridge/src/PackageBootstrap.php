@@ -43,6 +43,11 @@ use Psr\Log\LoggerInterface;
  * returns, and an explicit SqlLink binding replaces the alias. A named
  * connection is bound for SQL only by the application.
  *
+ * Every connection is built here, before the application's bootstrap.php
+ * and before the first request, so a pool that warms at boot is open when
+ * the process starts serving: the default one, and with kinetis/orm each
+ * connection an entity names whose DB_{NAME}_CONNECTION is set.
+ *
  * kinetis/orm is optional and detected with class_exists(). With it, an
  * OrmFactoryRegistry is bound for the worker and a lazy
  * EntityManagerRegistry on every RequestScope, each covering every
@@ -105,7 +110,9 @@ final class PackageBootstrap implements PackageBootstrapInterface
      * instance or an application's replacement) over a link for the
      * default connection when DB_CONNECTION is set and for every
      * connection an entity names. The default link is whatever is bound
-     * under $contract then; a named one is resolved by link(). Each
+     * under $contract then; a named one is resolved by link(). The named
+     * connections the compiled OrmMetadata names and the configuration
+     * declares are built now, so their pools open at boot. Each
      * scope's EntityManagerRegistry is created on its first resolution, in
      * the Fiber resolving it, and its close() registered on that scope
      * then. OrmFactory and EntityManager resolve the default connection's
@@ -118,6 +125,17 @@ final class PackageBootstrap implements PackageBootstrapInterface
         // Named links this package built, kept across failed resolutions so
         // a retry after a configuration error never builds a second client.
         $built = [];
+
+        if ($app->has(OrmMetadata::class)) {
+            /** @var OrmMetadata $compiled */
+            $compiled = $app->get(OrmMetadata::class);
+
+            foreach ($compiled->registry()->connections() as $connection) {
+                if ($connection !== 'default' && $config->get(Config::scopedKey('DB_CONNECTION', $connection)) !== null) {
+                    $built[$connection] = self::build($app, $config, $connection);
+                }
+            }
+        }
 
         $app->bind(OrmFactoryRegistry::class, static function (AppScope $app) use ($config, $contract, &$built): OrmFactoryRegistry {
             /** @var OrmMetadata $metadata */
@@ -211,9 +229,18 @@ final class PackageBootstrap implements PackageBootstrapInterface
             throw DatabaseNotConfiguredException::forConnection(OrmFactoryRegistry::class, $connection);
         }
 
+        return $built[$connection] = self::build($app, $config, $connection);
+    }
+
+    /**
+     * A named connection's link from its DB_{NAME}_* keys, closed with the
+     * application scope.
+     */
+    private static function build(AppScope $app, Config $config, string $connection): MysqlLink|PostgresLink
+    {
         $link = ConnectionFactory::fromConfig($config, $connection);
         $app->onDispose($link->close(...));
 
-        return $built[$connection] = $link;
+        return $link;
     }
 }

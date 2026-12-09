@@ -871,7 +871,9 @@ final readonly class OrderController
   application's to close. Otherwise it builds the connection with
   `ConnectionFactory::fromConfig($config, '<name>')` from the
   `DB_<NAME>_*` keys ({ref}`database-reference-registration`) and closes
-  it when the application scope is disposed. With neither, resolving the
+  it when the application scope is disposed. A connection whose
+  `DB_<NAME>_CONNECTION` is set is built at boot, beside the default
+  link, so its pool is open before the first request. With neither, resolving the
   registry throws `DatabaseNotConfiguredException` naming
   `DB_<NAME>_CONNECTION`, checked before any other key of that
   connection is read.

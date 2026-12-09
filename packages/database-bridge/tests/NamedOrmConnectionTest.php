@@ -69,6 +69,28 @@ final class NamedOrmConnectionTest extends TestCase
         self::assertFalse($app->has('db.reporting'), 'a built named link stays inside the registry');
     }
 
+    /**
+     * The link is built while the application boots, beside the default
+     * one, so a pool that warms at boot is open before the first request;
+     * the registry resolved later holds that same link.
+     */
+    public function test_a_named_connection_is_built_at_boot_not_on_first_resolve(): void
+    {
+        $app = self::app(self::REPORTING, [Report::class]);
+        $callbacks = self::disposeCallbacks($app);
+
+        self::assertCount(1, $callbacks, 'the named link was built before anything resolved the registry');
+        self::assertInstanceOf(Closure::class, $callbacks[0]);
+        $built = new \ReflectionFunction($callbacks[0])->getClosureThis();
+        self::assertInstanceOf(PdoPgsqlClient::class, $built);
+
+        /** @var OrmFactoryRegistry $factories */
+        $factories = $app->get(OrmFactoryRegistry::class);
+
+        self::assertSame($built, self::linkOf($factories->factory('reporting')));
+        self::assertCount(1, self::disposeCallbacks($app), 'resolving the registry built nothing more');
+    }
+
     public function test_a_named_link_the_bridge_builds_closes_with_the_application(): void
     {
         $app = self::app(self::REPORTING, [Report::class]);
@@ -136,7 +158,10 @@ final class NamedOrmConnectionTest extends TestCase
 
         self::assertSame($own, self::linkOf($factories->factory('reporting')));
         self::assertSame(['SELECT `id`, `title` FROM `reports` WHERE `id` = 1 LIMIT 1'], $own->statements);
-        self::assertCount(1, self::disposeCallbacks($app), 'only the default link is the bridge\'s to close');
+        // DB_REPORTING_* is set, so the bridge built its own link at boot,
+        // before bootstrap.php bound this one; it stays unused and is the
+        // bridge's to close, as a replaced default link is.
+        self::assertCount(2, self::disposeCallbacks($app), 'the default link and the unused reporting link');
 
         $app->dispose();
 
