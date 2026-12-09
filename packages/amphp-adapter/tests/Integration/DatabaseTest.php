@@ -16,8 +16,9 @@ use PHPUnit\Framework\TestCase;
  * transactions, connection leases and concurrently() correct while
  * many requests run on one process.
  *
- * Needs KINETIS_TEST_MYSQL_HOST (and optionally _PORT, _DATABASE,
- * _USER, _PASSWORD); skipped without it.
+ * Needs MYSQL_HOST (and optionally MYSQL_PORT, MYSQL_DATABASE,
+ * MYSQL_USER, MYSQL_PASSWORD), the variables the repository's other
+ * database suites read; skipped without it.
  */
 final class DatabaseTest extends TestCase
 {
@@ -33,8 +34,8 @@ final class DatabaseTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        if (getenv('KINETIS_TEST_MYSQL_HOST') === false) {
-            self::markTestSkipped('Needs KINETIS_TEST_MYSQL_HOST.');
+        if (getenv('MYSQL_HOST') === false) {
+            self::markTestSkipped('Needs MYSQL_HOST.');
         }
 
         $db = self::mysql();
@@ -174,11 +175,11 @@ final class DatabaseTest extends TestCase
             'APP_ENV' => 'production',
             'APP_CORES' => (string) $cores,
             'DB_CONNECTION' => 'mysql',
-            'DB_HOST' => (string) getenv('KINETIS_TEST_MYSQL_HOST'),
-            'DB_PORT' => (string) (getenv('KINETIS_TEST_MYSQL_PORT') ?: '3306'),
-            'DB_NAME' => (string) (getenv('KINETIS_TEST_MYSQL_DATABASE') ?: 'kinetis'),
-            'DB_USER' => (string) (getenv('KINETIS_TEST_MYSQL_USER') ?: 'kinetis'),
-            'DB_PASSWORD' => (string) (getenv('KINETIS_TEST_MYSQL_PASSWORD') ?: 'kinetis'),
+            'DB_HOST' => (string) getenv('MYSQL_HOST'),
+            'DB_PORT' => (string) (getenv('MYSQL_PORT') ?: '3306'),
+            'DB_NAME' => (string) (getenv('MYSQL_DATABASE') ?: 'testdb'),
+            'DB_USER' => (string) (getenv('MYSQL_USER') ?: 'testuser'),
+            'DB_PASSWORD' => (string) (getenv('MYSQL_PASSWORD') ?: 'testpass'),
             'DB_MAX_CONNECTIONS' => (string) $pool,
         ]);
     }
@@ -191,11 +192,11 @@ final class DatabaseTest extends TestCase
     private static function mysql(): mysqli
     {
         return new mysqli(
-            (string) getenv('KINETIS_TEST_MYSQL_HOST'),
-            (string) (getenv('KINETIS_TEST_MYSQL_USER') ?: 'kinetis'),
-            (string) (getenv('KINETIS_TEST_MYSQL_PASSWORD') ?: 'kinetis'),
-            (string) (getenv('KINETIS_TEST_MYSQL_DATABASE') ?: 'kinetis'),
-            (int) (getenv('KINETIS_TEST_MYSQL_PORT') ?: 3306),
+            (string) getenv('MYSQL_HOST'),
+            (string) (getenv('MYSQL_USER') ?: 'testuser'),
+            (string) (getenv('MYSQL_PASSWORD') ?: 'testpass'),
+            (string) (getenv('MYSQL_DATABASE') ?: 'testdb'),
+            (int) (getenv('MYSQL_PORT') ?: 3306),
         );
     }
 
