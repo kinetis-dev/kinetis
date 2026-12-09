@@ -29,6 +29,19 @@ final class ServerProcess
      */
     public static function start(string $script, array $env = [], float $readyWithin = 30.0): self
     {
+        $server = self::launch($script, $env);
+        $server->waitUntilReady($readyWithin);
+
+        return $server;
+    }
+
+    /**
+     * Starts $script without waiting for anything to answer.
+     *
+     * @param array<string, string> $env
+     */
+    public static function launch(string $script, array $env = []): self
+    {
         $port = FreePort::reserve();
         $log = sys_get_temp_dir() . '/kinetis-amphp-server-' . bin2hex(random_bytes(6)) . '.log';
         $server = new self("127.0.0.1:{$port}", $log);
@@ -46,7 +59,6 @@ final class ServerProcess
         }
 
         $server->process = $process;
-        $server->waitUntilReady($readyWithin);
 
         return $server;
     }
@@ -114,6 +126,25 @@ final class ServerProcess
     public function output(): string
     {
         return is_file($this->log) ? (string) file_get_contents($this->log) : '';
+    }
+
+    /**
+     * Waits up to $seconds for the output to match $pattern and returns
+     * the output then.
+     */
+    public function waitForOutput(string $pattern, float $seconds): string
+    {
+        $deadline = microtime(true) + $seconds;
+
+        while (microtime(true) < $deadline) {
+            if (preg_match($pattern, $this->output()) === 1) {
+                return $this->output();
+            }
+
+            usleep(50_000);
+        }
+
+        throw new RuntimeException("No output matched {$pattern} within {$seconds} s:\n" . $this->output());
     }
 
     public function waitUntilReady(float $seconds): void

@@ -31,7 +31,7 @@ $server = ServerConfig::fromConfig($config);
 $listener = Supervisor::listen($server);
 $address = (string) stream_socket_get_name($listener, false);
 
-exit((new Supervisor(1, $server->shutdownTimeout, static function ($socket) use ($config, $server, $address): int {
+exit((new Supervisor(1, $server->shutdownTimeout, static function ($socket, Closure $ready) use ($config, $server, $address): int {
     $pipeline = new MiddlewarePipeline(
         [new RequestBodyMiddleware(FormLimits::fromConfig($config))],
         new CallableRequestHandler(static function (ServerRequestInterface $request): ResponseInterface {
@@ -63,7 +63,7 @@ exit((new Supervisor(1, $server->shutdownTimeout, static function ($socket) use 
         }),
     );
 
-    (new AmphpAdapter(TrustedProxies::fromConfig($config), new InheritedServerSocketFactory($socket), $address, $server))
+    (new AmphpAdapter(TrustedProxies::fromConfig($config), new InheritedServerSocketFactory($socket), $address, $server, $ready))
         ->run($pipeline->handle(...));
 
     return 0;

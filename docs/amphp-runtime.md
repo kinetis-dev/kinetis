@@ -110,19 +110,31 @@ port.
 
 `SIGTERM` or `SIGINT` to the supervisor stops the server:
 
-1. The supervisor sends `SIGTERM` to every server process.
-2. Each process closes its listener, lets in-flight requests run for up
-   to `APP_SHUTDOWN_TIMEOUT` seconds, disposes the application and its
+1. The supervisor closes its listening socket and sends `SIGTERM` to
+   every server process, and each process closes its own copy at once.
+   From then on the kernel refuses a new connection instead of queueing
+   it for a process that will not accept it.
+2. Each process lets in-flight requests run for up to
+   `APP_SHUTDOWN_TIMEOUT` seconds, then disposes the application and its
    pools, and exits. A query still running then gets the driver's
    "outcome unknown" failure, and its client's connection is closed
    without a response.
-3. The supervisor waits for the processes, kills one still running five
-   seconds after the timeout, and exits with status `0`.
+3. The supervisor waits for the processes and kills one still running
+   five seconds after the timeout. It exits with status `0` when every
+   process exited on its own, and `1` when it had to kill one.
 
-A server process that dies while the supervisor runs is replaced: at
-once after it served for five seconds or more, otherwise after a delay
-that doubles up to ten seconds, so a process that fails at boot does not
-spin. The exit and the restart are written to the error log.
+A server process signalled directly with `SIGTERM` or `SIGINT` drains
+the same way.
+
+Each server process reports to the supervisor once it serves, after its
+application has booted and its pool is open. A process that dies while
+the supervisor runs is replaced: at once when it had served for five
+seconds or more, otherwise after a delay that doubles up to ten seconds.
+A process that exits before it reports is a boot failure, a database
+that refuses connections during warm-up for example. When one slot fails
+to boot five times in a row, the supervisor stops the other processes and
+exits with status `1`, so the container stops instead of staying up
+without a server. Every exit and restart is written to the error log.
 
 ## Streaming
 

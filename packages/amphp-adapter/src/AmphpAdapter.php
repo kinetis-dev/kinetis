@@ -15,6 +15,7 @@ use Amp\Http\Server\SocketHttpServer;
 use Amp\Socket\ServerSocketFactory;
 use Amp\Sync\LocalSemaphore;
 use Amp\TimeoutCancellation;
+use Closure;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;
@@ -56,6 +57,8 @@ use function Amp\async;
  * {@see HEALTH_PATH} answers `204` without reaching the Kernel. A
  * process starts serving only once the application has booted and its
  * database pool is warm, so an answer there means this process is ready.
+ * {@see run()} calls `$ready` once the server accepts connections, which
+ * is how the {@see Supervisor} learns that this process booted.
  *
  * The event loop runs for the whole life of {@see run()}, so whatever a
  * finished request leaves queued (an unsettled stream's scope release,
@@ -74,12 +77,15 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
     /**
      * @param string $address the address $sockets listens on, as
      *     `host:port`, which amphp names its server by
+     * @param Closure(): void $ready called once the server accepts
+     *     connections
      */
     public function __construct(
         private TrustedProxies $trustedProxies,
         private ServerSocketFactory $sockets,
         private string $address,
         private ServerConfig $config,
+        private Closure $ready,
     ) {}
 
     /**
@@ -118,6 +124,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
                 new ClosureRequestHandler(fn (Request $request): Response => $this->respond($request, $handler)),
                 new KinetisErrorHandler(),
             );
+            ($this->ready)();
             $stop->suspend();
         } finally {
             foreach ($signals as $id) {

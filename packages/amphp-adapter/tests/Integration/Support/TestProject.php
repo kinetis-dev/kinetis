@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Kinetis\AmphpAdapter\Tests\Integration\Support;
 
 /**
- * A throwaway project root for the integration application: its source
- * copied so discovery finds its routes, and a `vendor` link to this
- * package's own, so package discovery reads the installed packages and
- * runs their bootstraps as it does in a real application.
+ * A throwaway project root for the integration application, laid out as
+ * one that installed this package: its source copied so discovery finds
+ * its routes, a `vendor` directory whose entries link to this package's
+ * own, so package discovery reads the installed packages and runs their
+ * bootstraps, and `vendor/bin/kinetis-amphp`, the proxy Composer
+ * generates for this package's binary, which is what a test runs.
  */
 final class TestProject
 {
@@ -19,15 +21,34 @@ final class TestProject
     public static function create(): self
     {
         $root = sys_get_temp_dir() . '/kinetis-amphp-app-' . bin2hex(random_bytes(6));
+        $package = dirname(__DIR__, 3);
         self::copy(dirname(__DIR__) . '/App', $root);
-        symlink(dirname(__DIR__, 3) . '/vendor', $root . '/vendor');
+        mkdir("{$root}/vendor/bin", recursive: true);
+
+        foreach (scandir("{$package}/vendor") ?: [] as $entry) {
+            if ($entry !== '.' && $entry !== '..' && $entry !== 'bin') {
+                symlink("{$package}/vendor/{$entry}", "{$root}/vendor/{$entry}");
+            }
+        }
+
+        // Composer's proxy for a PHP binary, on PHP 8: it names its own
+        // directory and the autoloader, then includes the real script.
+        file_put_contents("{$root}/vendor/bin/kinetis-amphp", "#!/usr/bin/env php\n<?php\n\n"
+            . "\$GLOBALS['_composer_bin_dir'] = __DIR__;\n"
+            . "\$GLOBALS['_composer_autoload_path'] = __DIR__ . '/..'.'/autoload.php';\n\n"
+            . 'return include ' . var_export("{$package}/bin/kinetis-amphp", true) . ";\n");
 
         return new self($root);
     }
 
+    /** The installed entrypoint, `vendor/bin/kinetis-amphp`. */
+    public function binary(): string
+    {
+        return $this->root . '/vendor/bin/kinetis-amphp';
+    }
+
     public function remove(): void
     {
-        unlink($this->root . '/vendor');
         self::delete($this->root);
     }
 

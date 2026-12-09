@@ -21,8 +21,6 @@ use RuntimeException;
  */
 final class RuntimeTest extends TestCase
 {
-    private const string SERVE = __DIR__ . '/Support/serve.php';
-
     private static ?TestProject $project = null;
 
     private static ?ServerProcess $server = null;
@@ -243,6 +241,40 @@ final class RuntimeTest extends TestCase
         self::assertStringContainsString('did not finish within APP_SHUTDOWN_TIMEOUT', $server->output());
     }
 
+    /**
+     * SIGTERM closes the listening socket before the processes drain, so
+     * a new connection is refused at once rather than completed into a
+     * backlog that nothing accepts from and reset when the server exits.
+     */
+    public function test_after_sigterm_a_new_connection_is_refused_while_a_request_drains(): void
+    {
+        $server = self::start(['APP_SHUTDOWN_TIMEOUT' => '5']);
+
+        try {
+            $slow = self::send($server->hostPort, '/slow?seconds=2');
+            usleep(300_000);
+            $server->signal(\SIGTERM);
+            usleep(500_000);
+
+            $late = @stream_socket_client("tcp://{$server->hostPort}", $errno, $errstr, 2.0);
+            $lateAccepted = $late !== false;
+
+            if ($late !== false) {
+                fclose($late);
+            }
+
+            $slowResponse = Wire::parse(self::readAll($slow));
+            $exit = $server->waitForExit(10.0);
+        } finally {
+            $server->stop();
+        }
+
+        self::assertFalse($lateAccepted, 'a connection made after SIGTERM is refused');
+        self::assertStringContainsStringIgnoringCase('refused', $errstr);
+        self::assertSame(200, $slowResponse->status, 'the request in flight still completes');
+        self::assertSame(0, $exit);
+    }
+
     public function test_a_killed_server_process_is_restarted_and_the_server_keeps_answering(): void
     {
         $server = self::start(['APP_CORES' => '2']);
@@ -313,8 +345,7 @@ final class RuntimeTest extends TestCase
      */
     private static function start(array $env = []): ServerProcess
     {
-        return ServerProcess::start(self::SERVE, [
-            'KINETIS_TEST_PROJECT_ROOT' => self::$project?->root ?? '',
+        return ServerProcess::start((self::$project ?? throw new RuntimeException('The project is not set up.'))->binary(), [
             'APP_ENV' => 'production',
             'APP_LOCALE' => 'en',
             'APP_LOCALES' => 'en,fr,de',

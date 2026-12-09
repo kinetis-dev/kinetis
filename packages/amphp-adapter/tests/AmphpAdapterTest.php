@@ -226,6 +226,7 @@ final class AmphpAdapterTest extends TestCase
             new InheritedServerSocketFactory($socket),
             (string) stream_socket_get_name($socket, false),
             new ServerConfig(),
+            static function (): void {},
         );
     }
 }

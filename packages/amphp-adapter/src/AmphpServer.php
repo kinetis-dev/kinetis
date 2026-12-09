@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter;
 
+use Closure;
 use Kinetis\Config\Config;
 use Kinetis\Config\EnvFile;
 use Kinetis\Http\TrustedProxies;
@@ -24,7 +25,8 @@ final class AmphpServer
     private function __construct() {}
 
     /**
-     * Returns the process exit code once the supervisor has stopped.
+     * Returns the process exit code once the supervisor has stopped, as
+     * {@see Supervisor::run()} describes it.
      * `KINETIS_RUNTIME=amphp` must already be in the environment, so the
      * database layer chooses the native driver and warms the whole pool
      * when each child boots.
@@ -40,7 +42,7 @@ final class AmphpServer
         $supervisor = new Supervisor(
             $config->cores,
             $config->shutdownTimeout,
-            static function ($socket) use ($projectRoot, $config, $address): int {
+            static function ($socket, Closure $ready) use ($projectRoot, $config, $address): int {
                 HttpStartup::assemble(
                     $projectRoot,
                     static fn (TrustedProxies $trustedProxies): AmphpAdapter => new AmphpAdapter(
@@ -48,6 +50,7 @@ final class AmphpServer
                         new InheritedServerSocketFactory($socket),
                         $address,
                         $config,
+                        $ready,
                     ),
                 )->serve();
 

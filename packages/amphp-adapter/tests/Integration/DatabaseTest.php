@@ -22,8 +22,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class DatabaseTest extends TestCase
 {
-    private const string SERVE = __DIR__ . '/Support/serve.php';
-
     private const int CORES = 2;
 
     private const int POOL = 4;
@@ -170,8 +168,7 @@ final class DatabaseTest extends TestCase
 
     private static function start(int $cores, int $pool): ServerProcess
     {
-        return ServerProcess::start(self::SERVE, [
-            'KINETIS_TEST_PROJECT_ROOT' => self::$project?->root ?? '',
+        return ServerProcess::start((self::$project ?? throw new \RuntimeException('The project is not set up.'))->binary(), [
             'APP_ENV' => 'production',
             'APP_CORES' => (string) $cores,
             'DB_CONNECTION' => 'mysql',
