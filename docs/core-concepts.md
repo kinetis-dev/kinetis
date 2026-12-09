@@ -69,8 +69,10 @@ the `Kernel` it builds is what handles requests. In order, it:
    out of the booted container rather than the one built in step 3, so
    a `bootstrap.php` that narrowed it decides this request's scheme and
    client address.
-5. Constructs the `Kernel` with the adapter's own `isPersistent()` and
-   `clientConnection()`, and hands `Kernel::handle()` to the adapter's request loop.
+5. Constructs the `Kernel` with the adapter's own
+   `collectsCyclesAfterRequest()`, and hands `Kernel::handle()` to the
+   adapter's request loop, which passes each request with its own
+   `ClientConnectionInterface`.
 6. Disposes the application once that loop returns (a worker shutting
    down, or the end of the one request a boot-per-request SAPI served),
    so an app-scoped resource opened at boot is closed rather than
@@ -129,26 +131,26 @@ constructed identically, behaves identically whether it's handling the
 one request a PHP-FPM script execution serves or request #40,000 of a
 FrankenPHP worker that's been running for three days. Nothing in `Kernel`
 itself is aware of which situation it's in, except one flag,
-`$isPersistent`, which exists for exactly one purpose: deciding whether to
-force a `gc_collect_cycles()` call at the end of the request (see
-[below](#the-request-lifecycle)).
+`$collectsCyclesAfterRequest`, which exists for exactly one purpose:
+deciding whether to force a `gc_collect_cycles()` call at the end of the
+request (see [below](#the-request-lifecycle)). Nothing about a request is
+kept on the Kernel between calls, so one Kernel can handle requests that
+overlap on different Fibers.
 
 ## The request lifecycle
 
 Every call to `Kernel::handle()` follows the same shape:
 
-1. Any streamed response left unsettled by the previous request on this
-   Kernel is released, before anything of this request runs.
-2. The global PSR-15 middleware pipeline runs, resolved from `AppScope`.
+1. The global PSR-15 middleware pipeline runs, resolved from `AppScope`.
    It wraps everything below, so a global middleware that answers
    outright (a CORS preflight, an over-limit body, a rate limit), never
-   reaches step 3 and no `RequestScope` is created for it. See
+   reaches step 2 and no `RequestScope` is created for it. See
    {doc}`middleware`.
-3. The pipeline's innermost handler creates a fresh `RequestScope` from
+2. The pipeline's innermost handler creates a fresh `RequestScope` from
    the persistent `AppScope` container (see {doc}`container`) and binds
-   the adapter's `ClientConnectionInterface` into it
-   ({ref}`runtime-client-connection`).
-4. Creating the scope runs every initializer registered by installed
+   the `ClientConnectionInterface` the adapter passed with this request
+   into it ({ref}`runtime-client-connection`).
+3. Creating the scope runs every initializer registered by installed
    packages through `AppScope::onRequestScopeCreated()` (see
    {doc}`container`). With `kinetis/database-bridge` installed, one of
    them binds a lazy `TransactionGuard`: the first resolution in the
@@ -158,21 +160,22 @@ Every call to `Kernel::handle()` follows the same shape:
    back, this is the safety net that closes it anyway; a request that
    never resolves the guard builds none. `kinetis/framework` alone has no
    database concept. See {doc}`persistence`.
-5. The router matches the request; the matched route's own
+4. The router matches the request; the matched route's own
    `#[Middleware]` pipeline runs, resolved from that `RequestScope`; a
    `Dispatcher` resolves the controller's parameters and invokes it.
-6. The `RequestScope` is disposed: whether the request succeeded,
+5. The `RequestScope` is disposed: whether the request succeeded,
    threw, or hit a 404/405.
-7. If `$isPersistent` is true, `gc_collect_cycles()` runs.
+6. If `$collectsCyclesAfterRequest` is true, `gc_collect_cycles()` runs.
 
-A response that streams its own body is the one exception to steps 6 and
-7. Its body is written after `handle()` has returned, by an adapter,
+A response that streams its own body is the one exception to steps 5 and
+6. Its body is written after `handle()` has returned, by an adapter,
 against code that resolves from that same scope, so disposal is deferred
 onto a lease the response carries, and runs on whichever settlement
 reaches that lease first: the emitter finishing, the response being
-abandoned by an adapter that cannot stream it, the wrapper being replaced
-by something else on the way out of the global pipeline, or the next
-request finding it still pending. See {doc}`container`.
+abandoned by an adapter that cannot stream it, or the last reference to
+it being dropped unsettled, for example when a global middleware replaces
+it. That last release is queued on the event loop and runs on the loop
+turn the adapter gives after the request. See {doc}`container`.
 
 PHP's garbage collector reclaims most memory through reference counting,
 but **circular references** (two objects each holding a reference to the
@@ -185,7 +188,8 @@ a worker whose one script execution spans days, cycles accumulating between
 the collector's own runs are a slow memory leak, so collection is forced
 at the request boundary. Skipping the same call under boot-and-die avoids
 paying for a collection pass over memory that is about to be released
-wholesale.
+wholesale, and a runtime serving requests concurrently skips it too,
+because one collection pauses every request in flight.
 
 ## Why state isolation is enforced rather than advised
 

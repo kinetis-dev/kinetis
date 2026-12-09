@@ -278,15 +278,18 @@ uncaught exception propagate, which ends the worker. `FpmAdapter` serves
 one request per script run. Both build their request through
 `SuperglobalsBridge`.
 
-When a request ends, the FrankenPHP worker runs the work the event loop
-already holds before it takes the next request, so a cancelled upstream
-connection, whose close the HTTP transport queues on the loop, closes at
-the request boundary. It is one turn of the loop that never waits for
-the loop to become empty; a failure in it is written to the SAPI error
-log, and the worker goes on to the next request.
+When a request ends, both adapters run the work the event loop already
+holds: the FrankenPHP worker before it takes the next request, PHP-FPM
+after `fastcgi_finish_request()` and before the script ends. A cancelled
+upstream connection, whose close the HTTP transport queues on the loop,
+therefore closes at the request boundary, and so does the release of a
+streamed response's scope that nothing settled. It is one turn of the
+loop that never waits for the loop to become empty; a failure in it is
+written to the SAPI error log, and the worker goes on to the next
+request.
 
-Both adapters answer `clientConnection()` with a `SapiClientConnection`,
-which reads `connection_aborted()`. The SAPI marks the connection
+Both adapters pass each request a `SapiClientConnection`, which reads
+`connection_aborted()`. The SAPI marks the connection
 aborted when a write or a flush fails, and PHP clears the mark at every
 request startup (FrankenPHP's worker request startup included), so the
 one stateless reader answers for whichever request the worker is
@@ -562,26 +565,30 @@ use Psr\Http\Message\ServerRequestInterface;
 interface RuntimeAdapterInterface
 {
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public function run(callable $handler): void;
 
-    public function isPersistent(): bool;
-
-    public function clientConnection(): ClientConnectionInterface;
+    public function collectsCyclesAfterRequest(): bool;
 }
 ```
 
-`isPersistent()` tells Kinetis whether to force a memory cleanup pass at
-the end of every request: worth doing in a worker that keeps serving,
-pure waste under a boot-per-request SAPI, where request shutdown releases
-that memory anyway.
+`run()` calls the handler with each request and that request's
+`ClientConnectionInterface`, which the Kernel binds into the request's
+scope. Create one per request, or reuse a stateless one only when the
+environment serves one request at a time. An environment that cannot
+observe a client leaving passes `UnobservableClientConnection`, which
+never reports one. Once a request is answered, give the event loop one
+turn for the work that request left queued, without waiting for the loop
+to become empty; a runtime whose loop runs continuously does this
+already.
 
-`clientConnection()` returns the object the Kernel binds into every
-request scope as `ClientConnectionInterface`. It lives as long as the
-worker and holds no request state, answering for the request in flight.
-An environment that cannot observe a client leaving returns
-`UnobservableClientConnection`, which never reports one.
+`collectsCyclesAfterRequest()` tells Kinetis whether to force a
+`gc_collect_cycles()` pass after every request: worth doing in a worker
+that serves one request at a time, pure waste under a boot-per-request
+SAPI, where request shutdown releases that memory anyway, and harmful
+on a runtime serving requests concurrently, where every collection
+pauses every request in flight.
 
 Hold the adapter to the contract the built-in ones meet: implement a
 `Kinetis\Testing\Runtime\RuntimeAdapterDriver` for it and extend
@@ -605,12 +612,17 @@ the status and headers from the response itself, then invokes
 request's `RequestScope` is still alive while it runs, so a controller's
 streaming code resolves from its own container, and the scope is released
 as soon as the emitter returns. An adapter that can't stream calls
-`abandon()` on the response and answers with its own instead: that
+`abandon()` on the response and answers with its own instead, a `501`
+carrying `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE` when
+the environment can send an ordinary HTTP response: that
 releases the same scope, on the same request, without writing a byte of
-the body. Settling one of those two ways is the whole contract: the
-Kernel's own release at the start of the next request is the defensive
-path for a response that reached neither, and it logs a warning naming
-the method and path when it fires.
+the body. Settling one of those two ways is the whole contract. A
+response that reached neither, because a middleware answered with its
+own or a caller dropped it, releases its scope when its last reference
+goes: the release is queued on the event loop, since disposal can
+suspend, runs on the loop turn the adapter gives after the request, and
+logs a warning naming the method and path. A later request never
+releases an earlier request's stream.
 
 An emitter that throws is the one failure an adapter contains rather than
 lets propagate, for the reason given under "FrankenPHP and PHP-FPM"

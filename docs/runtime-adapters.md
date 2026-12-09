@@ -763,10 +763,10 @@ applies the policy.
 ## When the client leaves
 
 A handler that streams asks whether its client is still there through
-`Kinetis\Runtime\ClientConnectionInterface`. The Kernel binds the
-running adapter's instance into every request scope, so a controller, a
-request-scoped service or a streamed response's emitter injects it like
-any other dependency. It is not bound in the application scope: an
+`Kinetis\Runtime\ClientConnectionInterface`. The adapter passes one with
+each request and the Kernel binds it into that request's scope, so a
+controller, a request-scoped service or a streamed response's emitter
+injects it like any other dependency. It is not bound in the application scope: an
 application-scoped service that asks for it fails to resolve.
 
 An event stream checks it after every event and heartbeat it writes
@@ -815,7 +815,7 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | AWS Lambda | never | No stream is emitted: a streamed response fails the invocation. |
 | `TestApplication` | never | Never |
-| A `Kernel` built by hand | never, unless the test passes its own implementation as the Kernel's `clientConnection` | Never |
+| A `Kernel` built by hand | never, unless the test passes its own implementation to `Kernel::handle()` | Never |
 
 (process-globals)=
 ## Process and SAPI globals
