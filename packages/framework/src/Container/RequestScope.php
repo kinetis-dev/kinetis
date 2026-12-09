@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Container;
 
-use Kinetis\Container\Exception\CircularDependencyException;
 use Kinetis\Container\Exception\ContainerException;
 use Kinetis\Container\Exception\NotFoundException;
 use Closure;
@@ -24,14 +23,17 @@ use Throwable;
  *
  * This is what keeps an accidental `$container->get(SomeUnregisteredClass::class)`
  * from turning into a persistent, cross-request singleton.
+ *
+ * Fibers of one request (the tasks `concurrently()` runs, for example)
+ * may resolve at once, and a factory may suspend; a shared id is still
+ * constructed once per request ({@see Constructions}).
  */
 final class RequestScope implements ContainerInterface
 {
     /** @var array<string, Binding> */
     private array $bindings = [];
 
-    /** @var array<string, true> */
-    private array $resolving = [];
+    private readonly Constructions $constructions;
 
     /** @var list<callable(): void> */
     private array $disposeCallbacks = [];
@@ -40,7 +42,9 @@ final class RequestScope implements ContainerInterface
 
     public function __construct(
         private readonly AppScope $parent,
-    ) {}
+    ) {
+        $this->constructions = new Constructions();
+    }
 
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
     {
@@ -146,8 +150,9 @@ final class RequestScope implements ContainerInterface
         // replacing a collection that holds objects or callables destroys
         // them, and PHP surfaces a __destruct() exception from the
         // assignment itself. Each such release is contained so one of them
-        // cannot abandon the collection after it. `resolving` admits only
-        // `true`, which destroys nothing.
+        // cannot abandon the collection after it. The resolution state is
+        // left alone: a Fiber still resolving or waiting unwinds through
+        // it, and every later get() is refused before it reads any of it.
 
         try {
             $this->bindings = [];
@@ -155,8 +160,6 @@ final class RequestScope implements ContainerInterface
         } catch (Throwable $e) {
             $firstError ??= $e;
         }
-
-        $this->resolving = [];
 
         try {
             $this->disposeCallbacks = [];
@@ -196,10 +199,6 @@ final class RequestScope implements ContainerInterface
             return $binding->resolved();
         }
 
-        if (isset($this->resolving[$id])) {
-            throw CircularDependencyException::forPath([...array_keys($this->resolving), $id]);
-        }
-
         if ($binding === null && $this->parent->has($id)) {
             return $this->parent->get($id);
         }
@@ -208,28 +207,24 @@ final class RequestScope implements ContainerInterface
             throw NotFoundException::forId($id);
         }
 
-        $this->resolving[$id] = true;
-
-        try {
-            $instance = $binding !== null
-                ? ($binding->factory)($this)
-                : Autowire::instantiate($id, $this);
-        } finally {
-            unset($this->resolving[$id]);
-        }
-
-        // See the identical note in AppScope::resolve(); $binding is
-        // genuinely nullable here; the nullsafe is required, not redundant.
+        // $binding is null for an autowired class, which is shared for
+        // the rest of the request; the nullsafe is required.
         // @phpstan-ignore-next-line nullsafe.neverNull
         $shared = $binding?->shared ?? true;
 
-        if ($shared) {
-            $binding ??= new Binding(static fn (): object => $instance);
-            $binding->remember($instance);
-            $this->bindings[$id] = $binding;
-        }
+        return $this->constructions->build($id, $shared, function () use ($id, $binding, $shared): mixed {
+            $instance = $binding !== null
+                ? ($binding->factory)($this)
+                : Autowire::instantiate($id, $this);
 
-        return $instance;
+            if ($shared) {
+                $binding ??= new Binding(static fn (): object => $instance);
+                $binding->remember($instance);
+                $this->bindings[$id] = $binding;
+            }
+
+            return $instance;
+        });
     }
 
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure

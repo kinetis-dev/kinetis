@@ -63,16 +63,23 @@ half-built object;
 below is the full rule.
 
 **A shared factory runs once, even when Fibers resolve it at the same
-time.** A factory may suspend, for example while it opens a connection.
-A Fiber that asks for a shared binding another Fiber is still
-constructing waits for that construction and receives the same
-instance. If the factory throws, every waiting Fiber receives that same
-exception, nothing is cached, and the next `get()` runs the factory
-again. Each Fiber's resolution chain is its own, so a cycle is reported
-only for a real one: an id its own chain is already building, or Fibers
-that would each wait on the other's construction, which raises
-`CircularDependencyException` instead of waiting forever. A non-shared
-binding is built by each Fiber that asks for it.
+time.** This holds for `AppScope` and `RequestScope` alike, so the tasks
+one request runs with `concurrently()` share its request services too. A
+factory may suspend, for example while it opens a connection. A Fiber
+that asks for a shared binding another Fiber is still constructing waits
+for that construction and receives the same instance. If the factory
+throws, every waiting Fiber receives that same exception, nothing is
+cached, and the next `get()` runs the factory again. Each Fiber's
+resolution chain is its own, so a cycle is reported only for a real one,
+which raises `CircularDependencyException` instead of waiting forever:
+
+- an id its own chain is already building;
+- Fibers that would each wait on the other's construction;
+- an id resolved from a Fiber that its own factory started, before that
+  factory has suspended, as when it calls `concurrently()` with a task
+  that resolves the same id.
+
+A non-shared binding is built by each Fiber that asks for it.
 
 `boot()` itself registers nine bindings for you, each only if you
 haven't already registered your own: `Kinetis\Runtime\AppEnvironment` →
