@@ -58,8 +58,11 @@ use Throwable;
  * RuntimeAdapterInterface) gates the `gc_collect_cycles()` call that
  * follows every request-scope disposal, forcing cleanup of circular
  * references (including Fibers) between requests in a worker that runs
- * one request at a time; skipped under a boot-and-die SAPI, where request shutdown releases the request's memory, uncollected
- * cycles included, before the script is re-entered. A streamed
+ * one request at a time. It is skipped under a boot-and-die SAPI, where
+ * request shutdown releases the request's memory, uncollected cycles
+ * included, before the script is re-entered, and under a runtime serving
+ * requests concurrently, where a full collection would pause every
+ * request in flight. A streamed
  * response's disposal happens after `handle()` has returned, so the flag
  * travels with its {@see StreamScopeLease}.
  *

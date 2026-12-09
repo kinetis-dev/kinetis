@@ -52,6 +52,12 @@ interface RuntimeAdapterInterface
      * RequestScope. A runtime that cannot observe a departure passes
      * {@see UnobservableClientConnection}.
      *
+     * Once a request is answered, the event loop must run what that
+     * request left queued before the process ends or blocks for the next
+     * one, without waiting for the loop to become empty: a streamed
+     * response nothing settled releases its RequestScope from a queued
+     * callback. A runtime whose loop runs continuously does this already.
+     *
      * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public function run(callable $handler): void;
@@ -63,8 +69,8 @@ interface RuntimeAdapterInterface
      * worker that keeps AppScope warm and serves one request at a time,
      * where cycles would otherwise accumulate between requests; false
      * under a boot-and-die SAPI, whose request shutdown frees them, and
-     * for a runtime serving concurrent requests, where a collection per
-     * request would run once per request in flight. {@see HttpStartup}
+     * for a runtime serving concurrent requests, where a full collection
+     * would pause every request in flight. {@see HttpStartup}
      * reads it once and hands it to {@see \Kinetis\Http\Kernel}, the
      * only consumer.
      */
