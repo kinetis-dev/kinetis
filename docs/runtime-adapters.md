@@ -195,8 +195,8 @@ tuning. Under the amphp runtime every client connection is a descriptor
 the process's own loop watches, up to `APP_MAX_CONNECTIONS` (1000 by
 default), so it needs `ext-event` whatever clients the application uses;
 its example image installs it (see {doc}`amphp-runtime`). `ext-ev` and
-`ext-uv` also work; `ext-uv`'s only release is a
-beta that must be pinned (`pecl install uv-0.3.0`).
+`ext-uv` also work; `ext-uv`'s only release is a beta that must be
+pinned (`pecl install uv-0.3.0`).
 
 The native MySQL driver registers no socket watcher, but mysqli's own
 poll has a separate descriptor ceiling that no loop extension lifts (see
@@ -784,8 +784,7 @@ A handler that streams asks whether its client is still there through
 each request and the Kernel binds it into that request's scope, so a
 controller, a request-scoped service or a streamed response's emitter
 injects it like any other dependency. It is not bound in the application
-scope: an
-application-scoped service that asks for it fails to resolve.
+scope: an application-scoped service that asks for it fails to resolve.
 
 An event stream checks it after every event and heartbeat it writes
 ({ref}`server-sent-events`). An emitter of your own checks it after its
@@ -858,11 +857,10 @@ behaves differently under each runtime:
   under RoadRunner, Lambda and amphp, whose CLI SAPI discards them.
   Under PHP-FPM and FrankenPHP they bypass the response Kinetis emits.
 - **SAPI connection-state functions** answer only where the SAPI tracks
-  the client: RoadRunner, Lambda and amphp never set the status,
-  PHP-FPM ends the script instead of reporting it, and FrankenPHP
-  reports it per worker request. `ClientConnectionInterface`, above,
-  answers under every
-  runtime.
+  the client: RoadRunner, Lambda and amphp never set the status, PHP-FPM
+  ends the script instead of reporting it, and FrankenPHP reports it per
+  worker request. `ClientConnectionInterface`, above, answers under
+  every runtime.
 
 `Kinetis\Linting\NoProcessGlobalsRule` is a PHPStan rule that flags each
 of these. It ships under the framework's main autoload beside

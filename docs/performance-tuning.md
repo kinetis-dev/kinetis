@@ -51,16 +51,15 @@ problem but a correctness one: the surplus connection attempt is
 
 Two subtler ceilings sit below `max_connections`:
 
-- **mysqli's poll limit.** The native MySQL driver waits on queries
-  via `mysqli_poll()`, which is built on the C `select()` call inside
-  ext-mysqlnd and cannot track file descriptors *numbered* above
-  1024. This is separate from, and not fixed by, the Revolt
-  event-loop driver extensions described in {doc}`runtime-adapters`;
-  it binds on the process-wide fd table, which under FrankenPHP also
-  holds the Go server's own client sockets, and under the amphp runtime
-  the process's own client sockets, up to `APP_MAX_CONNECTIONS`. What
-  decides whether a
-  connection is pollable is its descriptor *number at connect time*: a
+- **mysqli's poll limit.** The native MySQL driver waits on queries via
+  `mysqli_poll()`, which is built on the C `select()` call inside
+  ext-mysqlnd and cannot track file descriptors *numbered* above 1024.
+  This is separate from, and not fixed by, the Revolt event-loop driver
+  extensions described in {doc}`runtime-adapters`; it binds on the
+  process-wide fd table, which under FrankenPHP also holds the Go
+  server's own client sockets, and under the amphp runtime the process's
+  own client sockets, up to `APP_MAX_CONNECTIONS`. What decides whether
+  a connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
   client socket the server already holds, so even a within-budget pool
   can land past the ceiling mid-burst; the failure arrives as
@@ -70,9 +69,9 @@ Two subtler ceilings sit below `max_connections`:
   {doc}`persistence`): connections opened before traffic exists claim
   low numbers and keep them for the process's lifetime. Keep the total
   mysqli connections in one process under ~1000 so a fully warmed pool
-  fits below the ceiling at all: `worker threads × maxConnections`
-  under FrankenPHP, where several threads share one process's fd table;
-  just `maxConnections` under RoadRunner, where each worker is its own
+  fits below the ceiling at all: `worker threads × maxConnections` under
+  FrankenPHP, where several threads share one process's fd table; just
+  `maxConnections` under RoadRunner, where each worker is its own
   process with its own fd table. An amphp server process warms its whole
   pool at boot, before it accepts a client, so its connections take the
   low numbers; a process's `maxConnections` plus `APP_MAX_CONNECTIONS`

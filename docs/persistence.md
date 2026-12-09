@@ -230,11 +230,10 @@ application code is the same under either:
 
 - **FrankenPHP worker mode, RoadRunner and the amphp runtime** get the
   native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
-  own Fiber, so the
-  worker keeps serving other requests, and `concurrently()` runs queries
-  side by side on pooled connections.
-  The amphp runtime's entrypoint sets `KINETIS_RUNTIME=amphp`, which
-  selects native; applications do not set it by hand.
+  own Fiber, so the worker keeps serving other requests, and
+  `concurrently()` runs queries side by side on pooled connections. The
+  amphp runtime's entrypoint sets `KINETIS_RUNTIME=amphp`, which selects
+  native; applications do not set it by hand.
 - **PHP-FPM, CLI commands, queue workers, PHPUnit and AWS Lambda** get
   one blocking PDO connection per process. `concurrently()` returns the
   same results, with its queries run one after another.

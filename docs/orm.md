@@ -874,8 +874,7 @@ final readonly class OrderController
   it when the application scope is disposed. A connection whose
   `DB_<NAME>_CONNECTION` is set is built at boot, beside the default
   link, so its pool is open before the first request. With neither,
-  resolving the
-  registry throws `DatabaseNotConfiguredException` naming
+  resolving the registry throws `DatabaseNotConfiguredException` naming
   `DB_<NAME>_CONNECTION`, checked before any other key of that
   connection is read.
 - **One registry for the worker.** `OrmFactoryRegistry` is built on

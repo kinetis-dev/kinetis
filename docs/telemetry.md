@@ -72,8 +72,7 @@ span, through `kinetis/revolt-http-client`'s Fiber-suspending transport.
 A worker that goes quiet ends no further span, so in a console process
 and an amphp server process an idle flush also exports the batch about
 five seconds after its first span ended. A timer on the Revolt event
-loop triggers it, so it fires
-only while the loop runs:
+loop triggers it, so it fires only while the loop runs:
 
 | Process | Idle flush | Queued spans export |
 |---|---|---|
