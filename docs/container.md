@@ -54,6 +54,14 @@ per-request state can't quietly become one shared object every request
 that context ever serves. A service that should be one shared instance is
 registered with `bind()`/`instance()` before `boot()`.
 
+That fallback reaches only as far as reflection can: the id must name a
+declared, instantiable class (never an interface, an abstract class or
+an enum) and every one of its constructor parameters must itself
+resolve. Outside that boundary `get()` raises rather than handing back a
+half-built object;
+[Absent dependencies, and broken ones](#absent-dependencies-and-broken-ones)
+below is the full rule.
+
 **A shared factory runs once, even when Fibers resolve it at the same
 time.** A factory may suspend, for example while it opens a connection.
 A Fiber that asks for a shared binding another Fiber is still
@@ -65,14 +73,6 @@ only for a real one: an id its own chain is already building, or Fibers
 that would each wait on the other's construction, which raises
 `CircularDependencyException` instead of waiting forever. A non-shared
 binding is built by each Fiber that asks for it.
-
-That fallback reaches only as far as reflection can: the id must name a
-declared, instantiable class (never an interface, an abstract class or
-an enum) and every one of its constructor parameters must itself
-resolve. Outside that boundary `get()` raises rather than handing back a
-half-built object;
-[Absent dependencies, and broken ones](#absent-dependencies-and-broken-ones)
-below is the full rule.
 
 `boot()` itself registers nine bindings for you, each only if you
 haven't already registered your own: `Kinetis\Runtime\AppEnvironment` →
