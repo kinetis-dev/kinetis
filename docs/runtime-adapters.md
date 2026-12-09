@@ -26,27 +26,31 @@ lists.
 | PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
 | AWS Lambda | A warm execution environment serves one invocation at a time | `kinetis/bref-adapter` | An API Gateway HTTP API or a Lambda Function URL |
+| amphp | Forked PHP processes, each serving many requests at once on Revolt | `kinetis/amphp-adapter` | Concurrent requests per process with no web server in front |
 
 Detection checks `frankenphp_handle_request()`, then `RR_MODE=http`, then
 `AWS_LAMBDA_RUNTIME_API`, and falls back to PHP-FPM. A RoadRunner or
 Lambda signal without its package installed fails at startup with a
-message naming the package to install.
+message naming the package to install. The amphp runtime is never
+detected: its own entrypoint selects it ({doc}`amphp-runtime`).
 
 The choice changes four things an application acts on:
 
-- **Code changes.** A persistent worker (FrankenPHP, RoadRunner) keeps
-  loaded classes in memory, so an edited controller takes effect after a
-  restart. PHP-FPM under `APP_ENV=development` picks it up on the next
+- **Code changes.** A persistent worker (FrankenPHP, RoadRunner, amphp)
+  keeps loaded classes in memory, so an edited controller takes effect
+  after a restart. PHP-FPM under `APP_ENV=development` picks it up on the next
   request.
 - **Request isolation.** Under a persistent worker, application-scoped
-  services outlive the request. Request data belongs in the request
-  scope, never in a static or a shared service (see {doc}`container`).
+  services outlive the request, and under amphp requests overlap in one
+  process. Request data belongs in the request scope, never in a static
+  or a shared service (see {doc}`container`).
 - **Database I/O.** `DB_DRIVER=auto` selects the native non-blocking
-  drivers under FrankenPHP and RoadRunner, and one blocking PDO
+  drivers under FrankenPHP, RoadRunner and amphp, and one blocking PDO
   connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
 - **Streaming.** FrankenPHP and PHP-FPM stream a `StreamedResponse`.
-  RoadRunner answers one with `501`, and Lambda fails the invocation.
+  RoadRunner and amphp answer one with `501`, and Lambda fails the
+  invocation.
   Only FrankenPHP reports a client that leaves mid-stream; see
   {ref}`runtime-client-connection`.
 
@@ -695,6 +699,7 @@ server in front of PHP may read and bound the body first:
 | PHP-FPM behind nginx | `client_max_body_size`, default 1 MiB | Set it to at least `MAX_BODY_SIZE` |
 | RoadRunner | `http.max_request_size`, default 1000 MB | Set it explicitly and match `MAX_BODY_SIZE` |
 | AWS Lambda | 6 MB invocation payload | Fixed by the platform |
+| amphp | twice `MAX_BODY_SIZE`, set by the adapter | Nothing to set |
 
 Every request in progress holds its body in memory (see
 {doc}`middleware`'s "Request body limits" for choosing `MAX_BODY_SIZE`
@@ -814,6 +819,7 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | AWS Lambda | never | No stream is emitted: a streamed response fails the invocation. |
+| amphp | observed | Once amphp has closed the connection. It reads nothing from a connection during the handler and emits no stream, so a departure is seen when the response is written. |
 | `TestApplication` | never | Never |
 | A `Kernel` built by hand | never, unless the test passes its own implementation to `Kernel::handle()` | Never |
 
@@ -827,21 +833,21 @@ SAPI on both sides of that exchange, so code that reaches them directly
 behaves differently under each runtime:
 
 - **`exit` and `die`** end the PHP process before the response is sent
-  or the request scope is disposed. Under FrankenPHP and RoadRunner that
-  is the worker, with every request in flight on its event loop; under
-  Lambda it fails the invocation in flight.
-- **Request superglobals** are not the request under RoadRunner and
-  Lambda, which never fill them. Under PHP-FPM and FrankenPHP the
+  or the request scope is disposed. Under FrankenPHP, RoadRunner and
+  amphp that is the worker, with every request in flight on its event
+  loop; under Lambda it fails the invocation in flight.
+- **Request superglobals** are not the request under RoadRunner, Lambda
+  and amphp, which never fill them. Under PHP-FPM and FrankenPHP the
   required `enable_post_data_reading=0` leaves `$_POST` and `$_FILES`
   empty, and reading the scheme or client address from `$_SERVER` skips
   the `TRUSTED_PROXIES` policy above.
 - **SAPI header, cookie, and session functions** never reach the client
-  under RoadRunner and Lambda, whose CLI SAPI discards them. Under PHP-FPM
-  and FrankenPHP they bypass the response Kinetis emits.
+  under RoadRunner, Lambda and amphp, whose CLI SAPI discards them.
+  Under PHP-FPM and FrankenPHP they bypass the response Kinetis emits.
 - **SAPI connection-state functions** answer only where the SAPI tracks
-  the client: RoadRunner and Lambda never set the status, PHP-FPM ends
-  the script instead of reporting it, and FrankenPHP reports it per
-  worker request. `ClientConnectionInterface`, above, answers under every
+  the client: RoadRunner, Lambda and amphp never set the status,
+  PHP-FPM ends the script instead of reporting it, and FrankenPHP
+  reports it per worker request. `ClientConnectionInterface`, above, answers under every
   runtime.
 
 `Kinetis\Linting\NoProcessGlobalsRule` is a PHPStan rule that flags each

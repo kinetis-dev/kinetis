@@ -63,7 +63,7 @@ Tasks overlap only while each one waits through a client that yields to
 the event loop. A blocking call inside a task runs to completion before
 any other task continues.
 
-| A task waiting on | FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
+| A task waiting on | FrankenPHP worker, RoadRunner, amphp | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
 |---|---|---|
 | An injected `SqlLink`, `MysqlLink` or `PostgresLink` with `DB_DRIVER=auto` | Native driver: queries overlap on pooled connections | One blocking PDO connection: queries run one after another |
 | `RedisSimpleCache` behind `CacheInterface` | Overlaps | Overlaps |
@@ -85,7 +85,9 @@ gives the cost.
 worker take a second request while the first waits: a FrankenPHP thread
 or a RoadRunner process serves one request at a time, and cross-request
 capacity comes from the worker count (see {doc}`runtime-adapters`'s
-"Sizing FrankenPHP's worker threads").
+"Sizing FrankenPHP's worker threads"). The amphp runtime is the
+exception: one process takes other requests while a request waits, so
+requests overlap the way tasks do ({doc}`amphp-runtime`).
 
 ## When a task fails
 

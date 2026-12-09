@@ -35,7 +35,8 @@ Pool width comes from `DB_MAX_CONNECTIONS` (connection-scoped, like
 every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
 own worker setting (`worker.num` under FrankenPHP,
-`pool.num_workers` under RoadRunner).
+`pool.num_workers` under RoadRunner, `APP_CORES` under the amphp
+runtime, which opens every connection at boot; see {doc}`amphp-runtime`).
 
 "Comfortably" is doing real work in that sentence: leave room for
 migrations, monitoring agents, a second app instance, and anything
