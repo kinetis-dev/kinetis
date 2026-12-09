@@ -252,6 +252,7 @@ authorization
 :hidden:
 
 runtime-adapters
+amphp-runtime
 concurrency
 caching
 performance-tuning

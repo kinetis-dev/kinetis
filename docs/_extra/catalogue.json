@@ -170,6 +170,12 @@
             "package": "kinetis/framework"
         },
         {
+            "path": "amphp-runtime.md",
+            "title": "amphp Runtime",
+            "description": "kinetis/amphp-adapter: serve many concurrent requests per PHP process on amphp and Revolt, with a forking supervisor, readiness, draining and a warm database pool",
+            "package": "kinetis/amphp-adapter"
+        },
+        {
             "path": "concurrency.md",
             "title": "Concurrency",
             "description": "Run independent I/O side by side and know when blocking calls prevent overlap",

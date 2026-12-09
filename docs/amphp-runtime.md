@@ -1,0 +1,179 @@
+# amphp Runtime
+
+`kinetis/amphp-adapter` serves a Kinetis application from amphp's
+HTTP/1.1 server on the Revolt event loop. One PHP process serves many
+requests at once, each on its own Fiber, with no web server between the
+client and PHP. A small supervisor forks one such process per core.
+
+The runtime is opt-in: its entrypoint selects it, and runtime detection
+never does. Application code does not change.
+
+## Install and run
+
+```{code-block} bash
+composer require kinetis/amphp-adapter
+vendor/bin/kinetis-amphp
+```
+
+`vendor/bin/kinetis-amphp` replaces `public/index.php`. It finds the
+project root from Composer's bin directory, reads `.env` and the
+environment, binds the listening socket, and forks the server processes.
+Each process boots the application through `HttpStartup`, the same boot
+`public/index.php` runs, and then serves.
+
+It needs Linux or macOS with `ext-pcntl` and `ext-posix`, and `ext-mysqli`
+for the native MySQL driver. An image for it:
+
+```{code-block} dockerfile
+:caption: Dockerfile
+
+FROM php:8.5-cli-alpine
+RUN apk add --no-cache icu-dev \
+ && docker-php-ext-install pcntl mysqli intl
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+COPY . .
+RUN composer install --no-dev --classmap-authoritative --no-interaction \
+ && vendor/bin/kinetis build
+
+ENV APP_ENV=production APP_HOST=0.0.0.0 APP_PORT=8080
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+CMD ["vendor/bin/kinetis-amphp"]
+```
+
+`intl` is for `kinetis/i18n`; leave it out when the application does not
+install that package. `ext-event` is optional: Revolt uses it ahead of
+its `stream_select()` driver when it is loaded (see
+{doc}`runtime-adapters`'s "Install `ext-event`").
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_HOST` | `0.0.0.0` | Address the listening socket binds |
+| `APP_PORT` | `8080` | Port the listening socket binds |
+| `APP_CORES` | `1` | Server processes to fork |
+| `APP_MAX_CONNECTIONS` | `1000` | Client connections one process holds open at once |
+| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process waits for in-flight requests after `SIGTERM` |
+
+`APP_CORES=1` still forks one server process, so a crashed process is
+restarted the same way as with several. Set `APP_CORES` to the CPUs the
+container may use.
+
+A connection past `APP_MAX_CONNECTIONS` waits in the kernel's listen
+backlog until a process has room. Each request runs on its own
+connection, so the cap also bounds the requests one process has in
+flight.
+
+`MAX_BODY_SIZE` bounds request bodies as under every runtime (see
+{doc}`runtime-adapters`'s "Request bodies: one contract under every
+runtime"). amphp's own body limit is set to twice that value as an outer
+defence; `RequestBodyMiddleware` refuses an oversized body first, and a
+response sent before the body was read closes the connection.
+
+## Database connections
+
+The entrypoint sets `KINETIS_RUNTIME=amphp`. With `DB_DRIVER=auto` that
+selects the native non-blocking driver, and `DB_WARM_CONNECTIONS`
+defaults to `DB_MAX_CONNECTIONS`, so every process opens its whole pool
+while it boots, before it accepts a request. Opening a MySQL connection
+has no non-blocking form; opened later, it would stall every request in
+the process for the handshake.
+
+Each process has its own pool, so the server holds
+`APP_CORES × DB_MAX_CONNECTIONS` connections from boot on. Keep that
+below the database's `max_connections`, with room for migrations,
+consoles and other deployments.
+
+A request waits for a pooled connection without a deadline while all of
+them are leased. `APP_MAX_CONNECTIONS` is what bounds how many requests
+can wait. A request that holds a transaction and then waits for a pooled
+connection from its own `concurrently()` task can wait forever when the
+pool is smaller than the work: size `DB_MAX_CONNECTIONS` above the
+connections one request uses at once.
+
+## Readiness and health
+
+`GET /__kinetis/health` answers `204` without reaching the application.
+A process starts serving only after its application has booted and its
+pool is open, so an answer means the process that accepted the
+connection is ready.
+
+The supervisor binds the socket before any process boots, so a TCP
+connect succeeds before anything is ready: the connection waits in the
+backlog until a process accepts it. Probe the health route, not the
+port.
+
+## Signals, draining and restarts
+
+`SIGTERM` or `SIGINT` to the supervisor stops the server:
+
+1. The supervisor sends `SIGTERM` to every server process.
+2. Each process closes its listener, lets in-flight requests run for up
+   to `APP_SHUTDOWN_TIMEOUT` seconds, disposes the application and its
+   pools, and exits. A query still running then gets the driver's
+   "outcome unknown" failure, and its client's connection is closed
+   without a response.
+3. The supervisor waits for the processes, kills one still running five
+   seconds after the timeout, and exits with status `0`.
+
+A server process that dies while the supervisor runs is replaced: at
+once after it served for five seconds or more, otherwise after a delay
+that doubles up to ten seconds, so a process that fails at boot does not
+spin. The exit and the restart are written to the error log.
+
+## Streaming
+
+A `StreamedResponse`, an `EventStream` included, is answered with `501`
+and the body `{"error":"This runtime cannot emit a streaming response."}`.
+Its request scope is released at once. An emitter writes with `echo` and
+`flush()`, which in a CLI server reach the process's standard output
+rather than a client.
+
+`ClientConnectionInterface::isGone()` turns true once amphp has closed
+the request's connection. amphp reads nothing from a connection while
+its request handler runs, so a client that disconnects mid-request is
+observed only when the response is written.
+
+## What runs differently
+
+Requests overlap in one process. Code that is correct under FrankenPHP
+because one request runs at a time per thread can break here:
+
+- **Request data in shared state.** A static, an application-scoped
+  service or a global middleware property that holds one request's data
+  is read and overwritten by every other request in flight. Request data
+  belongs in the request scope (see {doc}`container`).
+- **Output.** `header()`, `setcookie()`, `http_response_code()` and
+  `echo` never reach the client. Output goes to the process's standard
+  output, which is the container log.
+- **Output buffers.** The output-buffer stack is one per process.
+  `kinetis/views-php`, `kinetis/views-latte` and `kinetis/views-twig`
+  (with Twig's default `use_yield: false`) render inside `ob_start()`. A
+  template that suspends (a lazy relation, an HTTP call, a `Timer`) while
+  another request renders mixes or loses output, so pass templates data
+  that is already loaded. Twig with `use_yield: true` renders without a
+  buffer of its own, when every extension in use supports it.
+- **Blocking calls.** `sleep()`, a hand-built `PDO` or `mysqli` handle,
+  `curl_exec()` and blocking file reads stop every request in the
+  process, not one. {doc}`concurrency`'s "When the overlap is real" lists
+  what yields.
+- **Garbage collection.** Kinetis does not run a full cycle collection
+  after each request, which would pause every request in flight; PHP's
+  own collector runs when its buffer fills.
+- **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
+  route declared for `HEAD`. amphp sends such a route's headers,
+  `Content-Length` included, without its body.
+
+Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
+request span starts from the request's own trace headers, never from
+whatever an earlier request left on a reused Fiber.
+
+## See also
+
+- {doc}`runtime-adapters`: the other runtimes and the settings every
+  runtime shares.
+- {doc}`concurrency`: what overlaps inside one request.
+- {doc}`performance-tuning`: sizing the database pool.
