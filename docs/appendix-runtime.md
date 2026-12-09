@@ -26,7 +26,7 @@ Staging happens for every request, form or not. The declared
 `Content-Length` is checked first, so an honestly-labeled oversized
 request is refused without being read; then the body is read once,
 incrementally, counted, into a replayable in-memory stream
-(`php://memory`), and the request the handler receives carries that
+(`php://memory`, or a string-backed stream for an empty body), and the request the handler receives carries that
 stream, rewound and complete. Reading stops as soon as the count passes
 the ceiling, which is a `413`, and the handler never runs. A body that is
 not a form goes no further than this: nothing parses it, and nothing

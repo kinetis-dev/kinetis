@@ -310,6 +310,72 @@ final class RequestBodyMiddlewareTest extends TestCase
         }
     }
 
+    /**
+     * A request without a body, the common GET, still reaches the handler
+     * with a staged, seekable, rewound body, and staging it opens no
+     * temporary stream: the first read already finds the end. A pipe is
+     * what a bodiless request looks like when no header announces a body
+     * and none arrives, and staging must not trust headers for that.
+     */
+    public function test_an_empty_body_opens_no_temporary_stream(): void
+    {
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$seen) {
+            $body = $request->getBody();
+            $seen = ['seekable' => $body->isSeekable(), 'tell' => $body->tell(), 'size' => $body->getSize(), 'contents' => (string) $body];
+
+            return new Response(200);
+        });
+
+        $response = $this->middleware(1_000)->process(new ServerRequest('GET', '/'), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['seekable' => true, 'tell' => 0, 'size' => 0, 'contents' => ''], $seen);
+
+        [$read, $write] = self::pipe();
+        fclose($write);
+        $opened = 0;
+
+        foreach ([Stream::create(''), Stream::create($read)] as $body) {
+            $staged = \Kinetis\Http\Form\StagedRequestBody::stage(
+                $body,
+                new FormLimits(1_000),
+                null,
+                static function () use (&$opened): mixed {
+                    ++$opened;
+
+                    return fopen('php://memory', 'r+');
+                },
+            );
+
+            self::assertTrue($staged->isSeekable());
+            self::assertSame(0, $staged->tell());
+            self::assertSame('', (string) $staged);
+        }
+
+        self::assertSame(0, $opened, 'an empty body opened a temporary stream');
+    }
+
+    public function test_a_body_with_content_is_staged_through_the_temporary_stream(): void
+    {
+        $opened = 0;
+
+        $staged = \Kinetis\Http\Form\StagedRequestBody::stage(
+            Stream::create('a=1'),
+            new FormLimits(1_000),
+            3,
+            static function () use (&$opened): mixed {
+                ++$opened;
+
+                return fopen('php://memory', 'r+');
+            },
+        );
+
+        self::assertSame(1, $opened);
+        self::assertSame(0, $staged->tell());
+        self::assertSame('a=1', (string) $staged);
+    }
+
     public function test_a_temporary_stream_that_cannot_be_opened_is_an_infrastructure_failure(): void
     {
         $this->expectException(FormStagingException::class);

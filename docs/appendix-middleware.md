@@ -378,7 +378,8 @@ in order.
 labels itself oversized is refused without being read.
 
 **Then the body is staged**: read once, incrementally, counted, into a
-seekable `php://memory` stream, and rewound. This is what bounds a
+seekable `php://memory` stream (an empty body opens none), and
+rewound. This is what bounds a
 request with no `Content-Length`, or one that under-reports its size. It
 happens for every request, not only for forms. Staging and size
 enforcement finish before the handler runs, so no later read re-runs
