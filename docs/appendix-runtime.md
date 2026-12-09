@@ -15,9 +15,9 @@ there. Everything a body means is settled once, inside the Kernel, by
 `Kinetis\Http\Middleware\RequestBodyMiddleware`: staging, the byte
 ceiling, and the `multipart/form-data` and
 `application/x-www-form-urlencoded` parse under `Kinetis\Http\Form`. The
-middleware is global and unconditional. All four adapters deliver the
-same bytes to it, so the same form is accepted by all four or refused by
-all four with the same status.
+middleware is global and unconditional. Every adapter delivers the
+same bytes to it, so the same form is accepted by all of them or refused
+by all of them with the same status.
 
 (runtime-reference-body-staging)=
 ### Every body is staged before the handler runs
@@ -554,7 +554,7 @@ job gets a prebuilt extension from `shivammathur/setup-php` (see
 ## Writing a runtime adapter
 
 To target another environment, implement this interface and Kinetis
-drives it the same way it drives the four built-in adapters:
+drives it the same way it drives the built-in adapters:
 
 ```{code-block} php
 namespace Kinetis\Runtime;

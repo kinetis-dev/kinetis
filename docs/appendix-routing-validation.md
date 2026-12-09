@@ -525,7 +525,7 @@ repeated plain name replaces, and repeated or nested file names build the
 same tree in `getUploadedFiles()`. How large and how complicated a form
 may get is bounded by `Kinetis\Http\Form\FormLimits` (input variables,
 file parts, nesting depth, multipart part and header counts, and total
-bytes) identically under all four adapters, because one middleware
+bytes) identically under every adapter, because one middleware
 inside the Kernel applies them; a form past any of those is refused with
 a `413` before the handler runs, never handed on with the over-limit
 fields missing. See "Request bodies: one contract under every runtime"
