@@ -422,7 +422,7 @@ final class KernelTest extends TestCase
         }
     }
 
-    public function test_forces_a_gc_cycle_at_the_end_of_a_request_when_persistent(): void
+    public function test_forces_a_gc_cycle_at_the_end_of_a_request_when_cycle_collection_is_on(): void
     {
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
 
@@ -431,12 +431,12 @@ final class KernelTest extends TestCase
         $router = new Router();
         $router->register(UserController::class);
 
-        (new Kernel($app, $router, isPersistent: true))->handle(new ServerRequest('GET', '/users/1'));
+        (new Kernel($app, $router, collectsCyclesAfterRequest: true))->handle(new ServerRequest('GET', '/users/1'));
 
         self::assertSame(1, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }
 
-    public function test_does_not_force_a_gc_cycle_when_not_persistent(): void
+    public function test_does_not_force_a_gc_cycle_when_cycle_collection_is_off(): void
     {
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
 
@@ -445,7 +445,7 @@ final class KernelTest extends TestCase
         $router = new Router();
         $router->register(UserController::class);
 
-        (new Kernel($app, $router, isPersistent: false))->handle(new ServerRequest('GET', '/users/1'));
+        (new Kernel($app, $router, collectsCyclesAfterRequest: false))->handle(new ServerRequest('GET', '/users/1'));
 
         self::assertSame(0, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }

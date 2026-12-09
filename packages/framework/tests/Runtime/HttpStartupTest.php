@@ -34,8 +34,8 @@ use RecursiveIteratorIterator;
 use RuntimeException;
 
 // The same test-only gc_collect_cycles() override KernelTest uses, so
-// the persistent flag the adapter reports can be observed on the Kernel
-// startup built from it.
+// the cycle-collection answer the adapter reports can be observed on the
+// Kernel startup built from it.
 require_once dirname(__DIR__) . '/Http/Fixtures/gc_collect_cycles_spy.php';
 
 /**
@@ -249,19 +249,19 @@ final class HttpStartupTest extends TestCase
         self::assertSame($started->app->get(TrustedProxies::class), $started->adapter->trustedProxies);
     }
 
-    public function test_the_kernel_collects_cycles_between_requests_when_the_adapter_is_persistent(): void
+    public function test_the_kernel_collects_cycles_between_requests_when_the_adapter_asks_for_it(): void
     {
         putenv('APP_ENV=development');
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
 
-        HttpStartup::assemble($this->projectRoot, fn (TrustedProxies $proxies): RecordingAdapter => new RecordingAdapter($proxies, persistent: true))
+        HttpStartup::assemble($this->projectRoot, fn (TrustedProxies $proxies): RecordingAdapter => new RecordingAdapter($proxies, collectsCycles: true))
             ->kernel
             ->handle(new ServerRequest('GET', '/startup-ping'));
 
         self::assertSame(1, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }
 
-    public function test_the_kernel_leaves_cycles_alone_when_the_adapter_is_not_persistent(): void
+    public function test_the_kernel_leaves_cycles_alone_when_the_adapter_does_not_ask_for_it(): void
     {
         putenv('APP_ENV=development');
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
@@ -359,7 +359,7 @@ final class HttpStartupTest extends TestCase
             }
 
             #[\Override]
-            public function isPersistent(): bool
+            public function collectsCyclesAfterRequest(): bool
             {
                 return false;
             }

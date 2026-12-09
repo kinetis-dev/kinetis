@@ -46,12 +46,16 @@ interface RuntimeAdapterInterface
     public function run(callable $handler): void;
 
     /**
-     * Whether this runtime keeps AppScope warm across requests.
-     * {@see HttpStartup} reads it once and hands it to
-     * {@see \Kinetis\Http\Kernel}, the only consumer: it gates the
-     * `gc_collect_cycles()` that follows every request-scope disposal,
-     * including the deferred disposal a streamed response carries on its
-     * {@see \Kinetis\Http\StreamScopeLease}.
+     * Whether a full `gc_collect_cycles()` follows every request-scope
+     * disposal, including the deferred disposal a streamed response
+     * carries on its {@see \Kinetis\Http\StreamScopeLease}. True for a
+     * worker that keeps AppScope warm and serves one request at a time,
+     * where cycles would otherwise accumulate between requests; false
+     * under a boot-and-die SAPI, whose request shutdown frees them, and
+     * for a runtime serving concurrent requests, where a collection per
+     * request would run once per request in flight. {@see HttpStartup}
+     * reads it once and hands it to {@see \Kinetis\Http\Kernel}, the
+     * only consumer.
      */
-    public function isPersistent(): bool;
+    public function collectsCyclesAfterRequest(): bool;
 }

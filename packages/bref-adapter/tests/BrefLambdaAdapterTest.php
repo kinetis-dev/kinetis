@@ -32,9 +32,9 @@ final class BrefLambdaAdapterTest extends TestCase
 {
     private const string DOMAIN = 'kinetis.execute-api.eu-west-1.amazonaws.com';
 
-    public function test_is_persistent(): void
+    public function test_collects_cycles_after_each_request(): void
     {
-        self::assertTrue((new BrefLambdaAdapter('127.0.0.1:9001'))->isPersistent());
+        self::assertTrue((new BrefLambdaAdapter('127.0.0.1:9001'))->collectsCyclesAfterRequest());
     }
 
     public function test_passes_a_connection_that_never_reports_the_client_gone(): void

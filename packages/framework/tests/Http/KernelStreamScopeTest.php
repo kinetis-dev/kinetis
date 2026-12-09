@@ -78,7 +78,7 @@ final class KernelStreamScopeTest extends TestCase
      * @param list<class-string<\Psr\Http\Server\MiddlewareInterface>> $globalMiddleware
      * @param class-string<\Psr\Http\Server\MiddlewareInterface>|null $outermost
      */
-    private function kernel(bool $isPersistent = false, array $globalMiddleware = [], ?string $outermost = null): Kernel
+    private function kernel(bool $collectsCycles = false, array $globalMiddleware = [], ?string $outermost = null): Kernel
     {
         $app = new AppScope();
         $app->instance(AppEnvironment::class, AppEnvironment::Production);
@@ -97,7 +97,7 @@ final class KernelStreamScopeTest extends TestCase
         $router = new Router();
         $router->register(StreamingFixtureController::class);
 
-        return new Kernel($app, $router, isPersistent: $isPersistent);
+        return new Kernel($app, $router, collectsCyclesAfterRequest: $collectsCycles);
     }
 
     private function stream(Kernel $kernel, string $path = '/stream', string $tag = 'alpha'): ResponseInterface
@@ -247,7 +247,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_abandoning_a_returned_stream_releases_its_scope_without_emitting(): void
     {
-        $response = $this->stream($this->kernel(isPersistent: true), tag: 'alpha');
+        $response = $this->stream($this->kernel(collectsCycles: true), tag: 'alpha');
 
         self::abandon($response);
 
@@ -262,7 +262,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_an_abandoned_stream_is_not_released_again_when_dropped(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $response = $this->stream($kernel, tag: 'one');
         self::abandon($response);
@@ -314,7 +314,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_a_middleware_replacing_the_stream_releases_its_scope_on_the_next_loop_turn(): void
     {
-        $kernel = $this->kernel(isPersistent: true, globalMiddleware: [StreamReplacingMiddleware::class]);
+        $kernel = $this->kernel(collectsCycles: true, globalMiddleware: [StreamReplacingMiddleware::class]);
 
         $response = $kernel->handle(new ServerRequest('GET', '/stream', [
             'X-Tag' => 'one',
@@ -341,7 +341,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_a_middleware_replacing_the_stream_with_another_stream_releases_only_the_displaced_scope(): void
     {
-        $kernel = $this->kernel(isPersistent: true, globalMiddleware: [StreamDisplacingMiddleware::class]);
+        $kernel = $this->kernel(collectsCycles: true, globalMiddleware: [StreamDisplacingMiddleware::class]);
 
         $response = $kernel->handle(new ServerRequest('GET', '/stream', [
             'X-Tag' => 'one',
@@ -377,7 +377,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_a_middleware_failing_after_the_stream_releases_its_scope_once_dropped(): void
     {
-        $kernel = $this->kernel(isPersistent: true, outermost: StreamFailingMiddleware::class);
+        $kernel = $this->kernel(collectsCycles: true, outermost: StreamFailingMiddleware::class);
 
         try {
             $kernel->handle(new ServerRequest('GET', '/stream', [
@@ -404,7 +404,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_abandoning_one_stream_leaves_another_pending(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $first = $this->stream($kernel, tag: 'one');
         $second = $this->stream($kernel, tag: 'two');
@@ -431,7 +431,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_a_dropped_unsettled_stream_releases_its_scope_on_the_next_loop_turn(): void
     {
-        $response = $this->stream($this->kernel(isPersistent: true), tag: 'one');
+        $response = $this->stream($this->kernel(collectsCycles: true), tag: 'one');
 
         unset($response);
 
@@ -458,7 +458,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_a_later_request_does_not_release_a_stream_still_waiting_to_be_emitted(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $first = $this->stream($kernel, tag: 'one');
         $second = $this->stream($kernel, tag: 'two');
@@ -484,7 +484,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_two_persistent_requests_do_not_share_deferred_request_scoped_state(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $first = $this->stream($kernel, tag: 'one');
         self::emit($first);
@@ -507,9 +507,9 @@ final class KernelStreamScopeTest extends TestCase
      * disposal already forces: it runs once the scope is released, not
      * when the response is returned.
      */
-    public function test_a_collection_cycle_follows_a_deferred_release_when_persistent(): void
+    public function test_a_collection_cycle_follows_a_deferred_release_when_cycle_collection_is_on(): void
     {
-        $response = $this->stream($this->kernel(isPersistent: true));
+        $response = $this->stream($this->kernel(collectsCycles: true));
 
         self::assertSame(0, StreamProbe::collections(), 'nothing is released yet, so nothing is collected yet');
 
@@ -519,7 +519,7 @@ final class KernelStreamScopeTest extends TestCase
         self::assertSame(1, StreamProbe::collections());
     }
 
-    public function test_no_collection_cycle_follows_a_deferred_release_when_not_persistent(): void
+    public function test_no_collection_cycle_follows_a_deferred_release_when_cycle_collection_is_off(): void
     {
         $response = $this->stream($this->kernel());
 

@@ -45,9 +45,9 @@ final class RoadRunnerAdapterTest extends TestCase
     /** The one peer these cases treat as an edge; anything else is a client. */
     private const string EDGE_ADDRESS = '10.0.0.1';
 
-    public function test_is_persistent(): void
+    public function test_collects_cycles_after_each_request(): void
     {
-        self::assertTrue((new RoadRunnerAdapter(self::proxies()))->isPersistent());
+        self::assertTrue((new RoadRunnerAdapter(self::proxies()))->collectsCyclesAfterRequest());
     }
 
     public function test_passes_a_connection_that_never_reports_the_client_gone(): void

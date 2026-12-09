@@ -29,7 +29,7 @@ final class RecordingAdapter implements RuntimeAdapterInterface
 
     public function __construct(
         public readonly TrustedProxies $trustedProxies,
-        private readonly bool $persistent = false,
+        private readonly bool $collectsCycles = false,
         private readonly ?ServerRequestInterface $request = null,
         private readonly ClientConnectionInterface $connection = new UnobservableClientConnection(),
     ) {}
@@ -43,8 +43,8 @@ final class RecordingAdapter implements RuntimeAdapterInterface
     }
 
     #[\Override]
-    public function isPersistent(): bool
+    public function collectsCyclesAfterRequest(): bool
     {
-        return $this->persistent;
+        return $this->collectsCycles;
     }
 }

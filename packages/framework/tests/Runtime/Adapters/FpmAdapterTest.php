@@ -24,9 +24,9 @@ final class FpmAdapterTest extends TestCase
         $_FILES = [];
     }
 
-    public function test_is_not_persistent(): void
+    public function test_does_not_collect_cycles_after_each_request(): void
     {
-        self::assertFalse((new FpmAdapter(TrustedProxies::fromList([])))->isPersistent());
+        self::assertFalse((new FpmAdapter(TrustedProxies::fromList([])))->collectsCyclesAfterRequest());
     }
 
     /**

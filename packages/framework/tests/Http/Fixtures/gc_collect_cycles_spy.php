@@ -10,8 +10,8 @@ namespace Kinetis\Http;
  * gc_collect_cycles() unqualified from within this same namespace, so an
  * unqualified call resolves to this function if it's been declared by
  * the time the call happens, and falls back to the global one otherwise.
- * Lets KernelTest verify the isPersistent gating actually branches, not
- * just that handle() doesn't throw either way.
+ * Lets KernelTest verify the collectsCyclesAfterRequest gating actually
+ * branches, not just that handle() doesn't throw either way.
  */
 function gc_collect_cycles(): int
 {

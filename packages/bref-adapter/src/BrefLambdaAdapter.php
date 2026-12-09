@@ -160,7 +160,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     }
 
     #[\Override]
-    public function isPersistent(): bool
+    public function collectsCyclesAfterRequest(): bool
     {
         return true;
     }

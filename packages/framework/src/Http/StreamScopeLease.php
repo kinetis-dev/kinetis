@@ -31,11 +31,11 @@ use Throwable;
  * becomes ({@see Kernel::disposeScope()}). A failure raised by the
  * emitter itself stays primary.
  *
- * $collectCycles is Kernel's own `isPersistent`: a collection cycle
- * follows a released stream scope for the same reason it follows an
- * ordinary disposal, and it belongs here because the settlements that
- * reach this lease through the response never pass through Kernel at
- * all.
+ * $collectCycles is Kernel's own `collectsCyclesAfterRequest`: a
+ * collection cycle follows a released stream scope for the same reason
+ * it follows an ordinary disposal, and it belongs here because the
+ * settlements that reach this lease through the response never pass
+ * through Kernel at all.
  *
  * The destructor covers a wrapper nothing settled: a middleware that
  * answered with a response of its own, a caller that read the status and

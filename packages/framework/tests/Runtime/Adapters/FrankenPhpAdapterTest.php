@@ -11,9 +11,9 @@ use PHPUnit\Framework\TestCase;
 
 final class FrankenPhpAdapterTest extends TestCase
 {
-    public function test_is_persistent(): void
+    public function test_collects_cycles_after_each_request(): void
     {
-        self::assertTrue((new FrankenPhpAdapter(TrustedProxies::fromList([])))->isPersistent());
+        self::assertTrue((new FrankenPhpAdapter(TrustedProxies::fromList([])))->collectsCyclesAfterRequest());
     }
 
     public function test_run_throws_when_the_frankenphp_extension_is_unavailable(): void

@@ -39,7 +39,7 @@ final class FpmAdapter implements RuntimeAdapterInterface
     }
 
     #[\Override]
-    public function isPersistent(): bool
+    public function collectsCyclesAfterRequest(): bool
     {
         return false;
     }
