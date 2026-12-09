@@ -94,7 +94,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
     #[\Override]
     public function run(callable $handler): void
     {
-        $logger = new ErrorLogLogger();
+        $logger = new WarningLogger(new ErrorLogLogger());
         /** @var positive-int $connections ServerConfig refuses anything below 1. */
         $connections = $this->config->maxConnections;
         $server = new SocketHttpServer(

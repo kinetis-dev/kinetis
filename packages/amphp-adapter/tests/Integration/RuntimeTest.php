@@ -141,6 +141,19 @@ final class RuntimeTest extends TestCase
         self::assertSame($before, self::pidOf($hostPort));
     }
 
+    /**
+     * amphp logs every accepted connection and request at debug level;
+     * none of it reaches the error log.
+     */
+    public function test_serving_requests_writes_no_debug_lines_to_the_error_log(): void
+    {
+        $hostPort = self::server()->hostPort;
+        Wire::request($hostPort, 'GET', '/hello');
+        Wire::request($hostPort, 'GET', '/pid');
+
+        self::assertStringNotContainsString('[debug]', self::server()->output());
+    }
+
     public function test_a_head_request_gets_the_headers_and_no_body(): void
     {
         $get = Wire::request(self::server()->hostPort, 'GET', '/hello');
