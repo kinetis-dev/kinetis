@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter\Tests\Fixtures;
 
+use Amp\Closable;
 use Amp\Http\Server\Driver\Client;
 use Amp\Socket\InternetAddress;
 use Amp\Socket\SocketAddress;
 use Amp\Socket\TlsInfo;
 use Closure;
 
-/** An amphp client connection that exists only in memory. */
+/**
+ * An amphp client connection that exists only in memory. Closing it
+ * closes $connection, as closing a socket client closes its socket.
+ */
 final class FakeClient implements Client
 {
     private bool $closed = false;
@@ -18,6 +22,7 @@ final class FakeClient implements Client
     public function __construct(
         private readonly string $remoteAddress = '127.0.0.1',
         private readonly int $remotePort = 40_000,
+        private readonly ?Closable $connection = null,
     ) {}
 
     #[\Override]
@@ -48,6 +53,7 @@ final class FakeClient implements Client
     public function close(): void
     {
         $this->closed = true;
+        $this->connection?->close();
     }
 
     #[\Override]

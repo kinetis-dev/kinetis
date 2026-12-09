@@ -142,9 +142,9 @@ final class RuntimeTest extends TestCase
     }
 
     /**
-     * amphp writes a response's headers and body separately. With
-     * Nagle's algorithm on the accepted connection, the second write
-     * waits for the client's delayed ACK, about 40 ms per request.
+     * With Nagle's algorithm on the accepted connection, a response
+     * written in two parts waits for the client's delayed ACK, about
+     * 40 ms per request.
      */
     public function test_keep_alive_requests_do_not_wait_for_a_delayed_ack(): void
     {

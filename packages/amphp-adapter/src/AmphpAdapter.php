@@ -42,7 +42,9 @@ use function Amp\async;
  * the one authority on client address and scheme), no form parsing
  * (`RequestBodyMiddleware` is), and no method restriction (the Kernel's
  * `405` with `Allow` is). Connections are capped per process at
- * {@see ServerConfig::$maxConnections}.
+ * {@see ServerConfig::$maxConnections}. Its drivers write each
+ * connection through {@see CoalescingWritableStream}, so a response's
+ * header block and buffered body leave in one `send()`.
  *
  * The request body is streamed to the Kernel as the client sends it
  * ({@see RequestBodyStream}). A response sent before the body was read
@@ -102,7 +104,9 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             new ConnectionLimitingServerSocketFactory(new LocalSemaphore($connections), $this->sockets),
             new SocketClientFactory($logger),
             allowedMethods: null,
-            httpDriverFactory: new DefaultHttpDriverFactory($logger, bodySizeLimit: $this->config->bodySizeLimit),
+            httpDriverFactory: new CoalescingHttpDriverFactory(
+                new DefaultHttpDriverFactory($logger, bodySizeLimit: $this->config->bodySizeLimit),
+            ),
         );
         $server->expose($this->address);
 
