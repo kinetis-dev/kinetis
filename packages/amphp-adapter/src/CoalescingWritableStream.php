@@ -65,7 +65,11 @@ final class CoalescingWritableStream implements WritableStream
     /** Whether a queued flush is waiting for the connection to take its bytes. */
     private bool $flushing = false;
 
-    /** Completed when a queued flush ends, for callers waiting on it. */
+    /**
+     * Completed when a queued flush ends, for callers waiting on it.
+     *
+     * @var DeferredFuture<null>|null
+     */
     private ?DeferredFuture $flushed = null;
 
     private ?StreamException $error = null;
