@@ -15,6 +15,7 @@ Notable changes to `kinetis/framework`, newest first.
 
 - A request handled while an earlier request's streamed response was still waiting to be emitted no longer releases that response's request scope.
 - `FpmAdapter` gives the event loop one turn after the response, so work a request left queued runs before the script ends.
+- `AppScope` resolution is safe when several Fibers resolve at once. A Fiber no longer gets a `CircularDependencyException` for an id another Fiber is resolving; one asking for a shared binding under construction waits for it and receives the same instance or the same exception, and a cycle across Fibers raises `CircularDependencyException` instead of waiting forever.
 
 ## 1.36.0
 
