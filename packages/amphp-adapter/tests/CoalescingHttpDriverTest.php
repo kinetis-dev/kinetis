@@ -25,6 +25,7 @@ use Psr\Log\NullLogger;
 use Revolt\EventLoop;
 use RuntimeException;
 
+use function Amp\async;
 use function Amp\delay;
 
 /**
@@ -129,6 +130,37 @@ final class CoalescingHttpDriverTest extends TestCase
         self::assertStringEndsWith("\r\n\r\nHello, World!", $socket->bytes());
         self::assertTrue($client->isClosed());
         self::assertTrue($socket->isClosed());
+    }
+
+    /**
+     * A graceful stop returns once the connection has taken the response
+     * it was serving: the driver's own stop waits only until the response
+     * is buffered, and the process exits after the stop.
+     */
+    public function test_a_stop_returns_only_once_the_buffered_response_is_written(): void
+    {
+        $socket = new RecordingWritableStream(latency: 0.2);
+        $client = new FakeClient(connection: $socket);
+        $driver = (new CoalescingHttpDriverFactory(new DefaultHttpDriverFactory(new NullLogger())))->createHttpDriver(
+            new ClosureRequestHandler(static fn (): Response => new Response(200, [], 'Hello, World!')),
+            new DefaultErrorHandler(),
+            $client,
+        );
+
+        // One request, then the connection stays open and idle.
+        $requests = new Queue();
+        $requests->pushAsync(self::GET)->ignore();
+        $serving = async(static fn () => $driver->handleClient($client, new ReadableIterableStream($requests->pipe()), $socket));
+        delay(0.05);
+
+        self::assertSame([], $socket->writes, 'the response is still waiting for the connection');
+
+        $driver->stop();
+
+        self::assertStringContainsString("\r\n\r\nHello, World!", $socket->bytes());
+
+        $requests->complete();
+        $serving->await();
     }
 
     /**

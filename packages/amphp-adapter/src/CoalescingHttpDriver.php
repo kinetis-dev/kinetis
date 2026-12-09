@@ -12,14 +12,18 @@ use Amp\Http\Server\Driver\HttpDriver;
 /**
  * One connection's driver, handed a {@see CoalescingWritableStream} over
  * the connection's writable side and a {@see CoalescingClient} whose
- * close waits for it.
+ * close waits for it. A stop waits for that stream's queued bytes as
+ * well, which the driver's own stop no longer covers: its last write
+ * returns once the bytes are buffered.
  *
  * @internal
  */
-final readonly class CoalescingHttpDriver implements HttpDriver
+final class CoalescingHttpDriver implements HttpDriver
 {
+    private ?CoalescingWritableStream $stream = null;
+
     public function __construct(
-        private HttpDriver $driver,
+        private readonly HttpDriver $driver,
     ) {}
 
     #[\Override]
@@ -31,7 +35,7 @@ final readonly class CoalescingHttpDriver implements HttpDriver
     #[\Override]
     public function handleClient(Client $client, ReadableStream $readableStream, WritableStream $writableStream): void
     {
-        $stream = new CoalescingWritableStream($writableStream);
+        $this->stream = $stream = new CoalescingWritableStream($writableStream);
         $this->driver->handleClient(new CoalescingClient($client, $stream), $readableStream, $stream);
     }
 
@@ -45,5 +49,6 @@ final readonly class CoalescingHttpDriver implements HttpDriver
     public function stop(): void
     {
         $this->driver->stop();
+        $this->stream?->awaitFlushed();
     }
 }

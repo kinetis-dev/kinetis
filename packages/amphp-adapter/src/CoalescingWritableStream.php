@@ -42,7 +42,9 @@ use Revolt\EventLoop;
  * failed, or after {@see HttpDriver::DEFAULT_STREAM_TIMEOUT} seconds,
  * whichever is first, so a close the driver makes right after a
  * response does not drop that response. Nothing more is accepted from
- * the moment a close is requested.
+ * the moment a close is requested. A driver's stop waits for the
+ * accepted bytes the same way ({@see awaitFlushed()}), bounded by the
+ * caller's own timeout.
  *
  * The wrapped stream must queue each write in call order, as amphp's
  * resource streams do, since a queued flush and a later write the
@@ -63,7 +65,7 @@ final class CoalescingWritableStream implements WritableStream
     /** Whether a queued flush is waiting for the connection to take its bytes. */
     private bool $flushing = false;
 
-    /** Completed when that flush ends, for writers waiting on it. */
+    /** Completed when a queued flush ends, for callers waiting on it. */
     private ?DeferredFuture $flushed = null;
 
     private ?StreamException $error = null;
@@ -183,25 +185,40 @@ final class CoalescingWritableStream implements WritableStream
         );
     }
 
+    /**
+     * Returns once no flush is queued or waiting for the connection, so
+     * the bytes accepted so far are written or failed. Returns at once
+     * when nothing is pending, a closed or failed stream included.
+     */
+    public function awaitFlushed(): void
+    {
+        while ($this->queued || $this->flushing) {
+            ($this->flushed ??= new DeferredFuture())->getFuture()->await();
+        }
+    }
+
     private function flushInLoop(): void
     {
         $this->queued = false;
 
-        if ($this->buffer !== '') {
-            $bytes = $this->buffer;
-            $this->buffer = '';
-            $this->flushing = true;
+        try {
+            if ($this->buffer !== '') {
+                $bytes = $this->buffer;
+                $this->buffer = '';
+                $this->flushing = true;
 
-            try {
-                $this->stream->write($bytes);
-            } catch (StreamException $e) {
-                $this->fail($e);
-            } finally {
-                $this->flushing = false;
-                $flushed = $this->flushed;
-                $this->flushed = null;
-                $flushed?->complete();
+                try {
+                    $this->stream->write($bytes);
+                } catch (StreamException $e) {
+                    $this->fail($e);
+                } finally {
+                    $this->flushing = false;
+                }
             }
+        } finally {
+            $flushed = $this->flushed;
+            $this->flushed = null;
+            $flushed?->complete();
         }
 
         if ($this->closers !== [] && !$this->queued) {

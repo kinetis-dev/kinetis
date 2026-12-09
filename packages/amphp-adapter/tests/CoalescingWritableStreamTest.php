@@ -53,6 +53,23 @@ final class CoalescingWritableStreamTest extends TestCase
         }
     }
 
+    public function test_awaiting_the_flush_waits_for_queued_bytes_and_never_for_a_failed_or_idle_stream(): void
+    {
+        $slow = new RecordingWritableStream(latency: 0.05);
+        $stream = new CoalescingWritableStream($slow);
+        $stream->write('response');
+        $stream->awaitFlushed();
+
+        self::assertSame('response', $slow->bytes());
+
+        $failing = new CoalescingWritableStream(new RecordingWritableStream(failure: new StreamException('Broken pipe')));
+        $failing->write('response');
+        $failing->awaitFlushed();
+        $failing->awaitFlushed();
+
+        self::assertFalse($failing->isWritable());
+    }
+
     public function test_a_write_that_reaches_the_threshold_is_written_by_the_writer_and_throws_its_failure(): void
     {
         $failure = new StreamException('Broken pipe');
