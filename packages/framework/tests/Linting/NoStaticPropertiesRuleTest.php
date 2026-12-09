@@ -22,10 +22,11 @@ final class NoStaticPropertiesRuleTest extends RuleTestCase
     {
         $this->analyse([__DIR__ . '/Fixtures/HasStaticProperty.php'], [
             [
-                "Static properties hold state across every request a persistent worker handles until it "
-                . "restarts, exactly the cross-request state bleed a fresh RequestScope per request exists "
-                . "to prevent. Use AppScope for state that should genuinely persist for the worker's lifetime, "
-                . "or RequestScope for state scoped to one request.",
+                "Static properties hold state that every request a persistent or concurrent runtime serves in one "
+                . "process shares, at the same time or one after another, until the process restarts: the "
+                . "cross-request state bleed a fresh RequestScope per request exists to prevent. Use AppScope for "
+                . "state that should persist for the process's lifetime, or RequestScope for state scoped to one "
+                . "request.",
                 9,
             ],
         ]);
