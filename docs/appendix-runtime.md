@@ -247,6 +247,9 @@ must not invent one.
   connecting peer matches the policy.
 - `RoadRunnerAdapter` applies `X-Forwarded-Proto` to the request URI only
   when the connecting peer matches the policy.
+- `AmphpAdapter` applies `X-Forwarded-Proto` only when the socket peer,
+  which is also `REMOTE_ADDR`, matches the policy; otherwise the scheme is
+  `http`, the one it serves.
 - A trusted peer that sends anything other than exactly `http` or
   `https`, including two schemes folded into one header, is a `400`
   carrying `RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE`, answered
@@ -620,8 +623,11 @@ the body. Settling one of those two ways is the whole contract. A
 response that reached neither, because a middleware answered with its
 own or a caller dropped it, releases its scope when its last reference
 goes: the release is queued on the event loop, since disposal can
-suspend, runs on the loop turn the adapter gives after the request, and
-logs a warning naming the method and path. A later request never
+suspend, runs on the loop's next turn (where the loop waits between
+requests, the turn the adapter gives after the request), and logs a
+warning naming the method and path. A response caught in a
+reference cycle releases it when PHP's cycle collector reclaims the
+cycle. A later request never
 releases an earlier request's stream.
 
 An emitter that throws is the one failure an adapter contains rather than
@@ -856,7 +862,8 @@ entry.
 
 ### Performance characteristics
 
-For a persistent worker (FrankenPHP or RoadRunner), `Router::register()`
+For a persistent worker (FrankenPHP, RoadRunner or the amphp runtime),
+`Router::register()`
 only ever runs once regardless of caching, since boot happens once for
 the whole worker's lifetime. What still runs on every dispatch, cached or
 not, is `Dispatcher`/`Hydrator`'s parameter-binding and validation-plan

@@ -237,7 +237,7 @@ connection before it reads any other.
 | `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Unset means no client-side connect timeout. |
 | `DB_APP_NAME` | | Postgres `application_name`. Rejected by the MySQL drivers. |
 | `DB_COMPRESSION` | | MySQL protocol compression. On for `1`/`true`/`on`/`yes` (case-insensitively); any other value is off. Rejected by the Postgres drivers. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per worker thread under FrankenPHP, per worker process under RoadRunner, per server process under the amphp runtime, where `APP_CORES` is the process count (see {doc}`performance-tuning`). |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened at boot instead of first use: load-bearing for the mysqli driver under worker mode; must not be negative. |
 
 ### Redis (`kinetis/cache-redis`, `kinetis/queue-redis`): all scoped

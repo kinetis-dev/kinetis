@@ -202,10 +202,11 @@ clone settles it. A wrapper nothing settles (one a middleware replaced
 with its own reply, buffered or streamed, or one dropped with a failure
 on its way out) releases the scope when its last reference goes: the
 release is queued on the event loop, because disposal can suspend, runs
-on the loop turn the adapter gives after the request, and logs a
-warning. Something that keeps holding the wrapper, an exception trace
+on the loop's next turn (where the loop waits between requests, the
+turn the adapter gives after the request), and logs a warning. Something that keeps holding the wrapper, an exception trace
 holding it as a frame argument, say, keeps the scope alive until it lets
-go. No request ever releases another request's scope, and the Kernel
+go, and a wrapper caught in a reference cycle releases it when PHP's
+cycle collector reclaims the cycle. No request ever releases another request's scope, and the Kernel
 keeps nothing that lets one request reach another's.
 
 You will almost never call `createRequestScope()`/`dispose()`

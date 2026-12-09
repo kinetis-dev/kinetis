@@ -253,6 +253,12 @@ runtime such as ordinary PHP-FPM sees the new source on the next request. A
 production deployment must warm the new cache and restart workers; a CLI cache
 operation cannot unload classes from a separate serving process.
 
+All three engines render into an output buffer, and the output-buffer stack
+belongs to the process. Under the amphp runtime, where requests overlap in one
+process, a template must not suspend while it renders: pass it data that is
+already loaded (see {doc}`amphp-runtime`'s
+[What runs differently](amphp-runtime.md#what-runs-differently)).
+
 Do not render templates from network filesystems or fetch templates during a
 request. Remote data belongs in non-blocking application services and should be
 fully resolved before `render()` is called. Rendering is buffered: it returns

@@ -63,7 +63,7 @@ docker run -p 8080:8080 --env-file .env app
 | `APP_PORT` | `8080` | Port the listening socket binds |
 | `APP_CORES` | `1` | Server processes to fork |
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections one process holds open at once |
-| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process waits for in-flight requests after `SIGTERM` |
+| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process waits for in-flight requests after `SIGTERM` or `SIGINT` |
 
 `APP_CORES=1` still forks one server process, so a crashed process is
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
@@ -79,6 +79,14 @@ flight.
 runtime"). amphp's own body limit is set to twice that value as an outer
 defence; `RequestBodyMiddleware` refuses an oversized body first, and a
 response sent before the body was read closes the connection.
+
+## Client address and scheme
+
+The server speaks plain HTTP/1.1; terminate TLS in front of it.
+`REMOTE_ADDR` is the socket peer, the proxy's address behind one. The
+request's scheme is `http` unless that peer is listed in
+`TRUSTED_PROXIES` and sends `X-Forwarded-Proto` (see
+{doc}`runtime-adapters`'s "Forwarded headers: trust only your edge").
 
 ## Database connections
 
@@ -149,7 +157,10 @@ A `StreamedResponse`, an `EventStream` included, is answered with `501`
 and the body `{"error":"This runtime cannot emit a streaming response."}`.
 Its request scope is released at once. An emitter writes with `echo` and
 `flush()`, which in a CLI server reach the process's standard output
-rather than a client.
+rather than a client. A streamed response a middleware replaced with its
+own answer never reaches the adapter: its scope is released on the
+loop's next turn with a warning, or, when it is caught in a reference
+cycle, once PHP's cycle collector reclaims it (see {doc}`container`).
 
 `ClientConnectionInterface::isGone()` turns true once amphp has closed
 the request's connection. amphp reads nothing from a connection while

@@ -1,7 +1,8 @@
 # Runtime Adapters
 
 One `public/index.php` serves a Kinetis application under FrankenPHP,
-PHP-FPM, RoadRunner and AWS Lambda:
+PHP-FPM, RoadRunner and AWS Lambda. The amphp runtime starts from
+`vendor/bin/kinetis-amphp` instead (see {doc}`amphp-runtime`):
 
 ```{code-block} php
 :caption: public/index.php
@@ -659,6 +660,13 @@ large request. Recycling replaces such a worker between requests, before
   serves until FrankenPHP stops the worker script, and FrankenPHP
   restarts a worker script that exits with an error, including one that
   passed `memory_limit`.
+- **amphp.** No setting recycles a server process. The supervisor
+  replaces only a process that died; one that passes `memory_limit` dies
+  with every request it has in flight. Nothing replaces a process whose
+  memory grows below that limit: restart the container from the
+  orchestrator (a rolling restart, or a container memory limit that the
+  orchestrator enforces), which drains each process on `SIGTERM` (see
+  {doc}`amphp-runtime`).
 - **Lambda.** One PHP process serves every invocation its execution
   environment receives. Lambda replaces environments on its own schedule,
   and no setting recycles one sooner. A process that exits with an
@@ -755,8 +763,8 @@ TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12
 - `TRUSTED_PROXIES` is a comma-separated list of addresses and CIDR
   ranges. An entry that is neither is refused at startup.
 - Only a request whose connecting peer matches the list may set the
-  scheme, under FrankenPHP, PHP-FPM and RoadRunner. From any other peer
-  the header is ignored.
+  scheme, under FrankenPHP, PHP-FPM, RoadRunner and the amphp runtime.
+  From any other peer the header is ignored.
 - A trusted proxy sending anything other than one `http` or `https` is
   answered with `400` before the handler.
 - The request's client address stays the peer that connected.

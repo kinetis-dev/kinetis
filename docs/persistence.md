@@ -278,10 +278,12 @@ waits on.
 
 ## Sizing `maxConnections` under worker mode
 
-Each FrankenPHP worker thread and each RoadRunner worker process builds
-its own pool of up to `DB_MAX_CONNECTIONS` connections (default 8), so
-keep the worker count times `DB_MAX_CONNECTIONS` below the database's
-`max_connections`. PDO holds one connection per process. FrankenPHP starts
+Each FrankenPHP worker thread, each RoadRunner worker process and each
+amphp server process builds its own pool of up to `DB_MAX_CONNECTIONS`
+connections (default 8), so keep the worker count times
+`DB_MAX_CONNECTIONS` below the database's `max_connections`. Under the
+amphp runtime the worker count is `APP_CORES`, and each process opens its
+whole pool at boot. PDO holds one connection per process. FrankenPHP starts
 roughly 2× the CPU cores worker threads by default
 ({ref}`runtime-frankenphp-worker-threads`).
 {ref}`database-reference-pool-sizing` works through the arithmetic,

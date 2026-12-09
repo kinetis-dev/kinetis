@@ -29,7 +29,7 @@ testing with per-package MSI gates, Semgrep, SonarQube Cloud analysis,
 and integration tests against real backends, namely MySQL, MariaDB and
 Postgres (TLS and mutual TLS included), Redis single-node and Cluster,
 RabbitMQ, OpenSearch, Mailpit, and LocalStack (SQS/S3), plus the runtime
-adapters against real FrankenPHP, PHP-FPM and RoadRunner servers. On a
+adapters against real FrankenPHP, PHP-FPM, RoadRunner and amphp servers. On a
 pull request and on a push to `main` alike, the three heaviest workflows
 (integration, mutation testing and the SonarQube scan) are filtered to
 `packages/**`, so a docs- or tooling-only change runs the rest and skips

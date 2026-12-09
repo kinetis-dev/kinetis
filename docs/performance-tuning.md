@@ -22,10 +22,11 @@ which runtimes and clients overlap at all.
 
 ## The connection budget
 
-Under a persistent worker (FrankenPHP or RoadRunner), every worker
-builds its own connection pool (a thread under FrankenPHP, a separate
-process under RoadRunner), so the deployment's ceiling is a product,
-not a single number:
+Under a persistent worker (FrankenPHP, RoadRunner or the amphp
+runtime), every worker builds its own connection pool (a thread under
+FrankenPHP, a separate process under RoadRunner, one per server process
+under amphp), so the deployment's ceiling is a product, not a single
+number:
 
 ```{code-block} text
 workers × maxConnections  ≤  comfortably under the DB's max_connections
@@ -56,7 +57,8 @@ Two subtler ceilings sit below `max_connections`:
   1024. This is separate from, and not fixed by, the Revolt
   event-loop driver extensions described in {doc}`runtime-adapters`;
   it binds on the process-wide fd table, which under FrankenPHP also
-  holds the Go server's own client sockets. What decides whether a
+  holds the Go server's own client sockets, and under the amphp runtime
+  the process's own client sockets, up to `APP_MAX_CONNECTIONS`. What decides whether a
   connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
   client socket the server already holds, so even a within-budget pool
@@ -70,7 +72,10 @@ Two subtler ceilings sit below `max_connections`:
   fits below the ceiling at all: `worker threads × maxConnections`
   under FrankenPHP, where several threads share one process's fd table;
   just `maxConnections` under RoadRunner, where each worker is its own
-  process with its own fd table.
+  process with its own fd table. An amphp server process warms its whole
+  pool at boot, before it accepts a client, so its connections take the
+  low numbers; a process's `maxConnections` plus `APP_MAX_CONNECTIONS`
+  is what its fd table holds under load.
 - **Prepared-statement count (MySQL).** The PDO drivers cache
   prepared statements per connection (see {doc}`persistence`), and
   MySQL caps server-side statements globally via

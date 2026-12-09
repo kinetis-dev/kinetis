@@ -273,6 +273,19 @@ rather than which form it took.
   directions by the shared suite, so it is covered here rather than
   skipped. It is disclosed in `RoadRunnerAdapter`'s own docblock and
   {doc}`runtime-adapters`.
+- **`amphp-runtime`** (matrix: PHP 8.4 and 8.5 on the bare runner, with
+  `mysqli`, `intl`, `pcntl` and `posix`; MySQL 8.4 as a service) runs
+  `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST` set. Its
+  integration tests start the installed `vendor/bin/kinetis-amphp` over a
+  throwaway project as real server processes and talk to them over TCP:
+  `RuntimeTest` sends overlapping requests through the real pipeline
+  (identity, locale and trace context per request, `HEAD`, the `501` for
+  a streamed response, the `413`, draining and the closed listener on
+  `SIGTERM`, the restart of a killed process), and `DatabaseTest`,
+  skipped in `ci.yml` without MySQL, checks the pool every process opens
+  at boot and overlapping transactions on two processes. `SupervisorTest`
+  runs the supervisor over scripted children for its restart backoff,
+  its stop after repeated boot failures, and its exit status.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.4.27-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
@@ -369,6 +382,7 @@ above the number here by design:
 
 | Package | min-msi / min-covered-msi |
 |---|---|
+| `amphp-adapter` | 70% |
 | `auth` | 70% |
 | `auth-jwt` | 60% |
 | `authorization` | 90% |

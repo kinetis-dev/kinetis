@@ -25,7 +25,7 @@ API-first applications, developed in the
 Serves a Kinetis application from amphp's HTTP/1.1 server on the Revolt
 event loop: one PHP process serves many requests at once, each on its
 own Fiber, with no web server in front. A supervisor forks one process
-per core, restarts one that dies, and drains them on `SIGTERM`.
+per core, restarts one that dies, and drains them on `SIGTERM` or `SIGINT`.
 
 ```sh
 composer require kinetis/amphp-adapter
@@ -46,7 +46,7 @@ driver also needs `ext-pgsql` and `ext-sockets`. This package's
 | `APP_PORT` | `8080` | Port to listen on |
 | `APP_CORES` | `1` | Server processes |
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections per process |
-| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` |
+| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` or `SIGINT` |
 
 `GET /__kinetis/health` answers `204` once a process has booted.
 A streamed response is answered with `501`.

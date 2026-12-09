@@ -54,7 +54,8 @@ request it serves.
 Kinetis is designed around [FrankenPHP](https://frankenphp.dev)'s worker
 mode (a PHP process that boots once and serves thousands of requests) as
 its primary target, though the same application code also runs correctly
-under classic PHP-FPM, RoadRunner, and AWS Lambda (via Bref): the runtime
+under classic PHP-FPM, RoadRunner, amphp's HTTP server, and AWS Lambda
+(via Bref): the runtime
 is an adapter Kinetis talks to, not an assumption baked into the
 framework itself.
 
@@ -63,6 +64,8 @@ framework itself.
 - **Runtime-adapter architecture**: the same `public/index.php` runs
   unmodified under FrankenPHP, PHP-FPM, RoadRunner, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
+  `kinetis/amphp-adapter`'s `vendor/bin/kinetis-amphp` serves the same
+  application on amphp's HTTP server, many requests at once per process.
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
   request-scope isolation an enforced guarantee, not a convention, backed
   by a PHPStan rule that bans stray `static` state.
@@ -140,6 +143,7 @@ repository, and README:
 
 | Package | What it adds |
 |---|---|
+| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | amphp HTTP server runtime: one PHP process serves many requests concurrently on Revolt, under a forking supervisor |
 | [`kinetis/auth`](https://github.com/kinetis-dev/auth) | Opaque Bearer-token authentication middleware |
 | [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt) | Stateless JWT authentication (HS256/RS256), with optional per-token revocation |
 | [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization: `Gate` wraps any callable Policy check |

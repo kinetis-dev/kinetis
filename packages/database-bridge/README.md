@@ -154,7 +154,7 @@ scoped.
 | `DB_CONNECT_TIMEOUT` | none | Seconds. |
 | `DB_APP_NAME` | none | Postgres `application_name`. |
 | `DB_COMPRESSION` | none | MySQL protocol compression. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per worker thread under FrankenPHP, per worker process under RoadRunner. |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per worker thread under FrankenPHP, per worker process under RoadRunner, per server process under the amphp runtime (`APP_CORES` processes). |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened at boot instead of first use; load-bearing for the mysqli driver under worker mode. |
 
 Scoped keys follow the named-connection convention: the connection
