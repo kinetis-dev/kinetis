@@ -77,13 +77,9 @@ final class CoalescingWritableStream implements WritableStream
 
     private ?string $closeTimer = null;
 
-    private readonly Closure $flushQueued;
-
     public function __construct(
         private readonly WritableStream $stream,
-    ) {
-        $this->flushQueued = $this->flushInLoop(...);
-    }
+    ) {}
 
     #[\Override]
     public function write(string $bytes): void
@@ -112,7 +108,9 @@ final class CoalescingWritableStream implements WritableStream
 
         if (!$this->queued) {
             $this->queued = true;
-            EventLoop::queue($this->flushQueued);
+            // Created per flush rather than stored: a stored closure
+            // bound to $this would be a cycle only the collector frees.
+            EventLoop::queue($this->flushInLoop(...));
         }
     }
 
