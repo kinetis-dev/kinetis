@@ -2,6 +2,20 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.37.0
+
+### Changed
+
+- `RuntimeAdapterInterface::run()` calls its handler with the request and that request's `ClientConnectionInterface`; `clientConnection()` is removed. `Kernel::handle()` takes the connection as an optional second argument and binds `UnobservableClientConnection` without one, and the `Kernel` constructor no longer takes `clientConnection`.
+- `RuntimeAdapterInterface::isPersistent()` is renamed `collectsCyclesAfterRequest()`, and the `Kernel` constructor's `isPersistent` argument `collectsCyclesAfterRequest`.
+- The `501` message for a `StreamableResponseInterface` a runtime cannot stream is `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE`.
+- `Kernel` keeps no request state between calls. A streamed response that is neither emitted nor abandoned releases its request scope from a callback its lease queues on the event loop when the last reference goes, with a warning, instead of at the start of the next request or before `handle()` answers.
+
+### Fixed
+
+- A request handled while an earlier request's streamed response was still waiting to be emitted no longer releases that response's request scope.
+- `FpmAdapter` gives the event loop one turn after the response, so work a request left queued runs before the script ends.
+
 ## 1.36.0
 
 ### Added
