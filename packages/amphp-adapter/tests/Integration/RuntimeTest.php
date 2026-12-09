@@ -155,6 +155,15 @@ final class RuntimeTest extends TestCase
         self::assertSame('hello world', $get->body);
     }
 
+    public function test_a_head_response_with_an_empty_body_keeps_its_declared_content_length(): void
+    {
+        $head = Wire::request(self::server()->hostPort, 'HEAD', '/sized');
+
+        self::assertSame(200, $head->status);
+        self::assertSame(['11'], $head->header('Content-Length'));
+        self::assertSame('', $head->body);
+    }
+
     public function test_a_streamed_response_and_an_event_stream_are_refused_with_501(): void
     {
         $expected = json_encode(['error' => RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE], JSON_THROW_ON_ERROR);

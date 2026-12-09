@@ -102,15 +102,23 @@ final class MessageMapper
     /**
      * The application's response, buffered: status, reason phrase,
      * every header value (each `Set-Cookie` line kept as its own field)
-     * and the body. amphp writes no body for `HEAD` and keeps the
-     * headers, `Content-Length` included.
+     * and the body. amphp sets `Content-Length` from the body, which is
+     * the length it then writes.
+     *
+     * For `$head`, the application's own `Content-Length` is kept: the
+     * length the `GET` body would have, declared over a body a handler
+     * may leave empty. amphp writes no body for `HEAD` and sends the
+     * header as set.
      *
      * `$closeConnection` ends the connection after this response, for a
      * response sent before the request body was read: the unread bytes
      * would otherwise be parsed as the next request.
      */
-    public static function toAmphpResponse(ResponseInterface $response, bool $closeConnection = false): Response
-    {
+    public static function toAmphpResponse(
+        ResponseInterface $response,
+        bool $head = false,
+        bool $closeConnection = false,
+    ): Response {
         $amphp = new Response($response->getStatusCode(), [], (string) $response->getBody());
         $amphp->setStatus($response->getStatusCode(), $response->getReasonPhrase() !== '' ? $response->getReasonPhrase() : null);
 
@@ -122,6 +130,10 @@ final class MessageMapper
             }
 
             $amphp->setHeader($name, $values);
+        }
+
+        if ($head && $response->hasHeader('Content-Length')) {
+            $amphp->setHeader('content-length', $response->getHeaderLine('Content-Length'));
         }
 
         if ($closeConnection) {

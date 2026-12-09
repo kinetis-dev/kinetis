@@ -159,7 +159,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
 
             return MessageMapper::toAmphpResponse(
                 ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE),
-                self::leavesBodyUnread($request, $body),
+                closeConnection: self::leavesBodyUnread($request, $body),
             );
         }
 
@@ -180,7 +180,11 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             $response = ErrorResponse::create(501, RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE);
         }
 
-        return MessageMapper::toAmphpResponse($response, self::leavesBodyUnread($request, $body));
+        return MessageMapper::toAmphpResponse(
+            $response,
+            $request->getMethod() === 'HEAD',
+            self::leavesBodyUnread($request, $body),
+        );
     }
 
     /**

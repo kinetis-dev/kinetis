@@ -164,8 +164,10 @@ because one request runs at a time per thread can break here:
   after each request, which would pause every request in flight; PHP's
   own collector runs when its buffer fills.
 - **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
-  route declared for `HEAD`. amphp sends such a route's headers,
-  `Content-Length` included, without its body.
+  route declared for `HEAD`. amphp sends such a route's headers without
+  its body. A `Content-Length` the route declares is sent as declared, so
+  a route can answer with the `GET` length over an empty body; without
+  one, the length of the body it returned is sent.
 
 Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
 request span starts from the request's own trace headers, never from

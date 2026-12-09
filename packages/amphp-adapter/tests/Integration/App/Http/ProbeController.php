@@ -72,6 +72,16 @@ final class ProbeController
     }
 
     /**
+     * A HEAD answer that declares the GET length without building the
+     * body.
+     */
+    #[Head('/sized')]
+    public function sized(): ResponseInterface
+    {
+        return PlainTextResponse::create('', 200, ['Content-Length' => '11']);
+    }
+
+    /**
      * @return array{bytes: int}
      */
     #[Post('/echo')]

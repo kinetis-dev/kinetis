@@ -175,6 +175,21 @@ final class AmphpAdapterTest extends TestCase
         self::assertNull($response->getHeader('connection'));
     }
 
+    /**
+     * A HEAD handler may declare the GET length over an empty body; that
+     * length is what goes out, and a GET answer is measured from its body.
+     */
+    public function test_a_head_response_keeps_its_declared_content_length(): void
+    {
+        $sized = static fn (): ResponseInterface => new Response(200, ['Content-Length' => '11']);
+
+        $head = self::adapter()->respond(new Request(new FakeClient(), 'HEAD', new Uri('http://example.com/'), ['Host' => 'example.com']), $sized);
+        $get = self::adapter()->respond(self::get(), $sized);
+
+        self::assertSame('11', $head->getHeader('content-length'));
+        self::assertSame('0', $get->getHeader('content-length'));
+    }
+
     public function test_a_response_sent_before_the_body_was_read_closes_the_connection(): void
     {
         $request = new Request(new FakeClient(), 'POST', new Uri('http://example.com/'), [
