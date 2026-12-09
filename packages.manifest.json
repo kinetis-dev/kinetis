@@ -978,6 +978,14 @@
             "requires": [
                 "framework"
             ],
+            "requiresDev": [
+                "auth",
+                "i18n",
+                "persistence",
+                "database-bridge",
+                "revolt-http-client",
+                "telemetry"
+            ],
             "require": {
                 "ext-pcntl": "*",
                 "ext-posix": "*",

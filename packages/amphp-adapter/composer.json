@@ -25,6 +25,12 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
+        "kinetis/auth": "dev-main",
+        "kinetis/database-bridge": "dev-main",
+        "kinetis/i18n": "dev-main",
+        "kinetis/persistence": "dev-main",
+        "kinetis/revolt-http-client": "dev-main",
+        "kinetis/telemetry": "dev-main",
         "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^13.5.1",
         "vimeo/psalm": "^7.29.0"
@@ -46,6 +52,30 @@
         "kinetis": {}
     },
     "repositories": [
+        {
+            "type": "path",
+            "url": "../auth"
+        },
+        {
+            "type": "path",
+            "url": "../i18n"
+        },
+        {
+            "type": "path",
+            "url": "../persistence"
+        },
+        {
+            "type": "path",
+            "url": "../database-bridge"
+        },
+        {
+            "type": "path",
+            "url": "../revolt-http-client"
+        },
+        {
+            "type": "path",
+            "url": "../telemetry"
+        },
         {
             "type": "path",
             "url": "../framework"
