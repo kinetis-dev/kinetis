@@ -583,6 +583,55 @@ final class ConnectionFactoryTest extends TestCase
         self::assertInstanceOf(MysqliAsyncClient::class, $client);
     }
 
+    #[RequiresPhpExtension('mysqli')]
+    public function test_the_amphp_runtime_warms_the_whole_pool_by_default(): void
+    {
+        // Port 1 refuses: reaching the network proves warming fired.
+        $this->expectException(ConnectionException::class);
+
+        self::withRuntime('amphp', static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()));
+    }
+
+    public function test_another_runtime_value_does_not_warm_by_default(): void
+    {
+        $client = self::withRuntime('other', static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()));
+
+        self::assertInstanceOf(MysqliAsyncClient::class, $client);
+    }
+
+    public function test_an_explicit_warm_value_wins_over_the_amphp_default(): void
+    {
+        $config = self::unreachableConfig(['DB_WARM_CONNECTIONS' => '0']);
+
+        $client = self::withRuntime('amphp', static fn() => ConnectionFactory::fromConfig($config));
+
+        self::assertInstanceOf(MysqliAsyncClient::class, $client);
+    }
+
+    /** @param array<string, string> $extra */
+    private static function unreachableConfig(array $extra = []): Config
+    {
+        return new Config($extra + [
+            'DB_CONNECTION' => 'mysql',
+            'DB_DRIVER' => 'native',
+            'DB_PASSWORD' => 'secret',
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => '1',
+        ]);
+    }
+
+    private static function withRuntime(string $runtime, callable $build): mixed
+    {
+        $original = \getenv('KINETIS_RUNTIME');
+        \putenv("KINETIS_RUNTIME={$runtime}");
+
+        try {
+            return $build();
+        } finally {
+            \putenv($original === false ? 'KINETIS_RUNTIME' : "KINETIS_RUNTIME={$original}");
+        }
+    }
+
     #[RequiresPhpExtension('pdo_mysql')]
     public function test_a_single_session_client_honors_db_warm_connections(): void
     {
