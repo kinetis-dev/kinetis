@@ -106,20 +106,25 @@ Everything in Kinetis's request-handling path converges on one class:
 ```{code-block} php
 namespace Kinetis\Http;
 
+use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\UnobservableClientConnection;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 final class Kernel
 {
-    public function handle(ServerRequestInterface $request): ResponseInterface
-    {
+    public function handle(
+        ServerRequestInterface $request,
+        ClientConnectionInterface $connection = new UnobservableClientConnection(),
+    ): ResponseInterface {
         // ...
     }
 }
 ```
 
 `Kernel::handle()` takes a pure [PSR-7](https://www.php-fig.org/psr/psr-7/)
-`ServerRequestInterface` and returns a pure `ResponseInterface`. It never
+`ServerRequestInterface`, with the `ClientConnectionInterface` the adapter
+passes for that request, and returns a pure `ResponseInterface`. It never
 touches `$_GET`, `$_SERVER`, `frankenphp_handle_request()`, or any other
 runtime-specific primitive: that boundary is deliberate and total. Every
 execution environment bridges in through a small
