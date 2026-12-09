@@ -89,9 +89,11 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
     public function run(callable $handler): void
     {
         $logger = new ErrorLogLogger();
+        /** @var positive-int $connections ServerConfig refuses anything below 1. */
+        $connections = $this->config->maxConnections;
         $server = new SocketHttpServer(
             $logger,
-            new ConnectionLimitingServerSocketFactory(new LocalSemaphore($this->config->maxConnections), $this->sockets),
+            new ConnectionLimitingServerSocketFactory(new LocalSemaphore($connections), $this->sockets),
             new SocketClientFactory($logger),
             allowedMethods: null,
             httpDriverFactory: new DefaultHttpDriverFactory($logger, bodySizeLimit: $this->config->bodySizeLimit),
