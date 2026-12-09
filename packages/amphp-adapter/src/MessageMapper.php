@@ -51,14 +51,15 @@ final class MessageMapper
         $path = $ampUri->getPath();
         $query = $ampUri->getQuery();
         $target = $path . ($query !== '' ? '?' . $query : '');
+        $now = microtime(true);
 
         $serverParams = [
             'REQUEST_METHOD' => $method,
             'REQUEST_URI' => $target,
             'QUERY_STRING' => $query,
             'SERVER_PROTOCOL' => 'HTTP/' . $request->getProtocolVersion(),
-            'REQUEST_TIME' => time(),
-            'REQUEST_TIME_FLOAT' => microtime(true),
+            'REQUEST_TIME' => (int) $now,
+            'REQUEST_TIME_FLOAT' => $now,
         ];
 
         if ($remote instanceof InternetAddress) {
@@ -91,12 +92,21 @@ final class MessageMapper
 
         $psr = new ServerRequest($method, $uri, $headers, $body, $request->getProtocolVersion(), $serverParams);
 
-        parse_str($query, $queryParams);
+        // Each with*() below clones the request; one that would set what
+        // the request already returns is skipped. Nyholm derives the
+        // target from the URI's path and query when none is set.
+        if ($path === '' || $uri->getPath() !== $path || $uri->getQuery() !== $query) {
+            $psr = $psr->withRequestTarget($target);
+        }
 
-        return $psr
-            ->withRequestTarget($target)
-            ->withQueryParams($queryParams)
-            ->withCookieParams(self::cookieParams($psr->getHeaderLine('Cookie')));
+        if ($query !== '') {
+            parse_str($query, $queryParams);
+            $psr = $psr->withQueryParams($queryParams);
+        }
+
+        $cookie = $psr->getHeaderLine('Cookie');
+
+        return $cookie === '' ? $psr : $psr->withCookieParams(self::cookieParams($cookie));
     }
 
     /**
@@ -120,7 +130,11 @@ final class MessageMapper
         bool $closeConnection = false,
     ): Response {
         $amphp = new Response($response->getStatusCode(), [], (string) $response->getBody());
-        $amphp->setStatus($response->getStatusCode(), $response->getReasonPhrase() !== '' ? $response->getReasonPhrase() : null);
+        $reason = $response->getReasonPhrase();
+
+        if ($reason !== '' && $reason !== $amphp->getReason()) {
+            $amphp->setStatus($response->getStatusCode(), $reason);
+        }
 
         foreach ($response->getHeaders() as $name => $values) {
             $name = (string) $name;
