@@ -215,8 +215,8 @@ A file input the user left alone is still submitted (an empty part with
 `filename=""`) and PHP reports it in `$_FILES` as present with
 `UPLOAD_ERR_NO_FILE`, no name, no type and no bytes. Every adapter
 reports the same, so upload validation written against PHP reads
-"nothing was chosen" under all four rather than accepting a successful
-zero-byte upload under two of them.
+"nothing was chosen" under every adapter rather than accepting a
+successful zero-byte upload under some of them.
 
 (runtime-reference-forwarded-headers)=
 ## Forwarded headers
