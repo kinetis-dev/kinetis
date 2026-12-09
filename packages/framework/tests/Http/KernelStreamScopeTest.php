@@ -12,6 +12,7 @@ use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
+use Kinetis\Tests\Fixtures\RecordingResponseWriter;
 use Kinetis\Tests\Http\Fixtures\StreamDisplacingMiddleware;
 use Kinetis\Tests\Http\Fixtures\StreamFailingMiddleware;
 use Kinetis\Tests\Http\Fixtures\StreamHeaderMiddleware;
@@ -105,10 +106,10 @@ final class KernelStreamScopeTest extends TestCase
         return $kernel->handle(new ServerRequest('GET', $path, ['X-Tag' => $tag]));
     }
 
-    private static function emit(ResponseInterface $response): void
+    private static function emit(ResponseInterface $response, ?RecordingResponseWriter $writer = null): void
     {
         self::assertInstanceOf(StreamableResponseInterface::class, $response);
-        ($response->getEmitter())();
+        ($response->getEmitter())($writer ?? new RecordingResponseWriter());
     }
 
     private static function abandon(?ResponseInterface $response): void
@@ -153,22 +154,12 @@ final class KernelStreamScopeTest extends TestCase
     {
         $response = $this->stream($this->kernel(), '/stream/events', 'alpha');
 
-        $body = '';
-        ob_start(static function (string $buffer) use (&$body): string {
-            $body .= $buffer;
-
-            return '';
-        });
-
-        try {
-            self::emit($response);
-        } finally {
-            ob_end_clean();
-        }
+        $writer = new RecordingResponseWriter();
+        self::emit($response, $writer);
 
         $response->abandon();
 
-        self::assertSame("data: alpha\n\ndata: second\n\n", $body);
+        self::assertSame("data: alpha\n\ndata: second\n\n", $writer->body());
         self::assertSame(['dispatch:alpha', 'source finally', 'disposed'], StreamProbe::$events);
     }
 

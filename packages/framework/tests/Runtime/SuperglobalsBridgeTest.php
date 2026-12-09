@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Tests\Runtime;
 
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\Exception\ClientGoneException;
+use Kinetis\Runtime\ResponseWriter;
 use Kinetis\Runtime\SuperglobalsBridge;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
@@ -17,25 +19,19 @@ final class SuperglobalsBridgeTest extends TestCase
     {
         $response = new Response(200, ['Content-Type' => 'text/plain'], 'hello');
 
-        ob_start();
-        SuperglobalsBridge::emit($response);
-        $output = ob_get_clean();
-
-        self::assertSame('hello', $output);
+        self::assertSame('hello', self::captured(static fn () => SuperglobalsBridge::emit($response)));
     }
 
     public function test_emit_calls_a_streamed_responses_emitter_instead_of_reading_its_body(): void
     {
         $called = false;
         $inner = new Response(200, ['Content-Type' => 'text/event-stream']);
-        $response = new StreamedResponse($inner, static function () use (&$called): void {
+        $response = new StreamedResponse($inner, static function (ResponseWriter $writer) use (&$called): void {
             $called = true;
-            echo 'streamed';
+            $writer->write('streamed');
         });
 
-        ob_start();
-        SuperglobalsBridge::emit($response);
-        $output = ob_get_clean();
+        $output = self::captured(static fn () => SuperglobalsBridge::emit($response));
 
         self::assertTrue($called);
         self::assertSame('streamed', $output);
@@ -52,17 +48,18 @@ final class SuperglobalsBridgeTest extends TestCase
         $invoked = false;
         $response = new StreamedResponse(
             new Response(200, ['Content-Type' => 'text/event-stream']),
-            static function () use (&$invoked): void {
+            static function (ResponseWriter $writer) use (&$invoked): void {
                 $invoked = true;
-                echo 'first-chunk';
+                $writer->write('first-chunk');
 
                 throw new RuntimeException('the upstream feed died mid-stream');
             },
         );
 
-        ob_start();
-        $entries = self::capturingTheLog(static fn () => SuperglobalsBridge::emit($response));
-        $output = ob_get_clean();
+        $entries = [];
+        $output = self::captured(static function () use ($response, &$entries): void {
+            $entries = self::capturingTheLog(static fn () => SuperglobalsBridge::emit($response));
+        });
 
         self::assertTrue($invoked, 'the emitter is invoked, not skipped');
         self::assertSame('first-chunk', $output);
@@ -87,8 +84,8 @@ final class SuperglobalsBridgeTest extends TestCase
         $responses = [
             new StreamedResponse(
                 new Response(200, ['Content-Type' => 'text/event-stream']),
-                static function (): void {
-                    echo 'partial';
+                static function (ResponseWriter $writer): void {
+                    $writer->write('partial');
 
                     throw new RuntimeException('the upstream feed died mid-stream');
                 },
@@ -100,9 +97,7 @@ final class SuperglobalsBridgeTest extends TestCase
 
         self::capturingTheLog(static function () use ($responses, &$emitted): void {
             foreach ($responses as $response) {
-                ob_start();
-                SuperglobalsBridge::emit($response);
-                $emitted[] = ob_get_clean();
+                $emitted[] = self::captured(static fn () => SuperglobalsBridge::emit($response));
             }
         });
 
@@ -129,6 +124,56 @@ final class SuperglobalsBridgeTest extends TestCase
         } finally {
             ob_end_clean();
         }
+    }
+
+    /**
+     * A client that left is the client's doing, not this worker's: the
+     * emitter's ClientGoneException ends the stream and is logged at
+     * `info`, never at error level, and nothing propagates.
+     */
+    public function test_a_client_gone_ends_the_stream_with_an_info_record(): void
+    {
+        $response = new StreamedResponse(
+            new Response(200, ['Content-Type' => 'text/event-stream']),
+            static function (ResponseWriter $writer): void {
+                $writer->write('first');
+
+                throw new ClientGoneException();
+            },
+        );
+
+        $entries = [];
+        $output = self::captured(static function () use ($response, &$entries): void {
+            $entries = self::capturingTheLog(static fn () => SuperglobalsBridge::emit($response));
+        });
+
+        self::assertSame('first', $output);
+        self::assertSame(['[info] Client left during a streamed response.'], $entries);
+    }
+
+    /**
+     * Everything written while $emit runs, flushed or not, captured
+     * without passing it on: the SAPI writer flushes its output buffer,
+     * which a plain ob_get_clean() would then never see.
+     *
+     * @param callable(): void $emit
+     */
+    private static function captured(callable $emit): string
+    {
+        $output = '';
+        ob_start(static function (string $buffer) use (&$output): string {
+            $output .= $buffer;
+
+            return '';
+        });
+
+        try {
+            $emit();
+        } finally {
+            ob_end_clean();
+        }
+
+        return $output;
     }
 
     /**

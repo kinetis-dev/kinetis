@@ -6,8 +6,10 @@ namespace Kinetis\Testing\Runtime;
 
 use Closure;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
+use Revolt\EventLoop;
 
 /**
  * What the handler under a conformance test should answer with: plain
@@ -92,22 +94,18 @@ final readonly class ResponseSpec
             $chunks = $this->streamChunks;
             $delayMs = $this->streamDelayMs;
 
-            return new StreamedResponse($response, static function () use ($chunks, $delayMs): void {
-                // flush() pushes the SAPI's buffer, not PHP's own output
-                // buffers: under an output_buffering ini a chunk would
-                // sit in one of those until the script ended. Close them
-                // first, the way any real streaming emitter has to.
-                while (ob_get_level() > 0) {
-                    ob_end_flush();
-                }
-
+            return new StreamedResponse($response, static function (ResponseWriter $writer) use ($chunks, $delayMs): void {
                 foreach ($chunks as $index => $chunk) {
                     if ($index > 0 && $delayMs > 0) {
-                        usleep($delayMs * 1_000);
+                        // Suspends rather than sleeps, so a runtime that
+                        // sends the body from the same process keeps
+                        // sending while the next chunk is not ready.
+                        $resume = EventLoop::getSuspension();
+                        EventLoop::delay($delayMs / 1_000, static fn () => $resume->resume());
+                        $resume->suspend();
                     }
 
-                    echo $chunk;
-                    flush();
+                    $writer->write($chunk);
                 }
             });
         }
