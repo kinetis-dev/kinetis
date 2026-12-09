@@ -14,7 +14,9 @@ use Amp\Http\Server\Driver\HttpDriver;
  * the connection's writable side and a {@see CoalescingClient} whose
  * close waits for it. A stop waits for that stream's queued bytes as
  * well, which the driver's own stop no longer covers: its last write
- * returns once the bytes are buffered.
+ * returns once the bytes are buffered. {@see handleClient()} returns
+ * only once they are written, since the server stops only the drivers
+ * still handling a connection.
  *
  * @internal
  */
@@ -37,6 +39,10 @@ final class CoalescingHttpDriver implements HttpDriver
     {
         $this->stream = $stream = new CoalescingWritableStream($writableStream);
         $this->driver->handleClient(new CoalescingClient($client, $stream), $readableStream, $stream);
+
+        // The server stops only the drivers still handling a connection,
+        // so this one stays until its last response is written.
+        $stream->awaitFlushed();
     }
 
     #[\Override]

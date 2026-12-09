@@ -133,6 +133,26 @@ final class CoalescingHttpDriverTest extends TestCase
     }
 
     /**
+     * The server stops only the drivers still handling a connection, so
+     * a driver whose client has left keeps handling it until the last
+     * response is written.
+     */
+    public function test_a_connection_is_handled_until_its_last_response_is_written(): void
+    {
+        $socket = new RecordingWritableStream(latency: 0.2);
+        $client = new FakeClient(connection: $socket);
+        $driver = (new CoalescingHttpDriverFactory(new DefaultHttpDriverFactory(new NullLogger())))->createHttpDriver(
+            new ClosureRequestHandler(static fn (): Response => new Response(200, [], 'Hello, World!')),
+            new DefaultErrorHandler(),
+            $client,
+        );
+
+        $driver->handleClient($client, new ReadableBuffer(self::GET), $socket);
+
+        self::assertStringEndsWith("\r\n\r\nHello, World!", $socket->bytes());
+    }
+
+    /**
      * A graceful stop returns once the connection has taken the response
      * it was serving: the driver's own stop waits only until the response
      * is buffered, and the process exits after the stop.
