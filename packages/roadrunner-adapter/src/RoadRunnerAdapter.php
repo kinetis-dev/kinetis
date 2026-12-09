@@ -93,18 +93,6 @@ use Throwable;
  */
 final class RoadRunnerAdapter implements RuntimeAdapterInterface
 {
-    /**
-     * The exact body {@see handle()} sends for a
-     * {@see StreamableResponseInterface} result, at status 501: a real,
-     * ordinary HTTP response `RoadRunnerDriver` (the conformance suite's
-     * own driver) recognizes by this exact pairing to report an
-     * {@see \Kinetis\Testing\Runtime\AdapterRejection} instead of a
-     * successful {@see \Kinetis\Testing\Runtime\WireResponse}, since
-     * nothing else distinguishes "the adapter deliberately refused this"
-     * from "the handler genuinely returned a 501" on the wire.
-     */
-    public const string STREAMING_NOT_SUPPORTED_MESSAGE = 'RoadRunnerAdapter cannot emit a streaming response.';
-
     public function __construct(
         private readonly TrustedProxies $trustedProxies,
     ) {}
@@ -223,7 +211,7 @@ final class RoadRunnerAdapter implements RuntimeAdapterInterface
             // driver) sees a clean, recognizable refusal rather than an
             // opaque worker-level failure. See this class's own
             // docblock for why streaming isn't supported here.
-            return ErrorResponse::create(501, self::STREAMING_NOT_SUPPORTED_MESSAGE);
+            return ErrorResponse::create(501, RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE);
         }
 
         return $response;

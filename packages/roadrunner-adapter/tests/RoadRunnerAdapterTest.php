@@ -338,7 +338,7 @@ final class RoadRunnerAdapterTest extends TestCase
     /**
      * The exact status/body pairing {@see \Kinetis\RoadRunnerAdapter\Tests\Conformance\RoadRunnerDriver}
      * recognizes to report an `AdapterRejection` instead of a successful
-     * response; see `RoadRunnerAdapter::STREAMING_NOT_SUPPORTED_MESSAGE`'s
+     * response; see `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE`'s
      * own docblock for why this is the one place that pairing is defined.
      */
     public function test_a_streaming_response_is_refused_as_a_real_501_after_the_handler_runs(): void
@@ -359,11 +359,11 @@ final class RoadRunnerAdapterTest extends TestCase
         self::assertTrue($handlerRan, 'the refusal must happen after the handler runs, not before');
         self::assertSame(501, $response->getStatusCode());
         self::assertSame(
-            ['error' => RoadRunnerAdapter::STREAMING_NOT_SUPPORTED_MESSAGE],
+            ['error' => RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE],
             json_decode((string) $response->getBody(), true),
         );
         self::assertEquals(
-            ErrorResponse::create(501, RoadRunnerAdapter::STREAMING_NOT_SUPPORTED_MESSAGE)->getBody()->__toString(),
+            ErrorResponse::create(501, RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE)->getBody()->__toString(),
             (string) $response->getBody(),
         );
     }

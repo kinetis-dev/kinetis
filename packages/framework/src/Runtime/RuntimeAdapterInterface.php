@@ -31,6 +31,17 @@ interface RuntimeAdapterInterface
     public const string MALFORMED_BODY_MESSAGE = 'The request body could not be parsed.';
 
     /**
+     * The message of the `501` an adapter that cannot emit a
+     * {@see StreamableResponseInterface} answers with, after abandoning
+     * the stream. A real HTTP response rather than a transport-level
+     * error, so a client sees a clean refusal; a conformance driver
+     * recognizes the refusal by this exact status and message pairing,
+     * since nothing else on the wire tells it from a handler that
+     * genuinely answered `501`.
+     */
+    public const string STREAMING_NOT_SUPPORTED_MESSAGE = 'This runtime cannot emit a streaming response.';
+
+    /**
      * Start the execution loop (persistent runtimes) or process the single
      * pending request/event (boot-and-die runtimes), invoking $handler once
      * per request with the PSR-7 request that arrived and emitting whatever
