@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\AmphpAdapter\Tests\Integration\App\Http;
+
+use Fiber;
+use Kinetis\Async\Timer;
+use Kinetis\Http\Attributes\Get;
+use Kinetis\Http\Attributes\Post;
+use Kinetis\Http\EventStream;
+use Kinetis\Http\Responses\PlainTextResponse;
+use Kinetis\Http\ServerEvent;
+use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ClientConnectionInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
+
+/** Routes each R11 case drives on its own. */
+final class ProbeController
+{
+    /**
+     * How many requests each Fiber has served, held weakly so a Fiber
+     * that ends leaves nothing behind: the count proves a Fiber was
+     * reused rather than a new one allocated at a reused object id.
+     *
+     * @var \WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>|null
+     */
+    private static ?\WeakMap $servedBy = null;
+
+    /**
+     * @return array{pid: int, fiberRequests: int}
+     */
+    #[Get('/pid')]
+    public function pid(): array
+    {
+        $fiber = Fiber::getCurrent();
+        $served = 0;
+
+        if ($fiber !== null) {
+            self::$servedBy ??= new \WeakMap();
+            $served = self::$servedBy[$fiber] = (self::$servedBy[$fiber] ?? 0) + 1;
+        }
+
+        return ['pid' => getmypid(), 'fiberRequests' => $served];
+    }
+
+    /**
+     * @return array{slept: float, pid: int}
+     */
+    #[Get('/slow')]
+    public function slow(ServerRequestInterface $request): array
+    {
+        $seconds = (float) ($request->getQueryParams()['seconds'] ?? 1);
+        Timer::delay($seconds);
+
+        return ['slept' => $seconds, 'pid' => getmypid()];
+    }
+
+    #[Get('/throw')]
+    public function throw(): never
+    {
+        throw new RuntimeException('SENSITIVE_INTERNAL_DETAIL');
+    }
+
+    #[Get('/hello')]
+    #[Head('/hello')]
+    public function hello(): ResponseInterface
+    {
+        return PlainTextResponse::create('hello world', 200, ['X-Hello' => 'yes']);
+    }
+
+    /**
+     * @return array{bytes: int}
+     */
+    #[Post('/echo')]
+    public function echo(ServerRequestInterface $request): array
+    {
+        return ['bytes' => strlen((string) $request->getBody())];
+    }
+
+    #[Get('/stream')]
+    public function stream(): ResponseInterface
+    {
+        return new StreamedResponse(PlainTextResponse::create(''), static function (): void {
+            echo "chunk\n";
+            flush();
+        });
+    }
+
+    #[Get('/events')]
+    public function events(ClientConnectionInterface $connection): ResponseInterface
+    {
+        return EventStream::response([new ServerEvent('one')], $connection);
+    }
+}

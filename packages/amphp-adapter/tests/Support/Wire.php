@@ -80,6 +80,91 @@ final class Wire
      */
     public static function request(string $hostPort, string $method, string $target, array $headers = [], string $body = ''): WireResponse
     {
+        [$wire, $span] = self::exchange($hostPort, self::raw($hostPort, $method, $target, $headers, $body));
+
+        return self::parse($wire, $span);
+    }
+
+    /**
+     * Sends every request at once, each on its own connection, and reads
+     * the responses as they arrive.
+     *
+     * @param list<string> $raws complete requests, each with `Connection: close`
+     * @return list<array{response: WireResponse, seconds: float, order: int}>
+     *     by request position: the response, the seconds from sending to
+     *     the server closing that connection, and the position in which
+     *     it finished
+     */
+    public static function concurrently(string $hostPort, array $raws, float $timeout = 30.0): array
+    {
+        $sockets = [];
+        $started = microtime(true);
+
+        foreach ($raws as $index => $raw) {
+            $socket = @stream_socket_client("tcp://{$hostPort}", $errno, $errstr, 5.0);
+
+            if ($socket === false) {
+                throw new RuntimeException("Could not connect to {$hostPort}: {$errstr} ({$errno})");
+            }
+
+            self::writeAll($socket, $raw);
+            stream_set_blocking($socket, false);
+            $sockets[$index] = $socket;
+        }
+
+        $buffers = array_fill_keys(array_keys($sockets), '');
+        $results = [];
+        $finished = 0;
+        $deadline = $started + $timeout;
+
+        while ($sockets !== []) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Timed out waiting for concurrent responses.');
+            }
+
+            $read = array_values($sockets);
+            $write = null;
+            $except = null;
+
+            if (stream_select($read, $write, $except, 0, 100_000) === false) {
+                throw new RuntimeException('stream_select() failed.');
+            }
+
+            foreach ($sockets as $index => $socket) {
+                if (!in_array($socket, $read, true)) {
+                    continue;
+                }
+
+                $chunk = fread($socket, 65_536);
+
+                if (is_string($chunk) && $chunk !== '') {
+                    $buffers[$index] .= $chunk;
+                }
+
+                if (feof($socket)) {
+                    fclose($socket);
+                    unset($sockets[$index]);
+                    $results[$index] = [
+                        'response' => self::parse($buffers[$index]),
+                        'seconds' => microtime(true) - $started,
+                        'order' => $finished++,
+                    ];
+                }
+            }
+        }
+
+        ksort($results);
+
+        return array_values($results);
+    }
+
+    /**
+     * A complete `Connection: close` request.
+     *
+     * @param list<array{string, string}> $headers
+     */
+    public static function raw(string $hostPort, string $method, string $target, array $headers = [], string $body = ''): string
+    {
         $lines = ["{$method} {$target} HTTP/1.1", "Host: {$hostPort}", 'Connection: close'];
 
         foreach ($headers as [$name, $value]) {
@@ -90,9 +175,7 @@ final class Wire
             $lines[] = 'Content-Length: ' . strlen($body);
         }
 
-        [$wire, $span] = self::exchange($hostPort, implode("\r\n", $lines) . "\r\n\r\n" . $body);
-
-        return self::parse($wire, $span);
+        return implode("\r\n", $lines) . "\r\n\r\n" . $body;
     }
 
     public static function parse(string $wire, ?float $bodyArrivalSpan = null): WireResponse
