@@ -137,6 +137,7 @@ final class Supervisor
     public function run($listener): int
     {
         self::assertNoEventLoopYet();
+        PhpSettings::warn();
 
         pcntl_async_signals(true);
 
