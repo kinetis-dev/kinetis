@@ -12,6 +12,7 @@
         "php": ">=8.4 <8.6",
         "kinetis/framework": "dev-main",
         "ext-pcntl": "*",
+        "ext-posix": "*",
         "amphp/amp": "^3.1.3",
         "amphp/byte-stream": "^2.1.4",
         "amphp/http": "^2.1.2",
