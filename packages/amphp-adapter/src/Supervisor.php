@@ -102,7 +102,10 @@ final class Supervisor
      */
     public static function listen(ServerConfig $config)
     {
-        $context = stream_context_create(['socket' => ['backlog' => self::LISTEN_BACKLOG]]);
+        // stream_socket_accept() applies tcp_nodelay to every connection
+        // it accepts. Without it, a response written in two parts waits
+        // for the client's delayed ACK.
+        $context = stream_context_create(['socket' => ['backlog' => self::LISTEN_BACKLOG, 'tcp_nodelay' => true]]);
         $socket = @stream_socket_server(
             $config->listenAddress(),
             $errno,

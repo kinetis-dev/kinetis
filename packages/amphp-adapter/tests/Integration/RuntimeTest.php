@@ -142,6 +142,24 @@ final class RuntimeTest extends TestCase
     }
 
     /**
+     * amphp writes a response's headers and body separately. With
+     * Nagle's algorithm on the accepted connection, the second write
+     * waits for the client's delayed ACK, about 40 ms per request.
+     */
+    public function test_keep_alive_requests_do_not_wait_for_a_delayed_ack(): void
+    {
+        $hostPort = self::server()->hostPort;
+        self::keepAlive($hostPort, 1);
+
+        $startedAt = microtime(true);
+        $bodies = self::keepAlive($hostPort, 20);
+        $elapsed = microtime(true) - $startedAt;
+
+        self::assertCount(20, $bodies);
+        self::assertLessThan(0.4, $elapsed, sprintf('20 keep-alive requests took %.0f ms', $elapsed * 1000));
+    }
+
+    /**
      * amphp logs every accepted connection and request at debug level;
      * none of it reaches the error log.
      */
