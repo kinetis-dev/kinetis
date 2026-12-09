@@ -29,6 +29,22 @@ RUN apk add --no-cache icu-libs libevent openssl \
  && docker-php-ext-enable event \
  && apk del .build-deps
 
+# PHP's CLI defaults leave opcache and the JIT off, and the server
+# processes inherit them. With these settings a request runs compiled,
+# JIT-optimised code. validate_timestamps=0 never rechecks a script on
+# disk, so a code change takes effect only after the container restarts.
+# save_comments stays on: Kinetis reads attributes and docblocks.
+RUN { \
+    echo 'opcache.enable=1'; \
+    echo 'opcache.enable_cli=1'; \
+    echo 'opcache.validate_timestamps=0'; \
+    echo 'opcache.memory_consumption=192'; \
+    echo 'opcache.interned_strings_buffer=16'; \
+    echo 'opcache.max_accelerated_files=20000'; \
+    echo 'opcache.jit=tracing'; \
+    echo 'opcache.jit_buffer_size=64M'; \
+ } > "$PHP_INI_DIR/conf.d/kinetis-opcache.ini"
+
 COPY --from=composer:2.11.3 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
