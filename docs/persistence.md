@@ -229,7 +229,8 @@ and to pace requests to a third-party host across processes.
 application code is the same under either:
 
 - **FrankenPHP worker mode, RoadRunner and the amphp runtime** get the
-  native `ext-mysqli` or `ext-pgsql` client. A query suspends only its own Fiber, so the
+  native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
+  own Fiber, so the
   worker keeps serving other requests, and `concurrently()` runs queries
   side by side on pooled connections.
   The amphp runtime's entrypoint sets `KINETIS_RUNTIME=amphp`, which

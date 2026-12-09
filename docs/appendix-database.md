@@ -468,7 +468,8 @@ runtime's `APP_CORES` is the worker count: 128 worker threads with
 `DB_MAX_CONNECTIONS=256` can open 32,768 connections. Keep that product
 comfortably below the database's own `max_connections`. An amphp server
 process opens its whole pool at boot, so it holds its share of that
-ceiling from the start (see {doc}`amphp-runtime`). A request whose `concurrently()` fan-out exceeds
+ceiling from the start (see {doc}`amphp-runtime`). A request whose
+`concurrently()` fan-out exceeds
 its worker's pool queues inside the pool, which adds latency to that one
 request, a far softer failure than connections the database rejects.
 {doc}`runtime-adapters` covers sizing the workers.
@@ -477,7 +478,8 @@ request, a far softer failure than connections the database rejects.
 ### Connections per link in one process
 
 `DB_DRIVER=auto` selects the native driver only under FrankenPHP,
-RoadRunner's HTTP mode or the amphp runtime, and PDO everywhere else. A command-line process
+RoadRunner's HTTP mode or the amphp runtime, and PDO everywhere else. A
+command-line process
 such as `queue:work` or `migrate` therefore runs PDO, which holds one
 blocking connection per link, and `DB_MAX_CONNECTIONS` does not apply.
 `DB_DRIVER=native` selects the pooled native driver in a command-line

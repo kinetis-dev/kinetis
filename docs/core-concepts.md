@@ -15,7 +15,8 @@ builds does not survive.
 
 A persistent worker (FrankenPHP's worker mode, RoadRunner, a server
 process of the amphp runtime) boots the application once and feeds that
-one execution request after request. Bootstrap runs once per worker and everything it built stays in
+one execution request after request. Bootstrap runs once per worker and
+everything it built stays in
 memory. That makes one class of bug possible that boot-and-die cannot
 express: **state leaking from one request into the next.**
 

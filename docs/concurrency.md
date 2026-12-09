@@ -54,7 +54,8 @@ to Redis by `kinetis/cache-redis` from `REDIS_*` configuration
 ({doc}`redis`).
 
 Under FrankenPHP worker mode, RoadRunner or the amphp runtime, the two
-queries and the Redis read overlap, and the call takes roughly as long as the slowest of them.
+queries and the Redis read overlap, and the call takes roughly as long
+as the slowest of them.
 
 (concurrency-overlap)=
 ## When the overlap is real

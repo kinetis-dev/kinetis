@@ -58,7 +58,8 @@ Two subtler ceilings sit below `max_connections`:
   event-loop driver extensions described in {doc}`runtime-adapters`;
   it binds on the process-wide fd table, which under FrankenPHP also
   holds the Go server's own client sockets, and under the amphp runtime
-  the process's own client sockets, up to `APP_MAX_CONNECTIONS`. What decides whether a
+  the process's own client sockets, up to `APP_MAX_CONNECTIONS`. What
+  decides whether a
   connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
   client socket the server already holds, so even a within-budget pool
