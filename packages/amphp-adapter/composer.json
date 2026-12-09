@@ -13,13 +13,13 @@
         "kinetis/framework": "dev-main",
         "ext-pcntl": "*",
         "amphp/amp": "^3.1.3",
+        "amphp/byte-stream": "^2.1.4",
         "amphp/http": "^2.1.2",
         "amphp/http-server": "^3.4.10",
         "amphp/socket": "^2.4.2",
         "amphp/sync": "^2.3.1",
         "nyholm/psr7": "^1.8.2",
         "psr/http-message": "^2.0",
-        "psr/log": "^3.0.2",
         "revolt/event-loop": "^1.0.9"
     },
     "require-dev": {

@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\AmphpAdapter;
+
+use Amp\Http\Server\Request;
+use Amp\Http\Server\Response;
+use Amp\Socket\InternetAddress;
+use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
+use Kinetis\Http\TrustedProxies;
+use Nyholm\Psr7\ServerRequest;
+use Nyholm\Psr7\Uri;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+/**
+ * Converts between amphp's request and response and PSR-7, the way the
+ * other adapters do for their transports: a raw request out, so
+ * `RequestBodyMiddleware` parses the body under every runtime alike, and
+ * the application's response back.
+ *
+ * @internal
+ */
+final class MessageMapper
+{
+    private function __construct() {}
+
+    /**
+     * The request as the client sent it, with the scheme and authority
+     * settled the way `SuperglobalsBridge` settles them: the scheme this
+     * listener serves (`http`), moved by `X-Forwarded-Proto` only from a
+     * peer {@see TrustedProxies} trusts, and the authority taken from the
+     * `Host` header the client sent rather than the listener's own port.
+     * `REMOTE_ADDR` is the socket peer.
+     *
+     * @throws UntrustedForwardedHeaderException for a forwarded scheme a
+     *     trusted edge sent but no reader can settle
+     */
+    public static function toServerRequest(
+        Request $request,
+        RequestBodyStream $body,
+        TrustedProxies $trustedProxies,
+    ): ServerRequestInterface {
+        $client = $request->getClient();
+        $remote = $client->getRemoteAddress();
+        $local = $client->getLocalAddress();
+        $remoteAddr = $remote instanceof InternetAddress ? $remote->getAddress() : null;
+        $method = $request->getMethod();
+        $ampUri = $request->getUri();
+        $path = $ampUri->getPath();
+        $query = $ampUri->getQuery();
+        $target = $path . ($query !== '' ? '?' . $query : '');
+
+        $serverParams = [
+            'REQUEST_METHOD' => $method,
+            'REQUEST_URI' => $target,
+            'QUERY_STRING' => $query,
+            'SERVER_PROTOCOL' => 'HTTP/' . $request->getProtocolVersion(),
+            'REQUEST_TIME' => time(),
+            'REQUEST_TIME_FLOAT' => microtime(true),
+        ];
+
+        if ($remote instanceof InternetAddress) {
+            $serverParams['REMOTE_ADDR'] = $remote->getAddress();
+            $serverParams['REMOTE_PORT'] = $remote->getPort();
+        }
+
+        if ($local instanceof InternetAddress) {
+            $serverParams['SERVER_ADDR'] = $local->getAddress();
+            $serverParams['SERVER_PORT'] = $local->getPort();
+        }
+
+        $headers = self::foldHeaders($request->getHeaderPairs());
+
+        $scheme = $trustedProxies->forwardedScheme($remoteAddr, implode(', ', $request->getHeaderArray('x-forwarded-proto'))) ?? 'http';
+        $uri = (new Uri())->withScheme($scheme)->withPath($path)->withQuery($query);
+        $declaredHost = $request->getHeader('host');
+
+        if ($declaredHost !== null && $declaredHost !== '') {
+            $host = $declaredHost;
+            $port = null;
+
+            if (preg_match('/^(.+):(\d+)$/', $declaredHost, $matches) === 1) {
+                $host = $matches[1];
+                $port = (int) $matches[2];
+            }
+
+            $uri = $uri->withHost($host)->withPort($port);
+        }
+
+        $psr = new ServerRequest($method, $uri, $headers, $body, $request->getProtocolVersion(), $serverParams);
+
+        parse_str($query, $queryParams);
+
+        return $psr
+            ->withRequestTarget($target)
+            ->withQueryParams($queryParams)
+            ->withCookieParams(self::cookieParams($psr->getHeaderLine('Cookie')));
+    }
+
+    /**
+     * The application's response, buffered: status, reason phrase,
+     * every header value (each `Set-Cookie` line kept as its own field)
+     * and the body. amphp writes no body for `HEAD` and keeps the
+     * headers, `Content-Length` included.
+     *
+     * `$closeConnection` ends the connection after this response, for a
+     * response sent before the request body was read: the unread bytes
+     * would otherwise be parsed as the next request.
+     */
+    public static function toAmphpResponse(ResponseInterface $response, bool $closeConnection = false): Response
+    {
+        $amphp = new Response($response->getStatusCode(), [], (string) $response->getBody());
+        $amphp->setStatus($response->getStatusCode(), $response->getReasonPhrase() !== '' ? $response->getReasonPhrase() : null);
+
+        foreach ($response->getHeaders() as $name => $values) {
+            $name = (string) $name;
+
+            if (strcasecmp($name, 'Content-Length') === 0 || $name === '') {
+                continue;
+            }
+
+            $amphp->setHeader($name, $values);
+        }
+
+        if ($closeConnection) {
+            $amphp->setHeader('connection', 'close');
+        }
+
+        return $amphp;
+    }
+
+    /**
+     * One value per header name, joined the way RFC 9110 §5.3 allows:
+     * `, ` for a repeated field, `; ` for `Cookie` (RFC 6265 §5.4).
+     * Names keep the case the client sent.
+     *
+     * @param list<array{string, string}> $pairs
+     * @return array<string, string>
+     */
+    private static function foldHeaders(array $pairs): array
+    {
+        /** @var array<string, array{string, list<string>}> $byName */
+        $byName = [];
+
+        foreach ($pairs as [$name, $value]) {
+            $key = strtolower($name);
+            $byName[$key] ??= [$name, []];
+            $byName[$key][1][] = $value;
+        }
+
+        $headers = [];
+
+        foreach ($byName as $key => [$name, $values]) {
+            $headers[$name] = implode($key === 'cookie' ? '; ' : ', ', $values);
+        }
+
+        return $headers;
+    }
+
+    /**
+     * The `Cookie` header read the way PHP fills `$_COOKIE`: pairs split
+     * on `;`, values URL-decoded, and the first of a repeated name kept.
+     *
+     * @return array<string, string>
+     */
+    private static function cookieParams(string $header): array
+    {
+        $cookies = [];
+
+        foreach (explode(';', $header) as $pair) {
+            $pair = trim($pair);
+
+            if ($pair === '' || !str_contains($pair, '=')) {
+                continue;
+            }
+
+            [$name, $value] = explode('=', $pair, 2);
+            $name = trim($name);
+
+            if ($name === '' || array_key_exists($name, $cookies)) {
+                continue;
+            }
+
+            $cookies[$name] = urldecode(trim($value));
+        }
+
+        return $cookies;
+    }
+}
