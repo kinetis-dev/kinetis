@@ -25,7 +25,7 @@
         "nyholm/psr7": "^1.8.2",
         "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.29.0"
+        "vimeo/psalm": "^7.35.0"
     },
     "suggest": {
         "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",
