@@ -4,21 +4,41 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter\Tests;
 
+use Closure;
 use Kinetis\AmphpAdapter\ServerConfig;
 use Kinetis\AmphpAdapter\Supervisor;
-use Kinetis\AmphpAdapter\Tests\Support\ServerProcess;
 use LogicException;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
+use RuntimeException;
 
 /**
- * The supervisor in-process where nothing forks, and otherwise as a real
- * process over children that fail, serve or refuse to stop on cue
- * (tests/Fixtures/supervise.php).
+ * The supervisor over children that fail, serve, crash or refuse to stop
+ * on cue. Each test that forks runs the supervisor in a process of its
+ * own, which must not have started the Revolt loop; a child that has to
+ * stop the supervisor sends `SIGTERM` to its parent, as an orchestrator
+ * would.
  */
 final class SupervisorTest extends TestCase
 {
-    private const string SUPERVISE = __DIR__ . '/Fixtures/supervise.php';
+    private ?string $counter = null;
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        if ($this->counter !== null) {
+            @unlink($this->counter);
+        }
+    }
+
+    public function test_it_needs_at_least_one_process(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('at least one process, got 0');
+
+        new Supervisor(0, 1.0, static fn (): int => 0);
+    }
 
     /**
      * A child forked after the loop exists would share the parent's
@@ -43,7 +63,6 @@ final class SupervisorTest extends TestCase
             $supervisor->run($listener);
         } finally {
             self::assertFalse($forked);
-            self::assertSame([], $supervisor->childPids());
         }
     }
 
@@ -54,26 +73,29 @@ final class SupervisorTest extends TestCase
         self::assertMatchesRegularExpression('/^127\.0\.0\.1:\d+$/', (string) stream_socket_get_name($listener, false));
     }
 
+    public function test_an_address_it_cannot_bind_is_refused_with_the_reason(): void
+    {
+        // TEST-NET-1: no interface of this host holds it.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('~^Could not listen on tcp://192\.0\.2\.1:0: .+ \(\d+\)$~');
+
+        Supervisor::listen(new ServerConfig(host: '192.0.2.1', port: 0));
+    }
+
     /**
      * A child that never becomes ready is restarted with a growing delay
      * until five have failed in a row; then the supervisor stops with a
      * failure, so an orchestrator sees a container that cannot boot.
      */
+    #[RunInSeparateProcess]
     public function test_a_slot_that_fails_to_boot_five_times_in_a_row_stops_the_supervisor_with_a_failure(): void
     {
-        $supervisor = ServerProcess::launch(self::SUPERVISE, ['SUPERVISE_CHILD' => 'fail', 'SUPERVISE_SHUTDOWN_TIMEOUT' => '1']);
+        [$exit, $log] = self::supervise(static fn (): int => 1, 1.0);
 
-        try {
-            $exit = $supervisor->waitForExit(20.0);
-            $output = $supervisor->output();
-        } finally {
-            $supervisor->stop();
-        }
-
-        self::assertSame(1, $exit, $output);
-        self::assertSame(4, preg_match_all('/exited with code 1 before it was ready; restarting in (\d+\.\d) s/', $output, $delays));
+        self::assertSame(1, $exit, $log);
+        self::assertSame(4, preg_match_all('/exited with code 1 before it was ready; restarting in (\d+\.\d) s/', $log, $delays));
         self::assertSame(['0.5', '1.0', '2.0', '4.0'], $delays[1]);
-        self::assertMatchesRegularExpression('/exited with code 1 before it was ready, 5 times in a row; stopping\./', $output);
+        self::assertMatchesRegularExpression('/exited with code 1 before it was ready, 5 times in a row; stopping\./', $log);
     }
 
     /**
@@ -81,55 +103,148 @@ final class SupervisorTest extends TestCase
      * spends longer than the healthy lifetime failing to boot is still a
      * boot failure, restarted after a delay rather than at once.
      */
+    #[RunInSeparateProcess]
     public function test_a_slow_boot_failure_is_restarted_after_a_delay(): void
     {
-        $supervisor = ServerProcess::launch(self::SUPERVISE, ['SUPERVISE_CHILD' => 'slow-fail', 'SUPERVISE_SHUTDOWN_TIMEOUT' => '1']);
+        $generations = $this->generations();
 
-        try {
-            $output = $supervisor->waitForOutput('/exited with/', 15.0);
-            $supervisor->signal(\SIGTERM);
-            $exit = $supervisor->waitForExit(10.0);
-        } finally {
-            $supervisor->stop();
-        }
+        [$exit, $log] = self::supervise(static function () use ($generations): int {
+            if ($generations() === 1) {
+                usleep(5_500_000);
 
-        self::assertMatchesRegularExpression('/exited with code 1 before it was ready; restarting in 0\.5 s\./', $output);
+                return 1;
+            }
+
+            // The restarted child is still booting when the stop comes.
+            posix_kill(posix_getppid(), \SIGTERM);
+            usleep(10_000_000);
+
+            return 1;
+        }, 1.0);
+
+        self::assertMatchesRegularExpression('/exited with code 1 before it was ready; restarting in 0\.5 s\./', $log);
+        self::assertSame(1, preg_match_all('/exited with/', $log), $log);
         self::assertSame(0, $exit, 'a booting child stops on SIGTERM without being killed');
     }
 
+    /**
+     * A child that dies soon after it reported ready served, so it is no
+     * boot failure, but it is restarted after a delay all the same; its
+     * status names the signal that ended it.
+     */
+    #[RunInSeparateProcess]
+    public function test_a_child_that_crashes_soon_after_serving_is_restarted_after_a_delay(): void
+    {
+        $generations = $this->generations();
+
+        [$exit, $log] = self::supervise(static function (mixed $socket, Closure $ready) use ($generations): int {
+            $ready();
+
+            if ($generations() === 1) {
+                posix_kill(getmypid(), \SIGKILL);
+            }
+
+            return self::serveUntilStopped();
+        }, 1.0);
+
+        self::assertSame(0, $exit, $log);
+        self::assertMatchesRegularExpression('/exited with signal 9 after serving for 0\.\d s; restarting in 0\.5 s\./', $log);
+        self::assertStringNotContainsString('before it was ready', $log);
+    }
+
+    #[RunInSeparateProcess]
     public function test_a_shutdown_that_drains_every_child_exits_zero(): void
     {
-        $supervisor = ServerProcess::launch(self::SUPERVISE, ['SUPERVISE_CHILD' => 'serve', 'SUPERVISE_SHUTDOWN_TIMEOUT' => '1']);
+        [$exit, $log] = self::supervise(static function (mixed $socket, Closure $ready): int {
+            $ready();
 
-        try {
-            $supervisor->waitForOutput('/ready \d+/', 10.0);
-            $supervisor->signal(\SIGTERM);
-            $exit = $supervisor->waitForExit(10.0);
-        } finally {
-            $supervisor->stop();
-        }
+            return self::serveUntilStopped();
+        }, 1.0);
 
-        self::assertSame(0, $exit, $supervisor->output());
-        self::assertStringNotContainsString('killing it', $supervisor->output());
+        self::assertSame(0, $exit, $log);
+        self::assertStringNotContainsString('exited with', $log);
+        self::assertStringNotContainsString('killing it', $log);
     }
 
     /**
      * A child still running SHUTDOWN_GRACE seconds after the shutdown
      * timeout is killed, and the supervisor's exit status says so.
      */
+    #[RunInSeparateProcess]
     public function test_a_shutdown_that_has_to_kill_a_child_exits_non_zero(): void
     {
-        $supervisor = ServerProcess::launch(self::SUPERVISE, ['SUPERVISE_CHILD' => 'ignore-term', 'SUPERVISE_SHUTDOWN_TIMEOUT' => '0']);
+        [$exit, $log] = self::supervise(static function (mixed $socket, Closure $ready): int {
+            pcntl_signal(\SIGTERM, \SIG_IGN);
+            $ready();
+            posix_kill(posix_getppid(), \SIGTERM);
+
+            while (true) {
+                usleep(20_000);
+            }
+        }, 0.0);
+
+        self::assertSame(1, $exit, $log);
+        self::assertMatchesRegularExpression('/Server process \d+ did not exit in time; killing it\./', $log);
+    }
+
+    /**
+     * Runs a one-slot supervisor over $child in this process, with the
+     * error log captured.
+     *
+     * @param Closure(resource, Closure(): void): int $child
+     *
+     * @return array{int, string} the exit code and the error log
+     */
+    private static function supervise(Closure $child, float $shutdownTimeout): array
+    {
+        $log = (string) tempnam(sys_get_temp_dir(), 'kinetis-supervisor-');
+        ini_set('error_log', $log);
 
         try {
-            $supervisor->waitForOutput('/ready \d+/', 10.0);
-            $supervisor->signal(\SIGTERM);
-            $exit = $supervisor->waitForExit(15.0);
+            $exit = (new Supervisor(1, $shutdownTimeout, $child))
+                ->run(Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0)));
+
+            return [$exit, (string) file_get_contents($log)];
         } finally {
-            $supervisor->stop();
+            @unlink($log);
+        }
+    }
+
+    /**
+     * Each call, from whichever forked child makes it, returns the next
+     * generation number, starting at 1: the children of one slot run one
+     * after another.
+     *
+     * @return Closure(): int
+     */
+    private function generations(): Closure
+    {
+        $counter = $this->counter = (string) tempnam(sys_get_temp_dir(), 'kinetis-generation-');
+
+        return static function () use ($counter): int {
+            file_put_contents($counter, 'x', \FILE_APPEND);
+            clearstatcache(true, $counter);
+
+            return (int) filesize($counter);
+        };
+    }
+
+    /**
+     * Asks the supervisor to stop, then serves until its `SIGTERM`
+     * arrives, and drains.
+     */
+    private static function serveUntilStopped(): int
+    {
+        $stopping = false;
+        pcntl_signal(\SIGTERM, static function () use (&$stopping): void {
+            $stopping = true;
+        });
+        posix_kill(posix_getppid(), \SIGTERM);
+
+        while (!$stopping) {
+            usleep(20_000);
         }
 
-        self::assertSame(1, $exit, $supervisor->output());
-        self::assertMatchesRegularExpression('/Server process \d+ did not exit in time; killing it\./', $supervisor->output());
+        return 0;
     }
 }

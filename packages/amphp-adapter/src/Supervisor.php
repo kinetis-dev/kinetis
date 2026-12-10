@@ -167,12 +167,6 @@ final class Supervisor
         return $killed || $this->crashLooping ? 1 : 0;
     }
 
-    /** @return list<int> the pids of the children running now */
-    public function childPids(): array
-    {
-        return array_keys($this->children);
-    }
-
     /**
      * Forking after the Revolt loop exists would hand every child the
      * same driver, the same watchers and whatever they hold open.
