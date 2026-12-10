@@ -309,6 +309,33 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         self::assertFalse($response->hasHeader('X-Injected'));
     }
 
+    public function test_only_the_missing_headers_are_added_and_those_differing_in_case_are_untouched(): void
+    {
+        $response = self::process(
+            ['SECURITY_CSP' => "default-src 'self'", 'SECURITY_COOP' => 'same-origin'],
+            handler: static fn (): ResponseInterface => new Response(200, [
+                'content-SECURITY-policy' => "default-src 'none'",
+                'x-Frame-Options' => 'SAMEORIGIN',
+            ]),
+        );
+
+        self::assertSame([
+            'content-SECURITY-policy' => ["default-src 'none'"],
+            'x-Frame-Options' => ['SAMEORIGIN'],
+            'X-Content-Type-Options' => ['nosniff'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+            'Cross-Origin-Opener-Policy' => ['same-origin'],
+        ], $response->getHeaders());
+    }
+
+    public function test_a_value_no_header_can_carry_fails_construction(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The configured Content-Security-Policy value carries a character a header value cannot hold.');
+
+        new SecurityHeadersMiddleware(new Config(['SECURITY_CSP' => "default-src 'self'\x01"]));
+    }
+
     public function test_surrounding_whitespace_is_trimmed_from_a_configured_value(): void
     {
         $response = self::process(['SECURITY_CSP' => "  default-src 'self'  "]);

@@ -23,9 +23,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * still a response a browser interprets, and headers have to reach it
  * too. Configuration is read once at construction and stripped of
  * CR/LF (a header value carrying either would both throw and be a
- * header injection), so no configured value can make process() fail:
- * it only sets headers, and a substituted base64 nonce carries neither
- * character.
+ * header injection); any other character RFC 7230 does not allow in a
+ * field value fails construction, so no configured value can make
+ * process() fail: it only sets headers, and a substituted base64 nonce
+ * is a valid field value.
  *
  * Two tiers, split by what breaks when the value is wrong:
  *
@@ -87,7 +88,12 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
      */
     private const string DISABLED = 'off';
 
-    /** @var array<string, string> */
+    /**
+     * The headers to send, keyed by lowercase name, each with the name
+     * it is sent under.
+     *
+     * @var array<string, array{string, string}>
+     */
     private readonly array $headers;
 
     /** The configured policy, only when it contains NONCE_PLACEHOLDER. */
@@ -116,7 +122,17 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             }
         }
 
-        $this->headers = $headers;
+        $byName = [];
+
+        foreach ($headers as $name => $value) {
+            if (\preg_match('/^[ \t\x21-\x7E\x80-\xFF]*$/D', $value) !== 1) {
+                throw new InvalidArgumentException("The configured {$name} value carries a character a header value cannot hold.");
+            }
+
+            $byName[\strtolower($name)] = [$name, $value];
+        }
+
+        $this->headers = $byName;
         $csp = $headers[self::CSP] ?? '';
         $this->nonceCsp = \str_contains($csp, self::NONCE_PLACEHOLDER) ? $csp : null;
     }
@@ -128,18 +144,15 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
         if ($this->nonceCsp !== null) {
             $nonce = \base64_encode(\random_bytes(16));
-            $headers[self::CSP] = \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp);
+            $headers[\strtolower(self::CSP)] = [self::CSP, \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp)];
             $request = $request->withAttribute(self::NONCE_ATTRIBUTE, $nonce);
         }
 
         $response = $handler->handle($request);
-        $missing = [];
 
-        foreach ($headers as $name => $value) {
-            if (!$response->hasHeader($name)) {
-                $missing[$name] = $value;
-            }
-        }
+        // One pass over the response's own names, lowercased, instead of a
+        // case-insensitive lookup per configured header.
+        $missing = \array_diff_key($headers, \array_change_key_case($response->getHeaders()));
 
         if ($missing === []) {
             return $response;
@@ -148,7 +161,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         // One clone per missing header. Rebuilding the response in one
         // construction costs more: it validates every header again, the
         // response's own included, not only the two or three it adds.
-        foreach ($missing as $name => $value) {
+        foreach ($missing as [$name, $value]) {
             $response = $response->withHeader($name, $value);
         }
 

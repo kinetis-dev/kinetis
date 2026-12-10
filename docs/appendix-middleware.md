@@ -298,9 +298,11 @@ registered dispose callback runs, even if an earlier one throws.
 The middleware is the outermost global middleware, outside
 `ExceptionHandlerMiddleware`, so its headers reach the `500` that handler
 produces. Configuration is read once at construction and stripped of
-CR/LF, so no configured value can make `process()` fail: it only sets
-headers, and a substituted nonce is base64, which carries neither
-character. A header the response already carries is never replaced.
+CR/LF. Any other character a header value cannot carry fails
+construction, naming the header, so no configured value can make
+`process()` fail: it only sets headers, and a substituted nonce is
+base64. A header the response already carries, in any letter case, is
+never replaced.
 
 `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` are
 sent by default because nothing legitimate depends on content sniffing,
