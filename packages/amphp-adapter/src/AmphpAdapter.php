@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\AmphpAdapter;
 
 use Amp\ByteStream\Pipe;
-use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\ReadableBuffer;
+use Amp\ByteStream\ReadableStream;
 use Amp\CancelledException;
 use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\Driver\ConnectionLimitingServerSocketFactory;
@@ -33,7 +33,9 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
+use SplObjectStorage;
 use Throwable;
+use WeakMap;
 
 use function Amp\async;
 
@@ -104,12 +106,6 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
     public const int STREAM_TIMEOUT = 30;
 
     /**
-     * @param string $address the address $sockets listens on, as
-     *     `host:port`, which amphp names its server by
-     * @param Closure(): void $ready called once the server accepts
-     *     connections
-     */
-    /**
      * The pipe sources of the streams in flight on each connection, which
      * that connection's one close hook closes. Held weakly by connection,
      * so a connection that ends takes its entry with it, and each stream
@@ -117,10 +113,16 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      * holds what its streams in flight need, not what every stream it
      * served left behind.
      *
-     * @var \WeakMap<Client, \SplObjectStorage<ReadableStream, null>>
+     * @var WeakMap<Client, SplObjectStorage<ReadableStream, null>>
      */
-    private \WeakMap $streams;
+    private WeakMap $streams;
 
+    /**
+     * @param string $address the address $sockets listens on, as
+     *     `host:port`, which amphp names its server by
+     * @param Closure(): void $ready called once the server accepts
+     *     connections
+     */
     public function __construct(
         private TrustedProxies $trustedProxies,
         private ServerSocketFactory $sockets,
@@ -128,7 +130,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         private ServerConfig $config,
         private Closure $ready,
     ) {
-        $this->streams = new \WeakMap();
+        $this->streams = new WeakMap();
     }
 
     /**
@@ -373,15 +375,15 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      * hook holds the set and not the connection, so the entry still goes
      * when the connection does.
      *
-     * @return \SplObjectStorage<ReadableStream, null>
+     * @return SplObjectStorage<ReadableStream, null>
      */
-    private function streamsOn(Client $client): \SplObjectStorage
+    private function streamsOn(Client $client): SplObjectStorage
     {
         $inFlight = $this->streams[$client] ?? null;
 
         if ($inFlight === null) {
-            /** @var \SplObjectStorage<ReadableStream, null> $inFlight */
-            $inFlight = new \SplObjectStorage();
+            /** @var SplObjectStorage<ReadableStream, null> $inFlight */
+            $inFlight = new SplObjectStorage();
             $this->streams[$client] = $inFlight;
             $client->onClose(static function () use ($inFlight): void {
                 foreach (clone $inFlight as $source) {
