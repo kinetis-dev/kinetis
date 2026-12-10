@@ -79,6 +79,39 @@ final class RequestBodyStreamTest extends TestCase
     }
 
     /**
+     * Without a source the request declared no body: the stream is an
+     * empty one, complete, sized and seekable, as staging would hand on.
+     */
+    public function test_a_body_the_request_never_declared_is_empty_sized_and_seekable(): void
+    {
+        $stream = new RequestBodyStream(null);
+
+        self::assertTrue($stream->isFullyRead());
+        self::assertTrue($stream->eof());
+        self::assertSame(0, $stream->getSize());
+        self::assertTrue($stream->isSeekable());
+        self::assertSame(0, $stream->tell());
+        self::assertSame('', $stream->read(10));
+        self::assertSame('', (string) $stream);
+        $stream->rewind();
+        $stream->seek(0, SEEK_END);
+
+        $this->expectException(RuntimeException::class);
+        $stream->seek(1);
+    }
+
+    public function test_a_body_from_the_client_has_no_size_or_position(): void
+    {
+        $stream = self::stream(['abc']);
+
+        self::assertNull($stream->getSize());
+        self::assertFalse($stream->isSeekable());
+
+        $this->expectException(RuntimeException::class);
+        $stream->rewind();
+    }
+
+    /**
      * @param list<string> $chunks
      */
     private static function stream(array $chunks): RequestBodyStream

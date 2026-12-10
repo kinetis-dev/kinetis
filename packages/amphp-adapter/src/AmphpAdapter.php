@@ -223,7 +223,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             return new Response(204);
         }
 
-        $body = new RequestBodyStream($request->getBody());
+        $body = new RequestBodyStream(self::declaresBody($request) ? $request->getBody() : null);
 
         try {
             $psr = MessageMapper::toServerRequest($request, $body, $this->trustedProxies);
@@ -232,7 +232,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
 
             return MessageMapper::toAmphpResponse(
                 ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE),
-                closeConnection: self::leavesBodyUnread($request, $body),
+                closeConnection: !$body->isFullyRead(),
             );
         }
 
@@ -293,7 +293,10 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         }
 
         $head = $request->getMethod() === 'HEAD';
-        $closeConnection = self::leavesBodyUnread($request, $body);
+        // A body the request declared and the application left unread
+        // would be parsed as the next request; one it never declared is
+        // fully read from the start.
+        $closeConnection = !$body->isFullyRead();
 
         if (!$response instanceof StreamableResponseInterface) {
             $deliver(MessageMapper::toAmphpResponse($response, $head, $closeConnection));
@@ -426,11 +429,9 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         }
     }
 
-    private static function leavesBodyUnread(Request $request, RequestBodyStream $body): bool
+    private static function declaresBody(Request $request): bool
     {
-        $declared = $request->hasHeader('transfer-encoding')
+        return $request->hasHeader('transfer-encoding')
             || (int) ($request->getHeader('content-length') ?? '0') > 0;
-
-        return $declared && !$body->isFullyRead();
     }
 }

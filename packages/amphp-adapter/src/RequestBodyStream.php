@@ -18,19 +18,27 @@ use Throwable;
  * Read-only, not seekable, and readable once, like `php://input` under a
  * SAPI that does not buffer it.
  *
+ * Without a source the request declared no body (no `Transfer-Encoding`,
+ * no positive `Content-Length`), which HTTP/1.1 framing makes an empty
+ * one: the stream is then fully read from the start, its size is 0 and
+ * it seeks like any empty stream, so `RequestBodyMiddleware` hands it on
+ * as it is and nothing reads or waits on amphp's body.
+ *
  * @internal
  */
 final class RequestBodyStream implements StreamInterface
 {
     private string $buffer = '';
 
-    private bool $ended = false;
+    private bool $ended;
 
     private bool $detached = false;
 
     public function __construct(
-        private readonly ReadableStream $source,
-    ) {}
+        private readonly ?ReadableStream $source,
+    ) {
+        $this->ended = $source === null;
+    }
 
     /**
      * Whether every byte the client sent has been read. An adapter that
@@ -64,7 +72,7 @@ final class RequestBodyStream implements StreamInterface
         if (!$this->detached) {
             $this->detached = true;
             $this->buffer = '';
-            $this->source->close();
+            $this->source?->close();
         }
 
         return null;
@@ -73,13 +81,13 @@ final class RequestBodyStream implements StreamInterface
     #[\Override]
     public function getSize(): ?int
     {
-        return null;
+        return $this->source === null ? 0 : null;
     }
 
     #[\Override]
     public function tell(): int
     {
-        throw new RuntimeException('A request body stream has no position.');
+        return $this->source === null ? 0 : throw new RuntimeException('A request body stream has no position.');
     }
 
     #[\Override]
@@ -91,19 +99,28 @@ final class RequestBodyStream implements StreamInterface
     #[\Override]
     public function isSeekable(): bool
     {
-        return false;
+        return $this->source === null && !$this->detached;
     }
 
+    /**
+     * Only an empty stream seeks, and only to its one position, 0.
+     */
     #[\Override]
     public function seek(int $offset, int $whence = SEEK_SET): void
     {
-        throw new RuntimeException('A request body stream is not seekable.');
+        if (!$this->isSeekable()) {
+            throw new RuntimeException('A request body stream is not seekable.');
+        }
+
+        if ($offset !== 0) {
+            throw new RuntimeException('An empty request body has no position but 0.');
+        }
     }
 
     #[\Override]
     public function rewind(): void
     {
-        throw new RuntimeException('A request body stream is not seekable.');
+        $this->seek(0);
     }
 
     #[\Override]
@@ -135,7 +152,7 @@ final class RequestBodyStream implements StreamInterface
             return '';
         }
 
-        while ($this->buffer === '' && !$this->ended) {
+        while ($this->buffer === '' && !$this->ended && $this->source !== null) {
             $chunk = $this->source->read();
 
             if ($chunk === null) {

@@ -674,6 +674,44 @@ final class AmphpAdapterTest extends TestCase
     }
 
     /**
+     * A request with no Transfer-Encoding and no positive Content-Length
+     * has no body under HTTP/1.1 framing: the application gets an empty,
+     * sized, seekable one, amphp's own is never read, and the connection
+     * stays open. Bytes amphp holds for such a request (none, from its
+     * driver) would not reach the application.
+     *
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function bodylessRequests(): iterable
+    {
+        yield 'a GET with no length' => ['GET', ['Host' => 'example.com']];
+        yield 'a POST of zero length' => ['POST', ['Host' => 'example.com', 'Content-Length' => '0']];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('bodylessRequests')]
+    public function test_a_request_that_declares_no_body_gets_an_empty_one_and_keeps_the_connection(
+        string $method,
+        array $headers,
+    ): void {
+        $seen = null;
+        $response = self::adapter()->respond(
+            new Request(new FakeClient(), $method, new Uri('http://example.com/'), $headers, 'never read'),
+            static function (ServerRequestInterface $request) use (&$seen): ResponseInterface {
+                $body = $request->getBody();
+                $seen = [$body->getSize(), $body->isSeekable(), (string) $body];
+
+                return new Response(200);
+            },
+        );
+
+        self::assertSame([0, true, ''], $seen);
+        self::assertNull($response->getHeader('connection'));
+    }
+
+    /**
      * The streamed body as the driver reads it, from this Fiber.
      */
     private static function drain(AmphpResponse $response): string

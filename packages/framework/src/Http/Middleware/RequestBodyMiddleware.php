@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Http\Middleware;
 
+use Kinetis\Http\MediaType;
 use Kinetis\Http\Form\Exception\FormLimitExceededException;
 use Kinetis\Http\Form\Exception\UnparseableFormBodyException;
 use Kinetis\Http\Form\FormBody;
@@ -82,6 +83,10 @@ final class RequestBodyMiddleware implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        if (self::isKnownEmpty($request)) {
+            return $handler->handle($request);
+        }
+
         try {
             $staged = StagedRequestBody::stage($request->getBody(), $this->limits, self::declaredContentLength($request));
             $request = FormBody::apply($request->withBody($staged), $this->limits);
@@ -98,6 +103,28 @@ final class RequestBodyMiddleware implements MiddlewareInterface
         }
 
         return $handler->handle($request);
+    }
+
+    /**
+     * A request with nothing to stage or parse: it declares no body (no
+     * `Transfer-Encoding`, and a `Content-Length` that is absent or 0, as
+     * staging reads it), its body stream is seekable and knows its size to
+     * be 0, which is what staging would hand on, and it is not a form,
+     * whose empty body still parses to an empty one. The size
+     * is the body's own answer, not the headers': a server that drops a
+     * chunked request's `Transfer-Encoding`, or an event that carries a
+     * body without a length, hands over a stream of non-zero or unknown
+     * size, which is staged and bounded as usual.
+     */
+    private static function isKnownEmpty(ServerRequestInterface $request): bool
+    {
+        $body = $request->getBody();
+
+        return $body->getSize() === 0
+            && $body->isSeekable()
+            && !$request->hasHeader('Transfer-Encoding')
+            && (self::declaredContentLength($request) ?? 0) === 0
+            && !MediaType::isFormEncoded($request->getHeaderLine('Content-Type'));
     }
 
     /**

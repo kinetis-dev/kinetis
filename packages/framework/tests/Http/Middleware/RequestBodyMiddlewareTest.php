@@ -356,6 +356,77 @@ final class RequestBodyMiddlewareTest extends TestCase
         self::assertSame(0, $opened, 'an empty body opened a temporary stream');
     }
 
+    /**
+     * A request that declares no body and whose stream is seekable and
+     * sized 0 has nothing to stage: the handler receives the very stream
+     * the adapter built, unread.
+     *
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function bodylessHeaders(): iterable
+    {
+        yield 'no length' => [[]];
+        yield 'a zero length' => [['Content-Length' => '0']];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('bodylessHeaders')]
+    public function test_a_known_empty_body_reaches_the_handler_unstaged(array $headers): void
+    {
+        $body = Stream::create('');
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$seen) {
+            $seen = $request->getBody();
+
+            return new Response(200);
+        });
+
+        $response = $this->middleware(1_000)->process(new ServerRequest('GET', '/', $headers, $body), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($body, $seen);
+    }
+
+    public function test_an_empty_form_is_still_parsed_to_an_empty_one(): void
+    {
+        $parsed = 'not called';
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$parsed) {
+            $parsed = $request->getParsedBody();
+
+            return new Response(200);
+        });
+
+        $this->middleware(1_000)->process(
+            new ServerRequest('POST', '/', ['Content-Type' => 'application/x-www-form-urlencoded'], ''),
+            $handler,
+        );
+
+        self::assertSame([], $parsed);
+    }
+
+    /**
+     * The headers alone never decide: a server can drop a chunked
+     * request's Transfer-Encoding, and an event can carry a body with no
+     * length. A body with bytes in it, sized or not, is staged and bounded.
+     */
+    public function test_a_body_no_header_declares_is_still_bounded(): void
+    {
+        [$read, $write] = self::pipe();
+        fwrite($write, str_repeat('x', 11));
+        fclose($write);
+
+        foreach ([Stream::create(str_repeat('x', 11)), Stream::create($read)] as $body) {
+            $response = $this->middleware(10)->process(
+                new ServerRequest('POST', '/', body: $body),
+                $this->handler(),
+            );
+
+            self::assertSame(413, $response->getStatusCode());
+        }
+    }
+
     public function test_a_body_with_content_is_staged_through_the_temporary_stream(): void
     {
         $opened = 0;
