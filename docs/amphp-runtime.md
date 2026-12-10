@@ -133,7 +133,11 @@ selects the native non-blocking driver, and `DB_WARM_CONNECTIONS`
 defaults to `DB_MAX_CONNECTIONS`, so every process opens its whole pool
 while it boots, before it accepts a request. Opening a MySQL connection
 has no non-blocking form; opened later, it would stall every request in
-the process for the handshake.
+the process for the handshake, and could get a descriptor numbered 1024
+or above, which `mysqli_poll()` (built on `select()`) cannot watch. A
+MySQL connection discarded after a failure is reopened inside the
+request that finds the pool short, with that same stall and descriptor
+ceiling. PostgreSQL connects without blocking and has neither.
 
 Each process has its own pool, so the server holds
 `APP_CORES × DB_MAX_CONNECTIONS` connections from boot on. Keep that
@@ -185,7 +189,9 @@ port.
    process exited on its own, and `1` when it had to kill one.
 
 A server process signalled directly with `SIGTERM` or `SIGINT` drains
-the same way.
+the same way. Another `SIGTERM` or `SIGINT` while a process drains, such
+as the supervisor's after Ctrl-C signals the whole process group, does
+not cut the drain short.
 
 Each server process reports to the supervisor once it serves, after its
 application has booted and its pool is open. A process that dies while
@@ -261,6 +267,11 @@ because one request runs at a time per thread can break here:
   `curl_exec()` and blocking file reads stop every request in the
   process, not one. {doc}`concurrency`'s "When the overlap is real" lists
   what yields.
+- **Fatal errors.** A fatal error in one request, such as exhausting
+  `memory_limit`, `exit()` or a stack overflow, ends the process and
+  every request in flight on it, up to `APP_MAX_CONNECTIONS`. The
+  supervisor restarts the process. Under FrankenPHP the same fault costs
+  one request.
 - **Garbage collection.** Kinetis does not run a full cycle collection
   after each request, which would pause every request in flight; PHP's
   own collector runs when its buffer fills.

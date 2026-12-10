@@ -26,10 +26,13 @@ final class ServerProcess
 
     /**
      * @param array<string, string> $env
+     * @param bool $ownProcessGroup run the supervisor as the leader of a
+     *     process group of its own, so {@see signalGroup()} reaches it and
+     *     every server process it forks at once
      */
-    public static function start(string $script, array $env = [], float $readyWithin = 30.0): self
+    public static function start(string $script, array $env = [], float $readyWithin = 30.0, bool $ownProcessGroup = false): self
     {
-        $server = self::launch($script, $env);
+        $server = self::launch($script, $env, $ownProcessGroup);
         $server->waitUntilReady($readyWithin);
 
         return $server;
@@ -40,14 +43,20 @@ final class ServerProcess
      *
      * @param array<string, string> $env
      */
-    public static function launch(string $script, array $env = []): self
+    public static function launch(string $script, array $env = [], bool $ownProcessGroup = false): self
     {
         $port = FreePort::reserve();
         $log = sys_get_temp_dir() . '/kinetis-amphp-server-' . bin2hex(random_bytes(6)) . '.log';
         $server = new self("127.0.0.1:{$port}", $log);
 
+        // A new session makes this process its group's leader; exec keeps
+        // its pid, so the supervisor's pid is the group id.
+        $command = $ownProcessGroup
+            ? [PHP_BINARY, '-r', 'posix_setsid(); pcntl_exec(PHP_BINARY, [$argv[1]]);', $script]
+            : [PHP_BINARY, $script];
+
         $process = proc_open(
-            [PHP_BINARY, $script],
+            $command,
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
             $pipes,
             null,
@@ -80,6 +89,21 @@ final class ServerProcess
     {
         if ($this->process !== null) {
             proc_terminate($this->process, $signal);
+        }
+    }
+
+    /**
+     * Sends $signal to every process in the supervisor's group at once,
+     * as Ctrl-C or `kill -- -PGID` does. Only for a server started with
+     * its own process group.
+     */
+    public function signalGroup(int $signal): void
+    {
+        // posix_kill(0) would signal the test's own group.
+        $pid = $this->pid();
+
+        if ($pid <= 0 || !posix_kill(-$pid, $signal)) {
+            throw new RuntimeException("Could not signal the process group of {$pid}.");
         }
     }
 

@@ -382,6 +382,91 @@ final class RuntimeTest extends TestCase
         self::assertSame(0, $exit);
     }
 
+    /**
+     * Ctrl-C, `kill -- -PGID` or a control-group stop signals every
+     * process at once: each server process starts draining on its own
+     * signal, and the supervisor's forwarded SIGTERM then reaches it as a
+     * second one, which must not end the drain.
+     */
+    public function test_a_signal_to_the_whole_process_group_lets_in_flight_requests_finish(): void
+    {
+        $server = self::start(['APP_SHUTDOWN_TIMEOUT' => '5', 'APP_CORES' => '2'], ownProcessGroup: true);
+
+        try {
+            $slow = self::send($server->hostPort, '/slow?seconds=1');
+            usleep(300_000);
+            $server->signalGroup(\SIGINT);
+
+            $wire = self::readAll($slow);
+            $exit = $server->waitForExit(15.0);
+            $output = $server->output();
+        } finally {
+            $server->stop();
+        }
+
+        self::assertNotSame('', $wire, "the draining process was killed before it answered:\n{$output}");
+        self::assertSame(200, Wire::parse($wire)->status);
+        self::assertStringContainsString('"slept":1', Wire::parse($wire)->body);
+        self::assertSame(0, $exit);
+    }
+
+    /**
+     * A server process signalled on its own, not through the supervisor,
+     * drains its in-flight request before it exits, and the supervisor
+     * replaces it.
+     */
+    public function test_a_server_process_signalled_directly_drains_its_in_flight_request(): void
+    {
+        $server = self::start(['APP_SHUTDOWN_TIMEOUT' => '5']);
+
+        try {
+            $worker = self::pidOf($server->hostPort);
+            $slow = self::send($server->hostPort, '/slow?seconds=1');
+            usleep(300_000);
+            posix_kill($worker, \SIGTERM);
+
+            $response = Wire::parse(self::readAll($slow));
+            $output = $server->waitForOutput("/Server process {$worker} \\(slot \\d\\) exited with code 0/", 10.0);
+            $replacement = self::pidOf($server->hostPort);
+        } finally {
+            $server->stop();
+        }
+
+        self::assertSame(200, $response->status, $output);
+        self::assertStringContainsString('"pid":' . $worker, $response->body, 'the signalled process answered');
+        self::assertNotSame($worker, $replacement);
+    }
+
+    /**
+     * One request fails while others on the same process are suspended
+     * mid-request; those finish with their own answers.
+     */
+    public function test_a_failing_request_leaves_the_requests_suspended_beside_it_intact(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $results = Wire::concurrently($hostPort, [
+            Wire::raw($hostPort, 'GET', '/slow?seconds=0.3'),
+            Wire::raw($hostPort, 'GET', '/slow?seconds=0.4'),
+            Wire::raw($hostPort, 'GET', '/throw'),
+            Wire::raw($hostPort, 'GET', '/slow?seconds=0.5'),
+        ]);
+
+        $statuses = array_map(static fn (array $result): int => $result['response']->status, $results);
+        self::assertSame([200, 200, 500, 200], $statuses);
+
+        $pids = [];
+
+        foreach ([0 => '0.3', 1 => '0.4', 3 => '0.5'] as $index => $seconds) {
+            /** @var array{slept: float, pid: int} $body */
+            $body = json_decode($results[$index]['response']->body, true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame((float) $seconds, (float) $body['slept']);
+            $pids[] = $body['pid'];
+        }
+
+        self::assertSame([1, 2, 0, 3], array_column($results, 'order'), 'the failure finished while the others were suspended');
+        self::assertCount(1, array_unique($pids), 'one process served every request');
+    }
+
     public function test_a_killed_server_process_is_restarted_and_the_server_keeps_answering(): void
     {
         $server = self::start(['APP_CORES' => '2']);
@@ -429,7 +514,7 @@ final class RuntimeTest extends TestCase
     /**
      * @param array<string, string> $env
      */
-    private static function start(array $env = []): ServerProcess
+    private static function start(array $env = [], bool $ownProcessGroup = false): ServerProcess
     {
         return ServerProcess::start((self::$project ?? throw new RuntimeException('The project is not set up.'))->binary(), [
             'APP_ENV' => 'production',
@@ -438,7 +523,7 @@ final class RuntimeTest extends TestCase
             'MAX_BODY_SIZE' => '1024',
             'APP_CORES' => '1',
             ...$env,
-        ]);
+        ], ownProcessGroup: $ownProcessGroup);
     }
 
     private static function server(): ServerProcess

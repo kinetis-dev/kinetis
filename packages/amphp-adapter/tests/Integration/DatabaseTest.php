@@ -119,6 +119,53 @@ final class DatabaseTest extends TestCase
         self::assertSame(self::CORES * self::POOL, self::serverConnections(), 'the pools never grew past their budget');
     }
 
+    /**
+     * A controller that throws with a transaction open: the request is a
+     * 500, its write is rolled back, and no pooled connection carries the
+     * transaction on. A leaked one would be committed by the next BEGIN
+     * on that connection, which MySQL does implicitly, so the requests
+     * that follow lease every pooled connection and open a transaction on
+     * each.
+     */
+    public function test_a_controller_that_throws_inside_a_transaction_leaves_nothing_behind(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $raws = [];
+
+        for ($i = 0; $i < self::CORES * self::POOL; $i++) {
+            $raws[] = Wire::raw($hostPort, 'GET', "/db/throw?tag=thrown{$i}");
+        }
+
+        foreach (Wire::concurrently($hostPort, $raws) as $result) {
+            self::assertSame(500, $result['response']->status);
+        }
+
+        $raws = [];
+
+        for ($i = 0; $i < 3 * self::CORES * self::POOL; $i++) {
+            $raws[] = Wire::raw($hostPort, 'GET', "/db?tag=after{$i}&rows=1&rollback=0");
+        }
+
+        foreach (Wire::concurrently($hostPort, $raws) as $index => $result) {
+            $response = $result['response'];
+            self::assertSame(200, $response->status, $response->body);
+            /** @var array{tag: string, seenInTransaction: int, committed: int} $body */
+            $body = json_decode($response->body, true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame(["after{$index}", 1, 1], [$body['tag'], $body['seenInTransaction'], $body['committed']]);
+        }
+
+        $db = self::mysql();
+        $thrown = $db->query("SELECT COUNT(*) AS c FROM amphp_r11 WHERE tag LIKE 'thrown%'")?->fetch_assoc();
+        $db->query("DELETE FROM amphp_r11 WHERE tag LIKE 'thrown%' OR tag LIKE 'after%'");
+        $db->close();
+
+        self::assertSame(0, (int) ($thrown['c'] ?? -1), 'a thrown request\'s write was committed');
+        // The abandoned transaction's connection is discarded, so the
+        // server rolls its work back, and reopened when a request finds
+        // its pool short.
+        self::assertLessThanOrEqual(self::CORES * self::POOL, self::serverConnections(), 'the pools grew past their budget');
+    }
+
     private static function start(int $cores, int $pool): ServerProcess
     {
         return ServerProcess::start((self::$project ?? throw new \RuntimeException('The project is not set up.'))->binary(), [

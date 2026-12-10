@@ -181,13 +181,17 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             );
             ($this->ready)();
             $stop->suspend();
+            $this->drain($server);
         } finally {
+            // Held through the drain: cancelling a signal's last watcher
+            // restores its default disposition, so a second SIGTERM or
+            // SIGINT (the supervisor forwarding one after a signal to the
+            // whole process group) would end the process mid-drain. While
+            // they are held, $stopping turns it into a no-op.
             foreach ($signals as $id) {
                 EventLoop::cancel($id);
             }
         }
-
-        $this->drain($server);
     }
 
     #[\Override]

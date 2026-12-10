@@ -59,4 +59,18 @@ final readonly class DatabaseController
             'pid' => getmypid(),
         ];
     }
+
+    /**
+     * Writes `?tag=` inside a transaction, suspends, and throws with the
+     * transaction still open.
+     */
+    #[Get('/db/throw')]
+    public function throwInTransaction(ServerRequestInterface $request): never
+    {
+        $transaction = $this->db->beginTransaction();
+        $transaction->execute('INSERT INTO amphp_r11 (tag, n) VALUES (?, ?)', [(string) ($request->getQueryParams()['tag'] ?? ''), 1]);
+        Timer::delay(0.01);
+
+        throw new \RuntimeException('failed with a transaction open');
+    }
 }
