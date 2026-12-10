@@ -11,6 +11,8 @@ use Kinetis\Neuron\NeuronHttpClient;
 use Kinetis\RevoltHttpClient\AmpHttpClientFactory;
 use Kinetis\RevoltHttpClient\Http;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\Exception\ClientGoneException;
+use Kinetis\Runtime\ResponseWriter;
 use NeuronAI\Agent\Adapters\AGUIAdapter;
 use NeuronAI\Agent\Adapters\VercelAIAdapter;
 use NeuronAI\Agent\Agent;
@@ -32,8 +34,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface as SymfonyHttpClient;
 use Throwable;
 
 /**
- * Agent runs against a real local stand-in provider, emitted into an
- * output buffer that records every flush.
+ * Agent runs against a real local stand-in provider, emitted to a writer
+ * that records every write and, like a SAPI's, reports a departed client
+ * by throwing from the write that found it gone.
  */
 final class AgentStreamTest extends TestCase
 {
@@ -88,7 +91,7 @@ final class AgentStreamTest extends TestCase
         }
     }
 
-    public function test_the_response_carries_the_adapter_headers_and_writes_each_event_as_one_flushed_frame(): void
+    public function test_the_response_carries_the_adapter_headers_and_writes_each_event_as_one_frame(): void
     {
         $adapter = new VercelAIAdapter();
         $events = [];
@@ -165,10 +168,11 @@ final class AgentStreamTest extends TestCase
 
     /**
      * The same failure once the runtime has seen the client leave: the
-     * stream stops after the write that saw it, the run is drained to its
-     * failure without writing, and the emitter returns.
+     * stream stops at the write that saw it, the run is drained to its
+     * failure without writing, and the departure is what the emitter
+     * ends with.
      */
-    public function test_a_failure_after_the_client_left_writes_nothing_more_and_returns(): void
+    public function test_a_failure_after_the_client_left_writes_nothing_more_and_ends_with_the_departure(): void
     {
         $adapter = new VercelAIAdapter();
         $run = (static function () use ($adapter): Generator {
@@ -177,8 +181,13 @@ final class AgentStreamTest extends TestCase
             throw new RuntimeException('not framed');
         })();
 
-        $flushes = self::emit(new AgentStream($adapter, self::connection(gone: true))->response($run)->getEmitter());
+        $connection = self::connection(gone: true);
+        $flushes = [];
+        $failure = self::failure(static function () use ($adapter, $run, $connection, &$flushes): void {
+            self::emit(new AgentStream($adapter, $connection)->response($run)->getEmitter(), $flushes, $connection);
+        });
 
+        self::assertInstanceOf(ClientGoneException::class, $failure);
         self::assertSame(['start'], array_map(
             static fn (string $frame): string => self::decode($frame)['type'],
             $flushes,
@@ -188,7 +197,7 @@ final class AgentStreamTest extends TestCase
 
     /**
      * A browser that leaves mid-answer: nothing is written after the
-     * flush that saw it, and the run still settles with the stop its
+     * write that saw it, and the run still settles with the stop its
      * provider client asked for.
      */
     public function test_a_client_that_leaves_stops_the_stream_and_the_run_still_settles(): void
@@ -209,8 +218,11 @@ final class AgentStreamTest extends TestCase
         $client = new StoppableHttpClient($this->client(), $connection->isGone(...));
         $run = $this->agent('until-abort', $adapter, $client, ['mark' => $mark])->stream(new UserMessage('ping'));
 
-        self::emit(new AgentStream($adapter, $connection)->response($run)->getEmitter(), $flushes);
+        $failure = self::failure(static function () use ($adapter, $run, $connection, &$flushes): void {
+            self::emit(new AgentStream($adapter, $connection)->response($run)->getEmitter(), $flushes, $connection);
+        });
 
+        self::assertInstanceOf(ClientGoneException::class, $failure);
         self::assertSame(['start', 'text-start', 'text-delta', 'text-delta'], array_map(
             static fn (string $frame): string => self::decode($frame)['type'],
             $flushes,
@@ -289,34 +301,31 @@ final class AgentStreamTest extends TestCase
     }
 
     /**
-     * Runs $emitter inside an output buffer and returns what each flush
-     * carried, also kept in $flushes as it happens. Bytes written but never
-     * flushed fail the test.
+     * Runs $emitter against a writer that records each write, also kept
+     * in $flushes as it happens, and throws ClientGoneException from a
+     * write after which $client reports the client gone.
      *
      * @param list<string> $flushes
      * @return list<string>
      */
-    private static function emit(Closure $emitter, array &$flushes = []): array
+    private static function emit(Closure $emitter, array &$flushes = [], ?ClientConnectionInterface $client = null): array
     {
         $flushes = [];
-        $unflushed = '';
 
-        ob_start(static function (string $buffer, int $phase) use (&$flushes, &$unflushed): string {
-            if (($phase & PHP_OUTPUT_HANDLER_FLUSH) !== 0) {
-                $flushes[] = $buffer;
-            } else {
-                $unflushed .= $buffer;
+        $emitter(new class ($flushes, $client) implements ResponseWriter {
+            /** @param list<string> $writes */
+            public function __construct(private array &$writes, private readonly ?ClientConnectionInterface $client) {}
+
+            #[\Override]
+            public function write(string $bytes): void
+            {
+                $this->writes[] = $bytes;
+
+                if ($this->client?->isGone() === true) {
+                    throw new ClientGoneException();
+                }
             }
-
-            return '';
         });
-
-        try {
-            $emitter();
-        } finally {
-            ob_end_clean();
-            self::assertSame('', $unflushed, 'Output was written without a flush.');
-        }
 
         return $flushes;
     }

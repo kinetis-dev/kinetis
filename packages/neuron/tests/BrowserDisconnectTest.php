@@ -53,12 +53,12 @@ final class BrowserDisconnectTest extends TestCase
         $server = self::await($mark . '.server', 1.0);
 
         if ($sapi === 'frankenphp') {
-            // The worker saw the client leave at a flush, Neuron stopped
-            // the answer, and the emitter returned normally.
-            self::assertSame("emitter returned gone=1 stop=stopped\n", $server);
+            // The worker saw the client leave at a write, which threw,
+            // and Neuron stopped the answer.
+            self::assertSame("emitter ended at the departure gone=1 stop=stopped\n", $server);
         } else {
             // PHP-FPM ends the script at the first write after nginx drops
-            // the connection, so the emitter never returns.
+            // the connection, so the emitter never ends.
             self::assertSame('', $server);
         }
 
