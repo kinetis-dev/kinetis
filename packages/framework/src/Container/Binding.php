@@ -7,8 +7,9 @@ namespace Kinetis\Container;
 use Closure;
 
 /**
- * A single service registration: how to build it, and whether the built
- * instance should be cached (shared) or rebuilt on every resolution.
+ * A single service registration: how to build it, whether the built
+ * instance should be cached (shared) or rebuilt on every resolution, and
+ * whether AppScope::boot() builds it (eager).
  */
 final class Binding
 {
@@ -17,6 +18,7 @@ final class Binding
     public function __construct(
         public readonly Closure $factory,
         public readonly bool $shared = true,
+        public readonly bool $eager = false,
     ) {}
 
     public function resolved(): ?object

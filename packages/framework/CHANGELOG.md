@@ -7,6 +7,8 @@ Notable changes to `kinetis/framework`, newest first.
 ### Added
 
 - `Kinetis\Http\StringStream`, a string-backed PSR-7 stream with no resource behind it.
+- `AppScope::bind()` takes `eager: true`: `boot()` builds that shared binding once the bindings are locked and before it returns, and a failure building it fails `boot()`. A later `bind()` or `instance()` under the same id replaces the eager mark with the binding; `eager: true` with `shared: false` throws `LogicException`.
+- `Config::scopes(string $key)` lists every connection name whose `Config::scopedKey()` form of `$key` is set, `default` first.
 
 ### Changed
 

@@ -20,6 +20,7 @@ use Kinetis\SimpleCache\DisposableCacheInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\SimpleCache\UnavailableSimpleCache;
 use Closure;
+use LogicException;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
@@ -79,10 +80,29 @@ final class AppScope implements ContainerInterface
         $this->constructions = new Constructions();
     }
 
-    public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
+    /**
+     * Registers how `$id` is built. A shared binding is built once and
+     * remembered; an unshared one on every resolution.
+     *
+     * `$eager` has boot() build the shared instance before it returns, on
+     * the Fiber calling boot(), for a worker-lifetime resource (a
+     * connection pool that warms) that must be open before the first
+     * unit of work. A later bind() or instance() under the same id
+     * replaces the binding and its eager mark with it, so a replaced
+     * factory never runs.
+     *
+     * @throws LogicException when `$eager` is asked of an unshared binding,
+     *     which would have nothing to keep
+     */
+    public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true, bool $eager = false): void
     {
         $this->assertUsable($id);
-        $this->bindings[$id] = new Binding($this->normalizeConcrete($id, $concrete), $shared);
+
+        if ($eager && !$shared) {
+            throw new LogicException("Cannot bind \"{$id}\" eagerly: an unshared binding keeps no instance to build at boot.");
+        }
+
+        $this->bindings[$id] = new Binding($this->normalizeConcrete($id, $concrete), $shared, $eager);
     }
 
     public function instance(string $id, object $instance): void
@@ -183,6 +203,10 @@ final class AppScope implements ContainerInterface
      * The three `Config`-derived defaults read the bound `Config` through
      * `get()`, not a second `Config::fromEnvironment()` call, so whichever
      * instance ended up bound is the one they are built from.
+     *
+     * Once locked, every binding still marked eager is built, in
+     * registration order, on the calling Fiber. Its factory cannot
+     * register anything, and a failure building one fails boot().
      */
     public function boot(): void
     {
@@ -258,6 +282,12 @@ final class AppScope implements ContainerInterface
         }
 
         $this->booted = true;
+
+        foreach ($this->bindings as $id => $binding) {
+            if ($binding->eager) {
+                $this->resolve($id);
+            }
+        }
     }
 
     /**

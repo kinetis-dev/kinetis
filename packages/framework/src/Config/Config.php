@@ -266,4 +266,35 @@ final readonly class Config
 
         return substr($key, 0, $separator) . '_' . strtoupper($connection) . substr($key, $separator);
     }
+
+    /**
+     * The inverse of {@see scopedKey()}: every connection name whose
+     * scoped form of $key is set, an empty value included. `'default'`
+     * comes first when the plain key is set; then, in key order, each
+     * name of a letter followed by letters or digits, lowercased, so
+     * DB_REPORTING_CONNECTION yields `reporting`. A name holding an
+     * underscore, or one spelling `default`, is never returned: neither
+     * round-trips through scopedKey(). What a name means is the caller's
+     * to decide.
+     *
+     * @return list<string>
+     */
+    public function scopes(string $key): array
+    {
+        $separator = strpos($key, '_');
+        $pattern = $separator === false
+            ? '/^' . preg_quote($key, '/') . '_([A-Z][A-Z0-9]*)$/D'
+            : '/^' . preg_quote(substr($key, 0, $separator), '/') . '_([A-Z][A-Z0-9]*)'
+                . preg_quote(substr($key, $separator), '/') . '$/D';
+
+        $names = isset($this->values[$key]) ? ['default'] : [];
+
+        foreach (array_keys($this->values) as $candidate) {
+            if (preg_match($pattern, (string) $candidate, $matches) === 1 && $matches[1] !== 'DEFAULT') {
+                $names[] = strtolower($matches[1]);
+            }
+        }
+
+        return $names;
+    }
 }
