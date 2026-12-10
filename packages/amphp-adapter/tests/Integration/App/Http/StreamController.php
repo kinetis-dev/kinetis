@@ -134,13 +134,14 @@ final class StreamController
     }
 
     /**
-     * One event, `?silence=` seconds of nothing, and another, with the
-     * default heartbeat.
+     * One event, `?silence=` seconds of nothing, and another, with a
+     * heartbeat every `?heartbeat=` seconds.
      */
     #[Get('/events/silent')]
     public function silent(ServerRequestInterface $request, ClientConnectionInterface $connection): ResponseInterface
     {
         $silence = (float) ($request->getQueryParams()['silence'] ?? 16.5);
+        $heartbeat = (float) ($request->getQueryParams()['heartbeat'] ?? 15.0);
 
         $events = (static function () use ($silence): Generator {
             yield new ServerEvent('before');
@@ -148,7 +149,7 @@ final class StreamController
             yield new ServerEvent('after');
         })();
 
-        return EventStream::response($events, $connection);
+        return EventStream::response($events, $connection, $heartbeat);
     }
 
     /**

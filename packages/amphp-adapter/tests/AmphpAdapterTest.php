@@ -309,7 +309,8 @@ final class AmphpAdapterTest extends TestCase
         self::wait(0.1);
 
         self::assertGreaterThan(0, $accepted, 'the emitter ran');
-        self::assertLessThanOrEqual(AmphpAdapter::STREAM_BUFFER_BYTES, $accepted, 'the emitter is held at the pipe bound');
+        self::assertLessThanOrEqual(64 * 1024, $accepted, 'the emitter is held at the 64 KiB pipe bound');
+        self::assertSame(AmphpAdapter::STREAM_BUFFER_BYTES, 64 * 1024);
 
         $body = self::drain($response);
 

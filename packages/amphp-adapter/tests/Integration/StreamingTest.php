@@ -96,13 +96,14 @@ final class StreamingTest extends TestCase
     }
 
     /**
-     * A stream that sends nothing but heartbeats for longer than the
-     * heartbeat interval stays open: the heartbeat reaches the client,
-     * and the connection outlives amphp's default 15 s stream timeout.
+     * A source silent for longer than its heartbeat interval gets the
+     * heartbeat and stays open. The 20 s interval is longer than amphp's
+     * own 15 s default stream timeout and shorter than the adapter's, so
+     * the stream survives only under the timeout the adapter sets.
      */
     public function test_a_silent_event_stream_gets_heartbeats_and_stays_open(): void
     {
-        $response = Wire::parse(self::readToClose(self::open(self::server()->hostPort, '/events/silent?silence=16.5')));
+        $response = Wire::parse(self::readToClose(self::open(self::server()->hostPort, '/events/silent?silence=21&heartbeat=20')));
 
         self::assertSame("data: before\n\n: ping\n\ndata: after\n\n", $response->body);
     }
