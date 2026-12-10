@@ -260,6 +260,11 @@ $app->bind(SessionStoreInterface::class, static fn (): TracingSessionStore => ne
 ));
 ```
 
+Re-binding replaces the package's binding, including its `eager` flag.
+When the inner store is `SqlSessionStore`, pass `eager: true` to
+`$app->bind()` as well, so its connection opens at boot rather than
+inside the first request that touches a session.
+
 `read`, `create`, `update`, and `destroy` each get a span. A session id is
 a bearer credential, so only `kinetis.session.id_fingerprint` travels,
 enough to correlate one session's spans. The payload never travels.
