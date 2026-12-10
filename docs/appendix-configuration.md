@@ -227,12 +227,24 @@ does not.
 
 ### Database (`kinetis/database-bridge`): all scoped
 
-Read by `kinetis/database-bridge`'s `ConnectionFactory`.
-`DB_CONNECTION` is what the bridge's package bootstrap gates on, and it gates on
-the key being *absent*, not blank: `DB_CONNECTION=` activates the package
-and then fails on the dialect check. A named connection's
-`DB_<NAME>_CONNECTION` is the key the ORM wiring checks for an entity's
-connection before it reads any other.
+Read by `kinetis/database-bridge`'s `ConnectionFactory`. The bridge's
+package bootstrap binds one connection for every `DB_CONNECTION` and
+`DB_<NAME>_CONNECTION` key that is set, a blank value included:
+`db.default` for the plain keys, `db.<name>` (the name lowercased) for a
+named one. `DB_DEFAULT_CONNECTION` names no connection, and
+`DB_APP_CONNECTION` fails the boot (see [Named connections](#named-connections)).
+`db.default` and every connection an ORM entity names open while the
+application boots; any other opens on its first `get()`. Each
+connection's `DB_CONNECTION` or `DB_<NAME>_CONNECTION` must be `mysql`
+or `pgsql`, checked when the connection is built.
+
+Only the plain `DB_CONNECTION` also binds the dialect contract its value
+names (`MysqlLink` or `PostgresLink`) and `SqlLink`, both resolving
+`db.default`. That check runs at registration, so `DB_CONNECTION=` fails
+the boot; without `DB_CONNECTION`, nothing binds those contracts. An
+entity on a connection with no `db.<name>` binding, from the bridge or
+`bootstrap.php`, fails with `DatabaseNotConfiguredException` when the
+ORM is first used.
 
 | Key | Default | Purpose |
 |---|---|---|
