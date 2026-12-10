@@ -20,6 +20,12 @@ parameters:
         -
             identifier: kinetis.noStaticProperties
             path: src/Validation/Hydrator.php
+        # Autowire's constructor plans are the same kind of derived data:
+        # per class, the parameter list reflection gives, never an instance
+        # or a resolved binding. See Autowire's class docblock.
+        -
+            identifier: kinetis.noStaticProperties
+            path: src/Container/Autowire.php
         # FiberPool's residents are worker-lifetime *infrastructure*, not
         # request state: the pool exists precisely so Fiber stacks outlive
         # a single request (per-task Fiber churn serializes ZTS threads on
