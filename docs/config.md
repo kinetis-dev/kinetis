@@ -134,7 +134,7 @@ Redis, a SQL database, and a few other storage technologies can each be
 configured more than once under a name, alongside the usual unnamed
 **default** connection (see {doc}`appendix-configuration`'s "Named
 connections" for the naming convention, every selector key it applies
-to, and how to register one from `bootstrap.php`).
+to, and how application code takes a named database connection).
 `Config::scopedKey()` computes a named connection's key, and
 `$config->scopes()` lists the connection names configured for one.
 
