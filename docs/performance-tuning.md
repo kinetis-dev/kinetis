@@ -22,8 +22,7 @@ which runtimes and clients overlap at all.
 
 The amphp runtime runs as CLI PHP, where opcache and the JIT are off by
 default. Enable both: {ref}`PHP settings <php-settings>` in
-{doc}`amphp-runtime` lists the settings and the measured difference the
-JIT makes.
+{doc}`amphp-runtime` lists the settings.
 
 ## The connection budget
 

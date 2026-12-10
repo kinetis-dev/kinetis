@@ -119,53 +119,6 @@ final class DatabaseTest extends TestCase
         self::assertSame(self::CORES * self::POOL, self::serverConnections(), 'the pools never grew past their budget');
     }
 
-    /**
-     * Latency of short queries under concurrency on one process: the
-     * native driver's poll loop blocks the loop for up to 1 ms while a
-     * query is pending. The numbers go to KINETIS_TEST_MEASUREMENTS when
-     * set; nothing here asserts a speed.
-     */
-    public function test_measure_short_query_latency_under_concurrency(): void
-    {
-        $server = self::start(1, 8);
-        $lines = [];
-
-        try {
-            foreach ([['/pid', 1], ['/pid', 200], ['/db/sleep?ms=0', 1], ['/db/sleep?ms=0', 50], ['/db/sleep?ms=0', 200], ['/db/sleep?ms=5', 200]] as [$path, $concurrency]) {
-                $raws = array_fill(0, $concurrency, Wire::raw($server->hostPort, 'GET', $path));
-                $started = microtime(true);
-                $results = Wire::concurrently($server->hostPort, $raws, 60.0);
-                $elapsed = microtime(true) - $started;
-                $latencies = array_column($results, 'seconds');
-                sort($latencies);
-
-                foreach ($results as $result) {
-                    self::assertSame(200, $result['response']->status);
-                }
-
-                $lines[] = sprintf(
-                    '%-18s concurrency %3d: total %7.1f ms, %7.0f req/s, p50 %6.1f ms, p95 %6.1f ms',
-                    $path,
-                    $concurrency,
-                    $elapsed * 1000,
-                    $concurrency / $elapsed,
-                    $latencies[intdiv(count($latencies), 2)] * 1000,
-                    $latencies[(int) floor(count($latencies) * 0.95) - ($concurrency > 1 ? 1 : 0)] * 1000,
-                );
-            }
-        } finally {
-            $server->stop();
-        }
-
-        $file = getenv('KINETIS_TEST_MEASUREMENTS');
-
-        if (is_string($file) && $file !== '') {
-            file_put_contents($file, implode("\n", $lines) . "\n");
-        }
-
-        self::assertCount(6, $lines);
-    }
-
     private static function start(int $cores, int $pool): ServerProcess
     {
         return ServerProcess::start((self::$project ?? throw new \RuntimeException('The project is not set up.'))->binary(), [

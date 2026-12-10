@@ -1,7 +1,7 @@
 # An image for a Kinetis application served by kinetis/amphp-adapter.
-# Copy this file to the application's root, keep vendor/ and
-# .kinetis-cache/ out of the build context with a .dockerignore, and
-# build from there:
+# Copy this file to the application's root, keep vendor/,
+# .kinetis-cache/ and .env out of the build context with a
+# .dockerignore, and build from there:
 #
 #   docker build -t app .
 #   docker run -p 8080:8080 --env-file .env app

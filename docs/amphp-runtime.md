@@ -65,16 +65,7 @@ and docblocks. With `opcache.validate_timestamps=0` PHP never rechecks a
 script on disk, so restart the server after every deploy. The example
 image below sets all of the above.
 
-Measured with the same application and adapter on 2 processes and 2
-CPUs (wrk, 16 connections), varying only `opcache.jit`, in requests per
-second:
-
-| Route | `tracing` | `function` | `disable` (opcache on) |
-| --- | --- | --- | --- |
-| `/plaintext` | 72.7k | 61.8k | 47.9k |
-| `/json` | 72.2k | 60.3k | 46.0k |
-| `/db` | 36.0k | 31.4k | 27.5k |
-| `/fortunes` | 31.0k | 26.8k | 24.3k |
+The tracing JIT (`opcache.jit=tracing`) is the fastest setting.
 
 The supervisor logs one warning at start, before it forks, when opcache
 is not running for the CLI (`opcache.enable_cli=1`) or when the JIT is
@@ -97,7 +88,7 @@ there:
 
 ```{code-block} bash
 cp vendor/kinetis/amphp-adapter/Dockerfile .
-printf 'vendor\n.kinetis-cache\n' > .dockerignore
+printf 'vendor\n.kinetis-cache\n.env\n' > .dockerignore
 docker build -t app .
 docker run -p 8080:8080 --env-file .env app
 ```

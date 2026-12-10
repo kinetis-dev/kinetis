@@ -59,18 +59,4 @@ final readonly class DatabaseController
             'pid' => getmypid(),
         ];
     }
-
-    /**
-     * One query of `?ms=` milliseconds, for latency under concurrency.
-     *
-     * @return array{ok: bool}
-     */
-    #[Get('/db/sleep')]
-    public function sleep(ServerRequestInterface $request): array
-    {
-        $seconds = ((int) ($request->getQueryParams()['ms'] ?? 0)) / 1000;
-        $this->db->execute('SELECT SLEEP(?) AS s', [$seconds]);
-
-        return ['ok' => true];
-    }
 }
