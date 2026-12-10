@@ -47,8 +47,8 @@ the configured endpoint: a redirect is never followed.
 
 ### Boot status line
 
-A process that boots once (a console command, a FrankenPHP worker
-thread, a RoadRunner worker, each amphp server process, a Lambda
+A process that boots once (a console command, each amphp server
+process, a FrankenPHP worker thread, a RoadRunner worker, a Lambda
 execution environment) logs one line through `error_log()` saying which
 provider it bound:
 

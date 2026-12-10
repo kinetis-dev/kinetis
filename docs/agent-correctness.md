@@ -125,8 +125,8 @@ specific choice in the project.
   backend: Redis and SQL reserve atomically, SQS is best-effort, and
   RabbitMQ redelivers on connection drop. {doc}`queue`.
 - **Request-lifecycle and boot timing** differ by runtime adapter:
-  FrankenPHP, PHP-FPM, RoadRunner, or Lambda. {doc}`runtime-adapters`,
-  {doc}`appendix-runtime`.
+  the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM, or Lambda.
+  {doc}`runtime-adapters`, {doc}`appendix-runtime`.
 - **Whether concurrency actually overlaps** depends on the driver and
   the workload, not on using `concurrently()` alone: a blocking call
   inside it still blocks the worker. {doc}`concurrency`.

@@ -751,7 +751,7 @@ a heartbeat never splits an event. The stream ends when:
 HTTP client, a native database driver, a Revolt timer), a `: ping`
 comment is written every `heartbeat` seconds (default `15.0`). It keeps
 proxies and amphp's stream timeout from closing an idle connection, and
-under FrankenPHP and amphp the write is what reveals a client that
+under amphp and FrankenPHP the write is what reveals a client that
 left. A generator that blocks the process
 (`sleep()`, a PDO query) gives the loop no turn, so no heartbeat is
 written during that wait.
@@ -770,7 +770,7 @@ A worker that stops does not drain open streams. `maxDuration`, the
 heartbeat and the client-connection check are what bound a stream's
 lifetime.
 
-FrankenPHP, PHP-FPM and amphp stream the response; RoadRunner answers
+amphp, FrankenPHP and PHP-FPM stream the response; RoadRunner answers
 `501` and AWS Lambda fails the invocation, as for any streamed response
 ({doc}`runtime-adapters`). Exclude `text/event-stream` from response
 compression in front of the application: a compressor that waits for a

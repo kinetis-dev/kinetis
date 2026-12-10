@@ -229,7 +229,7 @@ and to pace requests to a third-party host across processes.
 `DB_DRIVER=auto`, the default, picks the driver from the runtime, and
 application code is the same under either:
 
-- **FrankenPHP worker mode, RoadRunner and the amphp runtime** get the
+- **The amphp runtime, FrankenPHP worker mode and RoadRunner** get the
   native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
   own Fiber, so the worker keeps serving other requests, and
   `concurrently()` runs queries side by side on pooled connections. The
@@ -279,8 +279,8 @@ waits on.
 
 ## Sizing `maxConnections` under worker mode
 
-Each FrankenPHP worker thread, each RoadRunner worker process and each
-amphp server process builds its own pool of up to `DB_MAX_CONNECTIONS`
+Each amphp server process, each FrankenPHP worker thread and each
+RoadRunner worker process builds its own pool of up to `DB_MAX_CONNECTIONS`
 connections (default 8), so keep the worker count times
 `DB_MAX_CONNECTIONS` below the database's `max_connections`. Under the
 amphp runtime the worker count is `APP_CORES`, and each process opens its

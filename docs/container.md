@@ -26,9 +26,9 @@ $app->boot();
 ```
 
 Everything registered on `AppScope` is built once and lives for as long
-as the execution context that booted it: a worker thread under
-FrankenPHP, a worker process under RoadRunner, a single request under
-PHP-FPM, since `bootstrap.php` runs once per context (see
+as the execution context that booted it: a server process under the
+amphp runtime, a worker thread under FrankenPHP, a worker process under
+RoadRunner, a single request under PHP-FPM, since `bootstrap.php` runs once per context (see
 {doc}`runtime-adapters`). A classic singleton's state belongs here,
 reached through the container instead of a static accessor (more on that
 [below](#the-singleton-rewrite)).
@@ -545,7 +545,7 @@ blanket exemption.
 
 | | `AppScope` | `RequestScope` |
 |---|---|---|
-| Lifetime | One execution context: a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
+| Lifetime | One execution context: an amphp server process, a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
 | Registration | Only before `boot()` (`onDispose()` excepted, which is allowed until disposal) | Any time before `dispose()` |
 | Disposed by | The entry point that built it, when its execution context ends | The owner of the unit of work, at its end |
 | Falls back to autowiring? | Yes, for an instantiable class whose constructor resolves | Same, for anything not explicitly on `AppScope` |

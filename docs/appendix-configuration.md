@@ -242,7 +242,7 @@ connection before it reads any other.
 | `DB_NAME` | `app` | Database name. |
 | `DB_USER` | `app` | User. |
 | `DB_PASSWORD` | *(required for mysql/pgsql)* | Password. An empty value is a valid empty password, not a missing key. |
-| `DB_DRIVER` | `auto` | `auto` (native when `frankenphp_handle_request()` exists, `RR_MODE=http` is set, or the amphp runtime is running, PDO everywhere else: Lambda included), `native`, or `pdo`. |
+| `DB_DRIVER` | `auto` | `auto` (native when the amphp runtime is running, `frankenphp_handle_request()` exists, or `RR_MODE=http` is set, PDO everywhere else: Lambda included), `native`, or `pdo`. |
 | `DB_CHARSET` | `utf8mb4` on MySQL | Connection charset; identifier characters only. |
 | `DB_COLLATION` | | MySQL collation (`SET NAMES ... COLLATE`); identifier characters only. Rejected by the Postgres drivers. |
 | `DB_SSLMODE` | | `disable`/`require`/`verify-ca`/`verify-full` on every driver; libpq additionally accepts `allow`/`prefer`, which the MySQL drivers reject as having no opportunistic TLS. |
@@ -252,7 +252,7 @@ connection before it reads any other.
 | `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Unset means no client-side connect timeout. |
 | `DB_APP_NAME` | | Postgres `application_name`. Rejected by the MySQL drivers. |
 | `DB_COMPRESSION` | | MySQL protocol compression. On for `1`/`true`/`on`/`yes` (case-insensitively); any other value is off. Rejected by the Postgres drivers. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per worker thread under FrankenPHP, per worker process under RoadRunner, per server process under the amphp runtime, where `APP_CORES` is the process count (see {doc}`performance-tuning`). |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per server process under the amphp runtime, where `APP_CORES` is the process count, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened when the link is built instead of on first use: load-bearing for the mysqli driver under worker mode; must not be negative. |
 
 ### Redis (`kinetis/cache-redis`, `kinetis/queue-redis`): all scoped

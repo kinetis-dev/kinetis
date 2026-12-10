@@ -297,7 +297,7 @@ the call rather than a constructor dependency.
 headers. The run starts when the response is emitted, after the
 headers, still inside the request scope. Each protocol event is
 written as one `data:` frame, and the event stream's heartbeat is
-written while the provider is silent. FrankenPHP, PHP-FPM and amphp
+written while the provider is silent. amphp, FrankenPHP and PHP-FPM
 stream it. RoadRunner answers a streamed response with `501`
 ({doc}`runtime-adapters`).
 
@@ -319,8 +319,9 @@ without writing it, so the stopped answer is still recorded. It does not rethrow
 because no one is left to read it; Neuron's observers still record it.
 Which runtimes report the departure, and when, is listed in
 {ref}`runtime-client-connection`:
-under FrankenPHP the answer stops as described here, and under PHP-FPM
-the script ends at the next write, so no stopped answer is recorded.
+under amphp and FrankenPHP the answer stops as described here, and under
+PHP-FPM the script ends at the next write, so no stopped answer is
+recorded.
 
 ## Several calls at once
 
@@ -336,11 +337,11 @@ use function Kinetis\Async\concurrently;
 The two calls overlap, and the request takes about as long as the
 slower one. The gain is inside one request: the event loop keeps
 running, `concurrently()` overlaps provider calls with each other and
-with other I/O, and timers fire on time. It does not let a worker take a
-second request while the first waits. A FrankenPHP thread or a
-RoadRunner process serves one request at a time
-({ref}`concurrency-overlap`), so cross-request capacity still comes from
-the worker count.
+with other I/O, and timers fire on time. An amphp server process also
+takes other requests while the first waits ({doc}`amphp-runtime`). A
+FrankenPHP thread or a RoadRunner process serves one request at a time
+({ref}`concurrency-overlap`), so there cross-request capacity still
+comes from the worker count.
 
 (neuron-mcp-tools)=
 
