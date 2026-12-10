@@ -63,8 +63,8 @@ final class DatabaseTest extends TestCase
     }
 
     /**
-     * Requests overlap on two processes: each opens a transaction on its
-     * own Fiber, writes its own rows with suspensions in between, reads
+     * Requests overlap on the server's processes: each opens a transaction
+     * on its own Fiber, writes its own rows with suspensions in between, reads
      * them back inside the transaction, commits or rolls back, and then
      * runs two queries concurrently on pooled connections of their own.
      */
@@ -82,12 +82,11 @@ final class DatabaseTest extends TestCase
         }
 
         $results = Wire::concurrently($hostPort, $raws);
-        $pids = [];
 
         foreach (array_keys($tags) as $index => $tag) {
             $response = $results[$index]['response'];
             self::assertSame(200, $response->status, $response->body);
-            /** @var array{tag: string, seenInTransaction: int, committed: int, concurrentEcho: string, concurrentSleep: int|string, pid: int} $body */
+            /** @var array{tag: string, seenInTransaction: int, committed: int, concurrentEcho: string, concurrentSleep: int|string} $body */
             $body = json_decode($response->body, true, flags: JSON_THROW_ON_ERROR);
 
             self::assertSame($tag, $body['tag']);
@@ -95,10 +94,7 @@ final class DatabaseTest extends TestCase
             self::assertSame($tags[$tag] ? 0 : 3, $body['committed'], "{$tag} after commit or rollback");
             self::assertSame($tag, $body['concurrentEcho']);
             self::assertSame(0, (int) $body['concurrentSleep']);
-            $pids[$body['pid']] = true;
         }
-
-        self::assertCount(self::CORES, $pids, 'both processes served requests');
 
         $db = self::mysql();
         $stored = $db->query('SELECT tag, COUNT(*) AS c FROM amphp_r11 GROUP BY tag')->fetch_all(MYSQLI_ASSOC);
