@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d4ec5103794d9db43dc4b7f0aeb08584",
+    "content-hash": "daee2e0a284195b6560bbee4fc4a32fd",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1160,7 +1160,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "24199530b5a1b98fee22865d5d2ab182b0d9b0a3"
+                "reference": "7539ad418b7c4c81163684bd601a3065f0c00d0d"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1184,7 +1184,7 @@
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only deployment does not need it. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. ext-uv/ext-ev work equally."
             },
             "bin": [
                 "bin/kinetis"
@@ -4032,7 +4032,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "01c257c66d0824b9e41a471564311ab4b907d241"
+                "reference": "84d7c8a62699d8a9ab39ad305ea05b03c74e58a4"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -4086,7 +4086,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and the default link binding, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
+            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
             "transport-options": {
                 "relative": true
             }
@@ -4199,7 +4199,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "692da06bf0dbab8b4600a1b933f50c730402857a"
+                "reference": "c9a593c4182e1815a606b0ea60e3ce73007871e2"
             },
             "require": {
                 "php": ">=8.4 <8.6",
@@ -4217,10 +4217,10 @@
                 "vimeo/psalm": "^7.29.0"
             },
             "suggest": {
-                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
+                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
                 "ext-pdo_mysql": "Needed by the PDO MySQL driver (Kinetis\\Persistence\\Driver\\PdoMysqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
                 "ext-pdo_pgsql": "Needed by the PDO Postgres driver (Kinetis\\Persistence\\Driver\\PdoPgsqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
-                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under FrankenPHP worker mode and RoadRunner.",
+                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
                 "ext-sockets": "Needed alongside ext-pgsql by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), which ends a connection's transport with socket_shutdown() to abandon a statement without blocking the event loop."
             },
             "type": "library",
