@@ -75,11 +75,13 @@ Installing this package auto-registers, via `extra.kinetis`:
   builds from your Redis configuration, so one client serves the whole
   application; needs [`kinetis/cache-redis`](https://github.com/kinetis-dev/cache-redis) and `REDIS_URL`,
   `REDIS_HOST`, or `REDIS_CLUSTER` with `REDIS_CLUSTER_SEEDS`), or `sql`
-  (a `kinetis_sessions` table over the persistence contracts, on the link
+  (a `kinetis_sessions` table over the persistence contracts, on the
+  `db.<name>` link
   [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge)
-  binds from `DB_CONNECTION` or your own `bootstrap.php` binds; migration
-  stubs shipped in `resources/migrations/`). Unset means the package
-  binds nothing.
+  binds for the connection `SESSION_DB_CONNECTION` names, or one your own
+  `bootstrap.php` binds, built at boot so the connection never first
+  opens inside a request; migration stubs shipped in
+  `resources/migrations/`). Unset means the package binds nothing.
 - **One command** on `vendor/bin/kinetis`: `session:gc`, deleting
   expired sessions from the bound store; schedule it with cron or an
   equivalent for the `file` and `sql` drivers. The `redis` driver needs
@@ -101,6 +103,7 @@ form's `_token` field, with `hash_equals()` comparison.
 | `SESSION_SAMESITE` | `Lax` | Cookie `SameSite` attribute: `Strict`, `Lax`, or `None`, any casing. `None` requires `SESSION_SECURE`. |
 | `SESSION_SECURE` | `true` | Cookie `Secure` attribute; `false` only for non-TLS local dev. |
 | `SESSION_FILES_DIR` | system temp | The `file` driver's directory. |
+| `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection, the name in its `DB_<NAME>_CONNECTION` key. |
 
 ## Installation
 

@@ -401,6 +401,7 @@ the engine's `fromConfig()` is called for a named connection.
 | `SESSION_SAMESITE` | `Lax` | Cookie `SameSite` attribute: `Strict`, `Lax`, or `None`. `None` requires `SESSION_SECURE`. |
 | `SESSION_SECURE` | `true` | Cookie `Secure` attribute: `false` only for non-TLS local development. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
+| `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection, bound as `db.<name>` (see {doc}`session`). |
 
 The `redis` and `sql` drivers each need their own package installed and
 configured, and say which when they are not; {doc}`session` lists what

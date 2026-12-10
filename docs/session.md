@@ -30,6 +30,7 @@ SESSION_DRIVER=file
 | `SESSION_SAMESITE` | `Lax` | `Strict`, `Lax`, or `None`. `None` requires `SESSION_SECURE`. |
 | `SESSION_SECURE` | `true` | The cookie's `Secure` attribute. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
+| `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection: the name in its `DB_<NAME>_CONNECTION` key. |
 
 - **`file`**: one JSON file per session and no backing service, suited
   to local development on one host.
@@ -38,9 +39,17 @@ SESSION_DRIVER=file
   `REDIS_HOST`, or `REDIS_CLUSTER` with `REDIS_CLUSTER_SEEDS`. Expiry is
   the key's TTL.
 - **`sql`**: a `kinetis_sessions` table on the connection
-  `kinetis/database-bridge` binds from `DB_CONNECTION`. Create the table
-  from the package's `create_kinetis_sessions_table` {doc}`migrations`
-  stub, as {ref}`migrations-package-tables` describes.
+  `SESSION_DB_CONNECTION` names, through the `db.<name>` link
+  `kinetis/database-bridge` binds from `DB_CONNECTION` or
+  `DB_<NAME>_CONNECTION` (see {doc}`persistence`), or one `bootstrap.php`
+  binds under that id. Without a `db.default` binding, the default
+  connection falls back to a `MysqlLink` or `PostgresLink` the
+  application binds itself. A missing connection, or a binding that is
+  not a SQL link, stops the application at boot. The store is built at
+  boot, so its connection opens before the first request, never inside
+  one. Create the table from the package's
+  `create_kinetis_sessions_table` {doc}`migrations` stub, as
+  {ref}`migrations-package-tables` describes.
 
 `SESSION_SECURE` defaults to `true`, so a browser sends the cookie back
 only over HTTPS. For plain-HTTP local development, set

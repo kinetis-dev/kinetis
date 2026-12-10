@@ -855,7 +855,7 @@
             "description": "Cookie-backed sessions and CSRF protection for Kinetis: file, Redis, and SQL storage behind one store interface.",
             "namespace": "Kinetis\\Session\\",
             "testNamespace": "Kinetis\\Session\\Tests\\",
-            "version": "1.4.4",
+            "version": "1.5.0",
             "requires": [
                 "framework"
             ],
@@ -871,7 +871,7 @@
             },
             "suggest": {
                 "kinetis/persistence": "Enables SqlSessionStore, sessions in a kinetis_sessions table over the SQL contracts.",
-                "kinetis/database-bridge": "Binds the DB_CONNECTION link SESSION_DRIVER=sql stores sessions through.",
+                "kinetis/database-bridge": "Binds the db.<name> link SESSION_DRIVER=sql stores sessions through, the connection SESSION_DB_CONNECTION names.",
                 "kinetis/cache-redis": "Enables RedisSessionStore, the SESSION_DRIVER=redis backend, cluster and TLS included."
             },
             "kinetis": {

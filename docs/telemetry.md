@@ -240,9 +240,9 @@ session id, a reset token), so neither the key nor the value travels.
 ### Sessions
 
 Wraps any `SessionStoreInterface`, {doc}`session`'s file, Redis and SQL
-stores included. `SESSION_DRIVER`'s own bindings are lazy factories, so
-re-binding in `bootstrap.php` (the {ref}`custom-stores` pattern)
-replaces it cleanly:
+stores included. `bootstrap.php` runs after the package binds
+`SESSION_DRIVER`'s store, so re-binding there (the {ref}`custom-stores`
+pattern) replaces it cleanly, before the package's factory runs:
 
 ```{code-block} php
 :caption: bootstrap.php
