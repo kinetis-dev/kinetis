@@ -42,6 +42,7 @@ The bridge composes with each database package on that package's terms:
   `EntityManagerRegistry` closed with its scope; `OrmFactory` and
   `EntityManager` are their default-connection entries ({doc}`orm`).
 
+(the-default-link-s-lifetime)=
 ### Connection bindings and their lifetime
 
 Every connection follows one rule. For each `DB_CONNECTION` and
