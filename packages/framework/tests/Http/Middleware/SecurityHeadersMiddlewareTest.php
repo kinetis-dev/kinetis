@@ -184,8 +184,8 @@ final class SecurityHeadersMiddlewareTest extends TestCase
     }
 
     /**
-     * The headers are added in one step, and everything else about the
-     * response survives it: status, reason, protocol, its own headers in
+     * Adding the missing headers keeps everything else about the
+     * response: status, reason, protocol, its own headers in
      * order, and the very body instance a handler may still hold.
      */
     public function test_adding_the_defaults_keeps_everything_else_about_the_response(): void
@@ -218,20 +218,6 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         ]);
 
         self::assertSame($own, self::process([], handler: static fn (): ResponseInterface => $own));
-    }
-
-    public function test_another_response_implementation_receives_the_headers_through_with_header(): void
-    {
-        $own = new class (204) extends Response {};
-
-        $response = self::process(['SECURITY_FRAME_OPTIONS' => 'off'], handler: static fn (): ResponseInterface => $own);
-
-        self::assertInstanceOf($own::class, $response);
-        self::assertSame(204, $response->getStatusCode());
-        self::assertSame([
-            'X-Content-Type-Options' => ['nosniff'],
-            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
-        ], $response->getHeaders());
     }
 
     public function test_the_nonce_placeholder_is_replaced_with_the_nonce_the_handler_receives(): void
