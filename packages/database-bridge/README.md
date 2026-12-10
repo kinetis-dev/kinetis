@@ -24,8 +24,8 @@ API-first applications, developed in the
 
 [`kinetis/persistence`](https://github.com/kinetis-dev/persistence)
 depends on no Kinetis package. This package connects it to a Kinetis
-application: the `DB_*` configuration keys, the default connection
-binding, SQL spans through Kinetis telemetry, a lazy request-scoped
+application: the `DB_*` configuration keys, a binding for every
+configured connection, SQL spans through Kinetis telemetry, a lazy request-scoped
 `TransactionGuard`, and, with [`kinetis/orm`](https://github.com/kinetis-dev/orm)
 installed, compiled entity metadata, one ORM factory per connection an
 entity names and request-scoped entity managers.
@@ -71,20 +71,24 @@ following automatically, through the `extra.kinetis` declaration in its
 `composer.json` (see
 [kinetis.dev/docs/cli.html](https://kinetis.dev/docs/cli.html)):
 
-- **Service binding**: with `DB_CONNECTION` set, the default connection
-  is built and bound under its dialect contract
+- **Connection bindings**: every connection whose `DB_CONNECTION` or
+  `DB_<NAME>_CONNECTION` is set is bound as `db.default` or `db.<name>`,
+  built from that connection's keys and closed when the application scope
+  is disposed. `db.default` and every connection an entity names open
+  while the application boots, after your `bootstrap.php`; any other
+  opens on its first `get()`. Binding the same id in your
+  `bootstrap.php` replaces the connection before anything is built: this
+  package then opens no client for it, and yours stays yours to close.
+  `DB_APP_CONNECTION` is refused, since its keys would collide with
+  `DB_APP_NAME`.
+- **Contract types**: with `DB_CONNECTION` set, its dialect's contract
   (`Kinetis\Persistence\Contract\MysqlLink` or `Contract\PostgresLink`)
-  before your own `bootstrap.php` runs, and
-  `Kinetis\Persistence\Contract\SqlLink` resolves whatever is bound
-  under that dialect contract. Your registration wins on the same
-  binding: a dialect link you bind is also what `SqlLink` returns, and a
-  `SqlLink` you bind replaces only that alias. The connection built here
-  is closed when the application scope is disposed; a link your own
-  `bootstrap.php` binds stays yours to close. No connection is built and
-  no link contract is bound when `DB_CONNECTION` is unset. A named
-  connection is bound for SQL only by your own `bootstrap.php`, with
-  `Kinetis\DatabaseBridge\ConnectionFactory::fromConfig($config, 'reporting')`;
-  the ORM wiring below builds the ones entities name.
+  and `Kinetis\Persistence\Contract\SqlLink` resolve `db.default` on
+  every lookup, your replacement included; a `db.default` of the other
+  dialect is refused naming both. `DB_CONNECTION` must still name the
+  dialect when you bind `db.default` yourself. Binding a contract type
+  replaces only that alias. Without `DB_CONNECTION`, no contract type is
+  bound.
 - **Lazy transaction cleanup**: every request scope (an HTTP request, a
   queued job, an MCP message, a command) receives a lazy
   `Kinetis\Persistence\TransactionGuard` binding. Resolving it builds the
@@ -108,19 +112,17 @@ following automatically, through the `extra.kinetis` declaration in its
   is installed alongside it (this package does not install it): classes
   marked `#[Entity]` under the project's PSR-4 roots are compiled into the
   AOT cache with the rest of discovery. `Kinetis\Orm\OrmFactoryRegistry`
-  is bound for the worker, with a factory for the default connection when
-  `DB_CONNECTION` is set and for every connection an entity names, and
-  every request scope receives a lazy `Kinetis\Orm\EntityManagerRegistry`,
-  created on first resolution and closed with that scope.
-  `Kinetis\Orm\OrmFactory` and the request's `Kinetis\Orm\EntityManager`
-  are the default connection's entries of the two; without
-  `DB_CONNECTION`, resolving either throws
-  `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`. A
-  named connection's link is your `bootstrap.php`'s `db.<name>` binding,
-  which stays yours to close, or else one built at boot from its
-  `DB_<NAME>_*` keys and closed with the application scope; with
-  neither, resolving the registry throws `DatabaseNotConfiguredException`
-  naming `DB_<NAME>_CONNECTION`. See
+  is bound for the worker over the `db.<name>` link of every connection
+  an entity names, and of the default connection when `db.default` is
+  bound, and every request scope receives a lazy
+  `Kinetis\Orm\EntityManagerRegistry`, created on first resolution and
+  closed with that scope. `Kinetis\Orm\OrmFactory` and the request's
+  `Kinetis\Orm\EntityManager` are the default connection's entries of
+  the two. A connection an entity names with no `db.<name>` binding makes
+  the registry throw
+  `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`
+  naming `DB_CONNECTION` or `DB_<NAME>_CONNECTION`. Code outside the ORM
+  that resolves `db.<name>` gets the client the entities use. See
   [kinetis.dev/docs/orm.html](https://kinetis.dev/docs/orm.html).
 
 [`kinetis/migrations`](https://github.com/kinetis-dev/migrations)
@@ -155,7 +157,7 @@ scoped.
 | `DB_APP_NAME` | none | Postgres `application_name`. |
 | `DB_COMPRESSION` | none | MySQL protocol compression. |
 | `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per worker thread under FrankenPHP, per worker process under RoadRunner, per server process under the amphp runtime (`APP_CORES` processes). |
-| `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened at boot instead of first use; load-bearing for the mysqli driver under worker mode. |
+| `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened when the link is built instead of on first use; load-bearing for the mysqli driver under worker mode. |
 
 Scoped keys follow the named-connection convention: the connection
 name inserts after the first segment: `DB_HOST` + `reporting` →

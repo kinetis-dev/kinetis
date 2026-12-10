@@ -330,10 +330,9 @@ final readonly class ArticleController
 
 - `Kinetis\Orm\OrmFactory` is the default connection's factory of the
   worker's `OrmFactoryRegistry`, which is bound on `AppScope` and built on
-  first use from the link bound under `MysqlLink` or `PostgresLink` (an
-  application's own binding of it in `bootstrap.php` included) and the
-  `OrmMetadata` bound then: the compiled metadata, or an application's
-  replacement.
+  first use from the link bound as `db.default` (an application's own
+  binding of it in `bootstrap.php` included) and the `OrmMetadata` bound
+  then: the compiled metadata, or an application's replacement.
 - `Kinetis\Orm\EntityManager` is the default connection's manager of the
   `EntityManagerRegistry` bound on every `RequestScope`: an HTTP request,
   a queued job, an MCP message, a command. The first resolution in a
@@ -801,12 +800,15 @@ complete contract.
 
 ## Without a database
 
-With `kinetis/orm` installed and `DB_CONNECTION` unset, the application
-still boots. Resolving `OrmFactory` or `EntityManager` throws
+With `kinetis/orm` installed and no `db.default` binding (`DB_CONNECTION`
+unset and none bound in `bootstrap.php`), the application still boots.
+Resolving either registry while an entity lives on the default
+connection throws
 `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`, which
-names `DB_CONNECTION`; so does resolving either registry while an entity
-lives on the default connection. Entities that all live on named
-connections work through the registries alone.
+names `DB_CONNECTION`. Entities that all live on named connections work
+through the registries alone; `OrmFactory` and `EntityManager` then throw
+the registry's `InvalidArgumentException` for the missing `default`
+connection.
 
 ## Entities on other connections
 
@@ -865,23 +867,22 @@ final readonly class OrderController
 }
 ```
 
-- **The link.** For each connection an entity names, the bridge uses the
-  application's `db.<name>` binding from `bootstrap.php` when there is
-  one: it must be a `MysqlLink` or `PostgresLink`, and it stays the
-  application's to close. Otherwise it builds the connection with
-  `ConnectionFactory::fromConfig($config, '<name>')` from the
-  `DB_<NAME>_*` keys ({ref}`database-reference-registration`) and closes
-  it when the application scope is disposed. A connection whose
-  `DB_<NAME>_CONNECTION` is set is built at boot, beside the default
-  link, so its pool is open before the first request. With neither,
-  resolving the registry throws `DatabaseNotConfiguredException` naming
-  `DB_<NAME>_CONNECTION`, checked before any other key of that
-  connection is read.
+- **The link.** For each connection an entity names, the registry takes
+  the `db.<name>` binding, which must hold a `MysqlLink` or
+  `PostgresLink`. With `DB_<NAME>_CONNECTION` set, the bridge binds it,
+  builds the client from the `DB_<NAME>_*` keys while the application
+  boots, so its pool is open before the first request, and closes it when
+  the application scope is disposed. A `db.<name>` binding in
+  `bootstrap.php` replaces it before anything is built and stays the
+  application's to close ({ref}`database-reference-registration`). Code
+  outside the ORM that resolves `db.<name>` gets the same client. With
+  neither, resolving the registry throws `DatabaseNotConfiguredException`
+  naming `DB_<NAME>_CONNECTION`.
 - **One registry for the worker.** `OrmFactoryRegistry` is built on
   first use with every link at once, so each connection an entity names
   must be configured or bound before any ORM service resolves,
   `OrmFactory` and `EntityManager` included. It also holds a factory for
-  the default connection whenever `DB_CONNECTION` is set, whether or not
+  the default connection whenever `db.default` is bound, whether or not
   an entity lives there. Building it reads each link's JSON depth, which
   opens a connection to every MySQL or MariaDB link that has none open
   yet, so each of those servers must be reachable then (the package

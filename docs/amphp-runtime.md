@@ -143,6 +143,14 @@ Each process has its own pool, so the server holds
 below the database's `max_connections`, with room for migrations,
 consoles and other deployments.
 
+The default connection and every connection an entity names open while
+the process boots. Another `DB_<NAME>_*` connection the application
+queries through `db.<name>` opens on its first `get()`, inside whichever
+request asks first, so its warm-up would stall the process then. Bind it
+in `bootstrap.php` with `eager: true`, as
+{ref}`database-reference-registration` shows for `db.default`, so it
+opens at boot too.
+
 A request waits for a pooled connection without a deadline while all of
 them are leased. `APP_MAX_CONNECTIONS` is what bounds how many requests
 can wait. A request that holds a transaction and then waits for a pooled

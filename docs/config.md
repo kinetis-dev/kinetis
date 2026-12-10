@@ -135,6 +135,8 @@ configured more than once under a name, alongside the usual unnamed
 **default** connection (see {doc}`appendix-configuration`'s "Named
 connections" for the naming convention, every selector key it applies
 to, and how to register one from `bootstrap.php`).
+`Config::scopedKey()` computes a named connection's key, and
+`$config->scopes()` lists the connection names configured for one.
 
 ## Resolving `Config`
 

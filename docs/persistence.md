@@ -39,11 +39,12 @@ it is set. {doc}`config` lists every `DB_*` key with its default. Without
 `DB_CONNECTION` the bridge builds no connection, and the application
 boots without a database.
 
-With it, the bridge's package bootstrap builds the client before
-`bootstrap.php` runs and registers it on `AppScope` under its dialect
-contract: `Kinetis\Persistence\Contract\MysqlLink` for `mysql`,
-`Contract\PostgresLink` for `pgsql`. Connections open on first use, or at
-boot with `DB_WARM_CONNECTIONS`. Inject the contract:
+With it, the bridge binds the connection on `AppScope` as `db.default`,
+built while the application boots, after `bootstrap.php`, and resolvable
+under its dialect contract: `Kinetis\Persistence\Contract\MysqlLink` for
+`mysql`, `Contract\PostgresLink` for `pgsql`. Connections open on first
+use, or when the client is built with `DB_WARM_CONNECTIONS`. Inject the
+contract:
 
 ```{code-block} php
 use Kinetis\Http\Attributes\Get;

@@ -39,6 +39,17 @@ controlling whether resolving the same id twice returns the same instance
 or builds a fresh one each time. An `instance()` registration is one
 object and is always returned as-is.
 
+`bind(..., eager: true)` has `boot()` build that shared binding before it
+returns, on the Fiber that called it, for a worker-lifetime resource that
+must be open before the first request: a connection pool that warms,
+say. A later `bind()` or `instance()` under the same id replaces the
+binding and its eager mark with it, so a package can bind an eager
+default that the application's `bootstrap.php` replaces without the
+package's factory ever running. A failure building an eager binding
+fails `boot()`, and an eager factory cannot register anything, since the
+bindings are already locked. `eager: true` with `shared: false` throws
+`LogicException`: an unshared binding keeps nothing to build.
+
 **Registration is only allowed before `boot()`.** Once booted, calling
 `bind()`/`instance()` again throws: this isn't a style preference, it's
 what makes "the route table and service definitions are fixed at server

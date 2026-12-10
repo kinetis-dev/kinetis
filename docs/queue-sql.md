@@ -35,6 +35,15 @@ The `DB_*` keys are the ones `kinetis/database-bridge` reads (see
 {doc}`persistence`). `QUEUE_VISIBILITY_TIMEOUT_SECONDS`, described below,
 is the one key this package adds.
 
+The queue opens a link of its own from those keys rather than using the
+bridge's `db.default` or `db.<name>` binding. A `push()` commits on its
+own, independent of any transaction the caller holds, and the pooled
+clients refuse a statement on the root link from a Fiber that holds a
+transaction, so a push from inside one would fail on a shared link.
+A `db.<name>` binding in `bootstrap.php` therefore does not reach the
+queue; it reads the keys. To write a job inside your transaction, use
+`pushOn()` below.
+
 ## Create the table
 
 `kinetis/queue-sql` ships one {doc}`migrations` stub per dialect for the
