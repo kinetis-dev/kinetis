@@ -76,20 +76,18 @@ final class MessageMapper
         $headers = self::foldHeaders($request->getHeaderPairs());
 
         $scheme = $trustedProxies->forwardedScheme($remoteAddr, implode(', ', $request->getHeaderArray('x-forwarded-proto'))) ?? 'http';
-        $uri = (new Uri())->withScheme($scheme)->withPath($path)->withQuery($query);
         $declaredHost = $request->getHeader('host');
 
-        if ($declaredHost !== null && $declaredHost !== '') {
-            $host = $declaredHost;
-            $port = null;
-
-            if (preg_match('/^(.+):(\d+)$/', $declaredHost, $matches) === 1) {
-                $host = $matches[1];
-                $port = (int) $matches[2];
-            }
-
-            $uri = $uri->withHost($host)->withPort($port);
-        }
+        // amphp's HTTP/1.1 driver admits only a request with one Host
+        // matching `reg-name or [IPv6] with an optional port`, and an
+        // origin- or absolute-form path that starts with "/" (or is empty),
+        // so parsing the composed URI reads back the same host, port, path
+        // and query, through the same filters, the with*() calls would set,
+        // in one pass instead of one clone each. A request built without a
+        // Host (never one the driver hands over) has no authority to compose.
+        $uri = $declaredHost !== null && $declaredHost !== ''
+            ? new Uri($scheme . '://' . $declaredHost . $target)
+            : (new Uri())->withScheme($scheme)->withPath($path)->withQuery($query);
 
         $psr = new ServerRequest($method, $uri, $headers, $body, $request->getProtocolVersion(), $serverParams);
 
