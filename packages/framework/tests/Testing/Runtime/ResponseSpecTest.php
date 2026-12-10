@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Kinetis\Tests\Testing\Runtime;
 
+use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ResponseWriter;
 use Kinetis\Testing\Runtime\MalformedResponseSpecException;
 use Kinetis\Testing\Runtime\ResponseSpec;
 use PHPUnit\Framework\TestCase;
+use Revolt\EventLoop;
 
 /**
  * A response spec crosses a process boundary (the conformance suite
@@ -45,6 +48,40 @@ final class ResponseSpecTest extends TestCase
 
         self::assertNull($decoded->streamChunks);
         self::assertSame(0, $decoded->streamDelayMs);
+    }
+
+    /**
+     * A streaming spec answers with a streamed response whose emitter
+     * writes each chunk in one write, in order, and between chunks
+     * suspends rather than sleeps, so the loop runs other work while
+     * the next chunk is not ready.
+     */
+    public function test_a_streaming_spec_writes_each_chunk_and_suspends_between_them(): void
+    {
+        $response = ResponseSpec::streaming(201, [['X-Kind', 'stream']], ['first', 'second'], 30)->toResponse();
+        $events = [];
+        $writer = new class ($events) implements ResponseWriter {
+            /** @param list<string> $events */
+            public function __construct(private array &$events) {}
+
+            #[\Override]
+            public function write(string $bytes): void
+            {
+                $this->events[] = "write {$bytes}";
+            }
+        };
+
+        EventLoop::delay(0.01, static function () use (&$events): void {
+            $events[] = 'loop ran';
+        });
+
+        self::assertInstanceOf(StreamedResponse::class, $response);
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame('stream', $response->getHeaderLine('X-Kind'));
+
+        ($response->getEmitter())($writer);
+
+        self::assertSame(['write first', 'loop ran', 'write second'], $events);
     }
 
     /**
