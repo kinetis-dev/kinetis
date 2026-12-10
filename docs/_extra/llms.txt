@@ -1,7 +1,8 @@
 # Kinetis
 
-> A PHP framework for persistent-worker runtimes such as FrankenPHP and
-> RoadRunner, which also run unchanged under PHP-FPM and AWS Lambda.
+> A PHP framework for persistent workers, served by its own amphp-based
+> HTTP server or by FrankenPHP and RoadRunner, that also runs unchanged
+> under PHP-FPM and AWS Lambda.
 > Attribute-driven routing, validation and OpenAPI; a two-tier
 > request-scoped container; Fiber-based concurrency over Revolt; a native
 > Model Context Protocol server. AI native: Orbitron gives a coding agent
@@ -59,7 +60,7 @@ tutorial, then read whichever section you have reached.
 
 ## Runtime and performance
 
-- [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html): FrankenPHP, PHP-FPM, RoadRunner, and AWS Lambda adapters, and how RuntimeDetector picks one.
+- [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html): the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM, and AWS Lambda adapters, and how RuntimeDetector picks one.
 - [Concurrency](https://kinetis.dev/docs/concurrency.html): Fiber-based concurrency over Revolt: concurrently(), Async\Socket, and Async\Timer.
 - [Caching & AOT Compilation](https://kinetis.dev/docs/caching.html): Production-only AOT caching of routes, commands, event listeners, and validation plans, plus APP_ENV.
 - [Performance tuning](https://kinetis.dev/docs/performance-tuning.html): Capacity tuning: the worker-threads x maxConnections budget, what to observe under load, and tuning by workload shape.

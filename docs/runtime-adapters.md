@@ -453,7 +453,11 @@ to PSR-7.
 One instance runs the application under the amphp runtime, a queue
 worker, PostgreSQL and Redis under Compose. The image is built from the
 amphp adapter's example `Dockerfile` (see {doc}`amphp-runtime`'s "The
-image"). The instance role supplies AWS credentials, an EBS volume holds
+image"), which installs the MySQL extensions only. For PostgreSQL, add
+`pgsql sockets pdo_pgsql` to its `docker-php-ext-install` list, with the
+build and runtime packages its comment names: the server's native driver
+needs `pgsql` and `sockets`, and `migrate` holds a PDO session whatever
+`DB_DRIVER` says ({doc}`migrations`). The instance role supplies AWS credentials, an EBS volume holds
 the data, SSM Parameter Store holds the secrets, and CloudWatch Logs
 receives the output.
 
