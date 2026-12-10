@@ -124,15 +124,9 @@ final class PackageBootstrap implements PackageBootstrapInterface
             $link = $app->get('db.default');
 
             if (!$link instanceof $contract) {
-                $bound = match (true) {
-                    $link instanceof MysqlLink => 'a MySQL link (' . $link::class . ')',
-                    $link instanceof PostgresLink => 'a PostgreSQL link (' . $link::class . ')',
-                    default => get_debug_type($link),
-                };
-
                 throw new LogicException(
                     "DB_CONNECTION is \"{$dialect}\", which needs a {$contract}, and \"db.default\" is bound to "
-                    . "{$bound}. Set DB_CONNECTION to the dialect of the link bound as \"db.default\".",
+                    . self::describeLink($link) . '. Set DB_CONNECTION to the dialect of the link bound as "db.default".',
                 );
             }
 
@@ -141,6 +135,15 @@ final class PackageBootstrap implements PackageBootstrapInterface
 
         $app->bind($contract, $resolve, shared: false);
         $app->bind(SqlLink::class, $resolve, shared: false);
+    }
+
+    private static function describeLink(mixed $link): string
+    {
+        return match (true) {
+            $link instanceof MysqlLink => 'a MySQL link (' . $link::class . ')',
+            $link instanceof PostgresLink => 'a PostgreSQL link (' . $link::class . ')',
+            default => get_debug_type($link),
+        };
     }
 
     private static function bindTransactionGuard(RequestScope $scope): void
