@@ -377,6 +377,72 @@ final class AmphpAdapterTest extends TestCase
     }
 
     /**
+     * A kept-alive connection serving one stream after another holds what
+     * the streams in flight on it need, not what every stream it served
+     * left behind: one close hook, and no finished stream's pipe.
+     */
+    public function test_a_connection_holds_one_close_hook_however_many_streams_it_served(): void
+    {
+        $adapter = self::adapter();
+        $client = new FakeClient();
+
+        for ($i = 0; $i < 100; $i++) {
+            $response = $adapter->respond(
+                new Request($client, 'GET', new Uri('http://example.com/'), ['Host' => 'example.com']),
+                static fn (): ResponseInterface => new StreamedResponse(new Response(200), static function (ResponseWriter $writer): void {
+                    $writer->write('chunk');
+                }),
+            );
+
+            self::assertSame('chunk', self::drain($response));
+        }
+
+        self::assertSame(1, $client->onCloseRegistrations(), 'a close hook per stream served');
+        self::assertSame(0, self::openStreams($adapter, $client), 'a finished stream is still held');
+
+        $connection = \WeakReference::create($client);
+        unset($client, $response);
+        gc_collect_cycles();
+
+        self::assertNull($connection->get(), 'the adapter keeps a finished connection alive');
+    }
+
+    /**
+     * Two streams in flight on one connection, both waiting on a full
+     * pipe: the client's close fails both writes.
+     */
+    public function test_a_close_fails_every_stream_in_flight_on_the_connection(): void
+    {
+        $adapter = self::adapter();
+        $client = new FakeClient();
+        $failures = [];
+        $emitter = static function (ResponseWriter $writer) use (&$failures): void {
+            try {
+                $writer->write(str_repeat('x', AmphpAdapter::STREAM_BUFFER_BYTES + 1));
+            } catch (ClientGoneException $e) {
+                $failures[] = $e->getPrevious() === null ? null : $e->getPrevious()::class;
+            }
+        };
+
+        self::capturingTheLog(static function () use ($adapter, $client, $emitter): void {
+            for ($i = 0; $i < 2; $i++) {
+                $adapter->respond(
+                    new Request($client, 'GET', new Uri('http://example.com/'), ['Host' => 'example.com']),
+                    static fn (): ResponseInterface => new StreamedResponse(new Response(200), $emitter),
+                );
+            }
+
+            self::wait(0.05);
+            self::assertSame(2, self::openStreams($adapter, $client), 'both streams are in flight');
+            $client->close();
+            self::wait(0.05);
+        });
+
+        self::assertSame([DisposedException::class, DisposedException::class], $failures);
+        self::assertSame(0, self::openStreams($adapter, $client));
+    }
+
+    /**
      * amphp sends no body for HEAD, so the emitter is never run: the
      * stream is settled without it and the head says what GET would.
      */
@@ -537,6 +603,17 @@ final class AmphpAdapterTest extends TestCase
             static fn (string $entry): string => (string) preg_replace('/^\[[^\]]*\] /', '', $entry),
             array_values(array_filter(explode(PHP_EOL, $written), static fn (string $entry): bool => $entry !== '')),
         );
+    }
+
+    /**
+     * The streams $adapter holds open on $client's connection.
+     */
+    private static function openStreams(AmphpAdapter $adapter, FakeClient $client): int
+    {
+        /** @var \WeakMap<object, \Countable> $streams */
+        $streams = (fn (): \WeakMap => $this->streams)->call($adapter);
+
+        return \count($streams[$client] ?? []);
     }
 
     private static function get(): Request

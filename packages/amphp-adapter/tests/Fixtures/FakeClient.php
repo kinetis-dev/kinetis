@@ -79,4 +79,10 @@ final class FakeClient implements Client
     {
         $this->onClose[] = $onClose;
     }
+
+    /** How many callbacks are registered to run when this connection closes. */
+    public function onCloseRegistrations(): int
+    {
+        return \count($this->onClose);
+    }
 }

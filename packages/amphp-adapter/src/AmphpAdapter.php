@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\AmphpAdapter;
 
 use Amp\ByteStream\Pipe;
+use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\ReadableBuffer;
 use Amp\CancelledException;
 use Amp\Http\Server\Driver\Client;
@@ -108,13 +109,27 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      * @param Closure(): void $ready called once the server accepts
      *     connections
      */
+    /**
+     * The pipe sources of the streams in flight on each connection, which
+     * that connection's one close hook closes. Held weakly by connection,
+     * so a connection that ends takes its entry with it, and each stream
+     * removes its own source when it ends, so a kept-alive connection
+     * holds what its streams in flight need, not what every stream it
+     * served left behind.
+     *
+     * @var \WeakMap<Client, \SplObjectStorage<ReadableStream, null>>
+     */
+    private \WeakMap $streams;
+
     public function __construct(
         private TrustedProxies $trustedProxies,
         private ServerSocketFactory $sockets,
         private string $address,
         private ServerConfig $config,
         private Closure $ready,
-    ) {}
+    ) {
+        $this->streams = new \WeakMap();
+    }
 
     /**
      * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
@@ -317,34 +332,65 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         $sink = $pipe->getSink();
 
         // amphp does not close a response body when its client leaves;
-        // closing the source fails the emitter's next write.
-        $client->onClose($source->close(...));
-
-        $deliver(MessageMapper::toAmphpResponse($response, false, $closeConnection, $source));
-
-        // D sends the head in the microtasks that follow; a deferred
-        // callback runs after them.
-        $headSent = EventLoop::getSuspension();
-        EventLoop::defer(static fn () => $headSent->resume());
-        $headSent->suspend();
+        // the connection's close hook closes the source, which fails the
+        // emitter's next write.
+        $inFlight = $this->streamsOn($client);
+        $inFlight->attach($source);
 
         try {
-            ($response->getEmitter())(new AmphpResponseWriter($sink));
-            $sink->end();
-        } catch (ClientGoneException) {
-            (new ErrorLogLogger())->info('Client left during a streamed response.');
-        } catch (Throwable $e) {
-            error_log(sprintf(
-                'Streamed response emitter failed after the status and headers were sent; the connection is closed: %s: %s in %s:%d',
-                $e::class,
-                $e->getMessage(),
-                $e->getFile(),
-                $e->getLine(),
-            ));
-            $client->close();
+            $deliver(MessageMapper::toAmphpResponse($response, false, $closeConnection, $source));
+
+            // D sends the head in the microtasks that follow; a deferred
+            // callback runs after them.
+            $headSent = EventLoop::getSuspension();
+            EventLoop::defer(static fn () => $headSent->resume());
+            $headSent->suspend();
+
+            try {
+                ($response->getEmitter())(new AmphpResponseWriter($sink));
+                $sink->end();
+            } catch (ClientGoneException) {
+                (new ErrorLogLogger())->info('Client left during a streamed response.');
+            } catch (Throwable $e) {
+                error_log(sprintf(
+                    'Streamed response emitter failed after the status and headers were sent; the connection is closed: %s: %s in %s:%d',
+                    $e::class,
+                    $e->getMessage(),
+                    $e->getFile(),
+                    $e->getLine(),
+                ));
+                $client->close();
+            }
         } finally {
             $sink->close();
+            $inFlight->detach($source);
         }
+    }
+
+    /**
+     * The sources of the streams in flight on $client's connection, with
+     * the one close hook that closes them registered on first use. The
+     * hook holds the set and not the connection, so the entry still goes
+     * when the connection does.
+     *
+     * @return \SplObjectStorage<ReadableStream, null>
+     */
+    private function streamsOn(Client $client): \SplObjectStorage
+    {
+        $inFlight = $this->streams[$client] ?? null;
+
+        if ($inFlight === null) {
+            /** @var \SplObjectStorage<ReadableStream, null> $inFlight */
+            $inFlight = new \SplObjectStorage();
+            $this->streams[$client] = $inFlight;
+            $client->onClose(static function () use ($inFlight): void {
+                foreach (clone $inFlight as $source) {
+                    $source->close();
+                }
+            });
+        }
+
+        return $inFlight;
     }
 
     /**
