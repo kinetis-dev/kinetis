@@ -60,6 +60,7 @@ tutorial, then read whichever section you have reached.
 
 ## Runtime and performance
 
+- [amphp Runtime](https://kinetis.dev/docs/amphp-runtime.html): kinetis/amphp-adapter: many concurrent requests per PHP process on amphp's HTTP/1.1 server and Revolt, with a forking supervisor, readiness, draining and a warm database pool.
 - [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html): the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM, and AWS Lambda adapters, and how RuntimeDetector picks one.
 - [Concurrency](https://kinetis.dev/docs/concurrency.html): Fiber-based concurrency over Revolt: concurrently(), Async\Socket, and Async\Timer.
 - [Caching & AOT Compilation](https://kinetis.dev/docs/caching.html): Production-only AOT caching of routes, commands, event listeners, and validation plans, plus APP_ENV.

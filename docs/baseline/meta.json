@@ -436,7 +436,7 @@
   },
   "runtime-adapters.html": {
    "canonical": "https://kinetis.dev/docs/runtime-adapters.html",
-   "description": "One public/index.php serves a Kinetis application under FrankenPHP, PHP-FPM, RoadRunner and AWS Lambda: public/index.php, HttpStartup detects the runtime once per boot and drives it through its ada...",
+   "description": "The amphp runtime, Kinetis’s own HTTP server, is the recommended way to run an application and starts from vendor/bin/kinetis-amphp(see amphp Runtime). Under FrankenPHP, RoadRunner, PHP-FPM and AWS...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/runtime-adapters.html",
    "title": "Runtime Adapters - Kinetis"

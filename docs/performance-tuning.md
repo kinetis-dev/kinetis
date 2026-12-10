@@ -20,9 +20,10 @@ Read {doc}`amphp-runtime`'s "Database connections" (under FrankenPHP,
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
-The AMPHP runtime runs as CLI PHP, where opcache and the JIT are off by
-default; enabling them is worth 30–50% throughput (see
-{ref}`PHP settings <php-settings>` in {doc}`amphp-runtime`).
+The amphp runtime runs as CLI PHP, where opcache and the JIT are off by
+default. Enable both: {ref}`PHP settings <php-settings>` in
+{doc}`amphp-runtime` lists the settings and the measured difference the
+JIT makes.
 
 ## The connection budget
 
