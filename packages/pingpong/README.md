@@ -60,10 +60,9 @@ The project is yours from that point on. `docker-compose.yml` mounts it
 at `/app` and needs nothing outside it; MySQL, Redis and Soketi come up
 alongside it as services of the same stack.
 
-`app` runs under a genuine FrankenPHP persistent worker, Kinetis's
-*primary optimization target* (persistent connection pooling, warm
-route caching). One consequence worth knowing before you start editing
-code: a FrankenPHP worker loads `public/index.php` (including all
+`app` runs under a FrankenPHP persistent worker (persistent connection
+pooling, warm route caching). One consequence worth knowing before you
+start editing code: a FrankenPHP worker loads `public/index.php` (including all
 route/command/tool discovery) exactly once at boot, so a code change is
 invisible until the `app` container restarts; there's no PHP-FPM-style
 "every request reboots the script" hot reload here. See

@@ -146,7 +146,7 @@ scoped.
 | `DB_NAME` | `app` | Database name. |
 | `DB_USER` | `app` | User. |
 | `DB_PASSWORD` | *(required)* | Password. |
-| `DB_DRIVER` | `auto` | `auto` (native under FrankenPHP worker mode, RoadRunner or the amphp runtime, PDO otherwise), `native`, or `pdo`. |
+| `DB_DRIVER` | `auto` | `auto` (native under the amphp runtime, FrankenPHP worker mode or RoadRunner, PDO otherwise), `native`, or `pdo`. |
 | `DB_CHARSET` | `utf8mb4` (MySQL) | Connection charset. |
 | `DB_COLLATION` | none | MySQL collation (`SET NAMES ... COLLATE`). |
 | `DB_SSLMODE` | none | `disable`/`require`/`verify-ca`/`verify-full` on every driver; libpq additionally accepts `allow`/`prefer`. |
@@ -156,7 +156,7 @@ scoped.
 | `DB_CONNECT_TIMEOUT` | none | Seconds. |
 | `DB_APP_NAME` | none | Postgres `application_name`. |
 | `DB_COMPRESSION` | none | MySQL protocol compression. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per worker thread under FrankenPHP, per worker process under RoadRunner, per server process under the amphp runtime (`APP_CORES` processes). |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per server process under the amphp runtime (`APP_CORES` processes), per worker thread under FrankenPHP, per worker process under RoadRunner. |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened when the link is built instead of on first use; load-bearing for the mysqli driver under worker mode. |
 
 Scoped keys follow the named-connection convention: the connection

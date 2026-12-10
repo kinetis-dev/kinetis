@@ -51,21 +51,22 @@ Revolt event loop, and ahead-of-time compilation (`kinetis build`) so a
 request in production pays reflection's cost once rather than on every
 request it serves.
 
-Kinetis is designed around [FrankenPHP](https://frankenphp.dev)'s worker
-mode (a PHP process that boots once and serves thousands of requests) as
-its primary target, though the same application code also runs correctly
-under classic PHP-FPM, RoadRunner, amphp's HTTP server, and AWS Lambda
-(via Bref): the runtime
-is an adapter Kinetis talks to, not an assumption baked into the
-framework itself.
+Kinetis ships its own HTTP server,
+[`kinetis/amphp-adapter`](https://kinetis.dev/docs/amphp-runtime.html):
+pure PHP on amphp, with no web server in front, where each process boots
+once and serves many requests at once. [FrankenPHP](https://frankenphp.dev)
+worker mode and RoadRunner are supported alternatives, and the same
+application code also runs correctly under classic PHP-FPM and AWS Lambda
+(via Bref): the runtime is an adapter Kinetis talks to, not an assumption
+baked into the framework itself.
 
 ## Highlights
 
-- **Runtime-adapter architecture**: the same `public/index.php` runs
-  unmodified under FrankenPHP, PHP-FPM, RoadRunner, or AWS Lambda;
+- **Runtime-adapter architecture**: `kinetis/amphp-adapter`'s
+  `vendor/bin/kinetis-amphp` serves the application on amphp's HTTP
+  server, many requests at once per process. The same `public/index.php`
+  runs unmodified under FrankenPHP, RoadRunner, PHP-FPM, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
-  `kinetis/amphp-adapter`'s `vendor/bin/kinetis-amphp` serves the same
-  application on amphp's HTTP server, many requests at once per process.
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
   request-scope isolation an enforced guarantee, not a convention, backed
   by a PHPStan rule that bans stray `static` state.
@@ -102,7 +103,9 @@ composer require kinetis/framework
 ```
 
 Requires PHP 8.4 or 8.5. See the [Tutorial](https://kinetis.dev/docs/tutorial.html)
-for a complete walkthrough, including running under FrankenPHP.
+for a complete walkthrough, and
+[Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html) for
+choosing a runtime.
 
 ## Configuration
 
