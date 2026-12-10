@@ -15,8 +15,12 @@ use RuntimeException;
  */
 final class CannotListenException extends RuntimeException
 {
-    public static function create(string $address, string $reason, int $errno): self
+    /**
+     * stream_socket_server() leaves both out-parameters null when it
+     * fails before the OS is asked.
+     */
+    public static function create(string $address, ?string $reason, ?int $errno): self
     {
-        return new self("Could not listen on {$address}: {$reason} ({$errno})");
+        return new self(sprintf('Could not listen on %s: %s (%s)', $address, $reason ?? 'unknown error', $errno ?? '?'));
     }
 }
