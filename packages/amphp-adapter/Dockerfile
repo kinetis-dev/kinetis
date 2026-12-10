@@ -9,22 +9,26 @@
 # The extensions:
 # - pcntl and posix: the supervisor forks and signals the server
 #   processes (posix is built into this base image);
-# - mysqli: the native MySQL driver;
-# - intl: kinetis/i18n; remove it when the application does not use it;
+# - mysqli: the native MySQL driver the server selects;
+# - pgsql and sockets: the native PostgreSQL driver the server selects;
+# - pdo_mysql and pdo_pgsql: the PDO drivers, which the migrate*
+#   commands always use and DB_DRIVER=pdo selects;
+# - intl: kinetis/i18n;
 # - event: Revolt's event-loop driver. Revolt otherwise falls back to
 #   stream_select(), which cannot watch a descriptor numbered 1024 or
 #   above, and a process holding APP_MAX_CONNECTIONS client connections
 #   and its database pool passes that.
 #
-# The native PostgreSQL driver needs pgsql and sockets as well: add
-# postgresql-dev and linux-headers to the build dependencies, libpq to
-# the runtime packages, and pgsql sockets to docker-php-ext-install.
+# Drop what the application does not use: mysqli and pdo_mysql without
+# MySQL; pgsql, sockets, pdo_pgsql, libpq, postgresql-dev and
+# linux-headers without PostgreSQL; intl, icu-libs and icu-dev without
+# kinetis/i18n.
 
 FROM php:8.5.12-cli-alpine
 
-RUN apk add --no-cache icu-libs libevent openssl \
- && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libevent-dev openssl-dev \
- && docker-php-ext-install pcntl mysqli intl \
+RUN apk add --no-cache icu-libs libevent libpq openssl \
+ && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libevent-dev linux-headers openssl-dev postgresql-dev \
+ && docker-php-ext-install pcntl mysqli pdo_mysql pgsql pdo_pgsql sockets intl \
  && pecl install --configureoptions 'enable-event-sockets="no"' event-3.1.4 \
  && docker-php-ext-enable event \
  && apk del .build-deps

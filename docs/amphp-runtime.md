@@ -24,7 +24,6 @@ Each process boots the application through `HttpStartup`, the same boot
 It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
 
 - `ext-pcntl` and `ext-posix`, for the supervisor;
-- `ext-mysqli`, for the native MySQL driver;
 - `ext-event`, required once a process can hold about 1000 file
   descriptors, which the default settings allow. Without it Revolt uses
   its `stream_select()` driver, which cannot watch a descriptor numbered
@@ -33,8 +32,13 @@ It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
   database pool and other clients add their own (see
   {doc}`runtime-adapters`'s "Install `ext-event`").
 
-The native PostgreSQL driver additionally needs `ext-pgsql` and
-`ext-sockets`.
+The database extensions follow the database:
+
+- MySQL: `ext-mysqli` for the native driver the runtime selects, and
+  `ext-pdo_mysql` for the `migrate*` commands, which always use PDO
+  ({doc}`migrations`);
+- PostgreSQL: `ext-pgsql` and `ext-sockets` for the native driver, and
+  `ext-pdo_pgsql` for the `migrate*` commands.
 
 (php-settings)=
 
@@ -82,12 +86,14 @@ It never refuses to start.
 The package ships an example image,
 `vendor/kinetis/amphp-adapter/Dockerfile`
 ([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/amphp-adapter/Dockerfile)).
-On pinned PHP and Composer images, it installs the extensions above
-(`ext-intl` for `kinetis/i18n` as well), the PHP settings above and the
-application's dependencies, runs `kinetis build`, and starts `vendor/bin/kinetis-amphp`
-with a health check on `/__kinetis/health`. Its comments say what to
-change for PostgreSQL or without `kinetis/i18n`. Copy it to the
-application's root and build there:
+On pinned PHP and Composer images, it installs the extensions above for
+both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), the
+PHP settings above and the application's dependencies, runs
+`kinetis build`, and starts `vendor/bin/kinetis-amphp` with a health
+check on `/__kinetis/health`. Its comments name the extensions and
+system packages to drop for a database or `kinetis/i18n` the
+application does not use. Copy it to the application's root and build
+there:
 
 ```{code-block} bash
 cp vendor/kinetis/amphp-adapter/Dockerfile .
