@@ -589,6 +589,39 @@ final class AmphpAdapterTest extends TestCase
         self::assertNull($response->getHeader('content-length'));
     }
 
+    /**
+     * An emitter that fails after the head was sent closes the
+     * connection, so the client sees a truncated body rather than a
+     * complete one, and the failure is logged.
+     */
+    public function test_an_emitter_failure_closes_the_connection_and_is_logged(): void
+    {
+        $client = new FakeClient();
+        $response = null;
+
+        $log = self::capturingTheLog(static function () use ($client, &$response): void {
+            $response = self::adapter()->respond(
+                new Request($client, 'GET', new Uri('http://example.com/'), ['Host' => 'example.com']),
+                static fn (): ResponseInterface => new StreamedResponse(new Response(200), static function (ResponseWriter $writer): void {
+                    $writer->write('partial');
+
+                    throw new RuntimeException('emitter broke');
+                }),
+            );
+
+            self::wait(0.05);
+        });
+
+        self::assertInstanceOf(AmphpResponse::class, $response);
+        self::assertSame(200, $response->getStatus());
+        self::assertTrue($client->isClosed());
+        self::assertCount(1, $log);
+        self::assertStringStartsWith(
+            'Streamed response emitter failed after the status and headers were sent; the connection is closed: RuntimeException: emitter broke in ',
+            $log[0],
+        );
+    }
+
     public function test_a_handler_failure_is_a_500_that_names_nothing_from_it(): void
     {
         $response = self::adapter()->respond(self::get(), static function (): never {
