@@ -55,9 +55,12 @@ final class Telemetry implements TelemetryInterface
 
     private TelemetryInterface $backend;
 
+    private bool $enabled;
+
     public function __construct(?TelemetryInterface $backend = null)
     {
         $this->backend = $backend ?? new NullTelemetry();
+        $this->enabled = !$this->backend instanceof NullTelemetry;
     }
 
     public static function global(): self
@@ -73,6 +76,18 @@ final class Telemetry implements TelemetryInterface
     public function swap(TelemetryInterface $backend): void
     {
         $this->backend = $backend;
+        $this->enabled = !$backend instanceof NullTelemetry;
+    }
+
+    /**
+     * Whether a backend other than {@see NullTelemetry} is installed. A
+     * per-request hot path asks once per hook pair and skips both calls
+     * when false; it never keeps the answer beyond that pair, so a
+     * swap() reaches the next request.
+     */
+    public function enabled(): bool
+    {
+        return $this->enabled;
     }
 
     #[\Override]

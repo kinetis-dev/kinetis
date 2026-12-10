@@ -39,6 +39,11 @@ final readonly class MiddlewarePipeline implements RequestHandlerInterface
         }
 
         $telemetry = Telemetry::global();
+
+        if (!$telemetry->enabled()) {
+            return $next->process($request, new self($remaining, $this->core));
+        }
+
         $token = $telemetry->middlewareEntered($next::class);
 
         try {

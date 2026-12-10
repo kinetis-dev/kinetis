@@ -159,15 +159,20 @@ final class Dispatcher
         // invocation time either, on top of the plan already avoiding it
         // for parameter derivation.
         $telemetry = Telemetry::global();
-        $invokeToken = $telemetry->controllerInvoked($route->controllerClass, $route->controllerMethod);
 
-        try {
+        if ($telemetry->enabled()) {
+            $invokeToken = $telemetry->controllerInvoked($route->controllerClass, $route->controllerMethod);
+
+            try {
+                $result = $controller->{$route->controllerMethod}(...$arguments);
+                $telemetry->controllerReturned($invokeToken, null);
+            } catch (Throwable $e) {
+                $telemetry->controllerReturned($invokeToken, $e);
+
+                throw $e;
+            }
+        } else {
             $result = $controller->{$route->controllerMethod}(...$arguments);
-            $telemetry->controllerReturned($invokeToken, null);
-        } catch (Throwable $e) {
-            $telemetry->controllerReturned($invokeToken, $e);
-
-            throw $e;
         }
 
         // A controller returning a ResponseInterface directly (a 404 when
@@ -178,6 +183,10 @@ final class Dispatcher
         // status the method can produce.
         if ($result instanceof ResponseInterface) {
             return $result;
+        }
+
+        if (!$telemetry->enabled()) {
+            return JsonResponse::create($result, $route->status);
         }
 
         $encodeToken = $telemetry->responseEncodingStarted();
@@ -509,15 +518,34 @@ final class Dispatcher
         $source = $formEncoded ? InputSource::Text : InputSource::Json;
         $plan = $this->hydrationPlans[$dtoClass] ?? null;
 
-        $hydrationToken = Telemetry::global()->hydrationStarted($dtoClass);
+        $telemetry = Telemetry::global();
+
+        if (!$telemetry->enabled()) {
+            return self::hydrateBody($param['bodyRoot'], $dtoClass, $data, $plan, $source);
+        }
+
+        $hydrationToken = $telemetry->hydrationStarted($dtoClass);
 
         try {
-            return $param['bodyRoot'] === null
-                ? Hydrator::hydrate($dtoClass, $data, $plan, $source)
-                : self::hydrateBodyRoot($param['bodyRoot'], $dtoClass, $data, $plan, $source);
+            return self::hydrateBody($param['bodyRoot'], $dtoClass, $data, $plan, $source);
         } finally {
-            Telemetry::global()->hydrationEnded($hydrationToken);
+            $telemetry->hydrationEnded($hydrationToken);
         }
+    }
+
+    /**
+     * The DTO hydrated from the whole body, or from the member $root names.
+     *
+     * @param class-string $dtoClass
+     * @param array<array-key, mixed> $data
+     * @param HydrationPlan|null $plan
+     * @throws ValidationException
+     */
+    private static function hydrateBody(?string $root, string $dtoClass, array $data, ?array $plan, InputSource $source): object
+    {
+        return $root === null
+            ? Hydrator::hydrate($dtoClass, $data, $plan, $source)
+            : self::hydrateBodyRoot($root, $dtoClass, $data, $plan, $source);
     }
 
     /**

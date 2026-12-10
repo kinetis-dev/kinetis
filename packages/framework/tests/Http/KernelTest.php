@@ -59,6 +59,7 @@ use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\UserController;
+use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
 use Nyholm\Psr7\ServerRequest;
@@ -578,6 +579,59 @@ final class KernelTest extends TestCase
     protected function tearDown(): void
     {
         Telemetry::global()->swap(new NullTelemetry());
+    }
+
+    /**
+     * Without a backend the request path makes no hook call; a backend
+     * swapped in between requests traces the next one in full, and
+     * swapping the no-op backend back stops it again.
+     */
+    public function test_a_swapped_backend_traces_the_next_request_and_the_no_op_one_stops_it(): void
+    {
+        $app = new AppScope();
+        $app->middleware(GlobalMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(UserController::class);
+        $kernel = new Kernel($app, $router);
+        $telemetry = Telemetry::global();
+
+        self::assertFalse($telemetry->enabled());
+        self::assertSame(200, $kernel->handle(new ServerRequest('GET', '/users/1'))->getStatusCode());
+
+        $recording = new RecordingTelemetry();
+        $telemetry->swap($recording);
+        $kernel->handle(new ServerRequest('GET', '/users/1'));
+
+        self::assertSame([
+            'requestStarted',
+            // The three fixed global middleware and the application's own.
+            'middlewareEntered',
+            'middlewareEntered',
+            'middlewareEntered',
+            'middlewareEntered',
+            'routeMatchStarted',
+            'routeMatchEnded',
+            'controllerInvoked',
+            'controllerReturned',
+            'responseEncodingStarted',
+            'responseEncodingEnded',
+            'middlewareExited',
+            'middlewareExited',
+            'middlewareExited',
+            'middlewareExited',
+            'requestEnded',
+        ], array_values(array_filter(
+            array_column($recording->calls, 0),
+            static fn (string $hook): bool => $hook !== 'phase',
+        )));
+
+        $telemetry->swap(new NullTelemetry());
+        $calls = count($recording->calls);
+        $kernel->handle(new ServerRequest('GET', '/users/1'));
+
+        self::assertFalse($telemetry->enabled());
+        self::assertCount($calls, $recording->calls);
     }
 
     public function test_global_middleware_runs_for_a_matched_route(): void

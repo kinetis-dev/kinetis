@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Tests\Instrumentation;
 
+use Kinetis\Instrumentation\NullTelemetry;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Instrumentation\TelemetryInterface;
 use Nyholm\Psr7\ServerRequest;
@@ -100,6 +101,21 @@ final class TelemetryHolderTest extends TestCase
             count($recording->calls),
             'a hook on TelemetryInterface is not forwarded by Telemetry',
         );
+    }
+
+    public function test_it_is_enabled_only_while_a_backend_other_than_the_no_op_one_is_installed(): void
+    {
+        $telemetry = new Telemetry();
+        self::assertFalse($telemetry->enabled());
+
+        $telemetry->swap(new RecordingTelemetry());
+        self::assertTrue($telemetry->enabled());
+
+        $telemetry->swap(new NullTelemetry());
+        self::assertFalse($telemetry->enabled());
+
+        self::assertTrue(new Telemetry(new RecordingTelemetry())->enabled());
+        self::assertFalse(new Telemetry(new NullTelemetry())->enabled());
     }
 
     public function test_swapping_replaces_the_backend_rather_than_adding_one(): void

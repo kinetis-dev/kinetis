@@ -169,7 +169,8 @@ final class Kernel
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
         $telemetry = Telemetry::global();
-        $requestToken = $telemetry->requestStarted($request);
+        $traced = $telemetry->enabled();
+        $requestToken = $traced ? $telemetry->requestStarted($request) : null;
 
         // Built per request around this request's own connection, so
         // nothing about one request is held where another can reach it.
@@ -183,12 +184,16 @@ final class Kernel
         try {
             $response = $pipeline->handle($request);
         } catch (Throwable $e) {
-            $telemetry->requestEnded($requestToken, $e);
+            if ($traced) {
+                $telemetry->requestEnded($requestToken, $e);
+            }
 
             throw $e;
         }
 
-        $telemetry->requestEnded($requestToken, $response);
+        if ($traced) {
+            $telemetry->requestEnded($requestToken, $response);
+        }
 
         return $response;
     }
@@ -302,15 +307,22 @@ final class Kernel
     {
         try {
             $telemetry = Telemetry::global();
-            $matchToken = $telemetry->routeMatchStarted($request->getMethod(), $request->getUri()->getPath());
+            $method = $request->getMethod();
+            $path = $request->getUri()->getPath();
 
-            try {
-                $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
-                $telemetry->routeMatchEnded($matchToken, $match->route->pathTemplate);
-            } catch (Throwable $e) {
-                $telemetry->routeMatchEnded($matchToken, null);
+            if ($telemetry->enabled()) {
+                $matchToken = $telemetry->routeMatchStarted($method, $path);
 
-                throw $e;
+                try {
+                    $match = $this->router->match($method, $path);
+                    $telemetry->routeMatchEnded($matchToken, $match->route->pathTemplate);
+                } catch (Throwable $e) {
+                    $telemetry->routeMatchEnded($matchToken, null);
+
+                    throw $e;
+                }
+            } else {
+                $match = $this->router->match($method, $path);
             }
 
             // A known nullsafe.neverNull false positive: $this->httpCache
