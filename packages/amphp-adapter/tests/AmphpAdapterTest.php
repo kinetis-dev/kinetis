@@ -8,6 +8,7 @@ use Amp\ByteStream\ClosedException;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response as AmphpResponse;
 use Amp\Pipeline\DisposedException;
+use Closure;
 use Fiber;
 use InvalidArgumentException;
 use Kinetis\AmphpAdapter\AmphpAdapter;
@@ -23,6 +24,8 @@ use Kinetis\Orm\EntityManagerRegistry;
 use Kinetis\Orm\Exception\CrossFiberAccessException;
 use Kinetis\Orm\Metadata\MetadataRegistry;
 use Kinetis\Orm\OrmFactoryRegistry;
+use Kinetis\Persistence\Driver\FiberTransactions;
+use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\Exception\ClientGoneException;
 use Kinetis\Runtime\ResponseWriter;
@@ -34,6 +37,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Revolt\EventLoop;
 use RuntimeException;
+
+use function Amp\async;
 
 /**
  * What AmphpAdapter::respond() does with one request, against a
@@ -204,6 +209,117 @@ final class AmphpAdapterTest extends TestCase
         self::assertSame('ok', $requestFiber->getReturn()->getBody()->read());
         self::assertInstanceOf(Fiber::class, $handlerFiber);
         self::assertNotSame($requestFiber, $handlerFiber, 'the handler runs on a Fiber of its own');
+    }
+
+    public function test_a_request_runs_on_the_fiber_the_previous_request_parked(): void
+    {
+        $adapter = self::adapter();
+        $fibers = [];
+        $handler = static function () use (&$fibers): ResponseInterface {
+            $fibers[] = Fiber::getCurrent();
+
+            return new Response(204);
+        };
+
+        $adapter->respond(self::get(), $handler);
+        $adapter->respond(self::get(), $handler);
+
+        self::assertCount(2, $fibers);
+        self::assertInstanceOf(Fiber::class, $fibers[0]);
+        self::assertSame($fibers[0], $fibers[1], 'a Fiber was created for a request while one was parked');
+    }
+
+    /**
+     * Requests in flight together each hold a Fiber of their own, and
+     * every one of those Fibers serves a later request.
+     */
+    public function test_requests_in_flight_together_run_on_distinct_fibers(): void
+    {
+        $adapter = self::adapter();
+        $fibers = [];
+        $handler = static function () use (&$fibers): ResponseInterface {
+            $fibers[] = Fiber::getCurrent();
+            self::wait(0.01);
+
+            return new Response(204);
+        };
+
+        $first = async(static fn (): AmphpResponse => $adapter->respond(self::get(), $handler));
+        $second = async(static fn (): AmphpResponse => $adapter->respond(self::get(), $handler));
+        $first->await();
+        $second->await();
+        $adapter->respond(self::get(), $handler);
+        $adapter->respond(self::get(), $handler);
+
+        self::assertCount(4, $fibers);
+        self::assertNotSame($fibers[0], $fibers[1]);
+        self::assertContains($fibers[2], [$fibers[0], $fibers[1]]);
+        self::assertContains($fibers[3], [$fibers[0], $fibers[1]]);
+    }
+
+    /**
+     * What a request keys by its Fiber, here an open transaction, is
+     * gone by the time the next request runs on that Fiber, whether its
+     * stream was emitted or failed before its emitter ran.
+     *
+     * @return iterable<string, array{Closure(): ResponseInterface}>
+     */
+    public static function streamOutcomes(): iterable
+    {
+        yield 'emitted' => [static fn (): ResponseInterface => new Response(200)];
+
+        yield 'failed before the emitter' => [static function (): ResponseInterface {
+            // amphp refuses this header name, so the head is never sent.
+            $unsendable = self::createStub(ResponseInterface::class);
+            $unsendable->method('getStatusCode')->willReturn(200);
+            $unsendable->method('getReasonPhrase')->willReturn('');
+            $unsendable->method('getHeaders')->willReturn([':unsendable' => ['x']]);
+
+            return $unsendable;
+        }];
+    }
+
+    /**
+     * @param Closure(): ResponseInterface $head
+     */
+    #[DataProvider('streamOutcomes')]
+    public function test_a_request_keyed_by_its_fiber_leaves_nothing_to_the_next_request_on_it(Closure $head): void
+    {
+        $adapter = self::adapter();
+        $app = new AppScope();
+        $transactions = new FiberTransactions();
+        $fibers = [];
+
+        $first = $adapter->respond(self::get(), static function () use ($app, $transactions, $head, &$fibers): ResponseInterface {
+            $fibers[] = Fiber::getCurrent();
+            $scope = new RequestScope($app);
+            $owner = $transactions->open();
+            $scope->onDispose(static fn () => $transactions->close($owner));
+
+            return new StreamedResponse(
+                $head(),
+                static fn (ResponseWriter $writer) => $writer->write('one'),
+                new StreamScopeLease($app, $scope, 'GET', '/'),
+            );
+        });
+        self::drain($first);
+
+        $inherited = null;
+        $adapter->respond(self::get(), static function () use ($transactions, &$fibers, &$inherited): ResponseInterface {
+            $fibers[] = Fiber::getCurrent();
+
+            try {
+                $transactions->assertNone();
+                $inherited = false;
+            } catch (TransactionException) {
+                $inherited = true;
+            }
+
+            return new Response(204);
+        });
+
+        self::assertSame($fibers[0], $fibers[1] ?? null, 'the second request ran on another Fiber');
+        self::assertFalse($inherited, 'the second request inherited the first one\'s transaction');
     }
 
     public function test_a_handler_that_suspends_hands_its_response_over_when_it_has_one(): void

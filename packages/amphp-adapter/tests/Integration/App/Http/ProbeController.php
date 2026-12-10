@@ -23,7 +23,7 @@ final class ProbeController
 {
     /**
      * How many requests each Fiber has served, held weakly so a Fiber
-     * that ends leaves nothing behind: a count above one would be a Fiber
+     * that ends leaves nothing behind: a count above one is a Fiber
      * reused across requests, not a new one at a reused object id.
      *
      * @var \WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>|null

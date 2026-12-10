@@ -20,7 +20,6 @@ use Amp\Socket\ServerSocketFactory;
 use Amp\Sync\LocalSemaphore;
 use Amp\TimeoutCancellation;
 use Closure;
-use Fiber;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;
@@ -44,10 +43,12 @@ use function Amp\async;
  * many requests in flight. HTTP/1.1 only: the server listens without
  * TLS and neither upgrades to nor accepts HTTP/2.
  *
- * Each request runs on a Fiber of its own, started by {@see respond()}:
- * the Kernel, a streamed response's emitter and the release of the
- * request scope all run there, so the request's ORM sessions and
- * transactions stay on the Fiber that dispatched it.
+ * Each request runs on one Fiber, taken by {@see respond()} from a
+ * {@see RequestFiberPool} of parked Fibers: the Kernel, a streamed
+ * response's emitter and the release of the request scope all run there,
+ * so the request's ORM sessions and transactions stay on the Fiber that
+ * dispatched it. The Fiber parks for the next request only once the
+ * request scope is released.
  *
  * The server is amphp's raw `SocketHttpServer` with no amphp middleware:
  * no compression, no forwarded-header handling ({@see TrustedProxies} is
@@ -117,6 +118,8 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      */
     private WeakMap $streams;
 
+    private RequestFiberPool $fibers;
+
     /**
      * @param string $address the address $sockets listens on, as
      *     `host:port`, which amphp names its server by
@@ -131,6 +134,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         private Closure $ready,
     ) {
         $this->streams = new WeakMap();
+        $this->fibers = new RequestFiberPool();
     }
 
     /**
@@ -201,13 +205,15 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      * against a fabricated request, without a server in the loop.
      *
      * Runs on amphp's Fiber for the request (D). The request is mapped to
-     * PSR-7 here, then a Fiber of its own (F) is started synchronously
-     * and runs the Kernel, the emitter of a streamed response and the
-     * release of the request scope, so everything the request's services
-     * do happens on F. F hands its response back through `$deliver`: a
-     * buffered response completes inside `start()`, and D returns it
+     * PSR-7 here, then D hands the rest to a pooled Fiber (F), which runs
+     * the Kernel, the emitter of a streamed response and the release of
+     * the request scope, so everything the request's services do happens
+     * on F. F hands its response back through `$deliver`: a buffered
+     * response completes before F returns control, and D returns it
      * without suspending. D waits on a suspension only when F suspends
-     * before it has a response.
+     * before it has a response. F parks again once all of that is done:
+     * after dispatch and the scope release for a buffered response, after
+     * the stream ends and the scope release for a streamed one.
      *
      * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
@@ -238,12 +244,13 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             $waiting?->resume();
         };
 
-        $fiber = new Fiber(function () use ($request, $psr, $body, $handler, $deliver, &$delivered): void {
+        $this->fibers->run(function () use ($request, $psr, $body, $handler, $deliver, &$delivered): void {
             try {
                 $this->serve($request, $psr, $body, $handler, $deliver);
             } catch (Throwable $e) {
                 // Nothing may escape F: a throw after F was resumed from
-                // the event loop would surface in the loop itself.
+                // the event loop would surface in the loop itself, and F
+                // would end instead of parking.
                 error_log(sprintf('Request handler failed: %s: %s', $e::class, $e->getMessage()));
 
                 if ($delivered === null) {
@@ -251,7 +258,6 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
                 }
             }
         });
-        $fiber->start();
 
         if ($delivered === null) {
             $waiting = EventLoop::getSuspension();
@@ -319,7 +325,9 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
      * write suspends F until the connection takes them. A body that
      * ends is ended. One that fails closes the connection before the
      * pipe, so amphp never writes the chunked terminator and the client
-     * sees a truncated body, not a complete one.
+     * sees a truncated body, not a complete one. A response that fails
+     * before its emitter runs is abandoned, so its request scope is
+     * released here, on F, before F can serve another request.
      *
      * @param Closure(Response): void $deliver
      */
@@ -366,6 +374,8 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         } finally {
             $sink->close();
             $inFlight->detach($source);
+            // Releases nothing once the emitter has run.
+            $response->abandon();
         }
     }
 

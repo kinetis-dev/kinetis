@@ -85,22 +85,23 @@ final class RuntimeTest extends TestCase
 
     /**
      * Requests on one keep-alive connection follow each other on the
-     * Fibers Revolt reuses, but each is dispatched on a Fiber of its own
-     * and starts a trace of its own rather than a child of the previous
-     * one.
+     * Fibers the adapter parks between requests, and each still starts a
+     * trace of its own rather than a child of the previous one.
      */
-    public function test_each_request_runs_on_a_fiber_of_its_own_and_has_no_parent_span(): void
+    public function test_requests_on_reused_fibers_each_start_a_trace_of_their_own(): void
     {
         file_put_contents(self::$spanFile, '');
         $hostPort = self::server()->hostPort;
         $bodies = self::keepAlive($hostPort, 20);
+        $served = [];
 
-        foreach ($bodies as $index => $body) {
+        foreach ($bodies as $body) {
             /** @var array{fiberRequests: int} $decoded */
             $decoded = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-
-            self::assertSame(1, $decoded['fiberRequests'], "request {$index} ran on a Fiber an earlier request had used");
+            $served[] = $decoded['fiberRequests'];
         }
+
+        self::assertGreaterThan(1, max($served), 'no request ran on a Fiber an earlier request had used');
 
         $servers = array_values(array_filter(
             self::spans(),

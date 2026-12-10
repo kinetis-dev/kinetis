@@ -199,10 +199,14 @@ writes it: the status and headers first, then each write, chunked on a
 connection kept open and ended by closing the connection otherwise. The
 server speaks HTTP/1.1 only; it neither upgrades to nor accepts HTTP/2.
 
-Every request runs on a Fiber of its own, started for it. Dispatch, a
-streamed response's emitter and the release of its request scope all
-run on that Fiber, so an entity manager or a transaction opened while
-the request was dispatched also serves its emitter.
+Every request runs on one Fiber, taken from a pool of Fibers parked
+between requests. Dispatch, a streamed response's emitter and the
+release of its request scope all run on that Fiber, so an entity manager
+or a transaction opened while the request was dispatched also serves its
+emitter. The Fiber parks for another request only once the request
+scope is released: after dispatch for a buffered response, after the
+body ends for a streamed one. The pool grows to the most requests in
+flight at once, which `APP_MAX_CONNECTIONS` bounds.
 
 Up to 64 KiB of a body wait between the emitter and the connection. Past
 that, a write waits until the client has taken more, so a client that
