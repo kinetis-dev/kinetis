@@ -49,7 +49,8 @@ driver also needs `ext-pgsql` and `ext-sockets`. This package's
 | `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` or `SIGINT` |
 
 `GET /__kinetis/health` answers `204` once a process has booted.
-A streamed response is answered with `501`.
+A streamed response is sent as its emitter writes it, over HTTP/1.1;
+amphp closes a streamed body that stays silent for 30 seconds.
 
 The [amphp runtime guide](https://kinetis.dev/docs/amphp-runtime.html)
 covers the database budget, readiness, draining, an image, and what

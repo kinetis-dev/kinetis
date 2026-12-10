@@ -196,7 +196,8 @@ from that same scope. `Kernel` hands back a `StreamedResponse` wrapper
 and releases the scope the moment the emitter finishes. An owner that
 will never write that body settles it the other way instead, through
 `Kinetis\Runtime\StreamableResponseInterface::abandon()`: an adapter
-that cannot stream calls it before answering with a refusal of its own.
+that cannot stream (RoadRunner, Lambda) calls it before answering with a
+refusal of its own.
 A `with*` clone of the wrapper carries the same scope, so settling the
 clone settles it. A wrapper nothing settles (one a middleware replaced
 with its own reply, buffered or streamed, or one dropped with a failure

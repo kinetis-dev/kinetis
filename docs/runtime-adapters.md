@@ -49,11 +49,10 @@ The choice changes four things an application acts on:
   drivers under FrankenPHP, RoadRunner and amphp, and one blocking PDO
   connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
-- **Streaming.** FrankenPHP and PHP-FPM stream a `StreamedResponse`.
-  RoadRunner and amphp answer one with `501`, and Lambda fails the
-  invocation.
-  Only FrankenPHP reports a client that leaves mid-stream; see
-  {ref}`runtime-client-connection`.
+- **Streaming.** FrankenPHP, PHP-FPM and amphp stream a
+  `StreamedResponse`. RoadRunner answers one with `501`, and Lambda fails
+  the invocation. FrankenPHP and amphp report a client that leaves
+  mid-stream; see {ref}`runtime-client-connection`.
 
 Every runtime also needs the settings under "Request bodies: one contract
 under every runtime" and, behind a proxy, `TRUSTED_PROXIES`.
@@ -779,38 +778,28 @@ applies the policy.
 (runtime-client-connection)=
 ## When the client leaves
 
-A handler that streams asks whether its client is still there through
-`Kinetis\Runtime\ClientConnectionInterface`. The adapter passes one with
-each request and the Kernel binds it into that request's scope, so a
-controller, a request-scoped service or a streamed response's emitter
-injects it like any other dependency. It is not bound in the application
-scope: an application-scoped service that asks for it fails to resolve.
-
-An event stream checks it after every event and heartbeat it writes
-({ref}`server-sent-events`). An emitter of your own checks it after its
-writes:
+A streamed response's emitter writes its body through the
+`Kinetis\Runtime\ResponseWriter` the runtime passes it. A write to a
+client that has left throws `Kinetis\Runtime\Exception\ClientGoneException`.
+The emitter lets it propagate: the adapter records the departure at
+`info` and settles the request, releasing its scope.
 
 ```{code-block} php
 use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\StreamedResponse;
-use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 
 #[Get('/orders/export')]
-public function export(ClientConnectionInterface $connection): StreamedResponse
+public function export(): StreamedResponse
 {
     $rows = $this->orderExport->csvRows();
 
     return new StreamedResponse(
         new Response(200, ['Content-Type' => 'text/csv', 'X-Accel-Buffering' => 'no']),
-        static function () use ($rows, $connection): void {
+        static function (ResponseWriter $writer) use ($rows): void {
             foreach ($rows as $row) {
-                echo $row;
-                flush();
-
-                if ($connection->isGone()) {
-                    return;
-                }
+                $writer->write($row);
             }
         },
     );
@@ -818,6 +807,15 @@ public function export(ClientConnectionInterface $connection): StreamedResponse
 ```
 
 `$this->orderExport` stands for the application's own source of rows.
+
+Code that waits without writing (a provider client deciding whether to
+stop, an event stream's heartbeat) asks whether its client is still
+there through `Kinetis\Runtime\ClientConnectionInterface`. The adapter
+passes one with each request and the Kernel binds it into that
+request's scope, so a controller, a request-scoped service or a
+streamed response's emitter injects it like any other dependency. It is
+not bound in the application scope: an application-scoped service that
+asks for it fails to resolve.
 
 `isGone()` is true once the runtime has observed that this request's
 client left, and stays true for the rest of the request. False means not
@@ -827,11 +825,11 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 
 | Runtime | `isGone()` | When it turns true |
 |---|---|---|
-| FrankenPHP worker mode | observed | At the first write or `flush()` after the client left. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
+| FrankenPHP worker mode | observed | At the first write after the client left, which throws `ClientGoneException`. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | AWS Lambda | never | No stream is emitted: a streamed response fails the invocation. |
-| amphp | observed | Once amphp has closed the connection. It reads nothing from a connection during the handler and emits no stream, so a departure is seen when the response is written. |
+| amphp | observed | Once amphp has closed the connection, which a write that fails on it does. amphp reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
 | `TestApplication` | never | Never |
 | A `Kernel` built by hand | never, unless the test passes its own implementation to `Kernel::handle()` | Never |
 

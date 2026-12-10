@@ -188,16 +188,16 @@ To relay an upstream to the browser, read it inside a
 
 ```{code-block} php
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 
 $upstream = $this->http->withTimeout(120)->post('/v1/chat', $payload)->throw();
 
 return new StreamedResponse(
     new Response(200, ['Content-Type' => 'text/event-stream', 'X-Accel-Buffering' => 'no']),
-    static function () use ($upstream): void {
+    static function (ResponseWriter $writer) use ($upstream): void {
         foreach ($upstream->chunks() as $bytes) {
-            echo $bytes;
-            flush();
+            $writer->write($bytes);
         }
     },
 );

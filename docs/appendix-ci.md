@@ -279,9 +279,12 @@ rather than which form it took.
   integration tests start the installed `vendor/bin/kinetis-amphp` over a
   throwaway project as real server processes and talk to them over TCP:
   `RuntimeTest` sends overlapping requests through the real pipeline
-  (identity, locale and trace context per request, `HEAD`, the `501` for
-  a streamed response, the `413`, draining and the closed listener on
-  `SIGTERM`, the restart of a killed process), and `DatabaseTest`,
+  (identity, locale and trace context per request, `HEAD`, the `413`,
+  draining and the closed listener on `SIGTERM`, the restart of a killed
+  process), `StreamingTest` streams responses to real clients (head
+  before body, heartbeats past amphp's default stream timeout, a client
+  that does not read, one that leaves, an emitter that fails), and
+  `DatabaseTest`,
   skipped in `ci.yml` without MySQL, checks the pool every process opens
   at boot and overlapping transactions on two processes. `SupervisorTest`
   runs the supervisor over scripted children for its restart backoff,

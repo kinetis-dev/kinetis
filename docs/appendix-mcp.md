@@ -248,10 +248,12 @@ line.
 Over HTTP, a `tools/call` request carrying a well-formed
 `_meta.progressToken` is answered with an event stream
 ({ref}`server-sent-events`). Each notification is one `data: <json>`
-event, flushed before `report()` returns, and the final event is the
-JSON-RPC response. A client that leaves ends the stream; the tool runs
-to its end, its later notifications and its result are discarded, and
-the request scope is disposed after it returns. The status is `200` because headers are sent before
+event, written through the runtime's response writer before `report()`
+returns, and the final event is the JSON-RPC response. A client that
+leaves ends the stream at the write that finds it gone; the tool runs
+to its end, its later notifications and its result are discarded, the
+request scope is disposed after it returns, and the emitter then ends
+with the `ClientGoneException` that write threw. The status is `200` because headers are sent before
 the tool runs, so a JSON-RPC error arrives in that final event. Every
 other request gets one buffered JSON response, including one whose
 `progressToken` has the wrong type, which is rejected as `-32602` rather

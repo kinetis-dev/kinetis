@@ -302,6 +302,11 @@ failing write ends the script before anything can read it.
 {ref}`runtime-client-connection` gives the resulting behavior per
 runtime.
 
+A streamed response's emitter writes through a `SapiResponseWriter`:
+each write is echoed, pushed through an open output buffer with
+`ob_flush()`, sent with `flush()`, and then throws `ClientGoneException`
+when `connection_aborted()` reports the client gone.
+
 A streamed response's failing emitter is the one throwable the bridge
 contains. By then the status, the headers and some number of body bytes
 have left the process, so there is no replacement response to send, and
@@ -310,7 +315,8 @@ taking the warm state every later request on that thread would have used
 down with one client's broken stream. `SuperglobalsBridge::emit()` catches
 it, writes the exception class, message and `file:line` to the SAPI error
 log, and returns to the loop; the client sees the truncated body a
-half-sent response can only end as. The Kernel's own wrapper still
+half-sent response can only end as. A `ClientGoneException` is the
+client's departure, not a failure, and is logged at `info`. The Kernel's own wrapper still
 releases the request scope and re-raises the emitter's failure to whoever
 invoked it, and a request that fails before emission begins is still a
 `500` from `ExceptionHandlerMiddleware`.
@@ -517,15 +523,16 @@ body with nothing left to read incrementally. RoadRunner's own default is
 global output-buffer redirect (`StdoutHandler::register()`) sending every
 stray `echo`/`header()` call to RoadRunner's log stream instead of the
 client. That redirect is required to keep the Goridge binary protocol
-on STDOUT uncorrupted, and it is the reason `Kinetis\Http\StreamedResponse`'s
-emitter closures can't be used here: their output would be silently redirected
-the same way. A controller returning a `StreamableResponseInterface`
-gets a `501` instead, after the handler runs, and the response is
-abandoned before the refusal goes back, so the request scope behind it is
-released on that request. RoadRunner's own `HttpWorker::respondStream()`
-is a different, lower-level generator-based API than
-`PSR7Worker::respond()`, and bridging one onto the other needs its own
-design pass.
+on STDOUT uncorrupted.
+
+The adapter answers each request with one `PSR7Worker::respond()`
+payload and has no `ResponseWriter` for a streamed response's emitter.
+A controller returning a `StreamableResponseInterface` gets a `501`
+instead, after the handler runs, and the response is abandoned before
+the refusal goes back, so the request scope behind it is released on
+that request. RoadRunner's own `HttpWorker::respondStream()` is a
+different, lower-level generator-based API, and writing an emitter
+through it needs its own design pass.
 
 RoadRunner represents cookies as a Go `map[string]string` on the way to
 PHP, and Go randomizes map iteration order, so a request's cookies can
@@ -610,11 +617,14 @@ the Kernel, which is what keeps the accepted spellings, the nesting, and
 the point at which a client is refused identical under every runtime.
 
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
-the status and headers from the response itself, then invokes
-`getEmitter()`: that closure writes body bytes and nothing else. The
-request's `RequestScope` is still alive while it runs, so a controller's
-streaming code resolves from its own container, and the scope is released
-as soon as the emitter returns. An adapter that can't stream calls
+the status and headers from the response itself, then invokes the
+closure `getEmitter()` returns with a `Kinetis\Runtime\ResponseWriter`
+of its own: the emitter writes body bytes through it and nothing else.
+A write to a client that has left throws `ClientGoneException`, which the
+adapter records below error level. The request's `RequestScope` is still
+alive while the emitter runs, so a controller's streaming code resolves
+from its own container, and the scope is released as soon as the emitter
+returns or throws. An adapter that can't stream calls
 `abandon()` on the response and answers with its own instead, a `501`
 carrying `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE` when
 the environment can send an ordinary HTTP response: that

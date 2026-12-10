@@ -194,19 +194,40 @@ without a server. Every exit and restart is written to the error log.
 
 ## Streaming
 
-A `StreamedResponse`, an `EventStream` included, is answered with `501`
-and the body `{"error":"This runtime cannot emit a streaming response."}`.
-Its request scope is released at once. An emitter writes with `echo` and
-`flush()`, which in a CLI server reach the process's standard output
-rather than a client. A streamed response a middleware replaced with its
-own answer never reaches the adapter: its scope is released on the
-loop's next turn with a warning, or, when it is caught in a reference
-cycle, once PHP's cycle collector reclaims it (see {doc}`container`).
+A `StreamedResponse`, an `EventStream` included, is sent as its emitter
+writes it: the status and headers first, then each write, chunked on a
+connection kept open and ended by closing the connection otherwise. The
+server speaks HTTP/1.1 only; it neither upgrades to nor accepts HTTP/2.
 
-`ClientConnectionInterface::isGone()` turns true once amphp has closed
-the request's connection. amphp reads nothing from a connection while
-its request handler runs, so a client that disconnects mid-request is
-observed only when the response is written.
+Every request runs on a Fiber of its own, started for it. Dispatch, a
+streamed response's emitter and the release of its request scope all
+run on that Fiber, so an entity manager or a transaction opened while
+the request was dispatched also serves its emitter.
+
+Up to 64 KiB of a body wait between the emitter and the connection. Past
+that, a write waits until the client has taken more, so a client that
+reads slowly holds its own emitter, not the process's memory. Writes
+reach the client in the order they were made.
+
+amphp closes a connection whose streamed body stays silent for 30
+seconds; the same timeout closes a kept-alive connection idle between
+requests. An event stream's heartbeat (every 15 seconds by default)
+keeps a waiting stream open. An emitter of your own that can wait longer
+than that writes something meanwhile.
+
+A client that leaves is seen once amphp has closed its connection, which
+a write that fails on it does: the emitter's next write throws
+`ClientGoneException`, which the adapter records at `info`. An emitter
+that fails closes the connection before the body is complete, so the
+client receives a truncated body, never one that looks finished, and
+the failure is logged.
+
+A `HEAD` request, or a `1xx`, `204` or `304` status, gets the stream's
+head with no body, and its scope is released without running the
+emitter. A streamed response a middleware replaced with its own answer
+never reaches the adapter: its scope is released on the loop's next turn
+with a warning, or, when it is caught in a reference cycle, once PHP's
+cycle collector reclaims it (see {doc}`container`).
 
 ## What runs differently
 

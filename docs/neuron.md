@@ -296,9 +296,9 @@ the call rather than a constructor dependency.
 `X-Accel-Buffering: no` for nginx, and the adapter's own protocol
 headers. The run starts when the response is emitted, after the
 headers, still inside the request scope. Each protocol event is
-written as one `data:` frame and flushed, and the event stream's
-heartbeat is written while the provider is silent. FrankenPHP and
-PHP-FPM stream it. RoadRunner answers a streamed response with `501`
+written as one `data:` frame, and the event stream's heartbeat is
+written while the provider is silent. FrankenPHP, PHP-FPM and amphp
+stream it. RoadRunner answers a streamed response with `501`
 ({doc}`runtime-adapters`).
 
 **When the run fails.** The status and headers are already sent, so
@@ -312,10 +312,10 @@ rethrown, and the framework logs it.
 runtime reports the browser gone, Neuron ends the answer with the text
 streamed so far, with the stop reason `StoppableHttpClient::STOP_REASON`
 (`'stopped'`), and closes the provider stream. A stop before the first
-word fails the run with a `ProviderException`. `AgentStream` writes
-nothing after the write that found the browser gone, and runs the
-answer to that end without writing it, so the stopped answer is still
-recorded. It does not rethrow a failure once the browser has gone,
+word fails the run with a `ProviderException`. The write that finds
+the browser gone throws `ClientGoneException`, which ends the stream;
+`AgentStream` writes nothing more, and runs the answer to its end
+without writing it, so the stopped answer is still recorded. It does not rethrow a failure once the browser has gone,
 because no one is left to read it; Neuron's observers still record it.
 Which runtimes report the departure, and when, is listed in
 {ref}`runtime-client-connection`:
