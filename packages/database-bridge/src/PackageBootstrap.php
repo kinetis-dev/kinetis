@@ -177,36 +177,8 @@ final class PackageBootstrap implements PackageBootstrapInterface
             /** @var OrmMetadata $metadata */
             $metadata = $app->get(OrmMetadata::class);
             $registry = $metadata->registry();
-            $links = [];
 
-            foreach (['default', ...$registry->connections()] as $connection) {
-                $id = "db.{$connection}";
-
-                if (!$app->has($id)) {
-                    if ($connection === 'default') {
-                        continue;
-                    }
-
-                    throw DatabaseNotConfiguredException::forConnection(OrmFactoryRegistry::class, $connection);
-                }
-
-                $link = $app->get($id);
-
-                if (!$link instanceof MysqlLink && !$link instanceof PostgresLink) {
-                    throw new LogicException(
-                        "\"{$id}\" is bound to " . get_debug_type($link) . ', and the entities on the '
-                        . "\"{$connection}\" connection need a MysqlLink or PostgresLink.",
-                    );
-                }
-
-                $links[$connection] = $link;
-            }
-
-            if (!isset($links['default']) && \in_array('default', $registry->connections(), true)) {
-                throw DatabaseNotConfiguredException::forOrm(OrmFactoryRegistry::class);
-            }
-
-            return OrmFactoryRegistry::create($links, $registry);
+            return OrmFactoryRegistry::create(self::ormLinks($app, $registry->connections()), $registry);
         });
 
         $app->onRequestScopeCreated(static function (RequestScope $scope): void {
@@ -233,5 +205,47 @@ final class PackageBootstrap implements PackageBootstrapInterface
 
             return $factories->factory('default');
         }, shared: false);
+    }
+
+    /**
+     * The "db.{name}" link of every connection an entity names, and of
+     * the default connection whenever "db.default" is bound.
+     *
+     * @param list<string> $entityConnections
+     *
+     * @return array<string, MysqlLink|PostgresLink>
+     */
+    private static function ormLinks(AppScope $app, array $entityConnections): array
+    {
+        $links = [];
+
+        foreach (['default', ...$entityConnections] as $connection) {
+            $id = "db.{$connection}";
+
+            if (!$app->has($id)) {
+                if ($connection === 'default') {
+                    continue;
+                }
+
+                throw DatabaseNotConfiguredException::forConnection(OrmFactoryRegistry::class, $connection);
+            }
+
+            $link = $app->get($id);
+
+            if (!$link instanceof MysqlLink && !$link instanceof PostgresLink) {
+                throw new LogicException(
+                    "\"{$id}\" is bound to " . get_debug_type($link) . ', and the entities on the '
+                    . "\"{$connection}\" connection need a MysqlLink or PostgresLink.",
+                );
+            }
+
+            $links[$connection] = $link;
+        }
+
+        if (!isset($links['default']) && \in_array('default', $entityConnections, true)) {
+            throw DatabaseNotConfiguredException::forOrm(OrmFactoryRegistry::class);
+        }
+
+        return $links;
     }
 }
