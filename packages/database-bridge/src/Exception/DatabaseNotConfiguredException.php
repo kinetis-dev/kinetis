@@ -8,10 +8,11 @@ use Kinetis\Config\Config;
 use RuntimeException;
 
 /**
- * An ORM service was resolved in an application that has kinetis/orm
- * installed and lacks a connection it needs: DB_CONNECTION for the default
- * one, or a named connection's DB_{NAME}_CONNECTION. "No database" still
- * boots; what needs one fails here, naming the setting.
+ * The ORM was resolved in an application that has kinetis/orm installed
+ * and no "db.{name}" binding for a connection an entity names: neither
+ * DB_CONNECTION (DB_{NAME}_CONNECTION for a named one) nor bootstrap.php
+ * provided it. "No database" still boots; what needs one fails here,
+ * naming the setting.
  */
 final class DatabaseNotConfiguredException extends RuntimeException
 {
@@ -19,7 +20,8 @@ final class DatabaseNotConfiguredException extends RuntimeException
     {
         return new self(
             "{$service} needs the default database connection, and DB_CONNECTION is not set. Set DB_CONNECTION and "
-            . 'the other DB_* keys, or build an OrmFactory yourself with OrmFactory::create() over your own connection.',
+            . 'the other DB_* keys, or bind the default connection\'s MysqlLink or PostgresLink as "db.default" in '
+            . 'bootstrap.php.',
         );
     }
 
