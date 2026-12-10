@@ -32,15 +32,11 @@ final class PackageBootstrap implements PackageBootstrapInterface
     #[\Override]
     public function register(AppScope $app, Config $config): void
     {
-        // Built eagerly, unlike kinetis/session's own lazy driver
-        // bindings: those defer to first use because some of their
-        // drivers need a binding a *sibling* package's own bootstrap
-        // provides, not guaranteed to have run yet at this point. Nothing
-        // here has that dependency (Http is self-contained), so
-        // validating BROADCAST_DRIVER and the selected driver's required
-        // keys happens right now, at worker boot, so
-        // a misconfiguration fails loudly before the first request, not
-        // silently on whichever one happens to broadcast first.
+        // Built here, during register(): nothing below needs a binding
+        // from another package's bootstrap (Http is self-contained), so
+        // BROADCAST_DRIVER and the selected driver's required keys are
+        // validated at worker boot, and a misconfiguration fails before
+        // the first request rather than on the first broadcast.
         $driver = $config->string('BROADCAST_DRIVER', 'null');
 
         $broadcaster = match ($driver) {

@@ -799,7 +799,7 @@
             "description": "The smallest possible runnable Kinetis application: nginx + PHP-FPM, one controller, one route, a welcome page.",
             "namespace": "App\\",
             "testNamespace": "App\\Tests\\",
-            "version": "1.6.17",
+            "version": "1.6.18",
             "type": "project",
             "requires": [
                 "framework"
@@ -925,7 +925,7 @@
             "description": "Real-time broadcasting for Kinetis through Pusher-protocol servers (Soketi, Laravel Reverb, Pusher), a Mercure hub, or Centrifugo - attribute-based private/presence channel authorization and non-blocking drivers over kinetis/revolt-http-client.",
             "namespace": "Kinetis\\Broadcasting\\",
             "testNamespace": "Kinetis\\Broadcasting\\Tests\\",
-            "version": "1.7.2",
+            "version": "1.7.3",
             "requires": [
                 "framework",
                 "revolt-http-client"

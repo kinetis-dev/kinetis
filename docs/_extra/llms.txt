@@ -39,6 +39,8 @@ tutorial, then read whichever section you have reached.
 - [Database](https://kinetis.dev/docs/persistence.html): Install kinetis/database-bridge, configure MySQL or PostgreSQL, inject a link and run transactions.
 - [Query Builder](https://kinetis.dev/docs/query-builder.html): kinetis/query-builder: a thin, parameterized SQL query builder, not an ORM.
 - [ORM](https://kinetis.dev/docs/orm.html): kinetis/orm: a data mapper over the query builder (attributed entities, typed repositories, and a unit of work with an identity map, change tracking and a transactional flush), wired into Kinetis by kinetis/database-bridge.
+- [Domain models](https://kinetis.dev/docs/domain-models.html): An ORM entity as an aggregate: value objects, invariants, domain events dispatched in the transaction that stores it, and its read side.
+- [Event sourcing](https://kinetis.dev/docs/event-sourcing.html): kinetis/event-sourcing: store an aggregate as its events on EventSauce, with storage over the non-blocking SQL clients and every stored event dispatched to Kinetis listeners in the same transaction.
 - [Migrations](https://kinetis.dev/docs/migrations.html): kinetis/migrations: a thin database migration runner (raw SQL up()/down(), no schema-diffing) with the migrate commands on vendor/bin/kinetis.
 
 ## Background work
@@ -117,6 +119,7 @@ tutorial, then read whichever section you have reached.
 - [Appendix: AWS SigV4 contracts](https://kinetis.dev/docs/appendix-aws-sigv4.html): Signed-origin, credential, canonical request and failure contracts.
 - [Appendix: MCP Reference](https://kinetis.dev/docs/appendix-mcp.html): Protocol, HTTP headers, errors and request lifecycle for application tools and resources.
 - [Appendix: MCP Documentation Server Reference](https://kinetis.dev/docs/appendix-mcp-docs.html): Installer, update, protocol and page-fetch contracts.
+- [Appendix: Orbitron](https://kinetis.dev/docs/appendix-orbitron.html): Orbitron's command schemas, installed-source tools, MCP catalogue, project wiring and trust boundary.
 - [Appendix: System Layout](https://kinetis.dev/docs/appendix.html): A dense, file-by-file reference across every namespace in core.
 - [Appendix: Satellite Packages](https://kinetis.dev/docs/appendix-packages.html): A dense, file-by-file reference across every satellite package.
 - [Appendix: Continuous Integration](https://kinetis.dev/docs/appendix-ci.html): What CI actually tests, how, and what is deliberately not covered.
