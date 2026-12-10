@@ -53,7 +53,7 @@ from the `DB_*` keys ({doc}`persistence`), and `CacheInterface` is bound
 to Redis by `kinetis/cache-redis` from `REDIS_*` configuration
 ({doc}`redis`).
 
-Under FrankenPHP worker mode, RoadRunner or the amphp runtime, the two
+Under the amphp runtime, FrankenPHP worker mode or RoadRunner, the two
 queries and the Redis read overlap, and the call takes roughly as long
 as the slowest of them.
 
@@ -64,7 +64,7 @@ Tasks overlap only while each one waits through a client that yields to
 the event loop. A blocking call inside a task runs to completion before
 any other task continues.
 
-| A task waiting on | FrankenPHP worker, RoadRunner, amphp | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
+| A task waiting on | amphp, FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
 |---|---|---|
 | An injected `SqlLink`, `MysqlLink` or `PostgresLink` with `DB_DRIVER=auto` | Native driver: queries overlap on pooled connections | One blocking PDO connection: queries run one after another |
 | `RedisSimpleCache` behind `CacheInterface` | Overlaps | Overlaps |
@@ -82,13 +82,12 @@ pool on every request: {doc}`performance-tuning`'s "What not to tune"
 gives the cost.
 ```
 
-`concurrently()` overlaps one request's own work. It does not let a
-worker take a second request while the first waits: a FrankenPHP thread
-or a RoadRunner process serves one request at a time, and cross-request
-capacity comes from the worker count (see {doc}`runtime-adapters`'s
-"Sizing FrankenPHP's worker threads"). The amphp runtime is the
-exception: one process takes other requests while a request waits, so
-requests overlap the way tasks do ({doc}`amphp-runtime`).
+`concurrently()` overlaps one request's own work. Under the amphp
+runtime one process also takes other requests while a request waits, so
+requests overlap the way tasks do ({doc}`amphp-runtime`). A FrankenPHP
+thread or a RoadRunner process serves one request at a time, and
+cross-request capacity comes from the worker count (see
+{doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads").
 
 ## When a task fails
 

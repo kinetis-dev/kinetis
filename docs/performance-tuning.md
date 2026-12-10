@@ -14,9 +14,9 @@ but the specific tuning ratios (thread/process count relative to
 vCPUs, connections per worker) haven't been separately measured there
 and shouldn't be assumed to transfer unchanged.
 
-Read {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads"
-and {doc}`persistence`'s "Sizing `maxConnections` under worker mode"
-first. This page builds on both. The fan-out figures assume the native
+Read {doc}`amphp-runtime`'s "Database connections" (under FrankenPHP,
+{doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads") and
+{doc}`persistence`'s "Sizing `maxConnections` under worker mode" first. This page builds on both. The fan-out figures assume the native
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
@@ -26,10 +26,10 @@ default; enabling them is worth 30–50% throughput (see
 
 ## The connection budget
 
-Under a persistent worker (FrankenPHP, RoadRunner or the amphp
-runtime), every worker builds its own connection pool (a thread under
-FrankenPHP, a separate process under RoadRunner, one per server process
-under amphp), so the deployment's ceiling is a product, not a single
+Under a persistent worker (the amphp runtime, FrankenPHP or
+RoadRunner), every worker builds its own connection pool (one per server
+process under amphp, a thread under FrankenPHP, a separate process under
+RoadRunner), so the deployment's ceiling is a product, not a single
 number:
 
 ```{code-block} text
@@ -39,9 +39,9 @@ workers × maxConnections  ≤  comfortably under the DB's max_connections
 Pool width comes from `DB_MAX_CONNECTIONS` (connection-scoped, like
 every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
-own worker setting (`worker.num` under FrankenPHP,
-`pool.num_workers` under RoadRunner, `APP_CORES` under the amphp
-runtime, which opens every connection at boot; see {doc}`amphp-runtime`).
+own worker setting (`APP_CORES` under the amphp runtime, which opens
+every connection at boot, see {doc}`amphp-runtime`; `worker.num` under
+FrankenPHP; `pool.num_workers` under RoadRunner).
 
 "Comfortably" is doing real work in that sentence: leave room for
 migrations, monitoring agents, a second app instance, and anything
