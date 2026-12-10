@@ -83,23 +83,21 @@ final class RequestBodyMiddleware implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        if (self::isKnownEmpty($request)) {
-            return $handler->handle($request);
-        }
+        if (!self::isKnownEmpty($request)) {
+            try {
+                $staged = StagedRequestBody::stage($request->getBody(), $this->limits, self::declaredContentLength($request));
+                $request = FormBody::apply($request->withBody($staged), $this->limits);
+            } catch (BodyTooLargeException|FormLimitExceededException $e) {
+                // Safe to return as written: a limit message names a
+                // configured ceiling and never anything from the request.
+                return ErrorResponse::create(413, $e->getMessage());
+            } catch (UnparseableFormBodyException $e) {
+                // The category, never the message: see that class for why a
+                // parser's own text can never reach a log line either.
+                error_log('Malformed request body: ' . $e->category);
 
-        try {
-            $staged = StagedRequestBody::stage($request->getBody(), $this->limits, self::declaredContentLength($request));
-            $request = FormBody::apply($request->withBody($staged), $this->limits);
-        } catch (BodyTooLargeException|FormLimitExceededException $e) {
-            // Safe to return as written: a limit message names a
-            // configured ceiling and never anything from the request.
-            return ErrorResponse::create(413, $e->getMessage());
-        } catch (UnparseableFormBodyException $e) {
-            // The category, never the message: see that class for why a
-            // parser's own text can never reach a log line either.
-            error_log('Malformed request body: ' . $e->category);
-
-            return ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE);
+                return ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE);
+            }
         }
 
         return $handler->handle($request);
