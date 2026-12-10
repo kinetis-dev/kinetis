@@ -4,6 +4,10 @@ Notable changes to `kinetis/framework`, newest first.
 
 ## 1.37.0
 
+### Added
+
+- `Kinetis\Http\StringStream`, a string-backed PSR-7 stream with no resource behind it.
+
 ### Changed
 
 - `RuntimeAdapterInterface` changed, and a third-party runtime adapter must be updated to it: `clientConnection()` is removed, `isPersistent()` is renamed `collectsCyclesAfterRequest()`, and the handler `run()` calls takes the request's `ClientConnectionInterface` as its second argument. The two entries below give the detail.
@@ -13,6 +17,8 @@ Notable changes to `kinetis/framework`, newest first.
 - The `501` message for a `StreamableResponseInterface` a runtime cannot stream is `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE`.
 - `Kernel` keeps no request state between calls. A streamed response that is neither emitted nor abandoned releases its request scope from a callback its lease queues on the event loop when the last reference goes, with a warning, instead of at the start of the next request or before `handle()` answers.
 - `NoProcessGlobalsRule` and `NoStaticPropertiesRule` name the cause they report, state a persistent or concurrent runtime shares across the requests one process serves, rather than particular runtimes.
+- Plain-text and JSON responses are built on a `StringStream` in one construction, and an empty request body is staged without a temporary stream.
+- `SecurityHeadersMiddleware` returns the response unchanged when it already carries every configured header.
 
 ### Removed
 
