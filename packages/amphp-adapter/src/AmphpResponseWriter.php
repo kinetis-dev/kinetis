@@ -37,6 +37,10 @@ final readonly class AmphpResponseWriter implements ResponseWriter
 
         try {
             $this->sink->write($bytes);
+            // WritableStream::write() declares only ClosedException; a
+            // write waiting on the pipe fails with the source's
+            // DisposedException when the source is closed.
+            // @phpstan-ignore catch.neverThrown
         } catch (ClosedException|DisposedException $e) {
             throw new ClientGoneException($e);
         }
