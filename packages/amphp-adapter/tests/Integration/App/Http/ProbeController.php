@@ -91,6 +91,15 @@ final class ProbeController
         return ['bytes' => strlen((string) $request->getBody())];
     }
 
+    /**
+     * Answers without reading the body the request declared.
+     */
+    #[Post('/ignore')]
+    public function ignore(): ResponseInterface
+    {
+        return PlainTextResponse::create('ignored');
+    }
+
     #[Get('/stream')]
     public function stream(): ResponseInterface
     {

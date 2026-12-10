@@ -86,6 +86,35 @@ final class MessageMapperTest extends TestCase
         self::assertSame($path === '' ? '*' : $path . ($query !== '' ? '?' . $query : ''), $mapped->getRequestTarget());
     }
 
+    /**
+     * @return iterable<string, array{string, string, string, ?int, string}>
+     */
+    public static function literalUris(): iterable
+    {
+        yield 'an IPv6 host with a port' => ['http://[2001:db8::1]:8443/json', '[2001:db8::1]:8443', '[2001:db8::1]', 8443, '/json'];
+        yield 'percent-encoded path bytes' => ['http://example.com/files/a%2Fb%20c%41', 'example.com', 'example.com', null, '/files/a%2Fb%20c%41'];
+        yield 'a punycode host' => ['http://xn--bcher-kva.example/', 'xn--bcher-kva.example', 'xn--bcher-kva.example', null, '/'];
+    }
+
+    #[DataProvider('literalUris')]
+    public function test_the_uri_keeps_what_the_client_sent(
+        string $requestUri,
+        string $hostHeader,
+        string $host,
+        ?int $port,
+        string $target,
+    ): void {
+        $request = new Request(new FakeClient(), 'GET', new Uri($requestUri), ['Host' => $hostHeader]);
+
+        $mapped = MessageMapper::toServerRequest($request, new RequestBodyStream(new ReadableBuffer('')), TrustedProxies::fromList([]));
+
+        self::assertSame($host, $mapped->getUri()->getHost());
+        self::assertSame($port, $mapped->getUri()->getPort());
+        self::assertSame($target, $mapped->getUri()->getPath());
+        self::assertSame($target, $mapped->getRequestTarget());
+        self::assertSame($target, $mapped->getServerParams()['REQUEST_URI'] ?? null);
+    }
+
     public function test_a_host_port_no_uri_can_hold_is_refused(): void
     {
         $request = new Request(new FakeClient(), 'GET', new Uri('http://example.com/'), ['Host' => 'example.com:70000']);

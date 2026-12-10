@@ -7,6 +7,7 @@ namespace Kinetis\AmphpAdapter\Tests\Integration;
 use Kinetis\AmphpAdapter\Tests\Integration\Support\TestProject;
 use Kinetis\AmphpAdapter\Tests\Support\ServerProcess;
 use Kinetis\AmphpAdapter\Tests\Support\Wire;
+use Kinetis\Testing\Runtime\WireResponse;
 use OpenTelemetry\API\Trace\SpanKind;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -151,6 +152,101 @@ final class RuntimeTest extends TestCase
 
         self::assertCount(20, $bodies);
         self::assertLessThan(0.4, $elapsed, sprintf('20 keep-alive requests took %.0f ms', $elapsed * 1000));
+    }
+
+    /**
+     * Nothing a response on a kept-alive connection carries depends on
+     * how many requests the connection served before it.
+     */
+    public function test_the_twentieth_response_on_a_keep_alive_connection_has_the_headers_of_the_first(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $responses = Wire::keepAlive($hostPort, array_fill(0, 20, "GET /hello HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n"));
+        $headers = static fn (WireResponse $response): array => array_values(array_filter(
+            $response->headers,
+            static fn (array $header): bool => strcasecmp($header[0], 'Date') !== 0,
+        ));
+
+        self::assertSame('hello world', $responses[19]->body);
+        self::assertSame(['nosniff'], $responses[0]->header('X-Content-Type-Options'));
+        self::assertSame($headers($responses[0]), $headers($responses[19]));
+    }
+
+    /**
+     * SecurityHeadersMiddleware wraps the exception handler, so a Kernel
+     * 404, a controller failure and a streamed response carry the same
+     * default set as a plain answer, with a telemetry backend installed
+     * and without one. amphp's own 400 and KinetisErrorHandler's answers
+     * never reach the Kernel and carry none.
+     */
+    public function test_errors_and_streams_carry_the_default_security_headers(): void
+    {
+        $expected = [
+            'X-Content-Type-Options' => ['nosniff'],
+            'X-Frame-Options' => ['DENY'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+        ];
+        $untraced = self::start();
+
+        try {
+            foreach (['with telemetry' => self::server()->hostPort, 'without telemetry' => $untraced->hostPort] as $case => $hostPort) {
+                foreach (['/hello' => 200, '/missing' => 404, '/throw' => 500, '/stream' => 200] as $path => $status) {
+                    $response = Wire::request($hostPort, 'GET', $path);
+                    self::assertSame($status, $response->status, "{$path} {$case}");
+
+                    foreach ($expected as $name => $value) {
+                        self::assertSame($value, $response->header($name), "{$name} on {$path} {$case}");
+                    }
+                }
+            }
+        } finally {
+            $untraced->stop();
+        }
+    }
+
+    /**
+     * A chunked body, a sized one and none follow each other on one
+     * connection, each read whole and none taken for the next request.
+     */
+    public function test_chunked_and_sized_bodies_on_one_keep_alive_connection_stay_in_their_requests(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $responses = Wire::keepAlive($hostPort, [
+            "POST /echo HTTP/1.1\r\nHost: {$hostPort}\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n"
+            . "5\r\nabcde\r\n3\r\nfgh\r\n0\r\n\r\n",
+            "POST /echo HTTP/1.1\r\nHost: {$hostPort}\r\nContent-Type: text/plain\r\nContent-Length: 4\r\n\r\nwxyz",
+            "GET /hello HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n",
+        ]);
+
+        self::assertSame(['{"bytes":8}', '{"bytes":4}', 'hello world'], array_map(static fn (WireResponse $r): string => $r->body, $responses));
+        self::assertSame([['keep-alive'], ['keep-alive'], ['keep-alive']], array_map(static fn (WireResponse $r): array => $r->header('Connection'), $responses));
+    }
+
+    public function test_an_empty_chunked_body_is_empty_and_keeps_the_connection(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $responses = Wire::keepAlive($hostPort, [
+            "POST /echo HTTP/1.1\r\nHost: {$hostPort}\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+            "GET /hello HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n",
+        ]);
+
+        self::assertSame(['{"bytes":0}', 'hello world'], array_map(static fn (WireResponse $r): string => $r->body, $responses));
+    }
+
+    /**
+     * A handler that never reads its request's body does not leave those
+     * bytes to be parsed as the next request on the connection.
+     */
+    public function test_a_body_the_handler_ignores_does_not_reach_the_next_request(): void
+    {
+        $hostPort = self::server()->hostPort;
+        $responses = Wire::keepAlive($hostPort, [
+            "POST /ignore HTTP/1.1\r\nHost: {$hostPort}\r\nContent-Type: text/plain\r\nContent-Length: 30\r\n\r\n"
+            . "GET /pid HTTP/1.1\r\nHost: x\r\n\r\n",
+            "GET /hello HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n",
+        ]);
+
+        self::assertSame(['ignored', 'hello world'], array_map(static fn (WireResponse $r): string => $r->body, $responses));
     }
 
     /**
@@ -324,31 +420,10 @@ final class RuntimeTest extends TestCase
      */
     private static function keepAlive(string $hostPort, int $count): array
     {
-        $socket = stream_socket_client("tcp://{$hostPort}", $errno, $errstr, 5.0);
-
-        if ($socket === false) {
-            throw new RuntimeException("Could not connect: {$errstr}");
-        }
-
-        stream_set_timeout($socket, 10);
-        $bodies = [];
-
-        for ($i = 0; $i < $count; $i++) {
-            Wire::writeAll($socket, "GET /pid HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n");
-            $length = null;
-
-            while (($line = fgets($socket)) !== false && $line !== "\r\n") {
-                if (preg_match('/^content-length:\s*(\d+)/i', $line, $matches) === 1) {
-                    $length = (int) $matches[1];
-                }
-            }
-
-            $bodies[] = $length === null ? '' : (string) fread($socket, $length);
-        }
-
-        fclose($socket);
-
-        return $bodies;
+        return array_map(
+            static fn (WireResponse $response): string => $response->body,
+            Wire::keepAlive($hostPort, array_fill(0, $count, "GET /pid HTTP/1.1\r\nHost: {$hostPort}\r\n\r\n")),
+        );
     }
 
     /**

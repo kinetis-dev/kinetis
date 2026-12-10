@@ -137,6 +137,42 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
         self::assertSame([$authority], $observed->header('Host'));
     }
 
+    /**
+     * The port of an IPv6 literal follows the closing bracket, not the
+     * first colon, and the host keeps its brackets. An environment that
+     * is only ever reached by a domain name (API Gateway names the
+     * domain itself) cannot have received one, and refuses it before the
+     * handler instead.
+     */
+    final public function test_an_ipv6_host_with_a_port_reaches_the_uri(): void
+    {
+        $outcome = $this->dispatch(new WireRequest(headers: [['Host', '[2001:db8::1]:8443']]));
+
+        if ($outcome->response instanceof AdapterRejection) {
+            self::assertNull($outcome->observed, 'a refused IPv6 host never reaches the handler');
+
+            return;
+        }
+
+        $observed = $this->observed($outcome);
+        self::assertSame('[2001:db8::1]', $observed->host);
+        self::assertSame(8443, $observed->port);
+        self::assertSame(['[2001:db8::1]:8443'], $observed->header('Host'));
+    }
+
+    /**
+     * An internationalized host the client sent as its A-label reaches
+     * the URI as that A-label, not converted to Unicode.
+     */
+    final public function test_a_punycode_host_is_kept_as_sent(): void
+    {
+        $outcome = $this->dispatch(new WireRequest(headers: [['Host', 'xn--bcher-kva.example']]));
+
+        $observed = $this->observed($outcome);
+        self::assertSame('xn--bcher-kva.example', $observed->host);
+        self::assertSame(['xn--bcher-kva.example'], $observed->header('Host'));
+    }
+
     final public function test_the_uri_scheme_is_the_one_the_environment_serves(): void
     {
         $outcome = $this->dispatch(new WireRequest());
@@ -225,6 +261,20 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
         $outcome = $this->dispatch(new WireRequest('GET', '/users/42', 'tag=a+b&tag=c'));
 
         self::assertSame('/users/42?tag=a+b&tag=c', $this->observed($outcome)->requestTarget);
+    }
+
+    /**
+     * Percent-encoded path bytes stay encoded: `%2F` is not a segment
+     * separator, `%20` is not decoded and `%41` is not normalized to the
+     * letter it encodes.
+     */
+    final public function test_percent_encoded_path_bytes_are_kept_as_sent(): void
+    {
+        $outcome = $this->dispatch(new WireRequest('GET', '/files/a%2Fb%20c%41'));
+
+        $observed = $this->observed($outcome);
+        self::assertSame('/files/a%2Fb%20c%41', $observed->path);
+        self::assertSame('/files/a%2Fb%20c%41', $observed->requestTarget);
     }
 
     final public function test_the_protocol_version_is_the_one_the_client_used(): void

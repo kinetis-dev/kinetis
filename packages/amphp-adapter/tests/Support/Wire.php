@@ -86,6 +86,59 @@ final class Wire
     }
 
     /**
+     * Sends each of $raws in turn on one keep-alive connection and reads
+     * its response, framed by `Content-Length` or chunked encoding,
+     * before sending the next.
+     *
+     * @param list<string> $raws complete requests, without `Connection: close`
+     * @return list<WireResponse>
+     */
+    public static function keepAlive(string $hostPort, array $raws): array
+    {
+        $socket = @stream_socket_client("tcp://{$hostPort}", $errno, $errstr, 5.0);
+
+        if ($socket === false) {
+            throw new RuntimeException("Could not connect to {$hostPort}: {$errstr} ({$errno})");
+        }
+
+        stream_set_timeout($socket, 10);
+        $responses = [];
+
+        try {
+            foreach ($raws as $index => $raw) {
+                self::writeAll($socket, $raw);
+                $head = '';
+
+                while (($line = fgets($socket)) !== false && $line !== "\r\n") {
+                    $head .= $line;
+                }
+
+                if ($head === '') {
+                    throw new RuntimeException("The connection ended before response {$index}.");
+                }
+
+                $body = '';
+
+                if (preg_match('/^content-length:\s*(\d+)/mi', $head, $matches) === 1) {
+                    $body = self::readExactly($socket, (int) $matches[1]);
+                } elseif (preg_match('/^transfer-encoding:\s*chunked/mi', $head) === 1) {
+                    do {
+                        $sizeLine = (string) fgets($socket);
+                        $size = (int) hexdec(trim($sizeLine));
+                        $body .= $sizeLine . self::readExactly($socket, $size + 2);
+                    } while ($size > 0);
+                }
+
+                $responses[] = self::parse($head . "\r\n" . $body);
+            }
+        } finally {
+            fclose($socket);
+        }
+
+        return $responses;
+    }
+
+    /**
      * Sends every request at once, each on its own connection, and reads
      * the responses as they arrive.
      *
@@ -234,6 +287,26 @@ final class Wire
 
             $offset += $written;
         }
+    }
+
+    /**
+     * @param resource $socket
+     */
+    private static function readExactly($socket, int $length): string
+    {
+        $data = '';
+
+        while (strlen($data) < $length) {
+            $chunk = fread($socket, $length - strlen($data));
+
+            if ($chunk === false || $chunk === '') {
+                throw new RuntimeException('The connection ended inside a response body.');
+            }
+
+            $data .= $chunk;
+        }
+
+        return $data;
     }
 
     private static function dechunk(string $body): string
