@@ -240,8 +240,8 @@ or `pgsql`, checked when the connection is built.
 
 Only the plain `DB_CONNECTION` also binds the dialect contract its value
 names (`MysqlLink` or `PostgresLink`) and `SqlLink`, both resolving
-`db.default`. That check runs at registration, so `DB_CONNECTION=` fails
-the boot; without `DB_CONNECTION`, nothing binds those contracts. An
+`db.default`. The bootstrap checks that value when it registers, so
+`DB_CONNECTION=` fails the boot; without `DB_CONNECTION`, nothing binds those contracts. An
 entity on a connection with no `db.<name>` binding, from the bridge or
 `bootstrap.php`, fails with `DatabaseNotConfiguredException` when the
 ORM is first used.

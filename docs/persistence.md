@@ -36,8 +36,8 @@ DB_PASSWORD=secret
 
 `DB_CONNECTION` is `mysql` or `pgsql`, and `DB_PASSWORD` is required once
 it is set. {doc}`config` lists every `DB_*` key with its default. Without
-`DB_CONNECTION` the bridge builds no default connection, and an
-application with no named `DB_<NAME>_CONNECTION` either boots without a
+`DB_CONNECTION` the bridge builds no default connection; with no
+`DB_<NAME>_CONNECTION` either, the application boots without a
 database.
 
 With it, the bridge binds the connection on `AppScope` as `db.default`,
