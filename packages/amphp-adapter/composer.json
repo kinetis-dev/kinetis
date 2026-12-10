@@ -38,7 +38,7 @@
         "kinetis/telemetry": "dev-main",
         "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.29.0"
+        "vimeo/psalm": "^7.35.0"
     },
     "suggest": {
         "ext-event": "Revolt's OS-native event-loop backend. Without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes."

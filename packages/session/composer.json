@@ -22,7 +22,7 @@
         "kinetis/redis": "dev-main",
         "phpstan/phpstan": "^2.4.0",
         "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.29.0"
+        "vimeo/psalm": "^7.35.0"
     },
     "suggest": {
         "kinetis/persistence": "Enables SqlSessionStore, sessions in a kinetis_sessions table over the SQL contracts.",

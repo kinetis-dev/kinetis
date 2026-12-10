@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "daee2e0a284195b6560bbee4fc4a32fd",
+    "content-hash": "b5b1b1fe8668c1561d307d8ea70fbcc1",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1160,7 +1160,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "7539ad418b7c4c81163684bd601a3065f0c00d0d"
+                "reference": "c78b3f4eaa2ddc4de867ccb642853812fd4bcc95"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1181,7 +1181,7 @@
                 "nikic/php-parser": "^5.8.0",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "suggest": {
                 "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. ext-uv/ext-ev work equally."
@@ -3984,7 +3984,7 @@
             "dist": {
                 "type": "path",
                 "url": "../auth",
-                "reference": "84142a54bc23ea05986d11d0d1649dc7127df84a"
+                "reference": "a8e66d4476ff6be4d4083e69b362d7ecc04a8c42"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -3997,7 +3997,7 @@
                 "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "type": "library",
             "extra": {
@@ -4032,7 +4032,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "84d7c8a62699d8a9ab39ad305ea05b03c74e58a4"
+                "reference": "ef68aa5670af40998c9345a3c5fa1b6151f49aed"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -4054,7 +4054,7 @@
                 "nyholm/psr7": "^1.8.2",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "suggest": {
                 "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",
@@ -4097,7 +4097,7 @@
             "dist": {
                 "type": "path",
                 "url": "../i18n",
-                "reference": "150d00a447414e1e1b0e17c01807d9e7cdea1ac8"
+                "reference": "d8e8052eab93a69e3cb53e946eebfc85d814eda6"
             },
             "require": {
                 "ext-intl": "*",
@@ -4111,7 +4111,7 @@
                 "infection/infection": "^0.35.15",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "type": "library",
             "extra": {
@@ -4149,7 +4149,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "46605d78c6cd28a325427af6c286384c6749e06c"
+                "reference": "7881f0864e35cb8522536696a38ee28d5499c473"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -4164,7 +4164,7 @@
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "type": "library",
             "extra": {
@@ -4199,7 +4199,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "c9a593c4182e1815a606b0ea60e3ce73007871e2"
+                "reference": "1dfe550507e0bc48b80527becd08e1b84fc05fbf"
             },
             "require": {
                 "php": ">=8.4 <8.6",
@@ -4214,7 +4214,7 @@
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "suggest": {
                 "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
@@ -4253,7 +4253,7 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "fbc33cc3d9e18ba520a7981fb56997411bf27d19"
+                "reference": "58c095f13563d2edaa65818bf34bcccd8fc8dd6f"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -4264,7 +4264,7 @@
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "type": "library",
             "extra": {
@@ -4299,7 +4299,7 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "514524e43030985fc168b1dd89e9ed8aaedea9ea"
+                "reference": "ac48e2015bd4483bd6065464ac989a5cec2059b6"
             },
             "require": {
                 "amphp/http-client": "^5.3.6",
@@ -4314,7 +4314,7 @@
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "type": "library",
             "extra": {
@@ -4349,7 +4349,7 @@
             "dist": {
                 "type": "path",
                 "url": "../telemetry",
-                "reference": "d4c70dee2a98974ce36c604da2d07947e6febcec"
+                "reference": "a219c2231e394fb8192d95187e331c9ecb9678ff"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -4371,7 +4371,7 @@
                 "kinetis/session": "dev-main",
                 "phpstan/phpstan": "^2.4.0",
                 "phpunit/phpunit": "^13.5.1",
-                "vimeo/psalm": "^7.29.0"
+                "vimeo/psalm": "^7.35.0"
             },
             "suggest": {
                 "kinetis/cache-redis": "Enables the TracingSimpleCache decorator, a span per cache operation.",
@@ -6144,16 +6144,16 @@
         },
         {
             "name": "psalm/plugin-laravel",
-            "version": "v4.24.1",
+            "version": "v4.24.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/psalm/psalm-plugin-laravel.git",
-                "reference": "bdc5862e8730b9f9e5e5389e45be6a68a509c0f0"
+                "reference": "dcf63881cd2b03c9bec2d25a3faa652859c48aa9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/psalm/psalm-plugin-laravel/zipball/bdc5862e8730b9f9e5e5389e45be6a68a509c0f0",
-                "reference": "bdc5862e8730b9f9e5e5389e45be6a68a509c0f0",
+                "url": "https://api.github.com/repos/psalm/psalm-plugin-laravel/zipball/dcf63881cd2b03c9bec2d25a3faa652859c48aa9",
+                "reference": "dcf63881cd2b03c9bec2d25a3faa652859c48aa9",
                 "shasum": ""
             },
             "require": {
@@ -6165,7 +6165,7 @@
                 "psalm/psalm-plugin-api": "^0.4.5 || ^0.5",
                 "sebastian/diff": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0 || ^9.0",
                 "symfony/console": "^6.4 || ^7.0 || ^8.0",
-                "vimeo/psalm": "^7.31.0@stable"
+                "vimeo/psalm": "^7.32.0@stable"
             },
             "conflict": {
                 "laravel/framework": "<12.27 || 13.0.0 || >=13.1 <13.20",
@@ -6232,8 +6232,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-08T09:22:05+00:00",
-            "published-time": "2026-12-08T10:34:26+00:00"
+            "time": "2026-12-09T23:33:56+00:00",
+            "published-time": "2026-12-09T23:52:41+00:00"
         },
         {
             "name": "psalm/plugin-mockery",
@@ -6361,16 +6361,16 @@
         },
         {
             "name": "psalm/plugin-symfony",
-            "version": "v5.16.3",
+            "version": "v5.17.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/psalm/psalm-plugin-symfony.git",
-                "reference": "78b0d8194c2b381be91efa5230dc5028470bdd12"
+                "reference": "e80fba023dcaf26e2528944d51df86b699e740d8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/psalm/psalm-plugin-symfony/zipball/78b0d8194c2b381be91efa5230dc5028470bdd12",
-                "reference": "78b0d8194c2b381be91efa5230dc5028470bdd12",
+                "url": "https://api.github.com/repos/psalm/psalm-plugin-symfony/zipball/e80fba023dcaf26e2528944d51df86b699e740d8",
+                "reference": "e80fba023dcaf26e2528944d51df86b699e740d8",
                 "shasum": ""
             },
             "require": {
@@ -6432,8 +6432,8 @@
                 "issues": "https://github.com/psalm/psalm-plugin-symfony/issues",
                 "source": "https://github.com/psalm/psalm-plugin-symfony"
             },
-            "time": "2026-11-26T19:33:01+00:00",
-            "published-time": "2026-11-26T19:33:25+00:00"
+            "time": "2026-12-07T10:38:06+00:00",
+            "published-time": "2026-12-09T19:36:11+00:00"
         },
         {
             "name": "psalm/psalm-plugin-api",
@@ -8320,16 +8320,16 @@
         },
         {
             "name": "symfony/console",
-            "version": "v8.2.0",
+            "version": "v8.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/console.git",
-                "reference": "ea1860277087a43c75a02591d71a5a217682f494"
+                "reference": "5388b16641eb82281608d24f1f00f91db9522f89"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/console/zipball/ea1860277087a43c75a02591d71a5a217682f494",
-                "reference": "ea1860277087a43c75a02591d71a5a217682f494",
+                "url": "https://api.github.com/repos/symfony/console/zipball/5388b16641eb82281608d24f1f00f91db9522f89",
+                "reference": "5388b16641eb82281608d24f1f00f91db9522f89",
                 "shasum": ""
             },
             "require": {
@@ -8396,7 +8396,7 @@
                 "terminal"
             ],
             "support": {
-                "source": "https://github.com/symfony/console/tree/v8.2.0"
+                "source": "https://github.com/symfony/console/tree/v8.2.1"
             },
             "funding": [
                 {
@@ -8416,8 +8416,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T16:01:15+00:00",
-            "published-time": "2026-11-28T12:13:07+00:00"
+            "time": "2026-12-10T11:05:09+00:00",
+            "published-time": "2026-12-10T12:18:16+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
@@ -8493,16 +8493,16 @@
         },
         {
             "name": "symfony/filesystem",
-            "version": "v8.2.0",
+            "version": "v8.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/filesystem.git",
-                "reference": "3225b1890286c7f8f1b48aac013e8762b97679e7"
+                "reference": "82878b4f7289184a4b6b4fb1faa7daed492703a3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/filesystem/zipball/3225b1890286c7f8f1b48aac013e8762b97679e7",
-                "reference": "3225b1890286c7f8f1b48aac013e8762b97679e7",
+                "url": "https://api.github.com/repos/symfony/filesystem/zipball/82878b4f7289184a4b6b4fb1faa7daed492703a3",
+                "reference": "82878b4f7289184a4b6b4fb1faa7daed492703a3",
                 "shasum": ""
             },
             "require": {
@@ -8540,7 +8540,7 @@
             "description": "Provides basic utilities for the filesystem",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/filesystem/tree/v8.2.0"
+                "source": "https://github.com/symfony/filesystem/tree/v8.2.1"
             },
             "funding": [
                 {
@@ -8560,8 +8560,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:28:56+00:00",
-            "published-time": "2026-11-28T12:12:22+00:00"
+            "time": "2026-11-29T17:33:35+00:00",
+            "published-time": "2026-12-10T12:18:39+00:00"
         },
         {
             "name": "symfony/finder",
@@ -9234,16 +9234,16 @@
         },
         {
             "name": "symfony/process",
-            "version": "v8.2.0",
+            "version": "v8.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/process.git",
-                "reference": "2c176461fd9614ffa1bb292ca7c95205d0e928c9"
+                "reference": "34dfb1675eb910775c77fed852e9d7195e95ea50"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/process/zipball/2c176461fd9614ffa1bb292ca7c95205d0e928c9",
-                "reference": "2c176461fd9614ffa1bb292ca7c95205d0e928c9",
+                "url": "https://api.github.com/repos/symfony/process/zipball/34dfb1675eb910775c77fed852e9d7195e95ea50",
+                "reference": "34dfb1675eb910775c77fed852e9d7195e95ea50",
                 "shasum": ""
             },
             "require": {
@@ -9282,7 +9282,7 @@
             "description": "Executes commands in sub-processes",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/process/tree/v8.2.0"
+                "source": "https://github.com/symfony/process/tree/v8.2.1"
             },
             "funding": [
                 {
@@ -9302,8 +9302,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-23T09:50:06+00:00",
-            "published-time": "2026-11-28T12:12:23+00:00"
+            "time": "2026-12-08T09:44:47+00:00",
+            "published-time": "2026-12-10T12:19:20+00:00"
         },
         {
             "name": "symfony/service-contracts",
@@ -9395,16 +9395,16 @@
         },
         {
             "name": "symfony/string",
-            "version": "v8.2.0",
+            "version": "v8.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/string.git",
-                "reference": "24a5a339853a0742edfc8a456d55e3314d489555"
+                "reference": "ff35e30c29ec3bccb8acf58e8b31f196596f0475"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/string/zipball/24a5a339853a0742edfc8a456d55e3314d489555",
-                "reference": "24a5a339853a0742edfc8a456d55e3314d489555",
+                "url": "https://api.github.com/repos/symfony/string/zipball/ff35e30c29ec3bccb8acf58e8b31f196596f0475",
+                "reference": "ff35e30c29ec3bccb8acf58e8b31f196596f0475",
                 "shasum": ""
             },
             "require": {
@@ -9461,7 +9461,7 @@
                 "utf8"
             ],
             "support": {
-                "source": "https://github.com/symfony/string/tree/v8.2.0"
+                "source": "https://github.com/symfony/string/tree/v8.2.1"
             },
             "funding": [
                 {
@@ -9481,8 +9481,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:28:56+00:00",
-            "published-time": "2026-11-28T12:12:38+00:00"
+            "time": "2026-12-09T11:01:32+00:00",
+            "published-time": "2026-12-10T12:19:27+00:00"
         },
         {
             "name": "tbachert/spi",
@@ -9684,16 +9684,16 @@
         },
         {
             "name": "vimeo/psalm",
-            "version": "7.33.0",
+            "version": "7.35.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/vimeo/psalm.git",
-                "reference": "ae74e93a61ed197863932f08627f64735b2d9df6"
+                "reference": "954ee7f567208a99def6c6ee38b324fa7980cb51"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/vimeo/psalm/zipball/ae74e93a61ed197863932f08627f64735b2d9df6",
-                "reference": "ae74e93a61ed197863932f08627f64735b2d9df6",
+                "url": "https://api.github.com/repos/vimeo/psalm/zipball/954ee7f567208a99def6c6ee38b324fa7980cb51",
+                "reference": "954ee7f567208a99def6c6ee38b324fa7980cb51",
                 "shasum": ""
             },
             "require": {
@@ -9816,8 +9816,8 @@
                 "issues": "https://github.com/vimeo/psalm/issues",
                 "source": "https://github.com/vimeo/psalm"
             },
-            "time": "2026-12-09T14:05:37+00:00",
-            "published-time": "2026-12-09T14:12:14+00:00"
+            "time": "2026-12-10T10:26:10+00:00",
+            "published-time": "2026-12-10T10:36:01+00:00"
         },
         {
             "name": "webmozart/assert",
