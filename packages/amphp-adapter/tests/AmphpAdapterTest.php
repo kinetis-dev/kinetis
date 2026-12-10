@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter\Tests;
 
+use Amp\ByteStream\ClosedException;
 use Amp\Http\Server\Request;
+use Amp\Http\Server\Response as AmphpResponse;
+use Amp\Pipeline\DisposedException;
+use Fiber;
+use InvalidArgumentException;
 use Kinetis\AmphpAdapter\AmphpAdapter;
 use Kinetis\AmphpAdapter\InheritedServerSocketFactory;
 use Kinetis\AmphpAdapter\ServerConfig;
@@ -14,14 +19,20 @@ use Kinetis\Container\RequestScope;
 use Kinetis\Http\StreamScopeLease;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Http\TrustedProxies;
+use Kinetis\Orm\EntityManagerRegistry;
+use Kinetis\Orm\Exception\CrossFiberAccessException;
+use Kinetis\Orm\Metadata\MetadataRegistry;
+use Kinetis\Orm\OrmFactoryRegistry;
 use Kinetis\Runtime\ClientConnectionInterface;
-use Kinetis\Runtime\RuntimeAdapterInterface;
+use Kinetis\Runtime\Exception\ClientGoneException;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
 use RuntimeException;
 
 /**
@@ -168,28 +179,228 @@ final class AmphpAdapterTest extends TestCase
         self::assertTrue($connection->isGone());
     }
 
-    public function test_a_streamed_response_is_abandoned_and_refused_with_501(): void
+    /**
+     * The hot path: a buffered response is produced inside the request
+     * Fiber's own start(), so amphp's Fiber for the request returns it
+     * without suspending, while the handler ran on a Fiber of its own.
+     */
+    public function test_a_buffered_response_is_returned_without_suspending_the_request_fiber(): void
+    {
+        $handlerFiber = null;
+        $requestFiber = new Fiber(static function () use (&$handlerFiber): AmphpResponse {
+            return self::adapter()->respond(
+                self::get(),
+                static function () use (&$handlerFiber): ResponseInterface {
+                    $handlerFiber = Fiber::getCurrent();
+
+                    return new Response(200, [], 'ok');
+                },
+            );
+        });
+
+        $requestFiber->start();
+
+        self::assertTrue($requestFiber->isTerminated(), 'respond() suspended amphp\'s Fiber for a buffered response');
+        self::assertSame('ok', $requestFiber->getReturn()->getBody()->read());
+        self::assertInstanceOf(Fiber::class, $handlerFiber);
+        self::assertNotSame($requestFiber, $handlerFiber, 'the handler runs on a Fiber of its own');
+    }
+
+    public function test_a_handler_that_suspends_hands_its_response_over_when_it_has_one(): void
+    {
+        $response = self::adapter()->respond(self::get(), static function (): ResponseInterface {
+            self::wait(0.01);
+
+            return new Response(200, [], 'later');
+        });
+
+        self::assertSame('later', $response->getBody()->read());
+    }
+
+    /**
+     * Dispatch, the emitter and the release of the request scope run on
+     * the one Fiber that serves the request.
+     */
+    public function test_dispatch_the_emitter_and_the_scope_release_run_on_one_fiber(): void
+    {
+        $app = new AppScope();
+        $scope = new RequestScope($app);
+        $fibers = [];
+        $releases = 0;
+        $scope->onDispose(static function () use (&$fibers, &$releases): void {
+            $fibers['release'] = Fiber::getCurrent();
+            $releases++;
+        });
+
+        $response = self::adapter()->respond(self::get(), static function () use (&$fibers, $app, $scope): ResponseInterface {
+            $fibers['dispatch'] = Fiber::getCurrent();
+
+            return new StreamedResponse(
+                new Response(200, ['Content-Type' => 'text/plain']),
+                static function (ResponseWriter $writer) use (&$fibers): void {
+                    $fibers['emitter'] = Fiber::getCurrent();
+                    $writer->write('one');
+                    $writer->write('two');
+                },
+                new StreamScopeLease($app, $scope, 'GET', '/'),
+            );
+        });
+
+        self::assertSame(['dispatch'], array_keys($fibers), 'the emitter waits until the head has been handed over');
+        self::assertSame('onetwo', self::drain($response));
+        self::assertSame(200, $response->getStatus());
+        self::assertSame('text/plain', $response->getHeader('content-type'));
+        self::assertNull($response->getHeader('content-length'));
+        self::assertInstanceOf(Fiber::class, $fibers['dispatch']);
+        self::assertSame($fibers['dispatch'], $fibers['emitter']);
+        self::assertSame($fibers['dispatch'], $fibers['release'] ?? null);
+        self::assertSame(1, $releases);
+    }
+
+    /**
+     * An entity manager registry created while the request is
+     * dispatched serves the emitter, which runs on the same Fiber, and
+     * refuses every other Fiber.
+     */
+    public function test_the_emitter_may_use_what_dispatch_opened_and_no_other_fiber_may(): void
+    {
+        $registry = null;
+
+        $response = self::adapter()->respond(self::get(), static function () use (&$registry): ResponseInterface {
+            $registry = EntityManagerRegistry::create(OrmFactoryRegistry::create([], MetadataRegistry::fromClasses([])));
+
+            return new StreamedResponse(new Response(200), static function (ResponseWriter $writer) use (&$registry): void {
+                try {
+                    $registry?->manager('none');
+                } catch (InvalidArgumentException) {
+                    // Past the Fiber check: this Fiber owns the registry,
+                    // which merely has no such connection.
+                    $writer->write('owner');
+                }
+            });
+        });
+
+        self::assertSame('owner', self::drain($response));
+        self::assertInstanceOf(EntityManagerRegistry::class, $registry);
+
+        $this->expectException(CrossFiberAccessException::class);
+        (new Fiber(static fn () => $registry->manager('none')))->start();
+    }
+
+    /**
+     * A client that does not read holds the emitter once the pipe is
+     * full: at most STREAM_BUFFER_BYTES of a 10 MiB body are accepted,
+     * and every chunk then arrives whole and in order.
+     */
+    public function test_a_body_nobody_reads_holds_the_emitter_at_the_pipe_bound_and_keeps_its_order(): void
+    {
+        $chunk = 8_192;
+        $chunks = intdiv(10 * 1024 * 1024, $chunk);
+        $accepted = 0;
+
+        $emitter = static function (ResponseWriter $writer) use ($chunk, $chunks, &$accepted): void {
+            for ($i = 0; $i < $chunks; $i++) {
+                $writer->write(str_pad((string) $i, $chunk, '.'));
+                $accepted += $chunk;
+            }
+        };
+        $response = self::adapter()->respond(self::get(), static fn (): ResponseInterface => new StreamedResponse(new Response(200), $emitter));
+
+        self::wait(0.1);
+
+        self::assertGreaterThan(0, $accepted, 'the emitter ran');
+        self::assertLessThanOrEqual(AmphpAdapter::STREAM_BUFFER_BYTES, $accepted, 'the emitter is held at the pipe bound');
+
+        $body = self::drain($response);
+
+        self::assertSame($chunks * $chunk, strlen($body));
+
+        foreach (str_split($body, $chunk) as $i => $received) {
+            if ($received !== str_pad((string) $i, $chunk, '.')) {
+                self::fail("chunk {$i} arrived out of order");
+            }
+        }
+    }
+
+    /**
+     * A client that leaves fails the write waiting on the full pipe, and
+     * every later write, with ClientGoneException. The scope is released
+     * once, and the departure is recorded at info, nothing above it.
+     */
+    public function test_a_client_that_leaves_fails_the_emitters_writes_and_releases_the_scope_once(): void
+    {
+        $client = new FakeClient();
+        $app = new AppScope();
+        $scope = new RequestScope($app);
+        $releases = 0;
+        $scope->onDispose(static function () use (&$releases): void {
+            $releases++;
+        });
+        $failures = [];
+
+        $emitter = static function (ResponseWriter $writer) use (&$failures): void {
+            try {
+                // Past the pipe's buffer: waits for a reader.
+                $writer->write(str_repeat('x', AmphpAdapter::STREAM_BUFFER_BYTES + 1));
+            } catch (ClientGoneException $e) {
+                $failures[] = $e->getPrevious() === null ? null : $e->getPrevious()::class;
+            }
+
+            try {
+                $writer->write('after');
+            } catch (ClientGoneException $e) {
+                $failures[] = $e->getPrevious() === null ? null : $e->getPrevious()::class;
+
+                throw $e;
+            }
+        };
+
+        $log = self::capturingTheLog(static function () use ($client, $app, $scope, $emitter): void {
+            self::adapter()->respond(
+                new Request($client, 'GET', new Uri('http://example.com/'), ['Host' => 'example.com']),
+                static fn (): ResponseInterface => new StreamedResponse(
+                    new Response(200),
+                    $emitter,
+                    new StreamScopeLease($app, $scope, 'GET', '/'),
+                ),
+            );
+
+            self::wait(0.05);
+            $client->close();
+            self::wait(0.05);
+        });
+
+        self::assertSame([DisposedException::class, ClosedException::class], $failures);
+        self::assertSame(1, $releases);
+        self::assertSame(['[info] Client left during a streamed response.'], $log);
+    }
+
+    /**
+     * amphp sends no body for HEAD, so the emitter is never run: the
+     * stream is settled without it and the head says what GET would.
+     */
+    public function test_a_streamed_head_response_releases_its_scope_without_emitting(): void
     {
         $emitted = false;
         $app = new AppScope();
         $scope = new RequestScope($app);
         $streamed = new StreamedResponse(
-            new Response(200),
+            new Response(200, ['X-Kind' => 'stream']),
             static function () use (&$emitted): void {
                 $emitted = true;
             },
             new StreamScopeLease($app, $scope, 'GET', '/'),
         );
 
-        $response = self::adapter()->respond(self::get(), static fn (): ResponseInterface => $streamed);
-
-        self::assertTrue($scope->isDisposed(), 'the refusal settles the stream on this request');
-        self::assertFalse($emitted);
-        self::assertSame(501, $response->getStatus());
-        self::assertSame(
-            json_encode(['error' => RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE]),
-            $response->getBody()->read(),
+        $response = self::adapter()->respond(
+            new Request(new FakeClient(), 'HEAD', new Uri('http://example.com/'), ['Host' => 'example.com']),
+            static fn (): ResponseInterface => $streamed,
         );
+
+        self::assertTrue($scope->isDisposed());
+        self::assertFalse($emitted);
+        self::assertSame('stream', $response->getHeader('x-kind'));
+        self::assertNull($response->getHeader('content-length'));
     }
 
     public function test_a_handler_failure_is_a_500_that_names_nothing_from_it(): void
@@ -277,6 +488,54 @@ final class AmphpAdapterTest extends TestCase
 
         self::assertSame('close', $unread->getHeader('connection'));
         self::assertNull($read->getHeader('connection'));
+    }
+
+    /**
+     * The streamed body as the driver reads it, from this Fiber.
+     */
+    private static function drain(AmphpResponse $response): string
+    {
+        $body = '';
+
+        while (null !== $chunk = $response->getBody()->read()) {
+            $body .= $chunk;
+        }
+
+        return $body;
+    }
+
+    private static function wait(float $seconds): void
+    {
+        $resume = EventLoop::getSuspension();
+        EventLoop::delay($seconds, static fn () => $resume->resume());
+        $resume->suspend();
+    }
+
+    /**
+     * Runs $run with `error_log()` pointed at a file of its own and
+     * returns the entries written, PHP's timestamp stripped.
+     *
+     * @param callable(): void $run
+     * @return list<string>
+     */
+    private static function capturingTheLog(callable $run): array
+    {
+        $log = tempnam(sys_get_temp_dir(), 'kinetis-amphp-');
+        self::assertIsString($log);
+        $previous = ini_set('error_log', $log);
+
+        try {
+            $run();
+            $written = (string) file_get_contents($log);
+        } finally {
+            ini_set('error_log', $previous === false ? '' : $previous);
+            unlink($log);
+        }
+
+        return array_map(
+            static fn (string $entry): string => (string) preg_replace('/^\[[^\]]*\] /', '', $entry),
+            array_values(array_filter(explode(PHP_EOL, $written), static fn (string $entry): bool => $entry !== '')),
+        );
     }
 
     private static function get(): Request

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter;
 
+use Amp\ByteStream\Pipe;
+use Amp\ByteStream\ReadableBuffer;
 use Amp\CancelledException;
+use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\Driver\ConnectionLimitingServerSocketFactory;
 use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
 use Amp\Http\Server\Driver\SocketClientFactory;
@@ -16,26 +19,32 @@ use Amp\Socket\ServerSocketFactory;
 use Amp\Sync\LocalSemaphore;
 use Amp\TimeoutCancellation;
 use Closure;
+use Fiber;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\Logging\ErrorLogLogger;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\Exception\ClientGoneException;
 use Kinetis\Runtime\RuntimeAdapterInterface;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Revolt\EventLoop;
+use Revolt\EventLoop\Suspension;
 use Throwable;
 
 use function Amp\async;
 
 /**
  * Serves the Kernel from amphp's HTTP/1.1 server on Revolt: one process,
- * many requests in flight, each on the Fiber amphp starts for its
- * connection. Every request is mapped to PSR-7 on that Fiber and handed
- * to the Kernel there, so the request's ORM sessions and transactions
- * stay on the Fiber that dispatched it.
+ * many requests in flight. HTTP/1.1 only: the server listens without
+ * TLS and neither upgrades to nor accepts HTTP/2.
+ *
+ * Each request runs on a Fiber of its own, started by {@see respond()}:
+ * the Kernel, a streamed response's emitter and the release of the
+ * request scope all run there, so the request's ORM sessions and
+ * transactions stay on the Fiber that dispatched it.
  *
  * The server is amphp's raw `SocketHttpServer` with no amphp middleware:
  * no compression, no forwarded-header handling ({@see TrustedProxies} is
@@ -50,11 +59,14 @@ use function Amp\async;
  * ({@see RequestBodyStream}). A response sent before the body was read
  * closes the connection.
  *
- * A {@see StreamableResponseInterface} is abandoned, which releases its
- * request scope, and answered with `501`
- * ({@see RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE}): an
- * emitter writes with `echo` and `flush()`, which under a CLI server
- * reach the process's standard output, not a client.
+ * A {@see StreamableResponseInterface} is sent as it is written: its
+ * status and headers first, then each write as a chunk, through a pipe
+ * that holds at most {@see STREAM_BUFFER_BYTES} before the emitter
+ * waits for the client. A client that leaves fails the emitter's next
+ * write with a `ClientGoneException`, recorded at `info`. An emitter
+ * that fails closes the connection, so the body ends truncated rather
+ * than complete. A streamed body silent for {@see STREAM_TIMEOUT}
+ * seconds is closed by amphp.
  *
  * {@see HEALTH_PATH} answers `204` without reaching the Kernel. A
  * process starts serving only once the application has booted and its
@@ -75,6 +87,20 @@ use function Amp\async;
 final readonly class AmphpAdapter implements RuntimeAdapterInterface
 {
     public const string HEALTH_PATH = '/__kinetis/health';
+
+    /**
+     * Bytes of a streamed body that may wait between the emitter and the
+     * connection before a write suspends the emitter.
+     */
+    public const int STREAM_BUFFER_BYTES = 65_536;
+
+    /**
+     * Seconds amphp waits for a streamed body's next chunk, and for the
+     * next request on an idle keep-alive connection, before closing the
+     * connection. Above the 15 s heartbeat of an event stream, so a
+     * stream that only sends heartbeats stays open.
+     */
+    public const int STREAM_TIMEOUT = 30;
 
     /**
      * @param string $address the address $sockets listens on, as
@@ -105,7 +131,11 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             new SocketClientFactory($logger),
             allowedMethods: null,
             httpDriverFactory: new CoalescingHttpDriverFactory(
-                new DefaultHttpDriverFactory($logger, bodySizeLimit: $this->config->bodySizeLimit),
+                new DefaultHttpDriverFactory(
+                    $logger,
+                    streamTimeout: self::STREAM_TIMEOUT,
+                    bodySizeLimit: $this->config->bodySizeLimit,
+                ),
             ),
         );
         $server->expose($this->address);
@@ -150,8 +180,17 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
 
     /**
      * One request, from amphp's request to amphp's response. Public so
-     * the mapping and the refusals are testable against a fabricated
-     * request, without a server in the loop.
+     * the mapping, the Fiber hand-off and the streamed path are testable
+     * against a fabricated request, without a server in the loop.
+     *
+     * Runs on amphp's Fiber for the request (D). The request is mapped to
+     * PSR-7 here, then a Fiber of its own (F) is started synchronously
+     * and runs the Kernel, the emitter of a streamed response and the
+     * release of the request scope, so everything the request's services
+     * do happens on F. F hands its response back through `$deliver`: a
+     * buffered response completes inside `start()`, and D returns it
+     * without suspending. D waits on a suspension only when F suspends
+     * before it has a response.
      *
      * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
@@ -174,6 +213,52 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             );
         }
 
+        $delivered = null;
+        /** @var Suspension<null>|null $waiting */
+        $waiting = null;
+        $deliver = static function (Response $response) use (&$delivered, &$waiting): void {
+            $delivered = $response;
+            $waiting?->resume();
+        };
+
+        $fiber = new Fiber(function () use ($request, $psr, $body, $handler, $deliver, &$delivered): void {
+            try {
+                $this->serve($request, $psr, $body, $handler, $deliver);
+            } catch (Throwable $e) {
+                // Nothing may escape F: a throw after F was resumed from
+                // the event loop would surface in the loop itself.
+                error_log(sprintf('Request handler failed: %s: %s', $e::class, $e->getMessage()));
+
+                if ($delivered === null) {
+                    $deliver(MessageMapper::toAmphpResponse(ErrorResponse::create(500, 'Internal server error.')));
+                }
+            }
+        });
+        $fiber->start();
+
+        if ($delivered === null) {
+            $waiting = EventLoop::getSuspension();
+            $waiting->suspend();
+        }
+
+        /** @var Response $delivered set by F before it resumes this Fiber */
+        return $delivered;
+    }
+
+    /**
+     * Runs on F: the Kernel, then either the buffered response or the
+     * streamed one.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
+     * @param Closure(Response): void $deliver
+     */
+    private function serve(
+        Request $request,
+        ServerRequestInterface $psr,
+        RequestBodyStream $body,
+        callable $handler,
+        Closure $deliver,
+    ): void {
         try {
             $response = $handler($psr, new AmphpClientConnection($request->getClient()));
         } catch (Throwable $e) {
@@ -184,18 +269,82 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             $response = ErrorResponse::create(500, 'Internal server error.');
         }
 
-        if ($response instanceof StreamableResponseInterface) {
-            // Abandoned, not dropped: releases the request scope the
-            // emitter would have resolved from, on this request.
-            $response->abandon();
-            $response = ErrorResponse::create(501, RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE);
+        $head = $request->getMethod() === 'HEAD';
+        $closeConnection = self::leavesBodyUnread($request, $body);
+
+        if (!$response instanceof StreamableResponseInterface) {
+            $deliver(MessageMapper::toAmphpResponse($response, $head, $closeConnection));
+
+            return;
         }
 
-        return MessageMapper::toAmphpResponse(
-            $response,
-            $request->getMethod() === 'HEAD',
-            self::leavesBodyUnread($request, $body),
-        );
+        $status = $response->getStatusCode();
+
+        if ($head || $status < 200 || $status === 204 || $status === 304) {
+            // amphp sends no body for these, so nothing would read what
+            // the emitter writes: the head goes out as a stream's would,
+            // and the stream is settled without its body.
+            $response->abandon();
+            $deliver(MessageMapper::toAmphpResponse($response, $head, $closeConnection, new ReadableBuffer()));
+
+            return;
+        }
+
+        $this->stream($request->getClient(), $response, $closeConnection, $deliver);
+    }
+
+    /**
+     * Runs on F, the Fiber that dispatched the request: hands D a
+     * response whose body is a pipe, waits until D has sent the head,
+     * then runs the emitter, which writes into the pipe.
+     *
+     * At most {@see STREAM_BUFFER_BYTES} wait in the pipe; past that a
+     * write suspends F until the connection takes them. A body that
+     * ends is ended. One that fails closes the connection before the
+     * pipe, so amphp never writes the chunked terminator and the client
+     * sees a truncated body, not a complete one.
+     *
+     * @param Closure(Response): void $deliver
+     */
+    private function stream(
+        Client $client,
+        ResponseInterface&StreamableResponseInterface $response,
+        bool $closeConnection,
+        Closure $deliver,
+    ): void {
+        $pipe = new Pipe(self::STREAM_BUFFER_BYTES);
+        $source = $pipe->getSource();
+        $sink = $pipe->getSink();
+
+        // amphp does not close a response body when its client leaves;
+        // closing the source fails the emitter's next write.
+        $client->onClose($source->close(...));
+
+        $deliver(MessageMapper::toAmphpResponse($response, false, $closeConnection, $source));
+
+        // D sends the head in the microtasks that follow; a deferred
+        // callback runs after them.
+        $headSent = EventLoop::getSuspension();
+        EventLoop::defer(static fn () => $headSent->resume());
+        $headSent->suspend();
+
+        try {
+            ($response->getEmitter())(new AmphpResponseWriter($sink));
+            $sink->end();
+        } catch (ClientGoneException) {
+            (new ErrorLogLogger())->info('Client left during a streamed response.');
+        } catch (Throwable $e) {
+            error_log(sprintf(
+                'Streamed response emitter failed after the status and headers were sent; the connection is closed: %s: %s in %s:%d',
+                $e::class,
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine(),
+            ));
+            $client->close();
+        } finally {
+            $sink->close();
+        }
     }
 
     /**

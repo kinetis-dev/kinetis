@@ -13,11 +13,15 @@ use Closure;
 
 /**
  * An amphp client connection that exists only in memory. Closing it
- * closes $connection, as closing a socket client closes its socket.
+ * closes $connection, as closing a socket client closes its socket, and
+ * runs what was registered with {@see onClose()}.
  */
 final class FakeClient implements Client
 {
     private bool $closed = false;
+
+    /** @var list<Closure(): void> */
+    private array $onClose = [];
 
     public function __construct(
         private readonly string $remoteAddress = '127.0.0.1',
@@ -52,8 +56,16 @@ final class FakeClient implements Client
     #[\Override]
     public function close(): void
     {
+        if ($this->closed) {
+            return;
+        }
+
         $this->closed = true;
         $this->connection?->close();
+
+        foreach ($this->onClose as $onClose) {
+            $onClose();
+        }
     }
 
     #[\Override]
@@ -63,5 +75,8 @@ final class FakeClient implements Client
     }
 
     #[\Override]
-    public function onClose(Closure $onClose): void {}
+    public function onClose(Closure $onClose): void
+    {
+        $this->onClose[] = $onClose;
+    }
 }

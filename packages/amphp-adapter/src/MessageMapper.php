@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter;
 
+use Amp\ByteStream\ReadableStream;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
 use Amp\Socket\InternetAddress;
@@ -123,13 +124,19 @@ final class MessageMapper
      * `$closeConnection` ends the connection after this response, for a
      * response sent before the request body was read: the unread bytes
      * would otherwise be parsed as the next request.
+     *
+     * `$body` replaces the response's own body with a stream amphp reads
+     * as it sends, for a streamed response. amphp sends it with no
+     * `Content-Length`: chunked on an HTTP/1.1 connection it keeps open,
+     * and ended by closing the connection otherwise.
      */
     public static function toAmphpResponse(
         ResponseInterface $response,
         bool $head = false,
         bool $closeConnection = false,
+        ?ReadableStream $body = null,
     ): Response {
-        $amphp = new Response($response->getStatusCode(), [], (string) $response->getBody());
+        $amphp = new Response($response->getStatusCode(), [], $body ?? (string) $response->getBody());
         $reason = $response->getReasonPhrase();
 
         if ($reason !== '' && $reason !== $amphp->getReason()) {

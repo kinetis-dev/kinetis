@@ -983,6 +983,8 @@
                 "i18n",
                 "persistence",
                 "database-bridge",
+                "orm",
+                "query-builder",
                 "revolt-http-client",
                 "telemetry"
             ],
@@ -993,6 +995,7 @@
                 "amphp/byte-stream": "^2.1.2",
                 "amphp/http": "^2.1.2",
                 "amphp/http-server": "^3.4.10",
+                "amphp/pipeline": "^1.2.7",
                 "amphp/socket": "^2.4.0",
                 "amphp/sync": "^2.3.1",
                 "nyholm/psr7": "^1.8.2",

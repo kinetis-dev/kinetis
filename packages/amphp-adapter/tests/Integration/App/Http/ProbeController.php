@@ -13,17 +13,18 @@ use Kinetis\Http\Responses\PlainTextResponse;
 use Kinetis\Http\ServerEvent;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\ResponseWriter;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 
-/** Routes each R11 case drives on its own. */
+/** Routes the runtime tests drive on their own. */
 final class ProbeController
 {
     /**
      * How many requests each Fiber has served, held weakly so a Fiber
-     * that ends leaves nothing behind: the count proves a Fiber was
-     * reused rather than a new one allocated at a reused object id.
+     * that ends leaves nothing behind: a count above one would be a Fiber
+     * reused across requests, not a new one at a reused object id.
      *
      * @var \WeakMap<Fiber<mixed, mixed, mixed, mixed>, int>|null
      */
@@ -93,15 +94,16 @@ final class ProbeController
     #[Get('/stream')]
     public function stream(): ResponseInterface
     {
-        return new StreamedResponse(PlainTextResponse::create(''), static function (): void {
-            echo "chunk\n";
-            flush();
+        return new StreamedResponse(PlainTextResponse::create(''), static function (ResponseWriter $writer): void {
+            foreach (['one', 'two', 'three'] as $chunk) {
+                $writer->write("{$chunk}\n");
+            }
         });
     }
 
     #[Get('/events')]
     public function events(ClientConnectionInterface $connection): ResponseInterface
     {
-        return EventStream::response([new ServerEvent('one')], $connection);
+        return EventStream::response([new ServerEvent('one'), new ServerEvent('two', id: '2')], $connection);
     }
 }

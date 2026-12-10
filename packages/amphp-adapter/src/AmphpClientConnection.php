@@ -15,8 +15,8 @@ use Kinetis\Runtime\ClientConnectionInterface;
  * amphp's HTTP/1.1 driver stops reading a connection while its request
  * handler runs, so a client that disconnects mid-request is observed
  * once the server writes to the connection or its timeout closes it.
- * This adapter answers a streamed response with `501` instead of writing
- * it incrementally, so during a handler this rarely turns true.
+ * During a streamed response that is the first write after the client
+ * left, which a heartbeat also is.
  *
  * @internal
  */

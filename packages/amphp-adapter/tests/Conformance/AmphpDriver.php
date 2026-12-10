@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter\Tests\Conformance;
 
-use Kinetis\AmphpAdapter\AmphpAdapter;
 use Kinetis\AmphpAdapter\Tests\Support\ServerProcess;
 use Kinetis\AmphpAdapter\Tests\Support\Wire;
-use Kinetis\Runtime\RuntimeAdapterInterface;
-use Kinetis\Testing\Runtime\AdapterRejection;
 use Kinetis\Testing\Runtime\ObservedRequest;
 use Kinetis\Testing\Runtime\Outcome;
 use Kinetis\Testing\Runtime\ResponseSpec;
 use Kinetis\Testing\Runtime\RuntimeAdapterDriver;
 use Kinetis\Testing\Runtime\WireRequest;
-use Kinetis\Testing\Runtime\WireResponse;
 
 /**
  * Drives AmphpAdapter through a real server process: the supervisor,
@@ -83,22 +79,7 @@ final class AmphpDriver implements RuntimeAdapterDriver
             unlink($observedFile);
         }
 
-        return new Outcome($observed, self::asRejectionIfStreamingRefused(Wire::parse($wire, $span)));
-    }
-
-    /**
-     * The refusal of a streamed response is an ordinary `501` on the
-     * wire, recognized by the exact body the adapter sends with it.
-     */
-    private static function asRejectionIfStreamingRefused(WireResponse $response): WireResponse|AdapterRejection
-    {
-        $expected = json_encode(['error' => RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE], JSON_THROW_ON_ERROR);
-
-        if ($response->status !== 501 || $response->body !== $expected) {
-            return $response;
-        }
-
-        return new AdapterRejection(AmphpAdapter::class, RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE);
+        return new Outcome($observed, Wire::parse($wire, $span));
     }
 
     #[\Override]
@@ -110,9 +91,7 @@ final class AmphpDriver implements RuntimeAdapterDriver
     #[\Override]
     public function supportsStreaming(): bool
     {
-        // An emitter writes with echo and flush(), which reach this
-        // process's standard output, not the client; see AmphpAdapter.
-        return false;
+        return true;
     }
 
     #[\Override]

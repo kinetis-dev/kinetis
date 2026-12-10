@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4f0e477471454c8b6f74de11f591f538",
+    "content-hash": "d4ec5103794d9db43dc4b7f0aeb08584",
     "packages": [
         {
             "name": "amphp/amp",
@@ -4144,6 +4144,56 @@
             }
         },
         {
+            "name": "kinetis/orm",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../orm",
+                "reference": "46605d78c6cd28a325427af6c286384c6749e06c"
+            },
+            "require": {
+                "kinetis/persistence": "dev-main",
+                "kinetis/query-builder": "dev-main",
+                "php": ">=8.4 <8.6"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.15",
+                "kinetis/database-bridge": "dev-main",
+                "kinetis/framework": "dev-main",
+                "kinetis/queue": "dev-main",
+                "kinetis/queue-sql": "dev-main",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
+                "vimeo/psalm": "^7.29.0"
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": []
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\Orm\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\Orm\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A data mapper over kinetis/query-builder: attributed plain PHP entities compiled into portable metadata, typed repositories and entity queries, constructor-free hydration, explicit belongs-to, has-one, has-many and many-to-many relationships loaded eagerly through batched secondary queries, owned relationships that persist, reorder and remove a whole aggregate as one graph, owning join collections that write their join table as part of it, a unit of work with an identity map, snapshot change tracking and a dependency-ordered transactional flush, factory-owned transaction sessions with locking entity reads, and per-entity connection affinity with one factory and one manager per connection. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "kinetis/persistence",
             "version": "dev-main",
             "dist": {
@@ -4193,6 +4243,52 @@
                 }
             ],
             "description": "Runtime-matched MySQL and Postgres clients (mysqli async, ext-pgsql async, PDO) built from a neutral connection definition, with a transaction safety net and injectable SQL instrumentation. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/query-builder",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../query-builder",
+                "reference": "fbc33cc3d9e18ba520a7981fb56997411bf27d19"
+            },
+            "require": {
+                "kinetis/persistence": "dev-main",
+                "php": ">=8.4 <8.6"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.15",
+                "kinetis/framework": "dev-main",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.1",
+                "vimeo/psalm": "^7.29.0"
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": []
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\QueryBuilder\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\QueryBuilder\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A thin, parameterized SQL query builder over kinetis/persistence's MySQL and Postgres drivers, with portable row-to-DTO mapping and pagination envelopes. Usable standalone. Not an ORM: no relationships, no migrations, no change-tracking.",
             "transport-options": {
                 "relative": true
             }
@@ -9880,7 +9976,9 @@
         "kinetis/database-bridge": 20,
         "kinetis/framework": 20,
         "kinetis/i18n": 20,
+        "kinetis/orm": 20,
         "kinetis/persistence": 20,
+        "kinetis/query-builder": 20,
         "kinetis/revolt-http-client": 20,
         "kinetis/telemetry": 20
     },

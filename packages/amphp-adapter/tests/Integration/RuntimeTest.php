@@ -7,7 +7,6 @@ namespace Kinetis\AmphpAdapter\Tests\Integration;
 use Kinetis\AmphpAdapter\Tests\Integration\Support\TestProject;
 use Kinetis\AmphpAdapter\Tests\Support\ServerProcess;
 use Kinetis\AmphpAdapter\Tests\Support\Wire;
-use Kinetis\Runtime\RuntimeAdapterInterface;
 use OpenTelemetry\API\Trace\SpanKind;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -85,29 +84,23 @@ final class RuntimeTest extends TestCase
     }
 
     /**
-     * Revolt runs a callback on the Fiber the previous callback ran on
-     * whenever that one did not suspend, so requests on one keep-alive
-     * connection run on a Fiber an earlier request used. A request served
-     * on such a Fiber starts a trace of its own rather than a child of
-     * the previous one.
+     * Requests on one keep-alive connection follow each other on the
+     * Fibers Revolt reuses, but each is dispatched on a Fiber of its own
+     * and starts a trace of its own rather than a child of the previous
+     * one.
      */
-    public function test_a_request_on_a_reused_fiber_has_no_parent_span(): void
+    public function test_each_request_runs_on_a_fiber_of_its_own_and_has_no_parent_span(): void
     {
         file_put_contents(self::$spanFile, '');
         $hostPort = self::server()->hostPort;
-        $reusedAt = null;
         $bodies = self::keepAlive($hostPort, 20);
 
         foreach ($bodies as $index => $body) {
             /** @var array{fiberRequests: int} $decoded */
             $decoded = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
 
-            if ($reusedAt === null && $decoded['fiberRequests'] > 1) {
-                $reusedAt = $index;
-            }
+            self::assertSame(1, $decoded['fiberRequests'], "request {$index} ran on a Fiber an earlier request had used");
         }
-
-        self::assertNotNull($reusedAt, 'a later request ran on a Fiber an earlier request had used');
 
         $servers = array_values(array_filter(
             self::spans(),
@@ -191,20 +184,6 @@ final class RuntimeTest extends TestCase
         self::assertSame(200, $head->status);
         self::assertSame(['11'], $head->header('Content-Length'));
         self::assertSame('', $head->body);
-    }
-
-    public function test_a_streamed_response_and_an_event_stream_are_refused_with_501(): void
-    {
-        $expected = json_encode(['error' => RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE], JSON_THROW_ON_ERROR);
-
-        foreach (['/stream', '/events'] as $path) {
-            $response = Wire::request(self::server()->hostPort, 'GET', $path);
-
-            self::assertSame(501, $response->status, $path);
-            self::assertSame($expected, $response->body, $path);
-        }
-
-        self::assertStringNotContainsString('chunk', self::server()->output(), 'the emitter never ran');
     }
 
     /**
