@@ -36,8 +36,8 @@ interface RuntimeAdapterInterface
      * the stream. A real HTTP response rather than a transport-level
      * error, so a client sees a clean refusal; a conformance driver
      * recognizes the refusal by this exact status and message pairing,
-     * since nothing else on the wire tells it from a handler that
-     * genuinely answered `501`.
+     * since nothing else on the wire tells it from a `501` the handler
+     * itself returned.
      */
     public const string STREAMING_NOT_SUPPORTED_MESSAGE = 'This runtime cannot emit a streaming response.';
 
