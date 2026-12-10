@@ -12,12 +12,17 @@ use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Session\Exception\SessionException;
 use Traversable;
 
-/** Enough of a MysqlLink for the bootstrap's binding test. */
+/** Enough of a MysqlLink for the bootstrap's binding tests; records each statement it runs. */
 final class FakeSessionLink implements MysqlLink
 {
+    /** @var list<string> */
+    public array $statements = [];
+
     #[\Override]
     public function query(string $sql): SqlResult
     {
+        $this->statements[] = $sql;
+
         return self::emptyResult();
     }
 
@@ -27,6 +32,8 @@ final class FakeSessionLink implements MysqlLink
     #[\Override]
     public function execute(string $sql, array $params = []): SqlResult
     {
+        $this->statements[] = $sql;
+
         return self::emptyResult();
     }
 

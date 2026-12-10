@@ -7,6 +7,7 @@ namespace Kinetis\Tests\Http\Middleware;
 use Kinetis\Config\Config;
 use Kinetis\Http\CallableRequestHandler;
 use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
+use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
@@ -182,6 +183,43 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         );
     }
 
+    /**
+     * Adding the missing headers keeps everything else about the
+     * response: status, reason, protocol, its own headers in
+     * order, and the very body instance a handler may still hold.
+     */
+    public function test_adding_the_defaults_keeps_everything_else_about_the_response(): void
+    {
+        $body = new StringStream('tea');
+
+        $response = self::process(
+            [],
+            handler: static fn (): ResponseInterface => new Response(418, ['X-App' => ['a', 'b'], 'x-frame-options' => 'SAMEORIGIN'], $body, '2', 'Short'),
+        );
+
+        self::assertSame(418, $response->getStatusCode());
+        self::assertSame('Short', $response->getReasonPhrase());
+        self::assertSame('2', $response->getProtocolVersion());
+        self::assertSame($body, $response->getBody());
+        self::assertSame([
+            'X-App' => ['a', 'b'],
+            'x-frame-options' => ['SAMEORIGIN'],
+            'X-Content-Type-Options' => ['nosniff'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+        ], $response->getHeaders());
+    }
+
+    public function test_a_response_carrying_every_header_is_returned_as_it_is(): void
+    {
+        $own = new Response(200, [
+            'x-content-type-options' => 'nosniff',
+            'X-FRAME-OPTIONS' => 'SAMEORIGIN',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
+
+        self::assertSame($own, self::process([], handler: static fn (): ResponseInterface => $own));
+    }
+
     public function test_the_nonce_placeholder_is_replaced_with_the_nonce_the_handler_receives(): void
     {
         $seen = null;
@@ -269,6 +307,33 @@ final class SecurityHeadersMiddlewareTest extends TestCase
 
         self::assertSame("default-src 'self'X-Injected: yes", $response->getHeaderLine('Content-Security-Policy'));
         self::assertFalse($response->hasHeader('X-Injected'));
+    }
+
+    public function test_only_the_missing_headers_are_added_and_those_differing_in_case_are_untouched(): void
+    {
+        $response = self::process(
+            ['SECURITY_CSP' => "default-src 'self'", 'SECURITY_COOP' => 'same-origin'],
+            handler: static fn (): ResponseInterface => new Response(200, [
+                'content-SECURITY-policy' => "default-src 'none'",
+                'x-Frame-Options' => 'SAMEORIGIN',
+            ]),
+        );
+
+        self::assertSame([
+            'content-SECURITY-policy' => ["default-src 'none'"],
+            'x-Frame-Options' => ['SAMEORIGIN'],
+            'X-Content-Type-Options' => ['nosniff'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+            'Cross-Origin-Opener-Policy' => ['same-origin'],
+        ], $response->getHeaders());
+    }
+
+    public function test_a_value_no_header_can_carry_fails_construction(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The configured Content-Security-Policy value carries a character a header value cannot hold.');
+
+        new SecurityHeadersMiddleware(new Config(['SECURITY_CSP' => "default-src 'self'\x01"]));
     }
 
     public function test_surrounding_whitespace_is_trimmed_from_a_configured_value(): void

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kinetis\Container;
 
 use Kinetis\Config\Config;
-use Kinetis\Container\Exception\CircularDependencyException;
 use Kinetis\Container\Exception\ContainerException;
 use Kinetis\Container\Exception\DisconnectedRequestScopeException;
 use Kinetis\Container\Exception\NotFoundException;
@@ -21,6 +20,7 @@ use Kinetis\SimpleCache\DisposableCacheInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\SimpleCache\UnavailableSimpleCache;
 use Closure;
+use LogicException;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
@@ -42,6 +42,9 @@ use Throwable;
  * entry point that owns the scope calls it once the process (or the
  * test) that created it is finished with it, so an application-scoped
  * resource opened at boot is closed rather than abandoned.
+ *
+ * Several Fibers may resolve at once, and a factory may suspend; a
+ * shared binding is still constructed once ({@see Constructions}).
  */
 final class AppScope implements ContainerInterface
 {
@@ -54,8 +57,7 @@ final class AppScope implements ContainerInterface
     /** @var array<string, Binding> */
     private array $bindings = [];
 
-    /** @var array<string, true> */
-    private array $resolving = [];
+    private readonly Constructions $constructions;
 
     /** @var list<class-string<MiddlewareInterface>> */
     private array $middleware = [];
@@ -73,10 +75,34 @@ final class AppScope implements ContainerInterface
 
     private bool $disposed = false;
 
-    public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
+    public function __construct()
+    {
+        $this->constructions = new Constructions();
+    }
+
+    /**
+     * Registers how `$id` is built. A shared binding is built once and
+     * remembered; an unshared one on every resolution.
+     *
+     * `$eager` has boot() build the shared instance before it returns, on
+     * the Fiber calling boot(), for a worker-lifetime resource (a
+     * connection pool that warms) that must be open before the first
+     * unit of work. A later bind() or instance() under the same id
+     * replaces the binding and its eager mark with it, so a replaced
+     * factory never runs.
+     *
+     * @throws LogicException when `$eager` is asked of an unshared binding,
+     *     which would have nothing to keep
+     */
+    public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true, bool $eager = false): void
     {
         $this->assertUsable($id);
-        $this->bindings[$id] = new Binding($this->normalizeConcrete($id, $concrete), $shared);
+
+        if ($eager && !$shared) {
+            throw new LogicException("Cannot bind \"{$id}\" eagerly: an unshared binding keeps no instance to build at boot.");
+        }
+
+        $this->bindings[$id] = new Binding($this->normalizeConcrete($id, $concrete), $shared, $eager);
     }
 
     public function instance(string $id, object $instance): void
@@ -177,6 +203,10 @@ final class AppScope implements ContainerInterface
      * The three `Config`-derived defaults read the bound `Config` through
      * `get()`, not a second `Config::fromEnvironment()` call, so whichever
      * instance ended up bound is the one they are built from.
+     *
+     * Once locked, every binding still marked eager is built, in
+     * registration order, on the calling Fiber. Its factory cannot
+     * register anything, and a failure building one fails boot().
      */
     public function boot(): void
     {
@@ -252,6 +282,12 @@ final class AppScope implements ContainerInterface
         }
 
         $this->booted = true;
+
+        foreach ($this->bindings as $id => $binding) {
+            if ($binding->eager) {
+                $this->resolve($id);
+            }
+        }
     }
 
     /**
@@ -454,9 +490,11 @@ final class AppScope implements ContainerInterface
         // replacing a collection that holds objects or callables destroys
         // them, and PHP surfaces a __destruct() exception from the
         // assignment itself. Each such release is contained so one of them
-        // cannot abandon the collections after it. `resolving`,
-        // `middleware` and `openApiMiddleware` admit only `true` and
-        // class-name strings, which destroy nothing.
+        // cannot abandon the collections after it. `middleware` and
+        // `openApiMiddleware` admit only class-name strings, which destroy
+        // nothing. The resolution state is left alone: a Fiber still
+        // resolving or waiting unwinds through it, and every later
+        // resolve() is refused before it reads any of it.
 
         try {
             $this->bindings = [];
@@ -465,7 +503,6 @@ final class AppScope implements ContainerInterface
             $firstError ??= $e;
         }
 
-        $this->resolving = [];
         $this->middleware = [];
         $this->openApiMiddleware = [];
 
@@ -504,40 +541,35 @@ final class AppScope implements ContainerInterface
         // RequestScope only exists per request; resolving it here
         // would otherwise autowire a disconnected, unbooted one.
         if ($binding === null && $id === RequestScope::class) {
-            throw DisconnectedRequestScopeException::forPath([...array_keys($this->resolving), $id]);
-        }
-
-        if (isset($this->resolving[$id])) {
-            throw CircularDependencyException::forPath([...array_keys($this->resolving), $id]);
+            throw DisconnectedRequestScopeException::forPath($this->constructions->pathTo($id));
         }
 
         if ($binding === null && !class_exists($id)) {
             throw NotFoundException::forId($id);
         }
 
-        $this->resolving[$id] = true;
-
-        try {
-            $instance = $binding !== null
-                ? ($binding->factory)($this)
-                : Autowire::instantiate($id, $this);
-        } finally {
-            unset($this->resolving[$id]);
+        if ($binding === null) {
+            // An id with no binding at all, autowired purely because the
+            // class exists, is never remembered: an unregistered class is
+            // never promoted to a hidden worker-lifetime singleton, the
+            // same "never promoted" guarantee RequestScope makes, applied
+            // to the parent scope's own public API. Anything needing one
+            // shared instance registers it explicitly before boot().
+            return $this->constructions->build($id, false, fn (): object => Autowire::instantiate($id, $this));
         }
 
         // An explicit shared binding remembers its instance for next time:
-        // the registered-singleton contract. An id with no binding at all,
-        // autowired purely because the class exists, deliberately does not:
-        // an unregistered class is never promoted to a hidden
-        // worker-lifetime singleton, the same "never promoted" guarantee
-        // RequestScope makes, applied to the parent scope's own public API.
-        // Anything genuinely needing one shared instance registers it
-        // explicitly before boot().
-        if ($binding !== null && $binding->shared) {
-            $binding->remember($instance);
-        }
+        // the registered-singleton contract. Nothing is remembered on
+        // failure, so a later resolution constructs again.
+        return $this->constructions->build($id, $binding->shared, function () use ($binding): mixed {
+            $instance = ($binding->factory)($this);
 
-        return $instance;
+            if ($binding->shared) {
+                $binding->remember($instance);
+            }
+
+            return $instance;
+        });
     }
 
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure

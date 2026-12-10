@@ -70,8 +70,8 @@ use Throwable;
  *    `RequestBodyMiddleware` bounds and parses it inside the Kernel
  *    under whatever `FormLimits` the container holds.
  * 7. The adapter is detected before the Kernel is constructed, so its
- *    `isPersistent()` and `clientConnection()` are constructor arguments
- *    rather than something patched in afterwards.
+ *    `collectsCyclesAfterRequest()` is a constructor argument rather than
+ *    something patched in afterwards.
  * 8. {@see OpenApiAccess} is decided from the booted container's
  *    `Config`, which a `bootstrap.php` may have replaced, and applied to
  *    the route table both branches of step 2 produce, so the Kernel
@@ -224,8 +224,7 @@ final class HttpStartup
             $kernel = new Kernel(
                 $app,
                 OpenApiAccess::fromConfig($bootedConfig)->routes($router),
-                isPersistent: $adapter->isPersistent(),
-                clientConnection: $adapter->clientConnection(),
+                collectsCyclesAfterRequest: $adapter->collectsCyclesAfterRequest(),
                 httpCache: $httpCache,
                 discoveredGlobalMiddleware: $globalMiddleware,
                 discoveredOpenApiMiddleware: $openApiMiddleware,

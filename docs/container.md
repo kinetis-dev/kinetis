@@ -26,9 +26,9 @@ $app->boot();
 ```
 
 Everything registered on `AppScope` is built once and lives for as long
-as the execution context that booted it: a worker thread under
-FrankenPHP, a worker process under RoadRunner, a single request under
-PHP-FPM, since `bootstrap.php` runs once per context (see
+as the execution context that booted it: a server process under the
+amphp runtime, a worker thread under FrankenPHP, a worker process under
+RoadRunner, a single request under PHP-FPM, since `bootstrap.php` runs once per context (see
 {doc}`runtime-adapters`). A classic singleton's state belongs here,
 reached through the container instead of a static accessor (more on that
 [below](#the-singleton-rewrite)).
@@ -38,6 +38,17 @@ object directly. `bind()` takes a `$shared` flag, `true` by default,
 controlling whether resolving the same id twice returns the same instance
 or builds a fresh one each time. An `instance()` registration is one
 object and is always returned as-is.
+
+`bind(..., eager: true)` has `boot()` build that shared binding before it
+returns, on the Fiber that called it, for a worker-lifetime resource that
+must be open before the first request: a connection pool that warms,
+say. A later `bind()` or `instance()` under the same id replaces the
+binding and its eager mark with it, so a package can bind an eager
+default that the application's `bootstrap.php` replaces without the
+package's factory ever running. A failure building an eager binding
+fails `boot()`, and an eager factory cannot register anything, since the
+bindings are already locked. `eager: true` with `shared: false` throws
+`LogicException`: an unshared binding keeps nothing to build.
 
 **Registration is only allowed before `boot()`.** Once booted, calling
 `bind()`/`instance()` again throws: this isn't a style preference, it's
@@ -61,6 +72,25 @@ resolve. Outside that boundary `get()` raises rather than handing back a
 half-built object;
 [Absent dependencies, and broken ones](#absent-dependencies-and-broken-ones)
 below is the full rule.
+
+**A shared factory runs once, even when Fibers resolve it at the same
+time.** This holds for `AppScope` and `RequestScope` alike, so the tasks
+one request runs with `concurrently()` share its request services too. A
+factory may suspend, for example while it opens a connection. A Fiber
+that asks for a shared binding another Fiber is still constructing waits
+for that construction and receives the same instance. If the factory
+throws, every waiting Fiber receives that same exception, nothing is
+cached, and the next `get()` runs the factory again. Each Fiber's
+resolution chain is its own, so a cycle is reported only for a real one,
+which raises `CircularDependencyException` instead of waiting forever:
+
+- an id its own chain is already building;
+- Fibers that would each wait on the other's construction;
+- an id resolved from a Fiber that its own factory started, before that
+  factory has suspended, as when it calls `concurrently()` with a task
+  that resolves the same id.
+
+A non-shared binding is built by each Fiber that asks for it.
 
 `boot()` itself registers nine bindings for you, each only if you
 haven't already registered your own: `Kinetis\Runtime\AppEnvironment` →
@@ -177,16 +207,20 @@ from that same scope. `Kernel` hands back a `StreamedResponse` wrapper
 and releases the scope the moment the emitter finishes. An owner that
 will never write that body settles it the other way instead, through
 `Kinetis\Runtime\StreamableResponseInterface::abandon()`: an adapter
-that cannot stream calls it before answering with a refusal of its own.
-`Kernel` releases the scope the same way, before `handle()` answers,
-whenever the response leaving its global pipeline is not the wrapper it
-handed that pipeline: a middleware's own reply, buffered or streamed, or
-a failure on its way out. A `with*` clone is still that wrapper, and is
-left to the adapter. Either settlement happens on the request that
-created the scope. What reaches none of them (an exception trace
-holding the wrapper as a frame argument, say) the next request releases
-first thing, before any of its own global middleware runs. Either way a
-finished request's scope is unreachable from the one after it.
+that cannot stream (RoadRunner, Lambda) calls it before answering with a
+refusal of its own.
+A `with*` clone of the wrapper carries the same scope, so settling the
+clone settles it. A wrapper nothing settles (one a middleware replaced
+with its own reply, buffered or streamed, or one dropped with a failure
+on its way out) releases the scope when its last reference goes: the
+release is queued on the event loop, because disposal can suspend, runs
+on the loop's next turn (where the loop waits between requests, the turn
+the adapter gives after the request), and logs a warning. Something that
+keeps holding the wrapper, an exception trace holding it as a frame
+argument, say, keeps the scope alive until it lets go, and a wrapper
+caught in a reference cycle releases it when PHP's cycle collector
+reclaims the cycle. No request ever releases another request's scope,
+and the Kernel keeps nothing that lets one request reach another's.
 
 You will almost never call `createRequestScope()`/`dispose()`
 yourself (this is `Kernel`'s job), but understanding what happens inside
@@ -483,11 +517,12 @@ neither one holds state across requests on its own.
 private static array $entries = [];
 ```
 ```{code-block} text
-Static properties hold state across every request a persistent worker
-handles until it restarts, exactly the cross-request state bleed a
-fresh RequestScope per request exists to prevent. Use AppScope for state
-that should genuinely persist for the worker's lifetime, or RequestScope
-for state scoped to one request.
+Static properties hold state that every request a persistent or
+concurrent runtime serves in one process shares, at the same time or one
+after another, until the process restarts: the cross-request state bleed
+a fresh RequestScope per request exists to prevent. Use AppScope for
+state that should persist for the process's lifetime, or RequestScope for
+state scoped to one request.
 ```
 
 ### The escape hatch
@@ -510,7 +545,7 @@ blanket exemption.
 
 | | `AppScope` | `RequestScope` |
 |---|---|---|
-| Lifetime | One execution context: a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
+| Lifetime | One execution context: an amphp server process, a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
 | Registration | Only before `boot()` (`onDispose()` excepted, which is allowed until disposal) | Any time before `dispose()` |
 | Disposed by | The entry point that built it, when its execution context ends | The owner of the unit of work, at its end |
 | Falls back to autowiring? | Yes, for an instantiable class whose constructor resolves | Same, for anything not explicitly on `AppScope` |

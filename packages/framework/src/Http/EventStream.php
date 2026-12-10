@@ -6,6 +6,7 @@ namespace Kinetis\Http;
 
 use InvalidArgumentException;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 use Revolt\EventLoop;
 use Throwable;
@@ -13,8 +14,9 @@ use Throwable;
 /**
  * A Server-Sent Events response: {@see response()} returns a
  * StreamedResponse whose emitter writes each {@see ServerEvent} of a
- * source as one flushed frame, so it takes the same Kernel, scope and
- * adapter path as any other streamed response.
+ * source as one write to the runtime's {@see ResponseWriter}, so it
+ * takes the same Kernel, scope and adapter path as any other streamed
+ * response.
  *
  * {@link https://kinetis.dev/docs/routing-validation.html#server-sent-events}
  * states the heartbeat, termination and source-ownership contract.
@@ -23,7 +25,7 @@ final class EventStream
 {
     private const string HEARTBEAT = ": ping\n\n";
 
-    /** Set by the heartbeat once the client is gone or a write failed. */
+    /** Set by the heartbeat once the client is gone or its write failed. */
     private bool $stopped = false;
 
     private ?Throwable $heartbeatFailure = null;
@@ -72,7 +74,7 @@ final class EventStream
      * its `finally` blocks, when this returns, before the lease around
      * the emitter releases the request scope.
      */
-    private function emit(): void
+    private function emit(ResponseWriter $writer): void
     {
         $events = $this->events ?? [];
         $this->events = null;
@@ -80,7 +82,10 @@ final class EventStream
 
         // Unreferenced: it only runs while the source waits on a watcher
         // of its own, and must not keep the loop alive by itself.
-        $heartbeat = EventLoop::unreference(EventLoop::repeat($this->heartbeat, $this->beat(...)));
+        $heartbeat = EventLoop::unreference(EventLoop::repeat(
+            $this->heartbeat,
+            fn (string $callbackId) => $this->beat($writer, $callbackId),
+        ));
 
         try {
             foreach ($events as $event) {
@@ -88,11 +93,9 @@ final class EventStream
                     break;
                 }
 
-                self::write($event->encode());
-
-                if ($this->connection->isGone()) {
-                    break;
-                }
+                // One write per frame: the writer delivers each write
+                // whole and in order, so a heartbeat never splits it.
+                $writer->write($event->encode());
             }
         } finally {
             EventLoop::cancel($heartbeat);
@@ -104,16 +107,16 @@ final class EventStream
     }
 
     /**
-     * Runs on the event loop while the source is suspended between
-     * events, so it never splits a frame. It cannot end that wait: it
-     * records why the stream must stop, and the emitter stops at the
-     * source's next event. Never throws, since a throw from a loop
-     * callback would surface inside the source's wait.
+     * Runs on the event loop while the emitter is suspended, so it writes
+     * between whole frames. It cannot end the source's wait: it records
+     * why the stream must stop, and the emitter stops at the source's
+     * next event. Never throws, since a throw from a loop callback would
+     * surface inside the source's wait.
      */
-    private function beat(string $callbackId): void
+    private function beat(ResponseWriter $writer, string $callbackId): void
     {
         try {
-            self::write(self::HEARTBEAT);
+            $writer->write(self::HEARTBEAT);
             $gone = $this->connection->isGone();
         } catch (Throwable $failure) {
             $this->heartbeatFailure = $failure;
@@ -124,16 +127,5 @@ final class EventStream
             $this->stopped = true;
             EventLoop::cancel($callbackId);
         }
-    }
-
-    private static function write(string $frame): void
-    {
-        echo $frame;
-
-        if (\ob_get_level() > 0) {
-            \ob_flush();
-        }
-
-        \flush();
     }
 }

@@ -245,7 +245,13 @@ Read a driver for a worked example:
 `Kinetis\Tests\Runtime\Conformance\SuperglobalsDriver` in the framework
 package, `Kinetis\BrefAdapter\Tests\Conformance\LambdaDriver` in
 kinetis/bref-adapter, `Kinetis\RoadRunnerAdapter\Tests\Conformance\RoadRunnerDriver`
-in kinetis/roadrunner-adapter.
+in kinetis/roadrunner-adapter, `Kinetis\AmphpAdapter\Tests\Conformance\AmphpDriver`
+in kinetis/amphp-adapter.
+
+The streaming case's handler writes its chunks through the runtime's
+`ResponseWriter` and waits between them on a Revolt suspension, not a
+sleep, so a runtime that sends the body from the same process keeps
+sending while the next chunk is pending.
 
 ### Declarations are asserted in both directions
 
@@ -333,7 +339,8 @@ one checkout don't collide on a hard-coded number.
   `kinetis/roadrunner-adapter` runs the same suite this way against a
   real, spawned `rr serve` process, which *is* the production path: a
   RoadRunner request only ever exists as the real Goridge wire protocol
-  between `rr` and a real PHP worker.
+  between `rr` and a real PHP worker. `kinetis/amphp-adapter` runs it
+  against its real supervisor and server process the same way.
 - **Under the real SAPIs**, in CI (`integration.yml`'s
   `runtime-conformance` job): a FrankenPHP worker loop behind Caddy, and
   PHP-FPM behind nginx, each in its own container with the same driver

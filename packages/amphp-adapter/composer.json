@@ -1,0 +1,108 @@
+{
+    "name": "kinetis/amphp-adapter",
+    "description": "amphp HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Alon Noy"
+        }
+    ],
+    "require": {
+        "php": ">=8.4 <8.6",
+        "kinetis/framework": "dev-main",
+        "ext-pcntl": "*",
+        "ext-posix": "*",
+        "amphp/amp": "^3.1.3",
+        "amphp/byte-stream": "^2.1.2",
+        "amphp/http": "^2.1.2",
+        "amphp/http-server": "^3.4.10",
+        "amphp/pipeline": "^1.2.7",
+        "amphp/socket": "^2.4.0",
+        "amphp/sync": "^2.3.1",
+        "league/uri": "^7.10.1",
+        "nyholm/psr7": "^1.8.2",
+        "psr/http-message": "^2.0",
+        "psr/log": "^3.0.2",
+        "revolt/event-loop": "^1.0.9"
+    },
+    "require-dev": {
+        "infection/infection": "^0.35.15",
+        "kinetis/auth": "dev-main",
+        "kinetis/database-bridge": "dev-main",
+        "kinetis/i18n": "dev-main",
+        "kinetis/orm": "dev-main",
+        "kinetis/persistence": "dev-main",
+        "kinetis/query-builder": "dev-main",
+        "kinetis/revolt-http-client": "dev-main",
+        "kinetis/telemetry": "dev-main",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.1",
+        "vimeo/psalm": "^7.29.0"
+    },
+    "suggest": {
+        "ext-event": "Revolt's OS-native event-loop backend. Without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes."
+    },
+    "autoload": {
+        "psr-4": {
+            "Kinetis\\AmphpAdapter\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kinetis\\AmphpAdapter\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/kinetis-amphp"
+    ],
+    "extra": {
+        "kinetis": {}
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../auth"
+        },
+        {
+            "type": "path",
+            "url": "../i18n"
+        },
+        {
+            "type": "path",
+            "url": "../persistence"
+        },
+        {
+            "type": "path",
+            "url": "../database-bridge"
+        },
+        {
+            "type": "path",
+            "url": "../orm"
+        },
+        {
+            "type": "path",
+            "url": "../query-builder"
+        },
+        {
+            "type": "path",
+            "url": "../revolt-http-client"
+        },
+        {
+            "type": "path",
+            "url": "../telemetry"
+        },
+        {
+            "type": "path",
+            "url": "../framework"
+        }
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

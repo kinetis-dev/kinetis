@@ -217,6 +217,27 @@ final class SuperglobalsDriver implements RuntimeAdapterDriver
         return new Outcome($observed, self::parseResponse($wire, $span));
     }
 
+    /**
+     * Whether the three-hop chain `/__conformance/queued-chain` leaves on
+     * the event loop has run by the time the server closes the request's
+     * connection, which `php -S` does only once the script has ended.
+     */
+    public function runsQueuedWorkBeforeTheConnectionCloses(): bool
+    {
+        $marker = bin2hex(random_bytes(16));
+        $file = "{$this->stateDir}/{$marker}.chain";
+
+        $this->exchange("GET /__conformance/queued-chain?marker={$marker} HTTP/1.1\r\nHost: {$this->hostPort}\r\nConnection: close\r\n\r\n");
+
+        $ran = is_file($file);
+
+        if ($ran) {
+            unlink($file);
+        }
+
+        return $ran;
+    }
+
     #[\Override]
     public function expectedClientIp(): string
     {

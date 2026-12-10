@@ -62,7 +62,7 @@ final class OrmWorkerSequenceTest extends TestCase
         $db->execute('CREATE TABLE kinetis_orm_worker_posts (id INT PRIMARY KEY, title VARCHAR(100) NOT NULL)');
         new Query($db)->table('kinetis_orm_worker_posts')->insert(['id' => 1, 'title' => 'Stored']);
 
-        [$draftWorker, $persistent, $draft] = self::send($host, 'POST', '/posts/1/draft');
+        [$draftWorker, $collectsCycles, $draft] = self::send($host, 'POST', '/posts/1/draft');
         $stored = new Query($db)->table('kinetis_orm_worker_posts')->where('id', '=', 1)->value('title');
         [$showWorker, , $show] = self::send($host, 'GET', '/posts/1');
 
@@ -71,11 +71,11 @@ final class OrmWorkerSequenceTest extends TestCase
         self::assertSame('Stored', $show['title'], "The second request loaded the first request's changed entity.");
         self::assertSame(
             match ($sapi) {
-                'frankenphp' => ['persistent' => 'true', 'sameWorker' => true, 'driver' => MysqliAsyncClient::class, 'loopTurned' => true, 'draftManager' => 'released'],
-                'fpm' => ['persistent' => 'false', 'sameWorker' => false, 'driver' => PdoMysqlClient::class, 'loopTurned' => false, 'draftManager' => 'none'],
+                'frankenphp' => ['collectsCycles' => 'true', 'sameWorker' => true, 'driver' => MysqliAsyncClient::class, 'loopTurned' => true, 'draftManager' => 'released'],
+                'fpm' => ['collectsCycles' => 'false', 'sameWorker' => false, 'driver' => PdoMysqlClient::class, 'loopTurned' => false, 'draftManager' => 'none'],
             },
             [
-                'persistent' => $persistent,
+                'collectsCycles' => $collectsCycles,
                 'sameWorker' => $draftWorker === $showWorker,
                 'driver' => $draft['driver'],
                 'loopTurned' => $draft['loopTurned'],
@@ -85,7 +85,7 @@ final class OrmWorkerSequenceTest extends TestCase
     }
 
     /**
-     * @return array{string, string, array<string, mixed>} the X-Worker and X-Persistent values and the decoded JSON body
+     * @return array{string, string, array<string, mixed>} the X-Worker and X-Collects-Cycles values and the decoded JSON body
      */
     private static function send(string $host, string $method, string $path): array
     {
@@ -110,6 +110,6 @@ final class OrmWorkerSequenceTest extends TestCase
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
 
-        return [$headers['x-worker'] ?? '', $headers['x-persistent'] ?? '', $decoded];
+        return [$headers['x-worker'] ?? '', $headers['x-collects-cycles'] ?? '', $decoded];
     }
 }

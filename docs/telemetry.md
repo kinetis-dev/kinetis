@@ -47,9 +47,10 @@ the configured endpoint: a redirect is never followed.
 
 ### Boot status line
 
-A process that boots once (a console command, a FrankenPHP worker
-thread, a RoadRunner worker, a Lambda execution environment) logs one
-line through `error_log()` saying which provider it bound:
+A process that boots once (a console command, each amphp server
+process, a FrankenPHP worker thread, a RoadRunner worker, a Lambda
+execution environment) logs one line through `error_log()` saying which
+provider it bound:
 
 ```text
 [info] Kinetis telemetry: tracing enabled, exporting to https://otel.example.com:4318 as service "orders-api" with sampler ParentBased+AlwaysOnSampler.
@@ -69,14 +70,15 @@ or overdue batch exports inside the request that ends the triggering
 span, through `kinetis/revolt-http-client`'s Fiber-suspending transport.
 
 A worker that goes quiet ends no further span, so in a console process
-an idle flush also exports the batch about five seconds after its first
-span ended. A timer on the Revolt event loop triggers it, so it fires
-only while the loop runs:
+and an amphp server process an idle flush also exports the batch about
+five seconds after its first span ended. A timer on the Revolt event
+loop triggers it, so it fires only while the loop runs:
 
 | Process | Idle flush | Queued spans export |
 |---|---|---|
 | `queue:work`, `schedule:work` | Yes: they wait for work on the event loop | Within about five seconds, or at exit |
 | Other console commands | Only while the command yields to the event loop | Within about five seconds while it yields, otherwise at exit |
+| amphp runtime | Yes: each server process waits for connections on the event loop | Within about five seconds, or at process exit |
 | FrankenPHP worker mode | No: the worker waits in `frankenphp_handle_request()` outside the loop | When a later request ends a span past the delay, or at worker exit |
 | RoadRunner | No: the worker waits on RoadRunner's pipe outside the loop | When a later request ends a span past the delay, or at worker exit |
 | AWS Lambda | No: the environment is frozen between invocations | When a later invocation ends a span past the delay, or at shutdown |
@@ -238,9 +240,9 @@ session id, a reset token), so neither the key nor the value travels.
 ### Sessions
 
 Wraps any `SessionStoreInterface`, {doc}`session`'s file, Redis and SQL
-stores included. `SESSION_DRIVER`'s own bindings are lazy factories, so
-re-binding in `bootstrap.php` (the {ref}`custom-stores` pattern)
-replaces it cleanly:
+stores included. `bootstrap.php` runs after the package binds
+`SESSION_DRIVER`'s store, so re-binding there (the {ref}`custom-stores`
+pattern) replaces it cleanly, before the package's factory runs:
 
 ```{code-block} php
 :caption: bootstrap.php
@@ -257,6 +259,11 @@ $app->bind(SessionStoreInterface::class, static fn (): TracingSessionStore => ne
     $app->get(TracerProviderInterface::class),
 ));
 ```
+
+Re-binding replaces the package's binding, including its `eager` flag.
+When the inner store is `SqlSessionStore`, pass `eager: true` to
+`$app->bind()` as well, so its connection opens at boot rather than
+inside the first request that touches a session.
 
 `read`, `create`, `update`, and `destroy` each get a span. A session id is
 a bearer credential, so only `kinetis.session.id_fingerprint` travels,

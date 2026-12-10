@@ -787,4 +787,97 @@ final class AppScopeTest extends TestCase
         yield 'onRequestScopeCreated' => [static fn (AppScope $app) => $app->onRequestScopeCreated(static function (RequestScope $scope): void {})];
         yield 'onDispose' => [static fn (AppScope $app) => $app->onDispose(static function (): void {})];
     }
+
+    public function test_an_eager_binding_is_built_by_boot_in_registration_order(): void
+    {
+        $built = [];
+        $app = new AppScope();
+        $app->bind('first', static function () use (&$built): Counter {
+            $built[] = 'first';
+
+            return new Counter();
+        }, eager: true);
+        $app->bind('lazy', static function () use (&$built): Counter {
+            $built[] = 'lazy';
+
+            return new Counter();
+        });
+        $app->bind('second', static function () use (&$built): Counter {
+            $built[] = 'second';
+
+            return new Counter();
+        }, eager: true);
+
+        self::assertSame([], $built);
+
+        $app->boot();
+
+        self::assertSame(['first', 'second'], $built);
+        self::assertSame($app->get('first'), $app->get('first'));
+        self::assertSame(['first', 'second'], $built, 'an eager binding is remembered, not rebuilt');
+    }
+
+    public function test_a_later_bind_or_instance_replaces_the_eager_mark(): void
+    {
+        $built = [];
+        $app = new AppScope();
+
+        foreach (['by-bind', 'by-instance'] as $id) {
+            $app->bind($id, static function () use (&$built, $id): Counter {
+                $built[] = $id;
+
+                return new Counter();
+            }, eager: true);
+        }
+
+        $app->bind('by-bind', static function () use (&$built): Counter {
+            $built[] = 'replacement';
+
+            return new Counter();
+        });
+        $own = new Counter();
+        $app->instance('by-instance', $own);
+        $app->boot();
+
+        self::assertSame([], $built, 'neither replaced factory nor the lazy replacement ran at boot');
+        self::assertSame($own, $app->get('by-instance'));
+        $app->get('by-bind');
+        self::assertSame(['replacement'], $built);
+    }
+
+    public function test_an_eager_unshared_binding_is_refused(): void
+    {
+        $app = new AppScope();
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Cannot bind "pool" eagerly: an unshared binding keeps no instance to build at boot.');
+
+        $app->bind('pool', static fn (): Counter => new Counter(), shared: false, eager: true);
+    }
+
+    public function test_an_eager_binding_that_fails_fails_boot(): void
+    {
+        $app = new AppScope();
+        $app->bind('pool', static fn (): never => throw new RuntimeException('cannot connect'), eager: true);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('cannot connect');
+
+        $app->boot();
+    }
+
+    public function test_an_eager_factory_cannot_register_a_binding(): void
+    {
+        $app = new AppScope();
+        $app->bind('pool', static function (AppScope $app): Counter {
+            $app->bind('late', Counter::class);
+
+            return new Counter();
+        }, eager: true);
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage('Cannot register "late": the application container is booted and its bindings are locked.');
+
+        $app->boot();
+    }
 }

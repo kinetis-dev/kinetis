@@ -7,6 +7,7 @@ namespace Kinetis\Http\Form;
 use Closure;
 use Kinetis\Http\Form\Exception\FormStagingException;
 use Kinetis\Http\Middleware\Exception\BodyTooLargeException;
+use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Stream;
 use Psr\Http\Message\StreamInterface;
 use Throwable;
@@ -37,7 +38,8 @@ use Throwable;
  *
  * The staging stream is `php://memory`: accepting a request depends on
  * no temporary file storage, and the byte ceiling below is what bounds
- * what that stream holds.
+ * what that stream holds. A body whose first read finds it empty opens
+ * nothing and stages as an empty {@see StringStream}.
  *
  * A body past the ceiling is a {@see BodyTooLargeException}, the
  * client's, answered with a `413`. A temporary stream that will not open,
@@ -70,6 +72,26 @@ final class StagedRequestBody
     {
         $limits->assertBodyWithinLimit(0, $declaredBytes);
 
+        if ($body->isSeekable()) {
+            // A body already read by something upstream would otherwise
+            // stage as its own remainder: a shorter body that looks
+            // genuine.
+            $body->rewind();
+        }
+
+        // `eof()` answers about the stream as it stands, and a read moves
+        // it on, so the answer is a value with a moment attached, taken
+        // fresh after every read rather than asked for twice as if it
+        // could not have changed in between.
+        $atEnd = $body->eof();
+        $chunk = $atEnd ? '' : self::readChunk($body, 0, $atEnd);
+
+        if ($chunk === '') {
+            // Nothing to hold, so nothing to open: the body itself says it
+            // is empty, whatever the request's headers claim or omit.
+            return new StringStream();
+        }
+
         $stream = ($openStream ?? static fn (): mixed => fopen('php://memory', 'r+'))();
 
         if (!is_resource($stream)) {
@@ -80,7 +102,7 @@ final class StagedRequestBody
         $staged = null;
 
         try {
-            $staged = self::copy($body, $stream, $limits);
+            $staged = self::copy($body, $chunk, $atEnd, $stream, $limits);
         } catch (Throwable $e) {
             $failure = $e;
         }
@@ -98,45 +120,15 @@ final class StagedRequestBody
     }
 
     /**
+     * Writes $chunk, the body's first, and every chunk after it.
+     *
      * @param resource $stream
      */
-    private static function copy(StreamInterface $body, $stream, FormLimits $limits): StreamInterface
+    private static function copy(StreamInterface $body, string $chunk, bool $atEnd, $stream, FormLimits $limits): StreamInterface
     {
-        if ($body->isSeekable()) {
-            // A body already read by something upstream would otherwise
-            // stage as its own remainder: a shorter body that looks
-            // genuine.
-            $body->rewind();
-        }
-
         $total = 0;
 
-        // `eof()` answers about the stream as it stands, and a read moves
-        // it on, so the answer is a value with a moment attached, taken
-        // fresh after every read rather than asked for twice as if it
-        // could not have changed in between.
-        $atEnd = $body->eof();
-
-        while (!$atEnd) {
-            $chunk = $body->read(self::CHUNK_BYTES);
-            $atEnd = $body->eof();
-
-            if ($chunk === '') {
-                // An empty read is how the end of a stream is reached at
-                // all: `eof()` only becomes true once a read has already
-                // hit it, so an empty body reports "not at the end" until
-                // something tries. The state after that read is what
-                // separates it from a stream that has stopped yielding
-                // while still claiming to have more, which will never
-                // yield anything, and would spin here forever instead of
-                // failing.
-                if ($atEnd) {
-                    break;
-                }
-
-                throw FormStagingException::bodyReadStalled($total);
-            }
-
+        do {
             $total += strlen($chunk);
 
             if ($total > $limits->maxBodyBytes) {
@@ -144,11 +136,34 @@ final class StagedRequestBody
             }
 
             self::writeAll($stream, $chunk);
-        }
+        } while (!$atEnd && ($chunk = self::readChunk($body, $total, $atEnd)) !== '');
 
         rewind($stream);
 
         return Stream::create($stream);
+    }
+
+    /**
+     * The next chunk of $body, empty only at its end, with $atEnd set to
+     * whether the body says it has ended after this read.
+     */
+    private static function readChunk(StreamInterface $body, int $total, bool &$atEnd): string
+    {
+        $chunk = $body->read(self::CHUNK_BYTES);
+        $atEnd = $body->eof();
+
+        // An empty read is how the end of a stream is reached at all:
+        // `eof()` only becomes true once a read has already hit it, so an
+        // empty body reports "not at the end" until something tries. The
+        // state after that read is what separates it from a stream that
+        // has stopped yielding while still claiming to have more, which
+        // will never yield anything, and would spin forever instead of
+        // failing.
+        if ($chunk === '' && !$atEnd) {
+            throw FormStagingException::bodyReadStalled($total);
+        }
+
+        return $chunk;
     }
 
     /**

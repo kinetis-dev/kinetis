@@ -1,0 +1,30 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\AmphpAdapter\AmphpServer;
+use Kinetis\Runtime\ProjectRoot;
+
+// Composer's vendor/bin/kinetis-amphp proxy sets this before including
+// this script; the bare path resolves only inside this repository.
+$autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
+unset($GLOBALS['_composer_autoload_path']);
+
+if (!is_file($autoloadPath)) {
+    fwrite(STDERR, "Cannot locate the Composer autoloader. Run vendor/bin/kinetis-amphp instead.\n");
+
+    exit(1);
+}
+
+require $autoloadPath;
+
+// Selects the native SQL driver and a pool warmed to its full size in
+// kinetis/persistence and kinetis/database-bridge. Set in every place
+// configuration is read from, before anything reads it; each child
+// inherits it.
+putenv('KINETIS_RUNTIME=amphp');
+$_ENV['KINETIS_RUNTIME'] = 'amphp';
+$_SERVER['KINETIS_RUNTIME'] = 'amphp';
+
+exit(AmphpServer::run(ProjectRoot::detect(__DIR__)));

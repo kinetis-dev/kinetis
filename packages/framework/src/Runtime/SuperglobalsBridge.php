@@ -7,6 +7,8 @@ namespace Kinetis\Runtime;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;
+use Kinetis\Logging\ErrorLogLogger;
+use Kinetis\Runtime\Exception\ClientGoneException;
 use Kinetis\Runtime\Exception\RuntimeUnavailableException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Stream;
@@ -63,7 +65,11 @@ final class SuperglobalsBridge
      * this rather than requestFromGlobals()+emit() directly, so the
      * policy lives in one place instead of being duplicated in each.
      *
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * The request's client connection is a {@see SapiClientConnection}:
+     * the SAPI serves one request at a time and resets the aborted mark
+     * at every request startup.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public static function handle(callable $handler, TrustedProxies $trustedProxies): void
     {
@@ -76,7 +82,7 @@ final class SuperglobalsBridge
             return;
         }
 
-        self::emit($handler($request));
+        self::emit($handler($request, new SapiClientConnection()));
     }
 
     public static function requestFromGlobals(TrustedProxies $trustedProxies): ServerRequestInterface
@@ -151,7 +157,8 @@ final class SuperglobalsBridge
      * stream taken out on every client after it. Contained, reported to
      * the SAPI error log, and the loop goes on to the next request; the
      * client sees a truncated body, which is the only thing a half-sent
-     * response can look like.
+     * response can look like. A {@see ClientGoneException} is the
+     * client's departure rather than a failure, and is logged at `info`.
      *
      * Only the emitter call is inside the `try`. Status and headers are
      * sent before it, request construction and the handler before that,
@@ -179,13 +186,14 @@ final class SuperglobalsBridge
         }
 
         // A StreamableResponseInterface's body is never read via getBody();
-        // its emitter writes+flushes output directly and incrementally,
-        // since FrankenPHP/FPM both run this in a real per-request SAPI
-        // context where flush() reaches the client immediately rather than
-        // being buffered until the script ends.
+        // its emitter writes it through a SapiResponseWriter, which flushes
+        // each write to the client at once.
         if ($response instanceof StreamableResponseInterface) {
             try {
-                ($response->getEmitter())();
+                ($response->getEmitter())(new SapiResponseWriter());
+            } catch (ClientGoneException) {
+                // The client's departure, not this worker's failure.
+                (new ErrorLogLogger())->info('Client left during a streamed response.');
             } catch (Throwable $e) {
                 error_log(sprintf(
                     'Streamed response emitter failed after the status and headers were sent; the client keeps whatever body was written: %s: %s in %s:%d',

@@ -16,6 +16,7 @@ use Kinetis\Runtime\UnobservableClientConnection;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
 use stdClass;
 use Throwable;
 
@@ -103,7 +104,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
     ) {}
 
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     #[\Override]
     public function run(callable $handler): void
@@ -136,23 +137,32 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
                 error_log('Lambda invocation failed: ' . get_debug_type($e));
                 $this->postError($requestId, $e);
             }
+
+            self::settleInvocation();
+        }
+    }
+
+    /**
+     * Runs what the loop already holds for the finished invocation, such
+     * as the release of a streamed response's request scope that nothing
+     * settled, before the next poll can freeze the environment. Never
+     * waits for an empty loop.
+     */
+    private static function settleInvocation(): void
+    {
+        try {
+            $suspension = EventLoop::getSuspension();
+            EventLoop::defer($suspension->resume(...));
+            $suspension->suspend();
+        } catch (Throwable $e) {
+            error_log('Event loop work left by the finished invocation failed: ' . get_debug_type($e));
         }
     }
 
     #[\Override]
-    public function isPersistent(): bool
+    public function collectsCyclesAfterRequest(): bool
     {
         return true;
-    }
-
-    /**
-     * Never reports the client gone: the Runtime API carries no client
-     * connection, and this adapter emits no stream.
-     */
-    #[\Override]
-    public function clientConnection(): ClientConnectionInterface
-    {
-        return new UnobservableClientConnection();
     }
 
     /**
@@ -172,11 +182,15 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * ceilings, the same `413` and the same `400` every other runtime
      * applies to the same bytes.
      *
+     * The client connection it passes never reports the client gone: the
+     * Runtime API carries no client connection, and this adapter emits no
+     * stream.
+     *
      * Public so the runtime conformance suite can drive exactly the code
      * run() drives, without a Runtime API in the loop.
      *
      * @param array<string,mixed> $event
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      * @return array{statusCode:int,headers:array<string,string>,cookies:list<string>,body:string,isBase64Encoded:bool}
      */
     public static function handleEvent(array $event, callable $handler): array
@@ -192,7 +206,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             return self::responseToPayload(ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE));
         }
 
-        return self::responseToPayload($handler($request));
+        return self::responseToPayload($handler($request, new UnobservableClientConnection()));
     }
 
     /**
@@ -411,8 +425,8 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         // different invocation model this next/response-polling adapter
         // doesn't implement. Abandoned before the refusal is raised: this
         // invocation never writes the body, so the request scope the
-        // emitter would have resolved from is released here rather than
-        // staying live across the freeze until the next invocation.
+        // emitter would have resolved from is released here, without the
+        // warning an unsettled stream gets when its last reference goes.
         if ($response instanceof StreamableResponseInterface) {
             $response->abandon();
 

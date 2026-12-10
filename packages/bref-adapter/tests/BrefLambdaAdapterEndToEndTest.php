@@ -11,6 +11,7 @@ use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
 
 /**
  * Drives a full invocation through a real BrefLambdaAdapter over a real
@@ -82,12 +83,21 @@ final class BrefLambdaAdapterEndToEndTest extends TestCase
     {
         /** @var ServerRequestInterface|null $capturedRequest */
         $capturedRequest = null;
+        $responseFile = self::$stateDir . '/response-test-request-1.json';
+        $queuedRanAfterPost = null;
 
         $adapter = new BrefLambdaAdapter(self::HOST);
 
         try {
-            $adapter->run(static function (ServerRequestInterface $request) use (&$capturedRequest): ResponseInterface {
+            $adapter->run(static function (ServerRequestInterface $request) use (&$capturedRequest, &$queuedRanAfterPost, $responseFile): ResponseInterface {
                 $capturedRequest = $request;
+
+                // What the invocation leaves on the loop, such as an
+                // unsettled stream's scope release, runs once the
+                // response is posted and before the next poll.
+                EventLoop::queue(static function () use (&$queuedRanAfterPost, $responseFile): void {
+                    $queuedRanAfterPost = is_file($responseFile);
+                });
 
                 return (new Response(200, ['Content-Type' => 'text/plain']))
                     ->withAddedHeader('Set-Cookie', 'a=1; Path=/')
@@ -114,8 +124,8 @@ final class BrefLambdaAdapterEndToEndTest extends TestCase
         self::assertSame('kinetis_session=abc123; theme=dark', $capturedRequest->getHeaderLine('Cookie'));
         self::assertSame(['kinetis_session' => 'abc123', 'theme' => 'dark'], $capturedRequest->getCookieParams());
         self::assertSame('203.0.113.7', $capturedRequest->getServerParams()['REMOTE_ADDR'] ?? null);
+        self::assertTrue($queuedRanAfterPost, 'the loop turns after the response is posted, before the next poll');
 
-        $responseFile = self::$stateDir . '/response-test-request-1.json';
         self::assertFileExists($responseFile, 'the adapter must have posted the response back to the Runtime API');
 
         $payload = json_decode((string) file_get_contents($responseFile), associative: true, flags: JSON_THROW_ON_ERROR);

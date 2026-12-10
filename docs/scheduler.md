@@ -222,8 +222,8 @@ or repeats, 02:00 to 03:00 in `Europe/Berlin`, or schedule it in UTC.
 
 Run `schedule:work` as a service next to `queue:work`, with two replicas
 so a deploy or a crash leaves one running. On an image that declares a
-`HEALTHCHECK` for a web server, such as `dunglas/frankenphp`, disable
-it as for `queue:work` ({doc}`runtime-adapters`'s "Command-line services
+`HEALTHCHECK` for a web server, such as the amphp adapter's example
+image or `dunglas/frankenphp`, disable it as for `queue:work` ({doc}`runtime-adapters`'s "Command-line services
 on the same image"):
 
 ```{code-block} yaml

@@ -525,4 +525,55 @@ final class ConfigTest extends TestCase
     {
         self::assertSame('KEY_CACHE2', Config::scopedKey('KEY', 'cache2'));
     }
+
+    public function test_scopes_lists_default_first_then_each_set_name_in_key_order(): void
+    {
+        $config = new Config([
+            'DB_REPORTING_CONNECTION' => 'pgsql',
+            'DB_CONNECTION' => 'mysql',
+            'DB_LEDGER2_CONNECTION' => 'mysql',
+            'DB_REPORTING_HOST' => 'reporting.internal',
+        ]);
+
+        self::assertSame(['default', 'reporting', 'ledger2'], $config->scopes('DB_CONNECTION'));
+    }
+
+    public function test_scopes_counts_an_empty_value_as_set(): void
+    {
+        self::assertSame(['default', 'audit'], new Config(['DB_CONNECTION' => '', 'DB_AUDIT_CONNECTION' => ''])->scopes('DB_CONNECTION'));
+    }
+
+    public function test_scopes_omits_default_when_the_plain_key_is_unset(): void
+    {
+        self::assertSame(['reporting'], new Config(['DB_REPORTING_CONNECTION' => 'pgsql'])->scopes('DB_CONNECTION'));
+        self::assertSame([], new Config([])->scopes('DB_CONNECTION'));
+    }
+
+    public function test_scopes_matches_only_the_exact_scoped_form_of_the_key(): void
+    {
+        $config = new Config([
+            'FAILED_JOBS_DB_CONNECTION_NAME' => 'reporting',
+            'DB_MAX_CONNECTIONS' => '8',
+            'DB_READ_REPLICA_CONNECTION' => 'mysql',
+            'DB_2ND_CONNECTION' => 'mysql',
+            'DB_DEFAULT_CONNECTION' => 'mysql',
+            'DB_reporting_CONNECTION' => 'mysql',
+            'XDB_REPORTING_CONNECTION' => 'mysql',
+            'DB_REPORTING_CONNECTIONS' => 'mysql',
+        ]);
+
+        self::assertSame([], $config->scopes('DB_CONNECTION'));
+    }
+
+    public function test_scopes_round_trips_through_scoped_key(): void
+    {
+        $config = new Config(['REDIS_HOST' => 'a', 'REDIS_CACHE2_HOST' => 'b', 'KEY_CACHE2' => 'c']);
+
+        self::assertSame(['default', 'cache2'], $config->scopes('REDIS_HOST'));
+        self::assertSame(['cache2'], $config->scopes('KEY'));
+
+        foreach ($config->scopes('REDIS_HOST') as $name) {
+            self::assertNotNull($config->get(Config::scopedKey('REDIS_HOST', $name)));
+        }
+    }
 }

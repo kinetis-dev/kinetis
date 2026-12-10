@@ -25,7 +25,7 @@ without running them.
 
 `get()`, `first()`, `paginate()` and `cursorPaginate()` take an optional
 DTO class. `Kinetis\QueryBuilder\RowMapper` reflects that class once per
-result set and passes each constructor parameter the column of exactly
+process and passes each constructor parameter the column of exactly
 its name, case-sensitively:
 
 - Columns no parameter names are ignored.

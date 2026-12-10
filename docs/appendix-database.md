@@ -26,8 +26,9 @@ same keys.
 The bridge composes with each database package on that package's terms:
 
 - `kinetis/persistence` receives the connection configuration, SQL
-  telemetry, the default link binding and its close on application
-  disposal, and the lazy request-scoped `TransactionGuard`.
+  telemetry, a `db.<name>` binding for every configured connection with
+  its close on application disposal, the default connection's contract
+  bindings, and the lazy request-scoped `TransactionGuard`.
 - `kinetis/migrations` requires the bridge and registers its own
   `migrate*` commands, which connect through
   `ConnectionFactory::singleSession()` ({doc}`migrations`).
@@ -41,38 +42,49 @@ The bridge composes with each database package on that package's terms:
   `EntityManagerRegistry` closed with its scope; `OrmFactory` and
   `EntityManager` are their default-connection entries ({doc}`orm`).
 
-### The default link's lifetime
+(the-default-link-s-lifetime)=
+### Connection bindings and their lifetime
 
-With `DB_CONNECTION` set, the bridge's package bootstrap builds the
-default client, registers `close()` on `AppScope::onDispose()` and only
-then binds it under its dialect contract, `MysqlLink` or `PostgresLink`.
-Registering the close first is what makes a later bootstrap failure, or
-a failing `boot()`, still close a connection that is already open
-({ref}`container-app-disposal`).
+Every connection follows one rule. For each `DB_CONNECTION` and
+`DB_<NAME>_CONNECTION` key that is set, the bridge's package bootstrap
+binds `db.default` or `db.<name>` (the name lowercased): a shared binding
+whose factory builds the client from that connection's keys and
+registers its `close()` on `AppScope::onDispose()`
+({ref}`container-app-disposal`). Nothing is built while bootstraps
+register:
 
-The callback holds that exact object, so ownership follows whoever built
-the link:
-
-- **The bridge built it.** It is closed when the application scope is
-  disposed.
-- **`bootstrap.php` bound its own.** The bridge's callback still closes
-  the link the bridge built, if it built one; the replacement is
-  application-owned and nothing here closes it. Register its own
+- **`db.default` and every connection an entity names** are eager
+  bindings: `AppScope::boot()` builds them after every package bootstrap
+  and the application's `bootstrap.php` have run, before the first
+  request, job or command, so a pool that warms is open when the process
+  starts serving.
+- **Any other configured connection** (a block only a queue store or
+  application code uses) opens on its first `get()`. One the application
+  queries under a persistent worker is better opened at boot: bind it in
+  `bootstrap.php` with `eager: true` (see
+  {ref}`database-reference-registration`), which the amphp runtime's
+  warmed mysqli pool needs ({doc}`amphp-runtime`).
+- **`bootstrap.php` bound the same id.** The replacement wins, the
+  bridge's factory never runs, and no client of the bridge's is opened.
+  The replacement is the application's to close; register its own
   `onDispose()` if it needs one.
-- **No `DB_CONNECTION`.** No link is built and no link contract is
-  bound, so there is nothing to register and nothing to close. "No
-  database" is a configuration, not an error.
-- **A named connection.** Explicit application wiring throughout,
-  including its lifetime, except for a connection an entity names that
-  `bootstrap.php` does not bind as `db.<name>`: the ORM wiring builds that
-  one on first use and closes it when the application scope is disposed.
+- **No `DB_CONNECTION`.** No `db.default` binding and no link contract
+  are bound. "No database" is a configuration, not an error.
 
-The bridge also binds the dialect-neutral `SqlLink` as an uncached alias
-that resolves the dialect contract on every lookup. Both types inject the
-same object; the alias opens no connection and registers no close of its
-own. A dialect link the application binds in `bootstrap.php` is what
-`SqlLink` returns from then on, even if `SqlLink` was resolved earlier,
-and an application's own `SqlLink` binding replaces the alias alone.
+The name `app` is refused at boot: `DB_APP_CONNECTION` would put the
+connection's keys under `DB_APP_*`, where `DB_APP_NAME` is the default
+connection's setting.
+
+With `DB_CONNECTION` set, its value names the default connection's
+dialect, and the bridge binds that dialect's contract, `MysqlLink` or
+`PostgresLink`, and the dialect-neutral `SqlLink` as uncached aliases
+that resolve `db.default` on every lookup. Both types inject the same
+object; the aliases open no connection and register no close of their
+own. A `db.default` of the other dialect is refused with a
+`LogicException` naming both. An application binding of a contract type
+replaces only that alias: `SqlLink`, the ORM and the other contract keep
+resolving `db.default`. `kinetis/session`'s `sql` driver reads the
+dialect contract, so it follows a replaced contract binding.
 
 Request-scoped cleanup is unchanged and separate: `TransactionGuard`'s
 `rollbackDangling()` and `EntityManagerRegistry`'s `close()` are registered on
@@ -112,12 +124,13 @@ override.
 (database-reference-registration)=
 ## Registering connections in `bootstrap.php`
 
-A registration in `bootstrap.php` wins over the bridge's default
-binding, and the link it registers is the application's to close (see
-[The default link's lifetime](#the-default-links-lifetime)). Register the
-default connection to set pool options in code, which win over
-`DB_MAX_CONNECTIONS` and `DB_WARM_CONNECTIONS`, and a named connection
-under an id of its own:
+`bootstrap.php` replaces a connection by binding its id, `db.default` or
+`db.<name>`, and the link it registers is the application's to close
+(see [Connection bindings and their lifetime](#connection-bindings-and-their-lifetime)).
+The replaced binding's factory never runs. Bind with `eager: true` so
+`boot()` opens the pool before the first unit of work, as the bridge's
+own binding would have, and register the close beside it. Pool options
+given in code win over `DB_MAX_CONNECTIONS` and `DB_WARM_CONNECTIONS`:
 
 ```{code-block} php
 :caption: bootstrap.php
@@ -126,16 +139,25 @@ use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
 use Kinetis\DatabaseBridge\ConnectionFactory;
 use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
 
 return static function (AppScope $app, Config $config): void {
-    $app->instance(MysqlLink::class, ConnectionFactory::fromConfig($config, poolOptions: [
-        'maxConnections' => 12,
-        'warmConnections' => 12,
-    ]));
+    $app->bind('db.default', static function (AppScope $app) use ($config): MysqlLink|PostgresLink {
+        $link = ConnectionFactory::fromConfig($config, poolOptions: [
+            'maxConnections' => 12,
+            'warmConnections' => 12,
+        ]);
+        $app->onDispose($link->close(...));
 
-    $app->instance('db.reporting', ConnectionFactory::fromConfig($config, 'reporting'));
+        return $link;
+    }, eager: true);
 };
 ```
+
+`DB_CONNECTION` still names the default connection's dialect when
+`bootstrap.php` binds `db.default`: it decides which contract type the
+bridge binds, and without it neither `MysqlLink`, `PostgresLink` nor
+`SqlLink` is bound.
 
 A named connection reads every key with its name inserted after `DB_`,
 following {doc}`config`'s named-connection convention:
@@ -150,9 +172,10 @@ DB_REPORTING_PASSWORD=secret
 Only the default connection is injected by its contract type, dialect
 or `SqlLink`. A named connection is retrieved by its id
 (`$app->get('db.reporting')`) and passed explicitly to whatever runs on
-it, such as `new Query($link)`. Entities on `reporting` need no
-registration: the ORM wiring uses a `db.reporting` binding when there is
-one, and otherwise builds the connection from these keys itself
+it, such as `new Query($link)`. Replace it with the same pattern as the
+default, under `db.reporting` and `ConnectionFactory::fromConfig($config,
+'reporting')`, to set its pool options or open it at boot. Entities on `reporting` use the same
+`db.reporting` binding, so the ORM and direct queries share one client
 ({doc}`orm`'s "Entities on other connections").
 
 (database-reference-standalone)=
@@ -452,31 +475,35 @@ native protocol cost.
 inside the pool for a free connection. It does not apply to PDO, which
 holds one connection per process.
 
-Each FrankenPHP worker thread and each RoadRunner worker process runs the
-bootstrap chain and builds its own pool, so the ceiling the database sees
-is:
+Each amphp server process, each FrankenPHP worker thread and each
+RoadRunner worker process runs the bootstrap chain and builds its own pool for
+every connection it opens, so the ceiling the database sees for one
+connection is:
 
 ```{code-block} text
 worker count × DB_MAX_CONNECTIONS
 ```
 
-FrankenPHP's `worker.num` or RoadRunner's `pool.num_workers` is the
-worker count: 128 worker threads with `DB_MAX_CONNECTIONS=256` can open
-32,768 connections. Keep that product comfortably below the database's
-own `max_connections`. A request whose `concurrently()` fan-out exceeds
-its worker's pool queues inside the pool, which adds latency to that one
-request, a far softer failure than connections the database rejects.
-{doc}`runtime-adapters` covers sizing the workers.
+The amphp runtime's `APP_CORES`, FrankenPHP's `worker.num` or
+RoadRunner's `pool.num_workers` is the worker count: 128 worker threads with
+`DB_MAX_CONNECTIONS=256` can open 32,768 connections. Keep that product
+comfortably below the database's own `max_connections`. An amphp server
+process opens its whole pool at boot, so it holds its share of that
+ceiling from the start (see {doc}`amphp-runtime`). A request whose
+`concurrently()` fan-out exceeds its worker's pool queues inside the
+pool, which adds latency to that one request, a far softer failure than
+connections the database rejects. {doc}`runtime-adapters` covers sizing
+the workers.
 
 (database-reference-connections-per-link)=
 ### Connections per link in one process
 
-`DB_DRIVER=auto` selects the native driver only under FrankenPHP or
-RoadRunner's HTTP mode, and PDO everywhere else. A command-line process
-such as `queue:work` or `migrate` therefore runs PDO, which holds one
-blocking connection per link, and `DB_MAX_CONNECTIONS` does not apply.
-`DB_DRIVER=native` selects the pooled native driver in a command-line
-process too.
+`DB_DRIVER=auto` selects the native driver only under the amphp runtime,
+FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
+command-line process such as `queue:work` or `migrate` therefore runs
+PDO, which holds one blocking connection per link, and
+`DB_MAX_CONNECTIONS` does not apply. `DB_DRIVER=native` selects the
+pooled native driver in a command-line process too.
 
 Each named link a process uses opens its own connection. The SQL queue
 opens a link of its own for the connection the queue runs on, and
@@ -484,7 +511,9 @@ opens a link of its own for the connection the queue runs on, and
 `FAILED_JOBS_DB_CONNECTION_NAME`, so a queue worker that also uses the
 application's link holds one connection per link: two for the queue and
 the application, three with failed-job recording, even when all of them
-name the same database. Count them per process, then multiply by the
+name the same database. The bridge's own `db.<name>` binding for a block
+only a queue store reads stays unopened unless application code resolves
+it, so it adds none. Count them per process, then multiply by the
 process count against the database's `max_connections`.
 
 ### A connection the server closed

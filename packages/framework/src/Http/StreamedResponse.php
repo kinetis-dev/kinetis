@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Http;
 
+use Kinetis\Runtime\ResponseWriter;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Closure;
 use Psr\Http\Message\ResponseInterface;
@@ -11,8 +12,9 @@ use Psr\Http\Message\StreamInterface;
 
 /**
  * A PSR-7 response whose body is never read via getBody()/getContents();
- * instead getEmitter() returns a closure that writes+flushes output
- * directly and incrementally when invoked. Composes a plain (empty-body)
+ * instead getEmitter() returns a closure that writes the body
+ * incrementally through the {@see ResponseWriter} the runtime passes it.
+ * Composes a plain (empty-body)
  * ResponseInterface for status/headers rather than extending one, so this
  * stays a small, self-contained addition rather than depending on another
  * package's internals. Implements Kinetis\Runtime\StreamableResponseInterface
@@ -31,6 +33,9 @@ use Psr\Http\Message\StreamInterface;
  */
 final class StreamedResponse implements ResponseInterface, StreamableResponseInterface
 {
+    /**
+     * @param Closure(ResponseWriter): void $emitter
+     */
     public function __construct(
         private readonly ResponseInterface $inner,
         private readonly Closure $emitter,
@@ -47,9 +52,9 @@ final class StreamedResponse implements ResponseInterface, StreamableResponseInt
             return $emitter;
         }
 
-        return static function () use ($emitter, $lease): void {
+        return static function (ResponseWriter $writer) use ($emitter, $lease): void {
             try {
-                $emitter();
+                $emitter($writer);
             } finally {
                 // release() never throws, so an emitter failure stays
                 // the one that propagates.
@@ -62,18 +67,6 @@ final class StreamedResponse implements ResponseInterface, StreamableResponseInt
     public function abandon(): void
     {
         $this->lease?->release();
-    }
-
-    /**
-     * Whether $lease is the one this response settles: true for the
-     * wrapper it was issued to and for every `with*` clone of that
-     * wrapper, false for any other response. This is how Kernel tells a
-     * clone of its own wrapper from a stream a middleware put in its
-     * place.
-     */
-    public function carries(StreamScopeLease $lease): bool
-    {
-        return $this->lease === $lease;
     }
 
     #[\Override]

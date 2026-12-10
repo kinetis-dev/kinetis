@@ -9,15 +9,18 @@ use InvalidArgumentException;
 use Kinetis\Http\EventStream;
 use Kinetis\Http\ServerEvent;
 use Kinetis\Http\StreamedResponse;
-use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\Exception\ClientGoneException;
+use Kinetis\Runtime\ResponseWriter;
+use Kinetis\Tests\Fixtures\RecordingResponseWriter;
+use Kinetis\Tests\Http\Fixtures\SlowResponseWriter;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
 use RuntimeException;
 
 /**
- * The emitter runs against an output buffer that records every flush,
- * with a client connection the test turns gone, and sources that wait
- * through Revolt the way fiber-aware I/O does.
+ * The emitter writes to a writer that records every write and whose
+ * client the test turns gone, with sources that wait through Revolt the
+ * way fiber-aware I/O does.
  */
 final class EventStreamTest extends TestCase
 {
@@ -26,11 +29,9 @@ final class EventStreamTest extends TestCase
     /** @var list<string> */
     private array $log = [];
 
-    private int $flushCount = 0;
-
     public function test_the_response_carries_the_event_stream_headers(): void
     {
-        $response = EventStream::response([], $this->connection());
+        $response = EventStream::response([], (new RecordingResponseWriter())->connection());
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
@@ -38,39 +39,52 @@ final class EventStreamTest extends TestCase
         self::assertSame('no', $response->getHeaderLine('X-Accel-Buffering'));
     }
 
-    public function test_each_event_is_written_as_one_flushed_frame(): void
+    public function test_each_event_is_written_as_one_write(): void
     {
-        $flushes = $this->emit(EventStream::response(
-            [new ServerEvent('a', id: '1'), new ServerEvent("b\nc", event: 'x')],
-            $this->connection(),
-        ));
+        $writer = new RecordingResponseWriter();
 
-        self::assertSame(["id: 1\ndata: a\n\n", "event: x\ndata: b\ndata: c\n\n"], $flushes);
+        $this->emit(EventStream::response(
+            [new ServerEvent('a', id: '1'), new ServerEvent("b\nc", event: 'x')],
+            $writer->connection(),
+        ), $writer);
+
+        self::assertSame(["id: 1\ndata: a\n\n", "event: x\ndata: b\ndata: c\n\n"], $writer->writes);
     }
 
-    public function test_a_client_gone_after_a_write_stops_the_stream_and_ends_the_source(): void
+    /**
+     * The write that finds the client gone throws, which ends the
+     * emitter and, with it, the source.
+     */
+    public function test_a_client_gone_at_a_write_stops_the_stream_and_ends_the_source(): void
     {
-        $connection = $this->connection(goneAfterWrites: 2);
+        $writer = new RecordingResponseWriter(goneAfterWrites: 2);
 
-        $flushes = $this->emit(EventStream::response($this->source(5), $connection));
+        try {
+            $this->emit(EventStream::response($this->source(5), $writer->connection()), $writer);
+            self::fail('The departure was expected to propagate.');
+        } catch (ClientGoneException) {
+            // expected
+        }
 
-        self::assertSame(["data: 0\n\n", "data: 1\n\n"], $flushes);
-        self::assertSame(['yield 0', 'yield 1', 'source finally', 'emitter returned'], $this->log);
+        self::assertSame(["data: 0\n\n", "data: 1\n\n"], $writer->writes);
+        self::assertSame(['yield 0', 'yield 1', 'yield 2', 'source finally'], $this->log);
     }
 
     public function test_a_source_waiting_longer_than_the_heartbeat_gets_pings_before_its_next_event(): void
     {
         $before = EventLoop::getIdentifiers();
+        $writer = new RecordingResponseWriter();
 
-        $flushes = $this->emit(EventStream::response(
+        $this->emit(EventStream::response(
             $this->source(2, wait: 0.25),
-            $this->connection(),
+            $writer->connection(),
             heartbeat: 0.05,
-        ));
+        ), $writer);
 
-        self::assertSame("data: 0\n\n", $flushes[0]);
-        self::assertSame("data: 1\n\n", end($flushes));
-        $pings = array_slice($flushes, 1, -1);
+        $writes = $writer->writes;
+        self::assertSame("data: 0\n\n", $writes[0]);
+        self::assertSame("data: 1\n\n", end($writes));
+        $pings = array_slice($writes, 1, -1);
         self::assertGreaterThanOrEqual(2, count($pings));
         self::assertSame([self::PING], array_values(array_unique($pings)));
         self::assertSame($before, EventLoop::getIdentifiers(), 'the heartbeat timer is cancelled');
@@ -78,30 +92,61 @@ final class EventStreamTest extends TestCase
 
     public function test_no_heartbeat_is_written_when_the_source_never_waits(): void
     {
-        $flushes = $this->emit(EventStream::response($this->source(3), $this->connection(), heartbeat: 0.001));
+        $writer = new RecordingResponseWriter();
 
-        self::assertNotContains(self::PING, $flushes);
+        $this->emit(EventStream::response($this->source(3), $writer->connection(), heartbeat: 0.001), $writer);
+
+        self::assertNotContains(self::PING, $writer->writes);
     }
 
     /**
      * A ping is what reveals the departure while the source waits. The
-     * wait itself runs to its end, and the event it produces is not
-     * written.
+     * wait itself runs to its end, the event it produces is not written,
+     * and the departure the ping met is what the emitter ends with.
      */
     public function test_a_client_gone_at_a_heartbeat_stops_the_stream_at_the_next_event(): void
     {
         $before = EventLoop::getIdentifiers();
-        $connection = $this->connection(goneAfterWrites: 2);
+        $writer = new RecordingResponseWriter(goneAfterWrites: 1);
 
-        $flushes = $this->emit(EventStream::response(
-            $this->source(5, wait: 0.2),
-            $connection,
-            heartbeat: 0.05,
-        ));
+        try {
+            $this->emit(EventStream::response(
+                $this->source(5, wait: 0.2),
+                $writer->connection(),
+                heartbeat: 0.05,
+            ), $writer);
+            self::fail('The departure was expected to propagate.');
+        } catch (ClientGoneException) {
+            // expected
+        }
 
-        self::assertSame(["data: 0\n\n", self::PING], $flushes);
-        self::assertSame(['yield 0', 'waited', 'yield 1', 'source finally', 'emitter returned'], $this->log);
+        self::assertSame(["data: 0\n\n"], $writer->writes);
+        self::assertSame(['yield 0', 'waited', 'yield 1', 'source finally'], $this->log);
         self::assertSame($before, EventLoop::getIdentifiers());
+    }
+
+    /**
+     * A heartbeat that falls due while an event is being written waits
+     * for the write to finish: a writer that suspends mid-frame, as one
+     * under backpressure does, still receives every frame whole.
+     */
+    public function test_a_heartbeat_never_splits_a_frame(): void
+    {
+        $writer = new SlowResponseWriter(0.03);
+        $connection = (new RecordingResponseWriter())->connection();
+        $events = [];
+
+        for ($i = 0; $i < 5; $i++) {
+            $events[] = new ServerEvent(str_repeat((string) $i, 10));
+        }
+
+        $this->emit(EventStream::response($events, $connection, heartbeat: 0.01), $writer);
+
+        self::assertNotSame([], array_filter($writer->frames, static fn (string $f): bool => $f === self::PING), 'pings fell due during the writes');
+
+        foreach ($writer->frames as $frame) {
+            self::assertTrue($frame === self::PING || preg_match('/^data: (\d)\1{9}\n\n$/', $frame) === 1, "a frame was split: {$frame}");
+        }
     }
 
     /**
@@ -139,7 +184,9 @@ final class EventStreamTest extends TestCase
             }
         };
 
-        $flushes = $this->emit(EventStream::response($source(), $this->connection(), heartbeat: 10.0, maxDuration: 0.18));
+        $writer = new RecordingResponseWriter();
+        $this->emit(EventStream::response($source(), $writer->connection(), heartbeat: 10.0, maxDuration: 0.18), $writer);
+        $flushes = $writer->writes;
 
         $elapsed = microtime(true) - $started;
         self::assertLessThan(0.5, $elapsed);
@@ -167,16 +214,16 @@ final class EventStreamTest extends TestCase
 
             throw new RuntimeException('source failed');
         })();
-        $flushes = [];
+        $writer = new RecordingResponseWriter();
 
         try {
-            $this->emit(EventStream::response($source, $this->connection(), heartbeat: 1.0), $flushes);
+            $this->emit(EventStream::response($source, $writer->connection(), heartbeat: 1.0), $writer);
             self::fail('The source failure was expected to propagate.');
         } catch (RuntimeException $failure) {
             self::assertSame('source failed', $failure->getMessage());
         }
 
-        self::assertSame(["data: a\n\n"], $flushes);
+        self::assertSame(["data: a\n\n"], $writer->writes);
         self::assertSame($before, EventLoop::getIdentifiers());
     }
 
@@ -184,7 +231,7 @@ final class EventStreamTest extends TestCase
     {
         foreach ([[0.0, null], [-1.0, null], [1.0, 0.0]] as [$heartbeat, $maxDuration]) {
             try {
-                EventStream::response([], $this->connection(), $heartbeat, $maxDuration);
+                EventStream::response([], (new RecordingResponseWriter())->connection(), $heartbeat, $maxDuration);
                 self::fail('Expected a refusal.');
             } catch (InvalidArgumentException $refusal) {
                 self::assertStringContainsString('must be positive', $refusal->getMessage());
@@ -229,57 +276,9 @@ final class EventStreamTest extends TestCase
         }
     }
 
-    /**
-     * Gone once $goneAfterWrites flushes have happened; never when null.
-     */
-    private function connection(?int $goneAfterWrites = null): ClientConnectionInterface
+    private function emit(StreamedResponse $response, ResponseWriter $writer): void
     {
-        $flushes = &$this->flushCount;
-
-        return new class ($goneAfterWrites, $flushes) implements ClientConnectionInterface {
-            public function __construct(private readonly ?int $goneAfterWrites, private int &$flushes) {}
-
-            #[\Override]
-            public function isGone(): bool
-            {
-                return $this->goneAfterWrites !== null && $this->flushes >= $this->goneAfterWrites;
-            }
-        };
-    }
-
-    /**
-     * Runs the emitter inside an output buffer and returns what each
-     * flush carried. Bytes written but never flushed fail the test.
-     *
-     * @param list<string> $flushes
-     * @return list<string>
-     */
-    private function emit(StreamedResponse $response, array &$flushes = []): array
-    {
-        $flushes = [];
-        $unflushed = '';
-        $this->flushCount = 0;
-        $count = &$this->flushCount;
-
-        ob_start(static function (string $buffer, int $phase) use (&$flushes, &$unflushed, &$count): string {
-            if (($phase & PHP_OUTPUT_HANDLER_FLUSH) !== 0) {
-                $flushes[] = $buffer;
-                $count++;
-            } else {
-                $unflushed .= $buffer;
-            }
-
-            return '';
-        });
-
-        try {
-            ($response->getEmitter())();
-            $this->log[] = 'emitter returned';
-        } finally {
-            ob_end_clean();
-            self::assertSame('', $unflushed, 'Output was written without a flush.');
-        }
-
-        return $flushes;
+        ($response->getEmitter())($writer);
+        $this->log[] = 'emitter returned';
     }
 }

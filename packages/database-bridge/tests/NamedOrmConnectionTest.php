@@ -54,7 +54,7 @@ final class NamedOrmConnectionTest extends TestCase
         $app = self::app(
             [...self::DEFAULT, ...self::REPORTING],
             [Post::class, Report::class],
-            static fn (AppScope $app) => $app->instance(MysqlLink::class, new RowsMysqlLink()),
+            static fn (AppScope $app) => $app->instance('db.default', new RowsMysqlLink()),
         );
         /** @var OrmFactoryRegistry $factories */
         $factories = $app->get(OrmFactoryRegistry::class);
@@ -66,7 +66,67 @@ final class NamedOrmConnectionTest extends TestCase
         self::assertSame($factories->factory('reporting'), $factories->factoryFor(Report::class));
         self::assertSame($app->get(MysqlLink::class), self::linkOf($factories->factoryFor(Post::class)));
         self::assertFalse($app->has(PostgresLink::class), 'a named link is no dialect binding');
-        self::assertFalse($app->has('db.reporting'), 'a built named link stays inside the registry');
+    }
+
+    /**
+     * Code outside the ORM reaches the connection an entity uses through
+     * the same binding, so the process holds one pool for it.
+     */
+    public function test_a_named_connection_is_one_link_for_the_orm_and_direct_queries(): void
+    {
+        $app = self::app(self::REPORTING, [Report::class]);
+        /** @var OrmFactoryRegistry $factories */
+        $factories = $app->get(OrmFactoryRegistry::class);
+
+        self::assertSame($app->get('db.reporting'), self::linkOf($factories->factory('reporting')));
+        self::assertCount(1, self::disposeCallbacks($app), 'one link built for both');
+    }
+
+    /**
+     * A configured connection no entity names is no ORM connection: it
+     * is bound, and opens on first use rather than at boot.
+     */
+    public function test_a_named_connection_no_entity_names_opens_on_first_resolution(): void
+    {
+        $app = self::app(
+            [...self::DEFAULT, ...self::REPORTING],
+            [Post::class],
+            static fn (AppScope $app) => $app->instance('db.default', new RowsMysqlLink()),
+        );
+
+        self::assertTrue($app->has('db.reporting'));
+        self::assertSame([], self::disposeCallbacks($app), 'nothing was built at boot');
+
+        $app->get(OrmFactoryRegistry::class);
+
+        self::assertSame([], self::disposeCallbacks($app), 'the registry does not open it');
+
+        $link = $app->get('db.reporting');
+
+        self::assertInstanceOf(PdoPgsqlClient::class, $link);
+        self::assertCount(1, self::disposeCallbacks($app));
+    }
+
+    /**
+     * The link is built while the application boots, after every
+     * bootstrap, so a pool that warms at boot is open before the first
+     * request; the registry resolved later holds that same link.
+     */
+    public function test_a_named_connection_is_built_at_boot_not_on_first_resolve(): void
+    {
+        $app = self::app(self::REPORTING, [Report::class]);
+        $callbacks = self::disposeCallbacks($app);
+
+        self::assertCount(1, $callbacks, 'the named link was built before anything resolved the registry');
+        self::assertInstanceOf(Closure::class, $callbacks[0]);
+        $built = new \ReflectionFunction($callbacks[0])->getClosureThis();
+        self::assertInstanceOf(PdoPgsqlClient::class, $built);
+
+        /** @var OrmFactoryRegistry $factories */
+        $factories = $app->get(OrmFactoryRegistry::class);
+
+        self::assertSame($built, self::linkOf($factories->factory('reporting')));
+        self::assertCount(1, self::disposeCallbacks($app), 'resolving the registry built nothing more');
     }
 
     public function test_a_named_link_the_bridge_builds_closes_with_the_application(): void
@@ -122,7 +182,7 @@ final class NamedOrmConnectionTest extends TestCase
             [...self::DEFAULT, ...self::REPORTING],
             [Post::class, Report::class],
             static function (AppScope $app) use ($own): void {
-                $app->instance(MysqlLink::class, new RowsMysqlLink());
+                $app->instance('db.default', new RowsMysqlLink());
                 $app->instance('db.reporting', $own);
             },
         );
@@ -136,7 +196,9 @@ final class NamedOrmConnectionTest extends TestCase
 
         self::assertSame($own, self::linkOf($factories->factory('reporting')));
         self::assertSame(['SELECT `id`, `title` FROM `reports` WHERE `id` = 1 LIMIT 1'], $own->statements);
-        self::assertCount(1, self::disposeCallbacks($app), 'only the default link is the bridge\'s to close');
+        // Both connections were replaced in bootstrap.php, before boot(),
+        // so the bridge built neither.
+        self::assertSame([], self::disposeCallbacks($app), 'the bridge built no link');
 
         $app->dispose();
 
@@ -193,7 +255,7 @@ final class NamedOrmConnectionTest extends TestCase
         $second->dispose();
     }
 
-    public function test_named_entities_work_without_a_default_connection_whose_aliases_still_name_it(): void
+    public function test_named_entities_work_without_a_default_connection_whose_aliases_report_it_missing(): void
     {
         $own = new RowsMysqlLink([['id' => 1, 'title' => 'Q3']]);
         $app = self::app([], [Report::class], static fn (AppScope $app) => $app->instance('db.reporting', $own));
@@ -210,14 +272,13 @@ final class NamedOrmConnectionTest extends TestCase
             try {
                 $resolve();
                 self::fail('A default alias resolved without DB_CONNECTION.');
-            } catch (DatabaseNotConfiguredException $e) {
-                self::assertStringContainsString('DB_CONNECTION is not set', $e->getMessage());
+            } catch (InvalidArgumentException $e) {
+                self::assertStringContainsString('no link for the "default" connection', $e->getMessage());
             }
         }
 
-        $this->expectException(InvalidArgumentException::class);
-
-        $managers->manager('default');
+        self::assertFalse($app->has(MysqlLink::class));
+        self::assertFalse($app->has('db.default'));
     }
 
     public function test_default_entities_without_db_connection_name_it(): void
@@ -284,7 +345,7 @@ final class NamedOrmConnectionTest extends TestCase
     private static function rows(): Closure
     {
         return static function (AppScope $app): void {
-            $app->instance(MysqlLink::class, new RowsMysqlLink([['id' => 1, 'title' => 'Hello']]));
+            $app->instance('db.default', new RowsMysqlLink([['id' => 1, 'title' => 'Hello']]));
             $app->instance('db.reporting', new RowsMysqlLink([['id' => 1, 'title' => 'Q3']]));
         };
     }

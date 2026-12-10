@@ -60,9 +60,9 @@ $agent->addTool($mcpTools->select('find_orders', 'cancel_order'));
 
 `Kinetis\Neuron\AgentStream` streams an agent run to the browser in
 Neuron's Vercel AI SDK or AG-UI protocol, one flushed Server-Sent Event
-per protocol event, under FrankenPHP or PHP-FPM. `$connection` is the
-request's `Kinetis\Runtime\ClientConnectionInterface`, injected into the
-controller:
+per protocol event, under the amphp runtime, FrankenPHP or PHP-FPM.
+`$connection` is the request's
+`Kinetis\Runtime\ClientConnectionInterface`, injected into the controller:
 
 ```php
 $adapter = new VercelAIAdapter();

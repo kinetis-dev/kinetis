@@ -25,10 +25,11 @@ use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Throwable;
+use WeakMap;
 
 /**
  * The runtime-agnostic core every Kinetis\Runtime adapter drives. Consumes
@@ -39,7 +40,7 @@ use Throwable;
  * routing/dispatch and disposed once the response is settled, before
  * `handle()` returns for an ordinary buffered response, and for a
  * StreamableResponseInterface on whichever settlement reaches its lease
- * first, see `deferDisposal()` and `settlePendingStream()`.
+ * first, see `deferDisposal()`.
  * `/openapi.json` and `/openapi` are ordinary routes on a discovered
  * controller ({@see \Kinetis\Http\OpenApi\DocumentationController}), not
  * something this class intercepts. Whether they are served is decided by
@@ -54,19 +55,22 @@ use Throwable;
  * so every initializer packages registered through
  * AppScope::onRequestScopeCreated() has run on it.
  *
- * `$isPersistent` (set from the driving RuntimeAdapterInterface) gates
- * the `gc_collect_cycles()` call that follows every request-scope
- * disposal, forcing cleanup of circular references (including Fibers)
- * between requests in a persistent worker; skipped under a boot-and-die
- * SAPI, where request shutdown releases the request's memory, uncollected
- * cycles included, before the script is re-entered. A streamed
+ * `$collectsCyclesAfterRequest` (set from the driving
+ * RuntimeAdapterInterface) gates the `gc_collect_cycles()` call that
+ * follows every request-scope disposal, forcing cleanup of circular
+ * references (including Fibers) between requests in a worker that runs
+ * one request at a time. It is skipped under a boot-and-die SAPI, where
+ * request shutdown releases the request's memory, uncollected cycles
+ * included, before the script is re-entered, and under a runtime serving
+ * requests concurrently, where a full collection would pause every
+ * request in flight. A streamed
  * response's disposal happens after `handle()` has returned, so the flag
  * travels with its {@see StreamScopeLease}.
  *
- * `$clientConnection` (also from the driving adapter) is bound into
- * every RequestScope as {@see ClientConnectionInterface}. The default
- * never reports a departure, which is what a test or a hand-built Kernel
- * gets.
+ * The connection `handle()` is given for a request is bound into that
+ * request's RequestScope as {@see ClientConnectionInterface}; the adapter
+ * passes one per request. A caller that passes none, a test or a
+ * hand-built Kernel, gets one that never reports a departure.
  *
  * Every request runs through a global PSR-15 middleware pipeline, in the
  * order {@see GlobalMiddlewareOrder::resolve()} computes from `$app`'s
@@ -84,13 +88,9 @@ use Throwable;
  * `Kinetis\Cache`), null by default, meaning every request behaves
  * exactly as it always has, with live reflection throughout.
  *
- * `$pendingStream` is the one piece of mutable state on this class: the
- * lease for the streamed response this Kernel handed back most recently,
- * held only until that stream is settled: emitted, abandoned, displaced
- * from the response leaving the global pipeline, or found still pending
- * by the next request. A Kernel belongs to one worker thread
- * (`bootstrap.php` runs per thread), so this is per-thread state, not
- * shared.
+ * Nothing about a request is kept on this class between calls, so
+ * `handle()` may be entered again, from another Fiber, before an earlier
+ * call returns or its streamed response is emitted.
  */
 final class Kernel
 {
@@ -99,15 +99,24 @@ final class Kernel
     /** @var array<string, list<class-string>> */
     private readonly array $groups;
 
-    private readonly RequestHandlerInterface $globalPipeline;
+    /** @var list<MiddlewareInterface> */
+    private readonly array $globalMiddleware;
 
-    private ?StreamScopeLease $pendingStream = null;
+    /**
+     * Each dispatched route's middleware references with its groups
+     * expanded, built on the route's first request. Class-strings only,
+     * derived from the route's own attributes and this Kernel's fixed
+     * groups, so no request reaches it; keyed by the Route itself, so it
+     * holds at most one entry per route and drops one with its route.
+     *
+     * @var WeakMap<Route, list<class-string>>
+     */
+    private readonly WeakMap $routeMiddleware;
 
     public function __construct(
         private readonly AppScope $app,
         private readonly Router $router,
-        private readonly bool $isPersistent = false,
-        private readonly ClientConnectionInterface $clientConnection = new UnobservableClientConnection(),
+        private readonly bool $collectsCyclesAfterRequest = false,
         private readonly ?HttpCache $httpCache = null,
         /** @var list<class-string> */
         private readonly array $discoveredGlobalMiddleware = [],
@@ -129,6 +138,7 @@ final class Kernel
         ];
 
         $this->assertMiddlewareGroupsExist();
+        $this->routeMiddleware = new WeakMap();
 
         // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
@@ -155,66 +165,50 @@ final class Kernel
             $this->groups,
         );
 
+        /** @var list<MiddlewareInterface> $globalMiddleware */
         $globalMiddleware = array_map($this->app->get(...), $order);
-
-        $this->globalPipeline = new MiddlewarePipeline(
-            $globalMiddleware,
-            new CallableRequestHandler($this->dispatchCore(...)),
-        );
-
+        $this->globalMiddleware = $globalMiddleware;
     }
 
-    public function handle(ServerRequestInterface $request): ResponseInterface
-    {
-        $this->releaseUnsettledStream();
-
+    /**
+     * Handles one request. $connection answers whether this request's
+     * client has left; the adapter serving the request passes its own.
+     */
+    public function handle(
+        ServerRequestInterface $request,
+        ClientConnectionInterface $connection = new UnobservableClientConnection(),
+    ): ResponseInterface {
         // Around the whole global pipeline, so the request's telemetry
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
         $telemetry = Telemetry::global();
-        $requestToken = $telemetry->requestStarted($request);
+        $traced = $telemetry->enabled();
+        $requestToken = $traced ? $telemetry->requestStarted($request) : null;
+
+        // Built per request around this request's own connection, so
+        // nothing about one request is held where another can reach it.
+        $pipeline = new MiddlewarePipeline(
+            $this->globalMiddleware,
+            new CallableRequestHandler(
+                fn (ServerRequestInterface $request): ResponseInterface => $this->dispatchCore($request, $connection),
+            ),
+        );
 
         try {
-            $response = $this->globalPipeline->handle($request);
+            $response = $pipeline->handle($request);
         } catch (Throwable $e) {
-            $this->settlePendingStream(null);
-            $telemetry->requestEnded($requestToken, $e);
+            if ($traced) {
+                $telemetry->requestEnded($requestToken, $e);
+            }
 
             throw $e;
         }
 
-        $this->settlePendingStream($response);
-        $telemetry->requestEnded($requestToken, $response);
-
-        return $response;
-    }
-
-    /**
-     * Releases the lease this request opened, unless $final is still the
-     * wrapper carrying it.
-     *
-     * Global middleware takes delivery of whatever `dispatchCore()`
-     * produced and is under no obligation to hand it back: it can answer
-     * with a buffered response, with a stream of its own, or with an
-     * exception; $final is null for the last of those. In every one of
-     * them the wrapper has left the response chain and nothing
-     * downstream will ever emit or abandon it, so its scope is released
-     * here, while the request that opened it is still on the stack. A
-     * `with*` clone is the one response that is not a replacement: it
-     * carries the same lease, so settling it stays the adapter's to do.
-     * A response built *around* the wrapper carries no lease and is
-     * settled here like any other.
-     */
-    private function settlePendingStream(?ResponseInterface $final): void
-    {
-        $lease = $this->pendingStream;
-
-        if ($lease === null || ($final instanceof StreamedResponse && $final->carries($lease))) {
-            return;
+        if ($traced) {
+            $telemetry->requestEnded($requestToken, $response);
         }
 
-        $this->pendingStream = null;
-        $lease->release();
+        return $response;
     }
 
     /**
@@ -246,7 +240,7 @@ final class Kernel
         }
     }
 
-    private function dispatchCore(ServerRequestInterface $request): ResponseInterface
+    private function dispatchCore(ServerRequestInterface $request, ClientConnectionInterface $connection): ResponseInterface
     {
         $scope = $this->app->createRequestScope();
 
@@ -260,7 +254,7 @@ final class Kernel
         $scope->instance(OpenApiDocumentProvider::class, $this->openApiDocuments);
         // Per request rather than in AppScope: the answer is about the
         // request in flight, so an app-scoped service must not hold it.
-        $scope->instance(ClientConnectionInterface::class, $this->clientConnection);
+        $scope->instance(ClientConnectionInterface::class, $connection);
 
         try {
             $response = $this->matchAndDispatch($scope, $request);
@@ -299,8 +293,9 @@ final class Kernel
      * from under the emitter. Ownership of the release sits in one
      * {@see StreamScopeLease}, which the wrapper holds and every `with*`
      * clone of it carries, so a header or status edit after dispatch
-     * hands on a response that still owns the scope, and one this class
-     * still recognizes as its own when the pipeline returns.
+     * hands on a response that still owns the scope. A wrapper nothing
+     * settles is released when its last reference is dropped, see
+     * {@see StreamScopeLease}.
      *
      * Status, headers, protocol version and reason phrase all come from
      * $response, which the wrapper composes unchanged.
@@ -315,66 +310,32 @@ final class Kernel
             $scope,
             $request->getMethod(),
             $request->getUri()->getPath(),
-            $this->isPersistent,
+            $this->collectsCyclesAfterRequest,
         );
-
-        $this->pendingStream = $lease;
 
         return new StreamedResponse($response, $response->getEmitter(), $lease);
-    }
-
-    /**
-     * The defensive path, for a streamed response an owner neither
-     * emitted nor abandoned.
-     *
-     * The wrapper is returned to the caller, so anything up the stack can
-     * hold the last reference to it past the request: a direct caller
-     * that reads its status and drops it, an exception trace pinning it
-     * as a frame argument, an adapter that refuses a stream it cannot
-     * emit without abandoning it first. Every one of those leaves a live
-     * RequestScope from a finished request, which is exactly what must
-     * not reach the next one in a persistent worker. Kernel is the only
-     * owner that knows the next request has started, so it releases at
-     * the top of `handle()`, ahead of the global pipeline, which can
-     * answer a request outright (a CORS preflight, a rejected body, a
-     * rate limit) without ever reaching `dispatchCore()`. The warning
-     * names the request whose scope was carried this far.
-     */
-    private function releaseUnsettledStream(): void
-    {
-        $lease = $this->pendingStream;
-        $this->pendingStream = null;
-
-        if ($lease === null || $lease->isReleased()) {
-            return;
-        }
-
-        SafeLogger::logFrom(
-            fn (): LoggerInterface => $this->app->get(LoggerInterface::class),
-            LogLevel::WARNING,
-            'Streamed response for {method} {path} was neither emitted nor abandoned; releasing its request scope.',
-            [
-                'method' => $lease->method,
-                'path' => $lease->path,
-            ],
-        );
-
-        $lease->release();
     }
 
     private function matchAndDispatch(RequestScope $scope, ServerRequestInterface $request): ResponseInterface
     {
         try {
             $telemetry = Telemetry::global();
-            $matchToken = $telemetry->routeMatchStarted($request->getMethod(), $request->getUri()->getPath());
+            $method = $request->getMethod();
+            $path = $request->getUri()->getPath();
 
-            try {
-                $match = $this->router->match($request->getMethod(), $request->getUri()->getPath());
-                $telemetry->routeMatchEnded($matchToken, $match->route->pathTemplate);
-            } catch (Throwable $e) {
-                $telemetry->routeMatchEnded($matchToken, null);
+            if ($telemetry->enabled()) {
+                $matchToken = $telemetry->routeMatchStarted($method, $path);
 
-                throw $e;
+                try {
+                    $match = $this->router->match($method, $path);
+                    $telemetry->routeMatchEnded($matchToken, $match->route->pathTemplate);
+                } catch (Throwable $e) {
+                    $telemetry->routeMatchEnded($matchToken, null);
+
+                    throw $e;
+                }
+            } else {
+                $match = $this->router->match($method, $path);
             }
 
             // A known nullsafe.neverNull false positive: $this->httpCache
@@ -392,7 +353,7 @@ final class Kernel
             // fresh-per-request container a controller would.
             $routeMiddleware = array_map(
                 $scope->get(...),
-                Middleware::expandGroups($match->route->middleware, $this->groups),
+                $this->routeMiddleware[$match->route] ??= Middleware::expandGroups($match->route->middleware, $this->groups),
             );
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
@@ -469,7 +430,7 @@ final class Kernel
                 );
             }
         } finally {
-            if ($this->isPersistent) {
+            if ($this->collectsCyclesAfterRequest) {
                 gc_collect_cycles();
             }
         }

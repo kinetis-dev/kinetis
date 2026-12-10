@@ -1,7 +1,9 @@
 # Runtime Adapters
 
-One `public/index.php` serves a Kinetis application under FrankenPHP,
-PHP-FPM, RoadRunner and AWS Lambda:
+The amphp runtime, Kinetis's own HTTP server, is the recommended way to
+run an application and starts from `vendor/bin/kinetis-amphp` (see
+{doc}`amphp-runtime`). Under FrankenPHP, RoadRunner, PHP-FPM and AWS
+Lambda, one `public/index.php` serves the application instead:
 
 ```{code-block} php
 :caption: public/index.php
@@ -22,36 +24,51 @@ lists.
 
 | Runtime | Process model | Package | Choose it for |
 |---|---|---|---|
-| FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | Production on a container or VM: Kinetis's primary target |
-| PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
+| amphp | Forked PHP processes, each serving many requests at once on Revolt | `kinetis/amphp-adapter` | Production on a container or VM: the recommended runtime, with concurrent requests per process and no web server in front |
+| FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | A persistent worker where the server itself must terminate TLS or speak HTTP/2 |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
+| PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
 | AWS Lambda | A warm execution environment serves one invocation at a time | `kinetis/bref-adapter` | An API Gateway HTTP API or a Lambda Function URL |
 
 Detection checks `frankenphp_handle_request()`, then `RR_MODE=http`, then
 `AWS_LAMBDA_RUNTIME_API`, and falls back to PHP-FPM. A RoadRunner or
 Lambda signal without its package installed fails at startup with a
-message naming the package to install.
+message naming the package to install. The amphp runtime is never
+detected: its own entrypoint selects it ({doc}`amphp-runtime`).
 
 The choice changes four things an application acts on:
 
-- **Code changes.** A persistent worker (FrankenPHP, RoadRunner) keeps
-  loaded classes in memory, so an edited controller takes effect after a
-  restart. PHP-FPM under `APP_ENV=development` picks it up on the next
+- **Code changes.** A persistent worker (amphp, FrankenPHP, RoadRunner)
+  keeps loaded classes in memory, so an edited controller takes effect
+  after a restart. PHP-FPM under `APP_ENV=development` picks it up on the next
   request.
 - **Request isolation.** Under a persistent worker, application-scoped
-  services outlive the request. Request data belongs in the request
-  scope, never in a static or a shared service (see {doc}`container`).
+  services outlive the request, and under amphp requests overlap in one
+  process. Request data belongs in the request scope, never in a static
+  or a shared service (see {doc}`container`).
 - **Database I/O.** `DB_DRIVER=auto` selects the native non-blocking
-  drivers under FrankenPHP and RoadRunner, and one blocking PDO
+  drivers under amphp, FrankenPHP and RoadRunner, and one blocking PDO
   connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
-- **Streaming.** FrankenPHP and PHP-FPM stream a `StreamedResponse`.
-  RoadRunner answers one with `501`, and Lambda fails the invocation.
-  Only FrankenPHP reports a client that leaves mid-stream; see
-  {ref}`runtime-client-connection`.
+- **Streaming.** amphp, FrankenPHP and PHP-FPM stream a
+  `StreamedResponse`. RoadRunner answers one with `501`, and Lambda fails
+  the invocation. amphp and FrankenPHP report a client that leaves
+  mid-stream; see {ref}`runtime-client-connection`.
 
 Every runtime also needs the settings under "Request bodies: one contract
 under every runtime" and, behind a proxy, `TRUSTED_PROXIES`.
+
+## Running under amphp
+
+```{code-block} bash
+composer require kinetis/amphp-adapter
+vendor/bin/kinetis-amphp
+```
+
+The entrypoint replaces `public/index.php`. {doc}`amphp-runtime` covers
+its extensions, PHP settings, example image, process count, database
+budget and draining. It serves plain HTTP/1.1 only: terminate TLS in
+front of it.
 
 ## Running under FrankenPHP
 
@@ -186,72 +203,16 @@ and under FrankenPHP the Go server's client sockets share the process's
 descriptor table, so descriptor numbers pass 1024 under load. Install
 `ext-event` (`pecl install event`) in any image that uses those clients;
 Revolt selects it automatically. This is a correctness requirement, not
-tuning. `ext-ev` and `ext-uv` also work; `ext-uv`'s only release is a
-beta that must be pinned (`pecl install uv-0.3.0`).
+tuning. Under the amphp runtime every client connection is a descriptor
+the process's own loop watches, up to `APP_MAX_CONNECTIONS` (1000 by
+default), so it needs `ext-event` whatever clients the application uses;
+its example image installs it (see {doc}`amphp-runtime`). `ext-ev` and
+`ext-uv` also work; `ext-uv`'s only release is a beta that must be
+pinned (`pecl install uv-0.3.0`).
 
 The native MySQL driver registers no socket watcher, but mysqli's own
 poll has a separate descriptor ceiling that no loop extension lifts (see
 {doc}`performance-tuning`'s "mysqli's poll limit").
-
-## Running under PHP-FPM
-
-PHP-FPM needs the same PHP setting, and the web server in front of it
-needs a body limit at least as large as `MAX_BODY_SIZE`:
-
-```{code-block} dockerfile
-:caption: docker/Dockerfile
-
-FROM php:8.4.27-fpm-alpine
-WORKDIR /app
-COPY docker/kinetis.ini /usr/local/etc/php/conf.d/zz-kinetis.ini
-CMD ["php-fpm", "-F"]
-```
-
-```{code-block} nginx
-:caption: docker/nginx.conf
-
-server {
-    listen 8080;
-
-    root /app/public;
-    index index.php;
-
-    # nginx reads the body before PHP does, so this must be at least
-    # Kinetis's MAX_BODY_SIZE; raise both together.
-    client_max_body_size 2m;
-
-    location / {
-        try_files $uri /index.php$is_args$args;
-    }
-
-    location ~ \.php$ {
-        fastcgi_pass app:9000;
-        fastcgi_index index.php;
-        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
-        include fastcgi_params;
-    }
-}
-```
-
-`docker/kinetis.ini` carries the `enable_post_data_reading=0` shown
-under FrankenPHP. `kinetis/skeleton` ships this setup with a
-`docker-compose.yml` that mounts the project at `/app` in both
-containers and names the PHP-FPM service `app`. Its copy of the ini also
-turns PHP's error display off, so a diagnostic reaches the container log
-rather than the response body.
-
-nginx answers a body over `client_max_body_size` with its own `413`
-before PHP runs. Its default is 1 MiB, under the 2 MiB `MAX_BODY_SIZE`
-default, which is why the configuration sets `2m`.
-
-nginx buffers a FastCGI response and delivers it once the script ends,
-which turns a streamed response (an MCP progress stream, any
-`StreamedResponse`) into one delayed lump. Add `fastcgi_buffering off;`
-to the PHP location, or send `X-Accel-Buffering: no` on the streamed
-response, as an event stream does ({ref}`server-sent-events`).
-
-Every request reruns `public/index.php`, so production PHP-FPM depends on
-the prebuilt artifact {doc}`caching` describes.
 
 ## Running under RoadRunner
 
@@ -337,6 +298,67 @@ covers the settings that replace a worker.
 
 {ref}`runtime-reference-forwarded-headers` and the RoadRunner section of
 {doc}`appendix-runtime` give the detection and delivery details.
+
+## Running under PHP-FPM
+
+PHP-FPM needs the same `enable_post_data_reading=0` as FrankenPHP, and
+the web server in front of it needs a body limit at least as large as
+`MAX_BODY_SIZE`:
+
+```{code-block} dockerfile
+:caption: docker/Dockerfile
+
+FROM php:8.4.27-fpm-alpine
+WORKDIR /app
+COPY docker/kinetis.ini /usr/local/etc/php/conf.d/zz-kinetis.ini
+CMD ["php-fpm", "-F"]
+```
+
+```{code-block} nginx
+:caption: docker/nginx.conf
+
+server {
+    listen 8080;
+
+    root /app/public;
+    index index.php;
+
+    # nginx reads the body before PHP does, so this must be at least
+    # Kinetis's MAX_BODY_SIZE; raise both together.
+    client_max_body_size 2m;
+
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass app:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
+        include fastcgi_params;
+    }
+}
+```
+
+`docker/kinetis.ini` carries the `enable_post_data_reading=0` shown
+under FrankenPHP. `kinetis/skeleton` ships this setup with a
+`docker-compose.yml` that mounts the project at `/app` in both
+containers and names the PHP-FPM service `app`. Its copy of the ini also
+turns PHP's error display off, so a diagnostic reaches the container log
+rather than the response body.
+
+nginx answers a body over `client_max_body_size` with its own `413`
+before PHP runs. Its default is 1 MiB, under the 2 MiB `MAX_BODY_SIZE`
+default, which is why the configuration sets `2m`.
+
+nginx buffers a FastCGI response and delivers it once the script ends,
+which turns a streamed response (an MCP progress stream, any
+`StreamedResponse`) into one delayed lump. Add `fastcgi_buffering off;`
+to the PHP location, or send `X-Accel-Buffering: no` on the streamed
+response, as an event stream does ({ref}`server-sent-events`).
+
+Every request reruns `public/index.php`, so production PHP-FPM depends on
+the prebuilt artifact {doc}`caching` describes.
 
 ## Running on AWS Lambda
 
@@ -428,10 +450,16 @@ to PSR-7.
 
 ## Docker Compose on one EC2 instance
 
-One instance runs the FrankenPHP app, a queue worker, PostgreSQL and
-Redis under Compose. The instance role supplies AWS credentials, an EBS
-volume holds the data, SSM Parameter Store holds the secrets, and
-CloudWatch Logs receives the output.
+One instance runs the application under the amphp runtime, a queue
+worker, PostgreSQL and Redis under Compose. The image is built from the
+amphp adapter's example `Dockerfile` (see {doc}`amphp-runtime`'s "The
+image"), which installs the PostgreSQL extensions beside the MySQL
+ones: `pgsql` and `sockets` for the server's native driver, and
+`pdo_pgsql` for `migrate`, which holds a PDO session whatever
+`DB_DRIVER` says ({doc}`migrations`). The instance role supplies AWS
+credentials, an EBS volume holds the data, SSM Parameter Store holds the
+secrets, and CloudWatch Logs
+receives the output.
 
 ```{code-block} yaml
 :caption: /srv/app/compose.yaml
@@ -454,6 +482,7 @@ services:
     <<: *app
     ports:
       - "8080:8080"
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -508,9 +537,15 @@ services:
 `migrate` runs once and gates the app and the worker, as in the
 tutorial's [Storing pings](tutorial.md#storing-pings-mysql-migrations-and-the-query-builder),
 whose {ref}`healthcheck note <tutorial-database-healthcheck>` explains
-the `pg_isready -h 127.0.0.1` probe. The worker and `migrate` disable
-the inherited FrankenPHP healthcheck, per
-[Command-line services on the same image](#command-line-services-on-the-same-image).
+the `pg_isready -h 127.0.0.1` probe. The image's `HEALTHCHECK` requests
+`/__kinetis/health`, which only the server answers, so the worker and
+`migrate` disable it, as
+[Command-line services on the same image](#command-line-services-on-the-same-image)
+explains for FrankenPHP's image. `stop_grace_period` covers the server's
+drain: Compose waits 10 seconds by default before it kills the
+container, and the server takes up to `APP_SHUTDOWN_TIMEOUT` (20 seconds
+by default) plus five more (see {doc}`amphp-runtime`'s "Signals,
+draining and restarts").
 Stop signal and grace period for the worker are in {doc}`queue`'s
 "Deploys and restarts".
 
@@ -614,8 +649,8 @@ so a rotated parameter takes effect after `systemctl restart app`, which
 fetches the files again and recreates the containers.
 
 **Logs in CloudWatch.** The `awslogs` driver ships each container's
-stdout and stderr to the log group. Under FrankenPHP worker mode and in
-console commands, the default logger writes to stderr unless PHP's
+stdout and stderr to the log group. The amphp server and console
+commands run CLI PHP, whose default logger writes to stderr unless PHP's
 `error_log` names a file ({doc}`logging`), so the app, the worker and
 `migrate` reach CloudWatch without a logger of their own. The Docker
 daemon, not the container, sends the logs with the instance role's
@@ -631,6 +666,17 @@ extension, a library's own cache, or allocator fragmentation left by one
 large request. Recycling replaces such a worker between requests, before
 `memory_limit` fails a request with a fatal error.
 
+- **amphp.** No setting recycles a server process. The supervisor
+  replaces only a process that died; one that passes `memory_limit` dies
+  with every request it has in flight. Nothing replaces a process whose
+  memory grows below that limit: restart the container from the
+  orchestrator (a rolling restart, or a container memory limit that the
+  orchestrator enforces), which drains each process on `SIGTERM` (see
+  {doc}`amphp-runtime`).
+- **FrankenPHP.** No setting recycles a worker. `FrankenPhpAdapter`
+  serves until FrankenPHP stops the worker script, and FrankenPHP
+  restarts a worker script that exits with an error, including one that
+  passed `memory_limit`.
 - **RoadRunner.** Soft limits under `http.pool` replace a worker after
   the request in flight: `supervisor.max_worker_memory` in megabytes,
   `supervisor.ttl` for its age, and `max_jobs` for its request count.
@@ -648,17 +694,13 @@ large request. Recycling replaces such a worker between requests, before
         max_worker_memory: 256
   ```
 
-- **FrankenPHP.** No setting recycles a worker. `FrankenPhpAdapter`
-  serves until FrankenPHP stops the worker script, and FrankenPHP
-  restarts a worker script that exits with an error, including one that
-  passed `memory_limit`.
+- **PHP-FPM.** Each request boots Kinetis fresh, so no Kinetis state
+  outlives it.
 - **Lambda.** One PHP process serves every invocation its execution
   environment receives. Lambda replaces environments on its own schedule,
   and no setting recycles one sooner. A process that exits with an
   error, including one that passed `memory_limit`, is reinitialized by
   Lambda.
-- **PHP-FPM.** Each request boots Kinetis fresh, so no Kinetis state
-  outlives it.
 - **`queue:work`.** The worker has no job-count or memory limit. Its
   supervisor recycles it by sending `SIGTERM`, which stops it after the
   job in flight (see {doc}`queue`'s
@@ -691,9 +733,10 @@ server in front of PHP may read and bound the body first:
 
 | Runtime | Limit before PHP | Action |
 |---|---|---|
+| amphp | twice `MAX_BODY_SIZE`, set by the adapter | Nothing to set |
 | FrankenPHP | none set by Kinetis | `MAX_BODY_SIZE` stops the read once the body passes it |
-| PHP-FPM behind nginx | `client_max_body_size`, default 1 MiB | Set it to at least `MAX_BODY_SIZE` |
 | RoadRunner | `http.max_request_size`, default 1000 MB | Set it explicitly and match `MAX_BODY_SIZE` |
+| PHP-FPM behind nginx | `client_max_body_size`, default 1 MiB | Set it to at least `MAX_BODY_SIZE` |
 | AWS Lambda | 6 MB invocation payload | Fixed by the platform |
 
 Every request in progress holds its body in memory (see
@@ -747,8 +790,8 @@ TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12
 - `TRUSTED_PROXIES` is a comma-separated list of addresses and CIDR
   ranges. An entry that is neither is refused at startup.
 - Only a request whose connecting peer matches the list may set the
-  scheme, under FrankenPHP, PHP-FPM and RoadRunner. From any other peer
-  the header is ignored.
+  scheme, under the amphp runtime, FrankenPHP, RoadRunner and PHP-FPM.
+  From any other peer the header is ignored.
 - A trusted proxy sending anything other than one `http` or `https` is
   answered with `400` before the handler.
 - The request's client address stays the peer that connected.
@@ -762,38 +805,28 @@ applies the policy.
 (runtime-client-connection)=
 ## When the client leaves
 
-A handler that streams asks whether its client is still there through
-`Kinetis\Runtime\ClientConnectionInterface`. The Kernel binds the
-running adapter's instance into every request scope, so a controller, a
-request-scoped service or a streamed response's emitter injects it like
-any other dependency. It is not bound in the application scope: an
-application-scoped service that asks for it fails to resolve.
-
-An event stream checks it after every event and heartbeat it writes
-({ref}`server-sent-events`). An emitter of your own checks it after its
-writes:
+A streamed response's emitter writes its body through the
+`Kinetis\Runtime\ResponseWriter` the runtime passes it. A write to a
+client that has left throws `Kinetis\Runtime\Exception\ClientGoneException`.
+The emitter lets it propagate: the adapter records the departure at
+`info` and settles the request, releasing its scope.
 
 ```{code-block} php
 use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\StreamedResponse;
-use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
 
 #[Get('/orders/export')]
-public function export(ClientConnectionInterface $connection): StreamedResponse
+public function export(): StreamedResponse
 {
     $rows = $this->orderExport->csvRows();
 
     return new StreamedResponse(
         new Response(200, ['Content-Type' => 'text/csv', 'X-Accel-Buffering' => 'no']),
-        static function () use ($rows, $connection): void {
+        static function (ResponseWriter $writer) use ($rows): void {
             foreach ($rows as $row) {
-                echo $row;
-                flush();
-
-                if ($connection->isGone()) {
-                    return;
-                }
+                $writer->write($row);
             }
         },
     );
@@ -801,6 +834,15 @@ public function export(ClientConnectionInterface $connection): StreamedResponse
 ```
 
 `$this->orderExport` stands for the application's own source of rows.
+
+Code that waits without writing (a provider client deciding whether to
+stop, an event stream's heartbeat) asks whether its client is still
+there through `Kinetis\Runtime\ClientConnectionInterface`. The adapter
+passes one with each request and the Kernel binds it into that
+request's scope, so a controller, a request-scoped service or a
+streamed response's emitter injects it like any other dependency. It is
+not bound in the application scope: an application-scoped service that
+asks for it fails to resolve.
 
 `isGone()` is true once the runtime has observed that this request's
 client left, and stays true for the rest of the request. False means not
@@ -810,12 +852,13 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 
 | Runtime | `isGone()` | When it turns true |
 |---|---|---|
-| FrankenPHP worker mode | observed | At the first write or `flush()` after the client left. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
-| PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
+| amphp | observed | Once amphp has closed the connection, which a write that fails on it does. amphp reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
+| FrankenPHP worker mode | observed | At the first write after the client left, which throws `ClientGoneException`. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
+| PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
 | AWS Lambda | never | No stream is emitted: a streamed response fails the invocation. |
 | `TestApplication` | never | Never |
-| A `Kernel` built by hand | never, unless the test passes its own implementation as the Kernel's `clientConnection` | Never |
+| A `Kernel` built by hand | never, unless the test passes its own implementation to `Kernel::handle()` | Never |
 
 (process-globals)=
 ## Process and SAPI globals
@@ -827,22 +870,22 @@ SAPI on both sides of that exchange, so code that reaches them directly
 behaves differently under each runtime:
 
 - **`exit` and `die`** end the PHP process before the response is sent
-  or the request scope is disposed. Under FrankenPHP and RoadRunner that
-  is the worker, with every request in flight on its event loop; under
-  Lambda it fails the invocation in flight.
-- **Request superglobals** are not the request under RoadRunner and
-  Lambda, which never fill them. Under PHP-FPM and FrankenPHP the
+  or the request scope is disposed. Under amphp, FrankenPHP and
+  RoadRunner that is the worker, with every request in flight on its event
+  loop; under Lambda it fails the invocation in flight.
+- **Request superglobals** are not the request under amphp, RoadRunner
+  and Lambda, which never fill them. Under FrankenPHP and PHP-FPM the
   required `enable_post_data_reading=0` leaves `$_POST` and `$_FILES`
   empty, and reading the scheme or client address from `$_SERVER` skips
   the `TRUSTED_PROXIES` policy above.
 - **SAPI header, cookie, and session functions** never reach the client
-  under RoadRunner and Lambda, whose CLI SAPI discards them. Under PHP-FPM
-  and FrankenPHP they bypass the response Kinetis emits.
+  under amphp, RoadRunner and Lambda, whose CLI SAPI discards them.
+  Under FrankenPHP and PHP-FPM they bypass the response Kinetis emits.
 - **SAPI connection-state functions** answer only where the SAPI tracks
-  the client: RoadRunner and Lambda never set the status, PHP-FPM ends
-  the script instead of reporting it, and FrankenPHP reports it per
-  worker request. `ClientConnectionInterface`, above, answers under every
-  runtime.
+  the client: amphp, RoadRunner and Lambda never set the status,
+  FrankenPHP reports it per worker request, and PHP-FPM ends the script
+  instead of reporting it. `ClientConnectionInterface`, above, answers under
+  every runtime.
 
 `Kinetis\Linting\NoProcessGlobalsRule` is a PHPStan rule that flags each
 of these. It ships under the framework's main autoload beside
@@ -920,6 +963,7 @@ hold it to the shared conformance suite (see
 
 ## See also
 
+- {doc}`amphp-runtime`: the recommended runtime in full.
 - {doc}`core-concepts`: why application code never needs to know which
   adapter is running it.
 - {doc}`concurrency`: what `concurrently()` overlaps under each runtime.

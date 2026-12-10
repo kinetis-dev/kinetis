@@ -119,10 +119,16 @@ final class ConnectionFactory
         $options = self::options($config, $connection, $poolOptions);
 
         // An explicit code-level poolOption wins over the env key, same
-        // as maxConnections in options().
+        // as maxConnections in options(). The amphp runtime entrypoint sets
+        // KINETIS_RUNTIME=amphp; there the default is the whole pool,
+        // because a lazy blocking mysqli connect would stall every
+        // in-flight request.
         $warmConnectionsKey = Config::scopedKey('DB_WARM_CONNECTIONS', $connection);
         $warmConnections = self::intPoolOption($poolOptions, 'warmConnections')
-            ?? $config->int($warmConnectionsKey, 0);
+            ?? $config->int(
+                $warmConnectionsKey,
+                \getenv('KINETIS_RUNTIME') === 'amphp' ? $options->maxConnections : 0,
+            );
 
         if ($warmConnections < 0) {
             throw new InvalidArgumentException("{$warmConnectionsKey} must not be negative, got {$warmConnections}.");

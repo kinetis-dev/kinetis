@@ -245,7 +245,7 @@ ships one stub per dialect in its `resources/migrations/` directory:
 | `kinetis/event-sourcing` | `kinetis_events` | `create_kinetis_events_table` | The default connection ({doc}`event-sourcing`). |
 | `kinetis/queue-failed-jobs` | `kinetis_failed_jobs` | `create_kinetis_failed_jobs_table` | `FAILED_JOBS_DB_CONNECTION_NAME`, the default connection when unset ({doc}`queue-failed-jobs`). |
 | `kinetis/scheduler` | `kinetis_schedule_claims` | `create_kinetis_schedule_claims_table` | The default connection ({doc}`scheduler`). |
-| `kinetis/session` | `kinetis_sessions` | `create_kinetis_sessions_table` | The connection `DB_CONNECTION` binds, the default connection ({doc}`session`). |
+| `kinetis/session` | `kinetis_sessions` | `create_kinetis_sessions_table` | `SESSION_DB_CONNECTION`, the default connection when unset ({doc}`session`). |
 
 A table on the default connection belongs in `migrations/`; a table on a
 named connection belongs in `migrations/<name>/`, as in

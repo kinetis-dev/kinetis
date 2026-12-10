@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache">
+    <testsuites>
+        <testsuite name="Kinetis\AmphpAdapter">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!--
+            The adapter reports a rejected request and a handler failure
+            through error_log(). Infection's baseline run stops at the
+            first byte on STDERR, so this PHPUnit run sends that log to
+            /dev/null; a deployment's own error_log destination is
+            unaffected.
+        -->
+        <ini name="error_log" value="/dev/null"/>
+    </php>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+</phpunit>

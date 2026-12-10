@@ -36,14 +36,16 @@ DB_PASSWORD=secret
 
 `DB_CONNECTION` is `mysql` or `pgsql`, and `DB_PASSWORD` is required once
 it is set. {doc}`config` lists every `DB_*` key with its default. Without
-`DB_CONNECTION` the bridge builds no connection, and the application
-boots without a database.
+`DB_CONNECTION` the bridge builds no default connection; with no
+`DB_<NAME>_CONNECTION` either, the application boots without a
+database.
 
-With it, the bridge's package bootstrap builds the client before
-`bootstrap.php` runs and registers it on `AppScope` under its dialect
-contract: `Kinetis\Persistence\Contract\MysqlLink` for `mysql`,
-`Contract\PostgresLink` for `pgsql`. Connections open on first use, or at
-boot with `DB_WARM_CONNECTIONS`. Inject the contract:
+With it, the bridge binds the connection on `AppScope` as `db.default`,
+built while the application boots, after `bootstrap.php`, and resolvable
+under its dialect contract: `Kinetis\Persistence\Contract\MysqlLink` for
+`mysql`, `Contract\PostgresLink` for `pgsql`. Connections open on first
+use, or when the client is built with `DB_WARM_CONNECTIONS`. Inject the
+contract:
 
 ```{code-block} php
 use Kinetis\Http\Attributes\Get;
@@ -228,10 +230,12 @@ and to pace requests to a third-party host across processes.
 `DB_DRIVER=auto`, the default, picks the driver from the runtime, and
 application code is the same under either:
 
-- **FrankenPHP worker mode and RoadRunner** get the native `ext-mysqli`
-  or `ext-pgsql` client. A query suspends only its own Fiber, so the
-  worker keeps serving other requests, and `concurrently()` runs queries
-  side by side on pooled connections.
+- **The amphp runtime, FrankenPHP worker mode and RoadRunner** get the
+  native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
+  own Fiber, so the worker keeps serving other requests, and
+  `concurrently()` runs queries side by side on pooled connections. The
+  amphp runtime's entrypoint sets `KINETIS_RUNTIME=amphp`, which selects
+  native; applications do not set it by hand.
 - **PHP-FPM, CLI commands, queue workers, PHPUnit and AWS Lambda** get
   one blocking PDO connection per process. `concurrently()` returns the
   same results, with its queries run one after another.
@@ -258,7 +262,8 @@ that worker; the injected link is the one that waits without blocking.
 ```{important}
 - **Native MySQL.** mysqli has no asynchronous connect, so opening a
   connection blocks the worker. Open the pool at boot with
-  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS`, and set
+  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the amphp runtime
+  defaults to that; an explicit value wins), and set
   `DB_CONNECT_TIMEOUT` so an unreachable server bounds the stall (see
   {doc}`performance-tuning`).
 - **Native PostgreSQL.** libpq resolves the host name synchronously.
@@ -275,10 +280,12 @@ waits on.
 
 ## Sizing `maxConnections` under worker mode
 
-Each FrankenPHP worker thread and each RoadRunner worker process builds
-its own pool of up to `DB_MAX_CONNECTIONS` connections (default 8), so
-keep the worker count times `DB_MAX_CONNECTIONS` below the database's
-`max_connections`. PDO holds one connection per process. FrankenPHP starts
+Each amphp server process, each FrankenPHP worker thread and each
+RoadRunner worker process builds its own pool of up to `DB_MAX_CONNECTIONS`
+connections (default 8), so keep the worker count times
+`DB_MAX_CONNECTIONS` below the database's `max_connections`. Under the
+amphp runtime the worker count is `APP_CORES`, and each process opens its
+whole pool at boot. PDO holds one connection per process. FrankenPHP starts
 roughly 2× the CPU cores worker threads by default
 ({ref}`runtime-frankenphp-worker-threads`).
 {ref}`database-reference-pool-sizing` works through the arithmetic,

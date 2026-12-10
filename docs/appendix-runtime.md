@@ -15,9 +15,9 @@ there. Everything a body means is settled once, inside the Kernel, by
 `Kinetis\Http\Middleware\RequestBodyMiddleware`: staging, the byte
 ceiling, and the `multipart/form-data` and
 `application/x-www-form-urlencoded` parse under `Kinetis\Http\Form`. The
-middleware is global and unconditional. All four adapters deliver the
-same bytes to it, so the same form is accepted by all four or refused by
-all four with the same status.
+middleware is global and unconditional. Every adapter delivers the
+same bytes to it, so the same form is accepted by all of them or refused
+by all of them with the same status.
 
 (runtime-reference-body-staging)=
 ### Every body is staged before the handler runs
@@ -26,7 +26,7 @@ Staging happens for every request, form or not. The declared
 `Content-Length` is checked first, so an honestly-labeled oversized
 request is refused without being read; then the body is read once,
 incrementally, counted, into a replayable in-memory stream
-(`php://memory`), and the request the handler receives carries that
+(`php://memory`, or a string-backed stream for an empty body), and the request the handler receives carries that
 stream, rewound and complete. Reading stops as soon as the count passes
 the ceiling, which is a `413`, and the handler never runs. A body that is
 not a form goes no further than this: nothing parses it, and nothing
@@ -199,10 +199,11 @@ attacker chose to push past the edge.
 What is logged for a `400` is a fixed category (`no-boundary`,
 `ambiguous-boundary`, `no-parts`, `unreadable-multipart`,
 `undecodable-part`, `nested-multipart`, `ambiguous-delimiter`) and never
-a parser's own message. Two refusals outside the middleware log fixed
+a parser's own message. Three refusals outside the middleware log fixed
 categories the same way: `invalid-base64` for a Lambda body that is not
-strict base64, and `unreadable-forwarded-header` for a trusted edge's
-unreadable scheme. A parser message is assembled from the input that
+strict base64, `unreadable-forwarded-header` for a trusted edge's
+unreadable scheme, and `unreadable-host` under the amphp runtime for a
+`Host` port past 65535, which amphp admits and no URI can hold. A parser message is assembled from the input that
 failed, so it quotes header names, part names, charset labels and body
 fragments a client chose; a log is read, searched, shipped and rendered
 somewhere. What is lost is which byte offset upset which parser, which
@@ -215,8 +216,8 @@ A file input the user left alone is still submitted (an empty part with
 `filename=""`) and PHP reports it in `$_FILES` as present with
 `UPLOAD_ERR_NO_FILE`, no name, no type and no bytes. Every adapter
 reports the same, so upload validation written against PHP reads
-"nothing was chosen" under all four rather than accepting a successful
-zero-byte upload under two of them.
+"nothing was chosen" under every adapter rather than accepting a
+successful zero-byte upload under some of them.
 
 (runtime-reference-forwarded-headers)=
 ## Forwarded headers
@@ -247,6 +248,9 @@ must not invent one.
   connecting peer matches the policy.
 - `RoadRunnerAdapter` applies `X-Forwarded-Proto` to the request URI only
   when the connecting peer matches the policy.
+- `AmphpAdapter` applies `X-Forwarded-Proto` only when the socket peer,
+  which is also `REMOTE_ADDR`, matches the policy; otherwise the scheme is
+  `http`, the one it serves.
 - A trusted peer that sends anything other than exactly `http` or
   `https`, including two schemes folded into one header, is a `400`
   carrying `RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE`, answered
@@ -278,15 +282,18 @@ uncaught exception propagate, which ends the worker. `FpmAdapter` serves
 one request per script run. Both build their request through
 `SuperglobalsBridge`.
 
-When a request ends, the FrankenPHP worker runs the work the event loop
-already holds before it takes the next request, so a cancelled upstream
-connection, whose close the HTTP transport queues on the loop, closes at
-the request boundary. It is one turn of the loop that never waits for
-the loop to become empty; a failure in it is written to the SAPI error
-log, and the worker goes on to the next request.
+When a request ends, both adapters run the work the event loop already
+holds: the FrankenPHP worker before it takes the next request, PHP-FPM
+after `fastcgi_finish_request()` and before the script ends. A cancelled
+upstream connection, whose close the HTTP transport queues on the loop,
+therefore closes at the request boundary, and so does the release of a
+streamed response's scope that nothing settled. It is one turn of the
+loop that never waits for the loop to become empty; a failure in it is
+written to the SAPI error log, and the worker goes on to the next
+request.
 
-Both adapters answer `clientConnection()` with a `SapiClientConnection`,
-which reads `connection_aborted()`. The SAPI marks the connection
+Both adapters pass each request a `SapiClientConnection`, which reads
+`connection_aborted()`. The SAPI marks the connection
 aborted when a write or a flush fails, and PHP clears the mark at every
 request startup (FrankenPHP's worker request startup included), so the
 one stateless reader answers for whichever request the worker is
@@ -296,6 +303,11 @@ failing write ends the script before anything can read it.
 {ref}`runtime-client-connection` gives the resulting behavior per
 runtime.
 
+A streamed response's emitter writes through a `SapiResponseWriter`:
+each write is echoed, pushed through an open output buffer with
+`ob_flush()`, sent with `flush()`, and then throws `ClientGoneException`
+when `connection_aborted()` reports the client gone.
+
 A streamed response's failing emitter is the one throwable the bridge
 contains. By then the status, the headers and some number of body bytes
 have left the process, so there is no replacement response to send, and
@@ -304,7 +316,8 @@ taking the warm state every later request on that thread would have used
 down with one client's broken stream. `SuperglobalsBridge::emit()` catches
 it, writes the exception class, message and `file:line` to the SAPI error
 log, and returns to the loop; the client sees the truncated body a
-half-sent response can only end as. The Kernel's own wrapper still
+half-sent response can only end as. A `ClientGoneException` is the
+client's departure, not a failure, and is logged at `info`. The Kernel's own wrapper still
 releases the request scope and re-raises the emitter's failure to whoever
 invoked it, and a request that fails before emission begins is still a
 `500` from `ExceptionHandlerMiddleware`.
@@ -511,15 +524,16 @@ body with nothing left to read incrementally. RoadRunner's own default is
 global output-buffer redirect (`StdoutHandler::register()`) sending every
 stray `echo`/`header()` call to RoadRunner's log stream instead of the
 client. That redirect is required to keep the Goridge binary protocol
-on STDOUT uncorrupted, and it is the reason `Kinetis\Http\StreamedResponse`'s
-emitter closures can't be used here: their output would be silently redirected
-the same way. A controller returning a `StreamableResponseInterface`
-gets a `501` instead, after the handler runs, and the response is
-abandoned before the refusal goes back, so the request scope behind it is
-released on that request. RoadRunner's own `HttpWorker::respondStream()`
-is a different, lower-level generator-based API than
-`PSR7Worker::respond()`, and bridging one onto the other needs its own
-design pass.
+on STDOUT uncorrupted.
+
+The adapter answers each request with one `PSR7Worker::respond()`
+payload and has no `ResponseWriter` for a streamed response's emitter.
+A controller returning a `StreamableResponseInterface` gets a `501`
+instead, after the handler runs, and the response is abandoned before
+the refusal goes back, so the request scope behind it is released on
+that request. RoadRunner's own `HttpWorker::respondStream()` is a
+different, lower-level generator-based API, and writing an emitter
+through it needs its own design pass.
 
 RoadRunner represents cookies as a Go `map[string]string` on the way to
 PHP, and Go randomizes map iteration order, so a request's cookies can
@@ -551,7 +565,7 @@ job gets a prebuilt extension from `shivammathur/setup-php` (see
 ## Writing a runtime adapter
 
 To target another environment, implement this interface and Kinetis
-drives it the same way it drives the four built-in adapters:
+drives it the same way it drives the built-in adapters:
 
 ```{code-block} php
 namespace Kinetis\Runtime;
@@ -562,26 +576,30 @@ use Psr\Http\Message\ServerRequestInterface;
 interface RuntimeAdapterInterface
 {
     /**
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public function run(callable $handler): void;
 
-    public function isPersistent(): bool;
-
-    public function clientConnection(): ClientConnectionInterface;
+    public function collectsCyclesAfterRequest(): bool;
 }
 ```
 
-`isPersistent()` tells Kinetis whether to force a memory cleanup pass at
-the end of every request: worth doing in a worker that keeps serving,
-pure waste under a boot-per-request SAPI, where request shutdown releases
-that memory anyway.
+`run()` calls the handler with each request and that request's
+`ClientConnectionInterface`, which the Kernel binds into the request's
+scope. Create one per request, or reuse a stateless one only when the
+environment serves one request at a time. An environment that cannot
+observe a client leaving passes `UnobservableClientConnection`, which
+never reports one. Once a request is answered, give the event loop one
+turn for the work that request left queued, without waiting for the loop
+to become empty; a runtime whose loop runs continuously does this
+already.
 
-`clientConnection()` returns the object the Kernel binds into every
-request scope as `ClientConnectionInterface`. It lives as long as the
-worker and holds no request state, answering for the request in flight.
-An environment that cannot observe a client leaving returns
-`UnobservableClientConnection`, which never reports one.
+`collectsCyclesAfterRequest()` tells Kinetis whether to force a
+`gc_collect_cycles()` pass after every request: worth doing in a worker
+that serves one request at a time, pure waste under a boot-per-request
+SAPI, where request shutdown releases that memory anyway, and harmful
+on a runtime serving requests concurrently, where every collection
+pauses every request in flight.
 
 Hold the adapter to the contract the built-in ones meet: implement a
 `Kinetis\Testing\Runtime\RuntimeAdapterDriver` for it and extend
@@ -600,17 +618,28 @@ the Kernel, which is what keeps the accepted spellings, the nesting, and
 the point at which a client is refused identical under every runtime.
 
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
-the status and headers from the response itself, then invokes
-`getEmitter()`: that closure writes body bytes and nothing else. The
-request's `RequestScope` is still alive while it runs, so a controller's
-streaming code resolves from its own container, and the scope is released
-as soon as the emitter returns. An adapter that can't stream calls
-`abandon()` on the response and answers with its own instead: that
+the status and headers from the response itself, then invokes the
+closure `getEmitter()` returns with a `Kinetis\Runtime\ResponseWriter`
+of its own: the emitter writes body bytes through it and nothing else.
+A write to a client that has left throws `ClientGoneException`, which the
+adapter records below error level. The request's `RequestScope` is still
+alive while the emitter runs, so a controller's streaming code resolves
+from its own container, and the scope is released as soon as the emitter
+returns or throws. An adapter that can't stream calls
+`abandon()` on the response and answers with its own instead, a `501`
+carrying `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE` when
+the environment can send an ordinary HTTP response: that
 releases the same scope, on the same request, without writing a byte of
-the body. Settling one of those two ways is the whole contract: the
-Kernel's own release at the start of the next request is the defensive
-path for a response that reached neither, and it logs a warning naming
-the method and path when it fires.
+the body. Settling one of those two ways is the whole contract. A
+response that reached neither, because a middleware answered with its
+own or a caller dropped it, releases its scope when its last reference
+goes: the release is queued on the event loop, since disposal can
+suspend, runs on the loop's next turn (where the loop waits between
+requests, the turn the adapter gives after the request), and logs a
+warning naming the method and path. A response caught in a
+reference cycle releases it when PHP's cycle collector reclaims the
+cycle. A later request never
+releases an earlier request's stream.
 
 An emitter that throws is the one failure an adapter contains rather than
 lets propagate, for the reason given under "FrankenPHP and PHP-FPM"
@@ -844,7 +873,8 @@ entry.
 
 ### Performance characteristics
 
-For a persistent worker (FrankenPHP or RoadRunner), `Router::register()`
+For a persistent worker (the amphp runtime, FrankenPHP or RoadRunner),
+`Router::register()`
 only ever runs once regardless of caching, since boot happens once for
 the whole worker's lifetime. What still runs on every dispatch, cached or
 not, is `Dispatcher`/`Hydrator`'s parameter-binding and validation-plan

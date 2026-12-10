@@ -8,7 +8,9 @@ use Kinetis\Container\AppScope;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\StreamScopeLease;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ResponseWriter;
 use Kinetis\Runtime\StreamableResponseInterface;
+use Kinetis\Tests\Fixtures\RecordingResponseWriter;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\TestCase;
@@ -66,15 +68,15 @@ final class StreamedResponseTest extends TestCase
 
     public function test_the_emitter_is_what_writes_the_body(): void
     {
-        $written = [];
-        $response = $this->streamed(emitter: static function () use (&$written): void {
-            $written[] = 'first';
-            $written[] = 'second';
-        });
+        $writer = new RecordingResponseWriter();
+        $response = $this->streamed(emitter: static function (ResponseWriter $writer): void {
+            $writer->write('first');
+            $writer->write('second');
+        }, lease: $this->lease());
 
-        ($response->getEmitter())();
+        ($response->getEmitter())($writer);
 
-        self::assertSame(['first', 'second'], $written);
+        self::assertSame(['first', 'second'], $writer->writes, 'the lease wrapper hands the emitter the runtime writer');
     }
 
     public function test_delegates_status_headers_and_protocol_to_the_composed_response(): void
@@ -121,7 +123,7 @@ final class StreamedResponseTest extends TestCase
             lease: $this->lease(),
         );
 
-        ($response->getEmitter())();
+        ($response->getEmitter())(new RecordingResponseWriter());
 
         self::assertSame(0, $releasesDuringEmission, 'the scope is alive for as long as the emitter is writing');
         self::assertSame(1, $this->releases);
@@ -142,7 +144,7 @@ final class StreamedResponseTest extends TestCase
         );
 
         try {
-            ($response->getEmitter())();
+            ($response->getEmitter())(new RecordingResponseWriter());
             self::fail('the emitter failure must propagate');
         } catch (RuntimeException $e) {
             self::assertSame('the emitter itself failed', $e->getMessage());
@@ -159,28 +161,12 @@ final class StreamedResponseTest extends TestCase
     {
         $response = $this->streamed(lease: $this->lease());
 
-        ($response->getEmitter())();
+        ($response->getEmitter())(new RecordingResponseWriter());
         $response->abandon();
-        ($response->getEmitter())();
+        ($response->getEmitter())(new RecordingResponseWriter());
         $response->withHeader('X-Late', 'v')->abandon();
 
         self::assertSame(1, $this->releases);
-    }
-
-    /**
-     * How the Kernel tells a clone of the wrapper it built (which still
-     * owns the request scope, and which an adapter will settle) from a
-     * response a middleware put in its place.
-     */
-    public function test_the_response_and_its_clones_carry_the_lease_they_were_built_with(): void
-    {
-        $lease = $this->lease();
-        $response = $this->streamed(lease: $lease);
-
-        self::assertTrue($response->carries($lease));
-        self::assertTrue($response->withHeader('X-New', 'v')->withStatus(206)->carries($lease));
-        self::assertFalse($this->streamed(lease: $this->lease())->carries($lease));
-        self::assertFalse($this->streamed()->carries($lease));
     }
 
     /**
@@ -227,7 +213,7 @@ final class StreamedResponseTest extends TestCase
             self::assertInstanceOf(StreamedResponse::class, $result, "{$name}() dropped the streaming response");
 
             $marker = [];
-            ($result->getEmitter())();
+            ($result->getEmitter())(new RecordingResponseWriter());
             self::assertSame(['emitted'], $marker, "{$name}() lost the emitter");
         }
     }

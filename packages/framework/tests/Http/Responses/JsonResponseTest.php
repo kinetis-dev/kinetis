@@ -36,6 +36,27 @@ final class JsonResponseTest extends TestCase
         self::assertSame(['application/json'], $response->getHeader('Content-Type'));
     }
 
+    public function test_a_caller_content_type_in_any_case_leaves_exactly_one_line(): void
+    {
+        $response = JsonResponse::create([], headers: ['CONTENT-TYPE' => 'x/y', 'content-type' => 'x/z', 'X-Id' => '7']);
+
+        self::assertSame(['application/json'], $response->getHeader('content-type'));
+        self::assertSame(['X-Id' => ['7'], 'Content-Type' => ['application/json']], $response->getHeaders());
+    }
+
+    public function test_the_body_reads_twice_and_takes_appended_bytes(): void
+    {
+        $body = JsonResponse::create(['a' => 1])->getBody();
+
+        self::assertSame('{"a":1}', (string) $body);
+        self::assertSame('{"a":1}', (string) $body);
+
+        $body->write("\n");
+        $body->rewind();
+
+        self::assertSame("{\"a\":1}\n", $body->getContents());
+    }
+
     public function test_invalid_utf8_raises_json_exception(): void
     {
         $this->expectException(JsonException::class);

@@ -40,6 +40,20 @@ final class SuperglobalsConformanceTest extends RuntimeAdapterConformanceTestCas
     }
 
     /**
+     * FpmAdapter turns the loop once after the response, so work a
+     * request leaves queued, such as the release of a streamed response's
+     * scope that nothing settled, runs before the script ends instead of
+     * being discarded with it.
+     */
+    public function test_work_queued_by_a_request_runs_before_the_script_ends(): void
+    {
+        self::assertTrue(
+            self::$driver?->runsQueuedWorkBeforeTheConnectionCloses(),
+            'the chain the request queued never ran before the script ended',
+        );
+    }
+
+    /**
      * The capability this environment's whole form contract rests on,
      * proven against a real server configured the wrong way. With
      * `enable_post_data_reading` on, PHP reads and parses the body

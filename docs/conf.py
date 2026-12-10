@@ -1,6 +1,11 @@
 # Configuration file for the Sphinx documentation builder.
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import html
+import re
+
+from docutils import nodes
+
 project = "Kinetis"
 copyright = "2026, Alon Noy"
 author = "Alon Noy"
@@ -48,6 +53,130 @@ def setup(app):
     from sphinx.highlighting import lexers
 
     lexers["php"] = PhpLexer(startinline=True)
+
+    # Runs before sphinxext-opengraph's own handler (default priority 500).
+    app.connect("html-page-context", _page_description, priority=400)
+
+
+# -- Page descriptions ---------------------------------------------------------
+# sphinxext-opengraph builds <meta name="description"> and og:description by
+# stripping every text node and re-inserting a space only before text that
+# does not start with punctuation, so the source's own spacing around inline
+# code and links is lost ("kinetis-amphp(see", "connection( DB_"). This
+# handler builds the same description from the same nodes, keeping the
+# source's whitespace, and hands it to the extension through its supported
+# inputs: an og:description page field, which it copies over its own tag,
+# and a description metatag, which stops it adding one.
+
+
+def _page_description(app, pagename, templatename, context, doctree):
+    if doctree is None or app.builder.name == "epub":
+        return
+
+    fields = context.get("meta") or {}
+    if "ogp_disable" in fields:
+        return
+
+    try:
+        length = int(fields.get("ogp_description_length", app.config.ogp_description_length))
+    except ValueError:
+        length = app.config.ogp_description_length
+
+    # The page title as the extension compares it: all its text, and only
+    # the text outside its markup.
+    title = context.get("title") or ""
+    titles = {
+        html.unescape(re.sub(r"<[^>]*>", "", title)),
+        html.unescape(re.sub(r"<([a-zA-Z0-9]+)\b[^>]*>.*?</\1>", "", title)),
+    }
+    description = _DescriptionVisitor(doctree, length, titles).describe()
+
+    if not description:
+        return
+
+    content = html.escape(description, quote=True)
+
+    if "og:description" not in fields:
+        context["meta"] = {**fields, "og:description": content}
+
+    metatags = context.get("metatags", "")
+    if app.config.ogp_enable_meta_description and not re.search(
+        r'<meta\b[^>]*\bname="description"', metatags
+    ):
+        context["metatags"] = metatags + f'<meta name="description" content="{content}" />\n'
+
+
+class _DescriptionVisitor(nodes.NodeVisitor):
+    """The extension's description rules, with the text's own whitespace.
+
+    Admonitions, comments, raw nodes and code blocks are skipped, the page
+    title is dropped, a title is followed by ":", list items by ",", a list
+    by ".", and a nested list starts with "-". The result is cut to the
+    configured length with a closing "...".
+    """
+
+    def __init__(self, document, length, titles):
+        super().__init__(document)
+        self.length = length
+        self.titles = titles
+        self.text = ""
+        self.list_level = 0
+        self.first_title_seen = False
+        self.result = None
+
+    def describe(self):
+        self.document.walkabout(self)
+
+        return self.result if self.result is not None else self._normalized()
+
+    def _normalized(self):
+        return re.sub(r"\s+", " ", self.text).strip()
+
+    def _separator(self, mark):
+        self.text = self.text.rstrip() + mark + " "
+
+    def dispatch_visit(self, node):
+        if self.result is not None:
+            raise nodes.StopTraversal
+
+        if isinstance(node, (nodes.Admonition, nodes.Invisible, nodes.raw, nodes.literal_block)):
+            raise nodes.SkipNode
+
+        if isinstance(node, nodes.Sequential):
+            self.list_level += 1
+            if self.list_level > 1:
+                self.text += " - "
+
+        if isinstance(node, nodes.title) and not self.first_title_seen:
+            self.first_title_seen = True
+            if node.astext() in self.titles:
+                raise nodes.SkipNode
+
+        if not node.children:
+            self.text += node.astext()
+
+    def dispatch_departure(self, node):
+        if self.result is not None:
+            return
+
+        if isinstance(node, nodes.title):
+            self._separator(":")
+        elif isinstance(node, nodes.Part):
+            self._separator(",")
+        elif isinstance(node, nodes.Sequential):
+            self.text = self.text.rstrip().removesuffix(",")
+            self._separator(".")
+            self.list_level -= 1
+        elif isinstance(node, nodes.TextElement) and not isinstance(node, nodes.Inline):
+            # A block (a paragraph, a term) ends: the next text starts a
+            # new word even where the source has no whitespace between them.
+            self.text += " "
+
+        normalized = self._normalized()
+        if len(normalized) > self.length:
+            cut = normalized[: self.length]
+            self.result = cut[:-3] + "..." if self.length >= 3 else cut
+
 
 # -- HTML output -------------------------------------------------------------
 

@@ -31,31 +31,48 @@ interface RuntimeAdapterInterface
     public const string MALFORMED_BODY_MESSAGE = 'The request body could not be parsed.';
 
     /**
+     * The message of the `501` an adapter that cannot emit a
+     * {@see StreamableResponseInterface} answers with, after abandoning
+     * the stream. A real HTTP response rather than a transport-level
+     * error, so a client sees a clean refusal; a conformance driver
+     * recognizes the refusal by this exact status and message pairing,
+     * since nothing else on the wire tells it from a `501` the handler
+     * itself returned.
+     */
+    public const string STREAMING_NOT_SUPPORTED_MESSAGE = 'This runtime cannot emit a streaming response.';
+
+    /**
      * Start the execution loop (persistent runtimes) or process the single
      * pending request/event (boot-and-die runtimes), invoking $handler once
      * per request with the PSR-7 request that arrived and emitting whatever
      * PSR-7 response it returns back to the environment.
      *
-     * @param callable(ServerRequestInterface): ResponseInterface $handler
+     * The second argument tells whether that request's client has left.
+     * {@see \Kinetis\Http\Kernel} binds it into the request's
+     * RequestScope. A runtime that cannot observe a departure passes
+     * {@see UnobservableClientConnection}.
+     *
+     * Once a request is answered, the event loop must run what that
+     * request left queued before the process ends or blocks for the next
+     * one, without waiting for the loop to become empty: a streamed
+     * response nothing settled releases its RequestScope from a queued
+     * callback. A runtime whose loop runs continuously does this already.
+     *
+     * @param callable(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      */
     public function run(callable $handler): void;
 
     /**
-     * Whether this runtime keeps AppScope warm across requests.
-     * {@see HttpStartup} reads it once and hands it to
-     * {@see \Kinetis\Http\Kernel}, the only consumer: it gates the
-     * `gc_collect_cycles()` that follows every request-scope disposal,
-     * including the deferred disposal a streamed response carries on its
-     * {@see \Kinetis\Http\StreamScopeLease}.
+     * Whether a full `gc_collect_cycles()` follows every request-scope
+     * disposal, including the deferred disposal a streamed response
+     * carries on its {@see \Kinetis\Http\StreamScopeLease}. True for a
+     * worker that keeps AppScope warm and serves one request at a time,
+     * where cycles would otherwise accumulate between requests; false
+     * under a boot-and-die SAPI, whose request shutdown frees them, and
+     * for a runtime serving concurrent requests, where a full collection
+     * would pause every request in flight. {@see HttpStartup}
+     * reads it once and hands it to {@see \Kinetis\Http\Kernel}, the
+     * only consumer.
      */
-    public function isPersistent(): bool;
-
-    /**
-     * How this runtime tells whether the client of the request in flight
-     * has left. The instance lives as long as the worker and holds no
-     * request state: it answers for whichever request is being served.
-     * {@see HttpStartup} hands it to {@see \Kinetis\Http\Kernel}, which
-     * binds it into every request's RequestScope.
-     */
-    public function clientConnection(): ClientConnectionInterface;
+    public function collectsCyclesAfterRequest(): bool;
 }

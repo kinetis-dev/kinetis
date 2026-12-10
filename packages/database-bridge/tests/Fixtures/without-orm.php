@@ -48,7 +48,7 @@ foreach (['withoutDatabase' => [], 'withDatabase' => ['DB_CONNECTION' => 'mysql'
     $observed[$case] = [
         'factoryBound' => $app->has('Kinetis\\Orm\\OrmFactory'),
         'managerBound' => $scope->isRegistered('Kinetis\\Orm\\EntityManager'),
-        'linkBound' => $app->has(MysqlLink::class),
+        'linkBound' => $app->has('db.default') && $app->has(MysqlLink::class),
         'guardResolves' => $scope->get(TransactionGuard::class) instanceof TransactionGuard,
     ];
 

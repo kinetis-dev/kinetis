@@ -736,11 +736,11 @@ is built.
 
 The response is `200` with `Content-Type: text/event-stream`,
 `Cache-Control: no-cache` and `X-Accel-Buffering: no`. When it is
-emitted, each event is written and flushed as one frame. The stream
-ends when:
+emitted, each event is one write to the runtime's response writer, and
+a heartbeat never splits an event. The stream ends when:
 
 - the generator returns;
-- the client connection reports the client gone after a write
+- a write finds the client gone, which throws `ClientGoneException`
   ({ref}`runtime-client-connection`);
 - `maxDuration` seconds have passed, checked before each event; the
   default is no limit;
@@ -750,8 +750,9 @@ ends when:
 **Heartbeat.** While the generator waits through the event loop (the
 HTTP client, a native database driver, a Revolt timer), a `: ping`
 comment is written every `heartbeat` seconds (default `15.0`). It keeps
-proxies from closing an idle connection, and under FrankenPHP the write
-is what reveals a client that left. A generator that blocks the process
+proxies and amphp's stream timeout from closing an idle connection, and
+under amphp and FrankenPHP the write is what reveals a client that
+left. A generator that blocks the process
 (`sleep()`, a PDO query) gives the loop no turn, so no heartbeat is
 written during that wait.
 
@@ -769,8 +770,8 @@ A worker that stops does not drain open streams. `maxDuration`, the
 heartbeat and the client-connection check are what bound a stream's
 lifetime.
 
-FrankenPHP and PHP-FPM stream the response; RoadRunner answers `501`
-and AWS Lambda fails the invocation, as for any streamed response
+amphp, FrankenPHP and PHP-FPM stream the response; RoadRunner answers
+`501` and AWS Lambda fails the invocation, as for any streamed response
 ({doc}`runtime-adapters`). Exclude `text/event-stream` from response
 compression in front of the application: a compressor that waits for a
 full block holds back events and heartbeats.

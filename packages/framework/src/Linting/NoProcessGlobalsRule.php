@@ -21,10 +21,12 @@ use PHPStan\Rules\RuleErrorBuilder;
  * into the PHP process or SAPI: `exit` and `die`, the request
  * superglobals, and the SAPI header, cookie, session, and connection-state
  * functions. In a persistent worker `exit` ends every in-flight request on
- * the worker's loop. Under RoadRunner and Lambda the superglobals are not
- * the request and a SAPI header never reaches the client; under PHP-FPM and
- * FrankenPHP both bypass the request and response Kinetis builds. The
- * SAPI's connection status answers only under some runtimes;
+ * the worker's loop. The superglobals, the SAPI headers and the connection
+ * state belong to the process, not to one request: a runtime that serves
+ * persistent or concurrent requests from one process shares them across
+ * those requests or never sets them, and every other runtime fills them
+ * outside the request and response Kinetis builds. The SAPI's connection
+ * status answers only under some runtimes;
  * `Kinetis\Runtime\ClientConnectionInterface` answers under every one. The
  * kinds, their replacements, and how to exempt a site are documented in
  * {@link https://kinetis.dev/docs/runtime-adapters.html#process-and-sapi-globals},
@@ -49,25 +51,25 @@ final class NoProcessGlobalsRule implements Rule
         . 'disposed, and in a persistent worker it ends every in-flight request on its event loop. Return a '
         . 'response or throw from a handler; a console command returns its exit code.';
 
-    private const string SUPERGLOBAL = '%s bypasses the PSR-7 request: RoadRunner and Lambda never fill it, and '
-        . 'under PHP-FPM and FrankenPHP the required enable_post_data_reading=0 leaves $_POST and $_FILES empty. '
-        . 'Use %s.';
+    private const string SUPERGLOBAL = '%s bypasses the PSR-7 request: it is process-wide state, which a persistent or concurrent runtime '
+        . 'shares across the requests it serves rather than filling per request, and the required '
+        . 'enable_post_data_reading=0 leaves $_POST and $_FILES empty under every SAPI that does fill it. Use %s.';
 
-    private const string HEADERS = '%s writes to the SAPI rather than the response: RoadRunner and Lambda run '
-        . 'on the CLI SAPI, which discards it, and under PHP-FPM and FrankenPHP it bypasses the response '
-        . 'Kinetis emits. Set the status and headers on the returned ResponseInterface.';
+    private const string HEADERS = '%s writes process-wide SAPI state rather than the response: a runtime serving persistent or '
+        . 'concurrent requests from the CLI SAPI discards it, and every other SAPI emits it outside the response '
+        . 'Kinetis builds. Set the status and headers on the returned ResponseInterface.';
 
-    private const string COOKIES = '%s writes to the SAPI rather than the response: RoadRunner and Lambda run '
-        . 'on the CLI SAPI, which discards it, and under PHP-FPM and FrankenPHP it bypasses the response '
-        . 'Kinetis emits. Add a Set-Cookie header to the returned ResponseInterface.';
+    private const string COOKIES = '%s writes process-wide SAPI state rather than the response: a runtime serving persistent or '
+        . 'concurrent requests from the CLI SAPI discards it, and every other SAPI emits it outside the response '
+        . 'Kinetis builds. Add a Set-Cookie header to the returned ResponseInterface.';
 
     private const string SESSION = '%s drives PHP\'s native session, which reads and writes SAPI cookies and '
         . 'process-wide state rather than the request and response. Use Kinetis\Session\Session from '
         . 'kinetis/session.';
 
-    private const string CONNECTION = '%s reads or changes the SAPI\'s connection state rather than the request: '
-        . 'RoadRunner and Lambda never set it, PHP-FPM ends the script instead of reporting it, and FrankenPHP '
-        . 'reports it per worker request. Inject Kinetis\Runtime\ClientConnectionInterface and call isGone().';
+    private const string CONNECTION = '%s reads or changes process-wide SAPI connection state rather than the request\'s: a runtime '
+        . 'serving persistent or concurrent requests from the CLI SAPI never sets it, and PHP-FPM ends the script '
+        . 'instead of reporting it. Inject Kinetis\Runtime\ClientConnectionInterface and call isGone().';
 
     /** Superglobal names, without the `$`, to their replacement. */
     private const array SUPERGLOBALS = [

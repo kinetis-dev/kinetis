@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * ext-pcntl is CLI-only and not loaded in the images this package's
+ * static analysis runs in, so the constants the supervisor and the
+ * adapter use are declared for Psalm.
+ */
+
+const SIGTERM = 15;
+const SIGINT = 2;
+const SIGKILL = 9;
+const SIG_DFL = 0;
+const WNOHANG = 1;

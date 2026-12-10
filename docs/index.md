@@ -111,12 +111,14 @@ when you need them, and the framework depends on none of them.
 
 ## Long-running or classic, same code
 
-Kinetis targets FrankenPHP's worker mode first: one warm process serving
-request after request. **The same application code runs unchanged under
-classic nginx and PHP-FPM**, on RoadRunner, and on AWS Lambda via Bref,
+Kinetis ships its own HTTP server, built on amphp: pure PHP, with no web
+server in front, where each warm process serves many requests at once
+on the event loop ({doc}`amphp-runtime`). FrankenPHP worker mode and
+RoadRunner are supported alternatives. **The same application code runs
+unchanged under classic nginx and PHP-FPM**, and on AWS Lambda via Bref,
 because the runtime is an adapter Kinetis talks to, not an assumption
 baked into the framework. Deploy the way you deploy today, and move to a
-worker when it suits you.
+persistent worker when it suits you.
 
 ## Built to a standard you can check
 
@@ -251,6 +253,7 @@ authorization
 :caption: Runtime and performance
 :hidden:
 
+amphp-runtime
 runtime-adapters
 concurrency
 caching

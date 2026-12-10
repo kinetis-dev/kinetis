@@ -2,6 +2,36 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.37.0
+
+### Added
+
+- `Kinetis\Http\StringStream`, a string-backed PSR-7 stream with no resource behind it.
+- `AppScope::bind()` takes `eager: true`: `boot()` builds that shared binding once the bindings are locked and before it returns, and a failure building it fails `boot()`. A later `bind()` or `instance()` under the same id replaces the eager mark with the binding; `eager: true` with `shared: false` throws `LogicException`.
+- `Config::scopes(string $key)` lists every connection name whose `Config::scopedKey()` form of `$key` is set, `default` first.
+
+### Changed
+
+- `RuntimeAdapterInterface` changed, and a third-party runtime adapter must be updated to it: `clientConnection()` is removed, `isPersistent()` is renamed `collectsCyclesAfterRequest()`, and the handler `run()` calls takes the request's `ClientConnectionInterface` as its second argument. The two entries below give the detail.
+- `RuntimeAdapterInterface::run()` calls its handler with the request and that request's `ClientConnectionInterface`; `clientConnection()` is removed. `Kernel::handle()` takes the connection as an optional second argument and binds `UnobservableClientConnection` without one, and the `Kernel` constructor no longer takes `clientConnection`.
+- `RuntimeAdapterInterface::isPersistent()` is renamed `collectsCyclesAfterRequest()`, and the `Kernel` constructor's `isPersistent` argument `collectsCyclesAfterRequest`.
+- A streamed response's emitter writes its body through a `Kinetis\Runtime\ResponseWriter` the runtime passes it: `StreamableResponseInterface::getEmitter()` returns a `Closure(ResponseWriter): void`, and an emitter that writes with `echo` and `flush()` must be updated to `$writer->write()`. A write to a client that has left throws `Kinetis\Runtime\Exception\ClientGoneException`, which `SuperglobalsBridge` logs at `info`. `EventStream` writes each event and heartbeat through the writer and ends at the write that finds the client gone, instead of checking `isGone()` after it.
+- The `501` message for a `StreamableResponseInterface` a runtime cannot stream is `RuntimeAdapterInterface::STREAMING_NOT_SUPPORTED_MESSAGE`.
+- `Kernel` keeps no request state between calls. A streamed response that is neither emitted nor abandoned releases its request scope from a callback its lease queues on the event loop when the last reference goes, with a warning, instead of at the start of the next request or before `handle()` answers.
+- `NoProcessGlobalsRule` and `NoStaticPropertiesRule` name the cause they report, state a persistent or concurrent runtime shares across the requests one process serves, rather than particular runtimes.
+- Plain-text and JSON responses are built on a `StringStream` in one construction, and an empty request body is staged without a temporary stream.
+- `SecurityHeadersMiddleware` returns the response unchanged when it already carries every configured header.
+
+### Removed
+
+- `StreamedResponse::carries()`, which had no caller outside `Kernel`.
+
+### Fixed
+
+- A request handled while an earlier request's streamed response was still waiting to be emitted no longer releases that response's request scope.
+- `FpmAdapter` gives the event loop one turn after the response, so work a request left queued runs before the script ends.
+- `AppScope` and `RequestScope` resolution is safe when several Fibers resolve at once, the tasks one request runs with `concurrently()` included. A Fiber no longer gets a `CircularDependencyException` for an id another Fiber is resolving; one asking for a shared binding under construction waits for it and receives the same instance or the same exception, so `RequestScope` builds a shared id once per request. A cycle across Fibers, and an id resolved from a Fiber its own factory started, raise `CircularDependencyException` instead of waiting forever.
+
 ## 1.36.0
 
 ### Added

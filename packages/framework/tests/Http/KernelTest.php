@@ -25,6 +25,7 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\OpenApi\OpenApiAccess;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\UnobservableClientConnection;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
 use Kinetis\Tests\Http\Fixtures\AppScopedConnectionWatcher;
 use Kinetis\Tests\Http\Fixtures\ClientConnectionController;
@@ -58,6 +59,7 @@ use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\UserController;
+use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
 use Nyholm\Psr7\ServerRequest;
@@ -421,7 +423,7 @@ final class KernelTest extends TestCase
         }
     }
 
-    public function test_forces_a_gc_cycle_at_the_end_of_a_request_when_persistent(): void
+    public function test_forces_a_gc_cycle_at_the_end_of_a_request_when_cycle_collection_is_on(): void
     {
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
 
@@ -430,12 +432,12 @@ final class KernelTest extends TestCase
         $router = new Router();
         $router->register(UserController::class);
 
-        (new Kernel($app, $router, isPersistent: true))->handle(new ServerRequest('GET', '/users/1'));
+        (new Kernel($app, $router, collectsCyclesAfterRequest: true))->handle(new ServerRequest('GET', '/users/1'));
 
         self::assertSame(1, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }
 
-    public function test_does_not_force_a_gc_cycle_when_not_persistent(): void
+    public function test_does_not_force_a_gc_cycle_when_cycle_collection_is_off(): void
     {
         $GLOBALS['kinetisGcCollectCyclesCallCount'] = 0;
 
@@ -444,7 +446,7 @@ final class KernelTest extends TestCase
         $router = new Router();
         $router->register(UserController::class);
 
-        (new Kernel($app, $router, isPersistent: false))->handle(new ServerRequest('GET', '/users/1'));
+        (new Kernel($app, $router, collectsCyclesAfterRequest: false))->handle(new ServerRequest('GET', '/users/1'));
 
         self::assertSame(0, $GLOBALS['kinetisGcCollectCyclesCallCount']);
     }
@@ -452,24 +454,30 @@ final class KernelTest extends TestCase
     // --- The client connection ---
 
     /**
-     * The connection handed to the Kernel is what a controller reads,
-     * through its constructor and through a route-method parameter alike.
+     * The connection passed with a request is what that request's
+     * controller reads, through its constructor and through a
+     * route-method parameter alike, and the next call on the same Kernel
+     * reads its own.
      */
-    public function test_a_controller_reads_the_client_connection_the_kernel_was_given(): void
+    public function test_each_request_reads_the_client_connection_passed_with_it(): void
     {
         $app = new AppScope();
         $app->boot();
         $router = new Router();
         $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+        $request = new ServerRequest('GET', '/client-connection');
 
-        $response = (new Kernel($app, $router, clientConnection: new GoneClientConnection()))
-            ->handle(new ServerRequest('GET', '/client-connection'));
+        $gone = $kernel->handle($request, new GoneClientConnection());
+        $connected = $kernel->handle($request, new UnobservableClientConnection());
+        $goneAgain = $kernel->handle($request, new GoneClientConnection());
 
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $response->getBody(), true));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $gone->getBody(), true));
+        self::assertSame(['constructor' => false, 'parameter' => false], json_decode((string) $connected->getBody(), true));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $goneAgain->getBody(), true));
     }
 
-    public function test_a_kernel_given_no_client_connection_never_reports_the_client_gone(): void
+    public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void
     {
         $app = new AppScope();
         $app->boot();
@@ -494,9 +502,9 @@ final class KernelTest extends TestCase
         $app->boot();
         $router = new Router();
         $router->register(ClientConnectionController::class);
-        $kernel = new Kernel($app, $router, clientConnection: new GoneClientConnection());
+        $kernel = new Kernel($app, $router);
 
-        $response = $kernel->handle(new ServerRequest('GET', '/client-connection/app-scoped'));
+        $response = $kernel->handle(new ServerRequest('GET', '/client-connection/app-scoped'), new GoneClientConnection());
 
         self::assertSame(500, $response->getStatusCode());
         /** @var array{message: string} $body */
@@ -571,6 +579,59 @@ final class KernelTest extends TestCase
     protected function tearDown(): void
     {
         Telemetry::global()->swap(new NullTelemetry());
+    }
+
+    /**
+     * Without a backend the request path makes no hook call; a backend
+     * swapped in between requests traces the next one in full, and
+     * swapping the no-op backend back stops it again.
+     */
+    public function test_a_swapped_backend_traces_the_next_request_and_the_no_op_one_stops_it(): void
+    {
+        $app = new AppScope();
+        $app->middleware(GlobalMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(UserController::class);
+        $kernel = new Kernel($app, $router);
+        $telemetry = Telemetry::global();
+
+        self::assertFalse($telemetry->enabled());
+        self::assertSame(200, $kernel->handle(new ServerRequest('GET', '/users/1'))->getStatusCode());
+
+        $recording = new RecordingTelemetry();
+        $telemetry->swap($recording);
+        $kernel->handle(new ServerRequest('GET', '/users/1'));
+
+        self::assertSame([
+            'requestStarted',
+            // The three fixed global middleware and the application's own.
+            'middlewareEntered',
+            'middlewareEntered',
+            'middlewareEntered',
+            'middlewareEntered',
+            'routeMatchStarted',
+            'routeMatchEnded',
+            'controllerInvoked',
+            'controllerReturned',
+            'responseEncodingStarted',
+            'responseEncodingEnded',
+            'middlewareExited',
+            'middlewareExited',
+            'middlewareExited',
+            'middlewareExited',
+            'requestEnded',
+        ], array_values(array_filter(
+            array_column($recording->calls, 0),
+            static fn (string $hook): bool => $hook !== 'phase',
+        )));
+
+        $telemetry->swap(new NullTelemetry());
+        $calls = count($recording->calls);
+        $kernel->handle(new ServerRequest('GET', '/users/1'));
+
+        self::assertFalse($telemetry->enabled());
+        self::assertCount($calls, $recording->calls);
     }
 
     public function test_global_middleware_runs_for_a_matched_route(): void
@@ -824,6 +885,38 @@ final class KernelTest extends TestCase
             [MethodLevelMiddleware::class, GroupedAuthMiddleware::class, GroupedAdminMiddleware::class],
             RecordingMiddleware::$log,
         );
+    }
+
+    /**
+     * The expansion is kept per route after its first request: a second
+     * request runs the same order, and a Kernel built with other groups
+     * over the very same routes expands them its own way.
+     */
+    public function test_a_routes_expansion_is_reused_and_follows_its_kernels_own_groups(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+
+        $router = new Router();
+        $router->register(MiddlewareGroupController::class);
+        $kernel = new Kernel($app, $router, middlewareGroups: $this->middlewareGroups());
+        $expected = [MethodLevelMiddleware::class, GroupedAuthMiddleware::class, GroupedAdminMiddleware::class];
+
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $regrouped = new Kernel($app, $router, middlewareGroups: ['admin' => [GroupedAdminMiddleware::class]]);
+        $regrouped->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame([MethodLevelMiddleware::class, GroupedAdminMiddleware::class], RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
     }
 
     public function test_a_reference_to_an_undeclared_group_fails_when_the_kernel_is_constructed(): void

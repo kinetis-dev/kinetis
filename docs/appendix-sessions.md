@@ -39,8 +39,9 @@ a timezone-naive column keeps a shared connection's session timezone
 out of when a session expires; the package never changes that setting
 itself.
 
-The `sql` driver uses the link `kinetis/database-bridge` binds, or a
-`MysqlLink`/`PostgresLink` your own `bootstrap.php` binds. The `redis`
+The `sql` driver uses the dialect contract `kinetis/database-bridge`
+binds, which resolves `db.default`, or a `MysqlLink`/`PostgresLink` your
+own `bootstrap.php` binds. The `redis`
 driver requires the application's `CacheInterface` binding to be
 `RedisSimpleCache`, which `AppScope::boot()` registers when Redis is
 configured. Both name what is missing when they cannot find it.

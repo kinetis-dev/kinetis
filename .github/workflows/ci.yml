@@ -107,6 +107,10 @@ jobs:
           # prebuilt extension there, not a from-source Alpine compile;
           # it skips itself cleanly here with neither present.
           - { name: roadrunner-adapter, dir: packages/roadrunner-adapter, phpunit: true, composerFlags: "--ignore-platform-req=ext-sockets" }
+          # The suite forks real server processes (ext-pcntl) and boots an
+          # application with kinetis/i18n (ext-intl); neither is in the
+          # stock image or the Composer one.
+          - { name: amphp-adapter, dir: packages/amphp-adapter, phpunit: true, needsPcntl: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl" }
           - { name: query-builder, dir: packages/query-builder, phpunit: true }
           - { name: orm, dir: packages/orm, phpunit: true }
           - { name: views, dir: packages/views, phpunit: true }
@@ -188,7 +192,7 @@ jobs:
         run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v "$PWD":/app -w /app/${{ matrix.package.dir }} composer:2.11 audit
 
       - name: PHPUnit
-        if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash && !matrix.package.needsIntl
+        if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash && !matrix.package.needsIntl && !matrix.package.needsPcntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/phpunit
 
       - name: PHPUnit (needs ext-sockets, which needs linux-headers on top of $PHPIZE_DEPS under Alpine)
@@ -205,6 +209,10 @@ jobs:
       # setup.sh is a bash script - it builds the docker command as an
       # array - and mcp-docs' suite runs it against stand-in binaries.
       # Alpine ships no bash.
+      - name: PHPUnit (needs ext-pcntl and ext-intl, since amphp-adapter's suite forks server processes that boot kinetis/i18n)
+        if: matrix.package.phpunit && matrix.package.needsPcntl
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
+
       - name: PHPUnit (needs bash, since mcp-docs' suite drives setup.sh)
         if: matrix.package.phpunit && matrix.package.needsBash
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache bash >/dev/null && php vendor/bin/phpunit"

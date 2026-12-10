@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\DatabaseBridge;
 
+use InvalidArgumentException;
 use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
 use Kinetis\Container\PackageBootstrapInterface;
@@ -30,27 +31,30 @@ use Psr\Log\LoggerInterface;
  * registered on that same scope's disposal then; a unit that never
  * resolves it constructs none.
  *
- * With DB_CONNECTION configured, the default connection is built and
- * bound under its dialect contract, MysqlLink or PostgresLink, and is
- * closed when the application scope is disposed. SqlLink is bound as an
- * uncached alias that resolves the dialect contract on every lookup, so
- * application code constructor-injects either type with no bootstrap
- * code of its own and both return the same link. Without DB_CONNECTION
- * no connection is built and no link contract is bound: "no database"
- * is a configuration, not an error. The application's bootstrap.php runs
- * after this and wins on a shared binding, keeping ownership of the
- * link it binds: a replaced dialect binding is what SqlLink then
- * returns, and an explicit SqlLink binding replaces the alias. A named
- * connection is bound for SQL only by the application.
+ * Every connection follows one rule. Each one configured by its
+ * DB_CONNECTION or DB_{NAME}_CONNECTION key is bound as "db.{name}"
+ * ("db.default" for the plain keys), a shared binding whose factory
+ * builds the link and registers its close() on the application scope.
+ * The application's bootstrap.php runs after this and replaces a
+ * connection by binding the same id, so the replaced factory never runs
+ * and the replacement stays the application's to close. "db.default" and
+ * every connection the compiled entity metadata names are eager: boot()
+ * opens them, after every bootstrap and before the first unit of work.
+ * Any other configured connection opens on its first resolution.
+ *
+ * With DB_CONNECTION set, its value names the default connection's
+ * dialect, and the dialect contract (MysqlLink or PostgresLink) and
+ * SqlLink are unshared aliases resolving "db.default" on every lookup,
+ * so application code constructor-injects either. Without it, nothing
+ * binds the contract types: "no database" is a configuration, not an
+ * error.
  *
  * kinetis/orm is optional and detected with class_exists(). With it, an
  * OrmFactoryRegistry is bound for the worker and a lazy
- * EntityManagerRegistry on every RequestScope, each covering every
- * connection an entity names; see bindOrm(). With DB_CONNECTION,
- * OrmFactory and a request-scoped EntityManager are the registries'
- * default-connection entries; without it, both resolve to
- * DatabaseNotConfiguredException. Without kinetis/orm, no ORM service is
- * bound.
+ * EntityManagerRegistry on every RequestScope, over the "db.{name}"
+ * links; see bindOrm(). OrmFactory and a request-scoped EntityManager
+ * are the registries' default-connection entries. Without kinetis/orm,
+ * no ORM service is bound.
  */
 final class PackageBootstrap implements PackageBootstrapInterface
 {
@@ -58,31 +62,88 @@ final class PackageBootstrap implements PackageBootstrapInterface
     public function register(AppScope $app, Config $config): void
     {
         $app->onRequestScopeCreated(self::bindTransactionGuard(...));
-        $contract = null;
 
-        if ($config->get('DB_CONNECTION') !== null) {
-            $link = ConnectionFactory::fromConfig($config);
-            $contract = $link instanceof MysqlLink ? MysqlLink::class : PostgresLink::class;
+        $orm = class_exists(OrmFactory::class);
+        $entityConnections = [];
 
-            // This package opened it, so this package closes it when the
-            // worker ends, registered ahead of the binding so a later
-            // bootstrap or boot failure still closes it, and holding this
-            // exact object so an application binding its own link owns that
-            // one.
-            $app->onDispose($link->close(...));
-            $app->instance($contract, $link);
-            // Unshared and resolved through the dialect binding on every
-            // lookup, so a replacement of that binding is returned here even
-            // after SqlLink was already resolved once.
-            $app->bind(SqlLink::class, static function (AppScope $app) use ($contract): SqlLink {
-                /** @var MysqlLink|PostgresLink */
-                return $app->get($contract);
-            }, shared: false);
+        if ($orm && $app->has(OrmMetadata::class)) {
+            /** @var OrmMetadata $compiled */
+            $compiled = $app->get(OrmMetadata::class);
+            $entityConnections = $compiled->registry()->connections();
         }
 
-        if (class_exists(OrmFactory::class)) {
-            self::bindOrm($app, $config, $contract);
+        foreach ($config->scopes('DB_CONNECTION') as $connection) {
+            if ($connection === 'app') {
+                throw new LogicException(
+                    'DB_APP_CONNECTION names a connection "app", whose DB_APP_* keys would collide with DB_APP_NAME. '
+                    . 'Give that connection another name.',
+                );
+            }
+
+            $app->bind(
+                "db.{$connection}",
+                static function (AppScope $app) use ($config, $connection): MysqlLink|PostgresLink {
+                    $link = ConnectionFactory::fromConfig($config, $connection);
+                    // This package built it, so this package closes it; an
+                    // application replacement of the binding never gets here.
+                    $app->onDispose($link->close(...));
+
+                    return $link;
+                },
+                eager: $connection === 'default' || \in_array($connection, $entityConnections, true),
+            );
         }
+
+        $dialect = $config->get('DB_CONNECTION');
+
+        if ($dialect !== null) {
+            self::bindContracts($app, $dialect);
+        }
+
+        if ($orm) {
+            self::bindOrm($app);
+        }
+    }
+
+    /**
+     * Binds the dialect contract DB_CONNECTION names, and SqlLink, as
+     * unshared aliases of "db.default", so each lookup returns whatever
+     * that binding holds, an application replacement included. The
+     * dialect is fixed from the key, not from a built link, so nothing is
+     * opened here.
+     */
+    private static function bindContracts(AppScope $app, string $dialect): void
+    {
+        $contract = match ($dialect) {
+            'mysql' => MysqlLink::class,
+            'pgsql' => PostgresLink::class,
+            default => throw new InvalidArgumentException('DB_CONNECTION must be "mysql" or "pgsql".'),
+        };
+
+        $resolve = static function (AppScope $app) use ($contract, $dialect): MysqlLink|PostgresLink {
+            $link = $app->get('db.default');
+
+            if (!$link instanceof $contract) {
+                throw new LogicException(
+                    "DB_CONNECTION is \"{$dialect}\", which needs a {$contract}, and \"db.default\" is bound to "
+                    . self::describeLink($link) . '. Set DB_CONNECTION to the dialect of the link bound as "db.default".',
+                );
+            }
+
+            return $link;
+        };
+
+        $app->bind($contract, $resolve, shared: false);
+        $app->bind(SqlLink::class, $resolve, shared: false);
+    }
+
+    private static function describeLink(mixed $link): string
+    {
+        return match (true) {
+            $link instanceof MysqlLink => 'a MySQL link (' . $link::class . ')',
+            $link instanceof PostgresLink => 'a PostgreSQL link (' . $link::class . ')',
+            default => get_debug_type($link),
+        };
     }
 
     private static function bindTransactionGuard(RequestScope $scope): void
@@ -102,38 +163,25 @@ final class PackageBootstrap implements PackageBootstrapInterface
     /**
      * One OrmFactoryRegistry per worker, built on first use from the
      * OrmMetadata bound when it is resolved (the framework's compiled
-     * instance or an application's replacement) over a link for the
-     * default connection when DB_CONNECTION is set and for every
-     * connection an entity names. The default link is whatever is bound
-     * under $contract then; a named one is resolved by link(). Each
-     * scope's EntityManagerRegistry is created on its first resolution, in
-     * the Fiber resolving it, and its close() registered on that scope
-     * then. OrmFactory and EntityManager resolve the default connection's
-     * entries of the two registries on every lookup.
-     *
-     * @param class-string<MysqlLink>|class-string<PostgresLink>|null $contract null without DB_CONNECTION
+     * instance or an application's replacement) over the "db.{name}" link
+     * of every connection an entity names, and of the default connection
+     * whenever "db.default" is bound. Each scope's EntityManagerRegistry
+     * is created on its first resolution, in the Fiber resolving it, and
+     * its close() registered on that scope then. OrmFactory and
+     * EntityManager resolve the default connection's entries of the two
+     * registries on every lookup; the registry reports a missing one.
      */
-    private static function bindOrm(AppScope $app, Config $config, ?string $contract): void
+    private static function bindOrm(AppScope $app): void
     {
-        // Named links this package built, kept across failed resolutions so
-        // a retry after a configuration error never builds a second client.
-        $built = [];
-
-        $app->bind(OrmFactoryRegistry::class, static function (AppScope $app) use ($config, $contract, &$built): OrmFactoryRegistry {
+        $app->bind(OrmFactoryRegistry::class, static function (AppScope $app): OrmFactoryRegistry {
             /** @var OrmMetadata $metadata */
             $metadata = $app->get(OrmMetadata::class);
             $registry = $metadata->registry();
-            /** @var array<string, MysqlLink|PostgresLink> $links */
-            $links = $contract === null ? [] : ['default' => $app->get($contract)];
 
-            foreach ($registry->connections() as $connection) {
-                $links[$connection] ??= self::link($app, $config, $connection, $built);
-            }
-
-            return OrmFactoryRegistry::create($links, $registry);
+            return OrmFactoryRegistry::create(self::ormLinks($app, $registry->connections()), $registry);
         });
 
-        $app->onRequestScopeCreated(static function (RequestScope $scope) use ($contract): void {
+        $app->onRequestScopeCreated(static function (RequestScope $scope): void {
             $scope->bind(EntityManagerRegistry::class, static function (RequestScope $scope): EntityManagerRegistry {
                 /** @var OrmFactoryRegistry $factories */
                 $factories = $scope->get(OrmFactoryRegistry::class);
@@ -143,54 +191,45 @@ final class PackageBootstrap implements PackageBootstrapInterface
                 return $managers;
             });
 
-            if ($contract !== null) {
-                $scope->bind(EntityManager::class, static function (RequestScope $scope): EntityManager {
-                    /** @var EntityManagerRegistry $managers */
-                    $managers = $scope->get(EntityManagerRegistry::class);
+            $scope->bind(EntityManager::class, static function (RequestScope $scope): EntityManager {
+                /** @var EntityManagerRegistry $managers */
+                $managers = $scope->get(EntityManagerRegistry::class);
 
-                    return $managers->manager('default');
-                }, shared: false);
-            }
+                return $managers->manager('default');
+            }, shared: false);
         });
 
-        if ($contract !== null) {
-            $app->bind(OrmFactory::class, static function (AppScope $app): OrmFactory {
-                /** @var OrmFactoryRegistry $factories */
-                $factories = $app->get(OrmFactoryRegistry::class);
+        $app->bind(OrmFactory::class, static function (AppScope $app): OrmFactory {
+            /** @var OrmFactoryRegistry $factories */
+            $factories = $app->get(OrmFactoryRegistry::class);
 
-                return $factories->factory('default');
-            }, shared: false);
-
-            return;
-        }
-
-        // Bound to a named failure, so neither reaches autowiring, whose
-        // refusal of their non-public constructors would not name the
-        // missing setting.
-        $app->bind(OrmFactory::class, static fn (): never => throw DatabaseNotConfiguredException::forOrm(OrmFactory::class));
-        $app->bind(EntityManager::class, static fn (): never => throw DatabaseNotConfiguredException::forOrm(EntityManager::class));
+            return $factories->factory('default');
+        }, shared: false);
     }
 
     /**
-     * A named connection's link: the application's "db.{name}" binding,
-     * which stays the application's to close, or else one built from the
-     * connection's DB_{NAME}_* keys and closed with the application scope.
-     * The connection key is checked first, so an unconfigured connection is
-     * reported by that key rather than by whichever other key is read
-     * first. The default connection arrives here only without
-     * DB_CONNECTION.
+     * The "db.{name}" link of every connection an entity names, and of
+     * the default connection whenever "db.default" is bound.
      *
-     * @param array<string, MysqlLink|PostgresLink> $built
+     * @param list<string> $entityConnections
+     *
+     * @return array<string, MysqlLink|PostgresLink>
      */
-    private static function link(AppScope $app, Config $config, string $connection, array &$built): MysqlLink|PostgresLink
+    private static function ormLinks(AppScope $app, array $entityConnections): array
     {
-        if ($connection === 'default') {
-            throw DatabaseNotConfiguredException::forOrm(OrmFactoryRegistry::class);
-        }
+        $links = [];
 
-        $id = "db.{$connection}";
+        foreach (['default', ...$entityConnections] as $connection) {
+            $id = "db.{$connection}";
 
-        if ($app->has($id)) {
+            if (!$app->has($id)) {
+                if ($connection === 'default') {
+                    continue;
+                }
+
+                throw DatabaseNotConfiguredException::forConnection(OrmFactoryRegistry::class, $connection);
+            }
+
             $link = $app->get($id);
 
             if (!$link instanceof MysqlLink && !$link instanceof PostgresLink) {
@@ -200,20 +239,13 @@ final class PackageBootstrap implements PackageBootstrapInterface
                 );
             }
 
-            return $link;
+            $links[$connection] = $link;
         }
 
-        if (isset($built[$connection])) {
-            return $built[$connection];
+        if (!isset($links['default']) && \in_array('default', $entityConnections, true)) {
+            throw DatabaseNotConfiguredException::forOrm(OrmFactoryRegistry::class);
         }
 
-        if ($config->get(Config::scopedKey('DB_CONNECTION', $connection)) === null) {
-            throw DatabaseNotConfiguredException::forConnection(OrmFactoryRegistry::class, $connection);
-        }
-
-        $link = ConnectionFactory::fromConfig($config, $connection);
-        $app->onDispose($link->close(...));
-
-        return $built[$connection] = $link;
+        return $links;
     }
 }

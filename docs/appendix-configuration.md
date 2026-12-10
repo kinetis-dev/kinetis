@@ -35,34 +35,51 @@ The segment always lands after the first underscore, so a key with a
 longer prefix splits at that same point: `FILESYSTEM_S3_BUCKET` becomes
 `FILESYSTEM_ARCHIVE_S3_BUCKET`, not `FILESYSTEM_S3_ARCHIVE_BUCKET`.
 
+`$config->scopes(string $key): list<string>` is the inverse: every
+connection name whose scoped form of `$key` is set, an empty value
+included. `default` comes first when the plain key is set, then each
+name, lowercased, in key order. Only names of an uppercase letter
+followed by uppercase letters or digits match, so a key that merely
+contains `$key`'s parts is not read as a connection:
+
+```{code-block} php
+// DB_CONNECTION=mysql, DB_REPORTING_CONNECTION=pgsql,
+// DB_MAX_CONNECTIONS=8, FAILED_JOBS_DB_CONNECTION_NAME=reporting
+$config->scopes('DB_CONNECTION');   // ['default', 'reporting']
+```
+
 `'default'` resolves to the plain, unprefixed key: a connection you
 never name behaves exactly as if this feature did not exist. A scoped key
 can coincide with a default one: a SQL connection named `app` would read
 its database name from `DB_APP_NAME`, which is also the default
 connection's Postgres application name. `kinetis/orm` refuses `app` as an
-entity's connection, and `kinetis/migrations` as a connection directory
-or `--connection` value, for that reason. Both take connection names of
-lowercase ASCII letters and digits starting with a letter, so no other
-two connection names share a key.
+entity's connection, `kinetis/migrations` as a connection directory
+or `--connection` value, and `kinetis/database-bridge` refuses
+`DB_APP_CONNECTION` at boot, for that reason. `kinetis/orm` and
+`kinetis/migrations` take connection names of lowercase ASCII letters and
+digits starting with a letter, so no other two connection names share a
+key.
 
-Every package bootstrap except `kinetis/queue`'s reads its own selector
-unscoped (`DB_CONNECTION`, `FILESYSTEM_DRIVER`, `MAILER_DSN`,
-`SEARCH_OPENSEARCH_HOST`, `SEARCH_ELASTICSEARCH_HOST`, `SESSION_DRIVER`,
-`BROADCAST_DRIVER`) and wires the default connection alone.
-`kinetis/queue`'s bootstrap wires the one queue connection
-`QUEUE_CONNECTION_NAME` names, `default` when unset, gated on that
-connection's own scoped `QUEUE_CONNECTION` selector;
+Every package bootstrap except `kinetis/queue`'s and
+`kinetis/database-bridge`'s reads its own selector unscoped
+(`FILESYSTEM_DRIVER`, `MAILER_DSN`, `SEARCH_OPENSEARCH_HOST`,
+`SEARCH_ELASTICSEARCH_HOST`, `SESSION_DRIVER`, `BROADCAST_DRIVER`) and
+wires the default connection alone. `kinetis/queue`'s bootstrap wires the
+one queue connection `QUEUE_CONNECTION_NAME` names, `default` when unset,
+gated on that connection's own scoped `QUEUE_CONNECTION` selector;
 `queue:work --connection=<name>` builds any other (see "Queue" below).
 `kinetis/queue-failed-jobs` builds the one SQL connection
 `FAILED_JOBS_DB_CONNECTION_NAME` names, `default` when unset (see
-"Failed jobs" below). Beyond those, the one named connection resolved automatically is a SQL
-connection an ORM entity names with `#[Entity(connection: ...)]`: with
-`kinetis/orm` installed, `kinetis/database-bridge` builds it from its
-scoped `DB_*` keys, or takes the application's `db.<name>` binding, when
-the ORM first needs it (see {doc}`orm`'s "Entities on other
-connections"). Any other named connection is built explicitly in
-`bootstrap.php` and registered under an id of your own, or constructed
-where it is needed:
+"Failed jobs" below).
+
+`kinetis/database-bridge` binds every SQL connection whose
+`DB_CONNECTION` or `DB_<NAME>_CONNECTION` is set, as `db.default` or
+`db.<name>`. The default connection and every connection an ORM entity
+names with `#[Entity(connection: ...)]` open while the application
+boots; any other opens on its first `get()`. A `db.<name>` binding in
+`bootstrap.php` replaces the bridge's before anything is built (see
+{ref}`database-reference-registration`). Application code takes a named
+connection by its id:
 
 ```{code-block} text
 :caption: .env
@@ -75,15 +92,13 @@ DB_REPORTING_PASSWORD=secret
 ```
 
 ```{code-block} php
-:caption: bootstrap.php
+use Kinetis\Container\AppScope;
+use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\QueryBuilder\Query;
 
-use Kinetis\DatabaseBridge\ConnectionFactory;
-
-return static function (AppScope $app, Config $config): void {
-    // kinetis/database-bridge already binds the default DB_* connection
-    // under its own dialect contract.
-    $app->instance('db.reporting', ConnectionFactory::fromConfig($config, 'reporting'));
-};
+/** @var PostgresLink $reporting */
+$reporting = $app->get('db.reporting');
+$rows = new Query($reporting)->table('orders')->select('id', 'total')->get();
 ```
 
 See {doc}`config`'s "Named connections" for the short version, and
@@ -212,12 +227,24 @@ does not.
 
 ### Database (`kinetis/database-bridge`): all scoped
 
-Read by `kinetis/database-bridge`'s `ConnectionFactory`.
-`DB_CONNECTION` is what the bridge's package bootstrap gates on, and it gates on
-the key being *absent*, not blank: `DB_CONNECTION=` activates the package
-and then fails on the dialect check. A named connection's
-`DB_<NAME>_CONNECTION` is the key the ORM wiring checks for an entity's
-connection before it reads any other.
+Read by `kinetis/database-bridge`'s `ConnectionFactory`. The bridge's
+package bootstrap binds one connection for every `DB_CONNECTION` and
+`DB_<NAME>_CONNECTION` key that is set, a blank value included:
+`db.default` for the plain keys, `db.<name>` (the name lowercased) for a
+named one. `DB_DEFAULT_CONNECTION` names no connection, and
+`DB_APP_CONNECTION` fails the boot (see [Named connections](#named-connections)).
+`db.default` and every connection an ORM entity names open while the
+application boots; any other opens on its first `get()`. Each
+connection's `DB_CONNECTION` or `DB_<NAME>_CONNECTION` must be `mysql`
+or `pgsql`, checked when the connection is built.
+
+Only the plain `DB_CONNECTION` also binds the dialect contract its value
+names (`MysqlLink` or `PostgresLink`) and `SqlLink`, both resolving
+`db.default`. The bootstrap checks that value when it registers, so
+`DB_CONNECTION=` fails the boot; without `DB_CONNECTION`, nothing binds those contracts. An
+entity on a connection with no `db.<name>` binding, from the bridge or
+`bootstrap.php`, fails with `DatabaseNotConfiguredException` when the
+ORM is first used.
 
 | Key | Default | Purpose |
 |---|---|---|
@@ -227,7 +254,7 @@ connection before it reads any other.
 | `DB_NAME` | `app` | Database name. |
 | `DB_USER` | `app` | User. |
 | `DB_PASSWORD` | *(required for mysql/pgsql)* | Password. An empty value is a valid empty password, not a missing key. |
-| `DB_DRIVER` | `auto` | `auto` (native when `frankenphp_handle_request()` exists or `RR_MODE=http` is set, PDO everywhere else: Lambda included), `native`, or `pdo`. |
+| `DB_DRIVER` | `auto` | `auto` (native when the amphp runtime is running, `frankenphp_handle_request()` exists, or `RR_MODE=http` is set, PDO everywhere else: Lambda included), `native`, or `pdo`. |
 | `DB_CHARSET` | `utf8mb4` on MySQL | Connection charset; identifier characters only. |
 | `DB_COLLATION` | | MySQL collation (`SET NAMES ... COLLATE`); identifier characters only. Rejected by the Postgres drivers. |
 | `DB_SSLMODE` | | `disable`/`require`/`verify-ca`/`verify-full` on every driver; libpq additionally accepts `allow`/`prefer`, which the MySQL drivers reject as having no opportunistic TLS. |
@@ -237,8 +264,8 @@ connection before it reads any other.
 | `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Unset means no client-side connect timeout. |
 | `DB_APP_NAME` | | Postgres `application_name`. Rejected by the MySQL drivers. |
 | `DB_COMPRESSION` | | MySQL protocol compression. On for `1`/`true`/`on`/`yes` (case-insensitively); any other value is off. Rejected by the Postgres drivers. |
-| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
-| `DB_WARM_CONNECTIONS` | `0` | Connections opened at boot instead of first use: load-bearing for the mysqli driver under worker mode; must not be negative. |
+| `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per server process under the amphp runtime, where `APP_CORES` is the process count, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
+| `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the amphp runtime | Connections opened when the link is built instead of on first use: load-bearing for the mysqli driver under worker mode; must not be negative. |
 
 ### Redis (`kinetis/cache-redis`, `kinetis/queue-redis`): all scoped
 
@@ -386,6 +413,7 @@ the engine's `fromConfig()` is called for a named connection.
 | `SESSION_SAMESITE` | `Lax` | Cookie `SameSite` attribute: `Strict`, `Lax`, or `None`. `None` requires `SESSION_SECURE`. |
 | `SESSION_SECURE` | `true` | Cookie `Secure` attribute: `false` only for non-TLS local development. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
+| `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection, bound as `db.<name>` (see {doc}`session`). |
 
 The `redis` and `sql` drivers each need their own package installed and
 configured, and say which when they are not; {doc}`session` lists what

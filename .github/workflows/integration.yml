@@ -1233,6 +1233,55 @@ jobs:
         working-directory: packages/roadrunner-adapter
         run: php vendor/bin/phpunit tests/RoadRunnerConformanceTest.php
 
+  amphp-runtime:
+    name: amphp runtime against MySQL (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    # The whole amphp-adapter suite with MySQL reachable: the server
+    # processes it forks choose the native driver and warm their pools at
+    # boot, and tests/Integration/DatabaseTest.php, skipped in ci.yml
+    # without MYSQL_HOST, runs overlapping transactions against them.
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.4', '8.5']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mysqli, intl, pcntl, posix
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        working-directory: packages/amphp-adapter
+        run: composer install --no-interaction --prefer-dist
+
+      - name: PHPUnit with MySQL
+        working-directory: packages/amphp-adapter
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+
   orm-runtime:
     name: orm request sequence (${{ matrix.sapi }})
     runs-on: ubuntu-latest

@@ -37,7 +37,7 @@
   },
   "appendix-configuration.html": {
    "canonical": "https://kinetis.dev/docs/appendix-configuration.html",
-   "description": "Every key Kinetis and its packages read from the environment, the exact mechanics behind a named connection, and why.env sits outside the AOT cache. For the task-first path (.env loading, typed Con...",
+   "description": "Every key Kinetis and its packages read from the environment, the exact mechanics behind a named connection, and why .env sits outside the AOT cache. For the task-first path (.env loading, typed Co...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-configuration.html",
    "title": "Appendix: Configuration Reference - Kinetis"
@@ -51,7 +51,7 @@
   },
   "appendix-database.html": {
    "canonical": "https://kinetis.dev/docs/appendix-database.html",
-   "description": "The complete contract behind Database: which package owns what, using the packages without Kinetis, and how the drivers, transactions and TransactionGuard behave. The guides ( Database, Query Build...",
+   "description": "The complete contract behind Database: which package owns what, using the packages without Kinetis, and how the drivers, transactions and TransactionGuard behave. The guides (Database, Query Builde...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-database.html",
    "title": "Appendix: Databases - Kinetis"
@@ -100,7 +100,7 @@
   },
   "appendix-packages.html": {
    "canonical": "https://kinetis.dev/docs/appendix-packages.html",
-   "description": "A reference map of what exists in each optional satellite package, by namespace. For core ( kinetis/framework itself), see Appendix: System Layout. Two entries under packages/ are not mapped here, ...",
+   "description": "A reference map of what exists in each optional satellite package, by namespace. For core (kinetis/framework itself), see Appendix: System Layout. Two entries under packages/ are not mapped here, b...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-packages.html",
    "title": "Appendix: Satellite Packages - Kinetis"
@@ -128,14 +128,14 @@
   },
   "appendix-routing-validation.html": {
    "canonical": "https://kinetis.dev/docs/appendix-routing-validation.html",
-   "description": "The route, binding, validation and OpenAPI rules behind Routing & Validation. That guide covers declaring routes, binding and validating input, responses and the generated document; this page i...",
+   "description": "The route, binding, validation and OpenAPI rules behind Routing & Validation. That guide covers declaring routes, binding and validating input, responses and the generated document; this page is th...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-routing-validation.html",
    "title": "Appendix: Routing & Validation - Kinetis"
   },
   "appendix-runtime.html": {
    "canonical": "https://kinetis.dev/docs/appendix-runtime.html",
-   "description": "The contracts behind Runtime Adapters, Concurrency and Caching & AOT Compilation: how a request body is staged, counted and parsed, how forwarded headers and Lambda events become a request’s id...",
+   "description": "The contracts behind Runtime Adapters, Concurrency and Caching & AOT Compilation: how a request body is staged, counted and parsed, how forwarded headers and Lambda events become a request’s identi...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-runtime.html",
    "title": "Appendix: Runtime Reference - Kinetis"
@@ -149,7 +149,7 @@
   },
   "appendix-sessions.html": {
    "canonical": "https://kinetis.dev/docs/appendix-sessions.html",
-   "description": "The contracts behind Sessions & CSRF: expiry, cookie name prefixes, how a presented cookie id is verified, how a CSRF check interacts with the session lifecycle, when writes reach the store, an...",
+   "description": "The contracts behind Sessions & CSRF: expiry, cookie name prefixes, how a presented cookie id is verified, how a CSRF check interacts with the session lifecycle, when writes reach the store, and wh...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-sessions.html",
    "title": "Appendix: Sessions Reference - Kinetis"
@@ -170,7 +170,7 @@
   },
   "appendix.html": {
    "canonical": "https://kinetis.dev/docs/appendix.html",
-   "description": "A reference map of what exists in core, by namespace. For the optional satellite packages ( kinetis/auth, kinetis/queue, kinetis/storage, and so on), see Appendix: Satellite Packages. Kinetis\\Conta...",
+   "description": "A reference map of what exists in core, by namespace. For the optional satellite packages (kinetis/auth, kinetis/queue, kinetis/storage, and so on), see Appendix: Satellite Packages. Kinetis\\Contai...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix.html",
    "title": "Appendix: System Layout - Kinetis"
@@ -184,14 +184,14 @@
   },
   "auth-jwt.html": {
    "canonical": "https://kinetis.dev/docs/auth-jwt.html",
-   "description": "kinetis/auth-jwt authenticates requests with signed JSON Web Tokens. JwtIssuer signs a token when a user logs in, JwtAuthMiddleware guards a route by verifying the Authorization: Bearer <token&g...",
+   "description": "kinetis/auth-jwt authenticates requests with signed JSON Web Tokens. JwtIssuer signs a token when a user logs in, JwtAuthMiddleware guards a route by verifying the Authorization: Bearer <token> hea...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/auth-jwt.html",
    "title": "JWT Authentication - Kinetis"
   },
   "auth.html": {
    "canonical": "https://kinetis.dev/docs/auth.html",
-   "description": "Bearer/opaque-token authentication: a PSR-15 route middleware that validates an Authorization: Bearer <token> header and registers the resolved user on the current request as CurrentUserInter...",
+   "description": "Bearer/opaque-token authentication: a PSR-15 route middleware that validates an Authorization: Bearer <token> header and registers the resolved user on the current request as CurrentUserInterface, ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/auth.html",
    "title": "Authentication - Kinetis"
@@ -219,7 +219,7 @@
   },
   "bootstrapping.html": {
    "canonical": "https://kinetis.dev/docs/bootstrapping.html",
-   "description": "Most applications never write bootstrap.php. Installing kinetis/database-bridge and configuring a DB_* connection( DB_CONNECTION plus whatever credentials the dialect requires) gets you a database ...",
+   "description": "Most applications never write bootstrap.php. Installing kinetis/database-bridge and configuring a DB_* connection (DB_CONNECTION plus whatever credentials the dialect requires) gets you a database ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/bootstrapping.html",
    "title": "Bootstrapping - Kinetis"
@@ -233,7 +233,7 @@
   },
   "caching.html": {
    "canonical": "https://kinetis.dev/docs/caching.html",
-   "description": "This page owns build-time compilation and nothing else. The runtime key-value cache an application reads and writes( Psr\\SimpleCache\\CacheInterface, Redis-backed) is Redis. Those two pages are the ...",
+   "description": "This page owns build-time compilation and nothing else. The runtime key-value cache an application reads and writes (Psr\\SimpleCache\\CacheInterface, Redis-backed) is Redis. Those two pages are the ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/caching.html",
    "title": "Caching & AOT Compilation - Kinetis"
@@ -247,14 +247,14 @@
   },
   "concurrency.html": {
    "canonical": "https://kinetis.dev/docs/concurrency.html",
-   "description": "A request often needs several independent answers: a row, a count, a cached value, an upstream call. concurrently() starts them together and returns every result: concurrently() is declared@templat...",
+   "description": "A request often needs several independent answers: a row, a count, a cached value, an upstream call. concurrently() starts them together and returns every result: concurrently() is declared @templa...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/concurrency.html",
    "title": "Concurrency - Kinetis"
   },
   "config.html": {
    "canonical": "https://kinetis.dev/docs/config.html",
-   "description": "Two independent pieces: loading a.env file into the real process environment, and typed access to whatever’s in it..env loading:.env, at your project root, A missing.env is not an error: loading it...",
+   "description": "Two independent pieces: loading a .env file into the real process environment, and typed access to whatever’s in it. .env loading: .env, at your project root, A missing .env is not an error: loadin...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/config.html",
    "title": "Configuration - Kinetis"
@@ -275,7 +275,7 @@
   },
   "events.html": {
    "canonical": "https://kinetis.dev/docs/events.html",
-   "description": "A plain PSR-14 event dispatcher( Psr\\EventDispatcher\\EventDispatcherInterface) with attribute-driven listener registration. Writing an event and a listener: An event is a plain object, no base clas...",
+   "description": "A plain PSR-14 event dispatcher (Psr\\EventDispatcher\\EventDispatcherInterface) with attribute-driven listener registration. Writing an event and a listener: An event is a plain object, no base clas...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/events.html",
    "title": "Events - Kinetis"
@@ -317,21 +317,21 @@
   },
   "mcp.html": {
    "canonical": "https://kinetis.dev/docs/mcp.html",
-   "description": "kinetis/mcp lets an AI agent discover and call your application’s code over the Model Context Protocol. Mark a method with#[McpTool] or#[McpResource], and the kinetis mcp:serve stdio command and th...",
+   "description": "kinetis/mcp lets an AI agent discover and call your application’s code over the Model Context Protocol. Mark a method with #[McpTool] or #[McpResource], and the kinetis mcp:serve stdio command and ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/mcp.html",
    "title": "Model Context Protocol (MCP) - Kinetis"
   },
   "middleware.html": {
    "canonical": "https://kinetis.dev/docs/middleware.html",
-   "description": "Kinetis middleware is plain PSR-15: a class implementing Psr\\Http\\Server\\MiddlewareInterface. Existing PSR-15 middleware works unmodified. process() either calls$handler->handle($request) and wo...",
+   "description": "Kinetis middleware is plain PSR-15: a class implementing Psr\\Http\\Server\\MiddlewareInterface. Existing PSR-15 middleware works unmodified. process() either calls $handler->handle($request) and work...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/middleware.html",
    "title": "Middleware - Kinetis"
   },
   "migrations.html": {
    "canonical": "https://kinetis.dev/docs/migrations.html",
-   "description": "A thin runner for versioned schema changes: raw SQL up()/ down() migrations, tracked in a kinetis_migrations table in each database, run through migrate* commands the package registers on vendor/bi...",
+   "description": "A thin runner for versioned schema changes: raw SQL up()/down() migrations, tracked in a kinetis_migrations table in each database, run through migrate* commands the package registers on vendor/bin...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/migrations.html",
    "title": "Migrations - Kinetis"
@@ -345,7 +345,7 @@
   },
   "orm.html": {
    "canonical": "https://kinetis.dev/docs/orm.html",
-   "description": "A data mapper over Query Builder: classes marked#[Entity] load through typed repositories and entity queries without running their constructors, and each unit of work holds one object per row, trac...",
+   "description": "A data mapper over Query Builder: classes marked #[Entity] load through typed repositories and entity queries without running their constructors, and each unit of work holds one object per row, tra...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/orm.html",
    "title": "ORM - Kinetis"
@@ -380,7 +380,7 @@
   },
   "queue-redis.html": {
    "canonical": "https://kinetis.dev/docs/queue-redis.html",
-   "description": "Adds Redis as a backend for Queue. Switching to it changes configuration, not application code. Redis transport and Cluster: kinetis/queue-redis sends every command through kinetis/redis( Redis), w...",
+   "description": "Adds Redis as a backend for Queue. Switching to it changes configuration, not application code. Redis transport and Cluster: kinetis/queue-redis sends every command through kinetis/redis (Redis), w...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/queue-redis.html",
    "title": "Queue (Redis) - Kinetis"
@@ -429,21 +429,21 @@
   },
   "routing-validation.html": {
    "canonical": "https://kinetis.dev/docs/routing-validation.html",
-   "description": "Routes, request binding and validation are attributes on your controller classes and request DTOs. There is no route file to keep in sync. This page covers the everyday path; Appendix: Routing &...",
+   "description": "Routes, request binding and validation are attributes on your controller classes and request DTOs. There is no route file to keep in sync. This page covers the everyday path; Appendix: Routing & Va...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/routing-validation.html",
    "title": "Routing & Validation - Kinetis"
   },
   "runtime-adapters.html": {
    "canonical": "https://kinetis.dev/docs/runtime-adapters.html",
-   "description": "One public/index.php serves a Kinetis application under FrankenPHP, PHP-FPM, RoadRunner and AWS Lambda: public/index.php, HttpStartup detects the runtime once per boot and drives it through its ada...",
+   "description": "The amphp runtime, Kinetis’s own HTTP server, is the recommended way to run an application and starts from vendor/bin/kinetis-amphp (see amphp Runtime). Under FrankenPHP, RoadRunner, PHP-FPM and AW...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/runtime-adapters.html",
    "title": "Runtime Adapters - Kinetis"
   },
   "search-elasticsearch.html": {
    "canonical": "https://kinetis.dev/docs/search-elasticsearch.html",
-   "description": "Install the Elasticsearch engine package:.env, With SEARCH_ELASTICSEARCH_HOST set, Kinetis binds both the engine-neutral Kinetis\\Search\\SearchClient and the real Elastic\\Elasticsearch\\Client. Injec...",
+   "description": "Install the Elasticsearch engine package: .env, With SEARCH_ELASTICSEARCH_HOST set, Kinetis binds both the engine-neutral Kinetis\\Search\\SearchClient and the real Elastic\\Elasticsearch\\Client. Inje...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/search-elasticsearch.html",
    "title": "Search (Elasticsearch) - Kinetis"
@@ -457,7 +457,7 @@
   },
   "search-opensearch.html": {
    "canonical": "https://kinetis.dev/docs/search-opensearch.html",
-   "description": "Install the OpenSearch engine package:.env, With SEARCH_OPENSEARCH_HOST set, Kinetis binds both the engine-neutral Kinetis\\Search\\SearchClient and the real OpenSearch\\Client. Inject SearchClient fo...",
+   "description": "Install the OpenSearch engine package: .env, With SEARCH_OPENSEARCH_HOST set, Kinetis binds both the engine-neutral Kinetis\\Search\\SearchClient and the real OpenSearch\\Client. Inject SearchClient f...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/search-opensearch.html",
    "title": "Search (OpenSearch) - Kinetis"

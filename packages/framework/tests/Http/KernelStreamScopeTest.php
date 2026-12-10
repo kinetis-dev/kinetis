@@ -12,28 +12,30 @@ use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
+use Kinetis\Tests\Fixtures\RecordingResponseWriter;
 use Kinetis\Tests\Http\Fixtures\StreamDisplacingMiddleware;
 use Kinetis\Tests\Http\Fixtures\StreamFailingMiddleware;
 use Kinetis\Tests\Http\Fixtures\StreamHeaderMiddleware;
 use Kinetis\Tests\Http\Fixtures\StreamingFixtureController;
 use Kinetis\Tests\Http\Fixtures\StreamProbe;
 use Kinetis\Tests\Http\Fixtures\StreamReplacingMiddleware;
-use Kinetis\Tests\Http\Fixtures\StreamShortCircuitMiddleware;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
+use Revolt\EventLoop;
 use RuntimeException;
 
 require_once __DIR__ . '/Fixtures/gc_collect_cycles_spy.php';
 
 /**
  * A successful StreamableResponseInterface keeps its RequestScope alive
- * through body emission, and Kernel owns the release on every path that
- * can reach it: the emitter's own completion, `abandon()` from an owner
- * that will never write the body, the global pipeline displacing the
- * wrapper (with a buffered response, with a stream of its own, or by
- * failing), the next request, and the wrapper simply being dropped.
+ * through body emission, and is released on every path that can reach
+ * it: the emitter's own completion, `abandon()` from an owner that will
+ * never write the body, and the last wrapper being dropped unsettled,
+ * which is what a global middleware displacing it (with a buffered
+ * response, with a stream of its own, or by failing) amounts to. A later
+ * request never releases an earlier request's stream.
  */
 final class KernelStreamScopeTest extends TestCase
 {
@@ -47,6 +49,28 @@ final class KernelStreamScopeTest extends TestCase
     }
 
     /**
+     * A wrapper a test dropped queues its release; run it here, so it
+     * lands in this test's probe rather than the next one's.
+     */
+    #[\Override]
+    protected function tearDown(): void
+    {
+        StreamProbe::$displaced = null;
+        \gc_collect_cycles();
+        self::turnLoop();
+    }
+
+    /**
+     * One loop turn, the one an adapter gives the loop after each request.
+     */
+    private static function turnLoop(): void
+    {
+        $suspension = EventLoop::getSuspension();
+        EventLoop::defer($suspension->resume(...));
+        $suspension->suspend();
+    }
+
+    /**
      * $outermost stands in for SecurityHeadersMiddleware, the one global
      * position outside ExceptionHandlerMiddleware, the only place a
      * middleware failure reaches `handle()`'s caller rather than becoming
@@ -55,7 +79,7 @@ final class KernelStreamScopeTest extends TestCase
      * @param list<class-string<\Psr\Http\Server\MiddlewareInterface>> $globalMiddleware
      * @param class-string<\Psr\Http\Server\MiddlewareInterface>|null $outermost
      */
-    private function kernel(bool $isPersistent = false, array $globalMiddleware = [], ?string $outermost = null): Kernel
+    private function kernel(bool $collectsCycles = false, array $globalMiddleware = [], ?string $outermost = null): Kernel
     {
         $app = new AppScope();
         $app->instance(AppEnvironment::class, AppEnvironment::Production);
@@ -74,7 +98,7 @@ final class KernelStreamScopeTest extends TestCase
         $router = new Router();
         $router->register(StreamingFixtureController::class);
 
-        return new Kernel($app, $router, isPersistent: $isPersistent);
+        return new Kernel($app, $router, collectsCyclesAfterRequest: $collectsCycles);
     }
 
     private function stream(Kernel $kernel, string $path = '/stream', string $tag = 'alpha'): ResponseInterface
@@ -82,10 +106,10 @@ final class KernelStreamScopeTest extends TestCase
         return $kernel->handle(new ServerRequest('GET', $path, ['X-Tag' => $tag]));
     }
 
-    private static function emit(ResponseInterface $response): void
+    private static function emit(ResponseInterface $response, ?RecordingResponseWriter $writer = null): void
     {
         self::assertInstanceOf(StreamableResponseInterface::class, $response);
-        ($response->getEmitter())();
+        ($response->getEmitter())($writer ?? new RecordingResponseWriter());
     }
 
     private static function abandon(?ResponseInterface $response): void
@@ -130,22 +154,12 @@ final class KernelStreamScopeTest extends TestCase
     {
         $response = $this->stream($this->kernel(), '/stream/events', 'alpha');
 
-        $body = '';
-        ob_start(static function (string $buffer) use (&$body): string {
-            $body .= $buffer;
-
-            return '';
-        });
-
-        try {
-            self::emit($response);
-        } finally {
-            ob_end_clean();
-        }
+        $writer = new RecordingResponseWriter();
+        self::emit($response, $writer);
 
         $response->abandon();
 
-        self::assertSame("data: alpha\n\ndata: second\n\n", $body);
+        self::assertSame("data: alpha\n\ndata: second\n\n", $writer->body());
         self::assertSame(['dispatch:alpha', 'source finally', 'disposed'], StreamProbe::$events);
     }
 
@@ -224,7 +238,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_abandoning_a_returned_stream_releases_its_scope_without_emitting(): void
     {
-        $response = $this->stream($this->kernel(isPersistent: true), tag: 'alpha');
+        $response = $this->stream($this->kernel(collectsCycles: true), tag: 'alpha');
 
         self::abandon($response);
 
@@ -234,17 +248,20 @@ final class KernelStreamScopeTest extends TestCase
     }
 
     /**
-     * Abandonment settles the request, so the next one has nothing left
-     * to clean up and nothing to warn about.
+     * Abandonment settles the stream, so dropping it afterwards releases
+     * nothing again and warns about nothing.
      */
-    public function test_an_abandoned_stream_is_not_released_again_by_the_next_request(): void
+    public function test_an_abandoned_stream_is_not_released_again_when_dropped(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
-        self::abandon($this->stream($kernel, tag: 'one'));
-        $this->stream($kernel, tag: 'two');
+        $response = $this->stream($kernel, tag: 'one');
+        self::abandon($response);
+        unset($response);
+        self::turnLoop();
 
-        self::assertSame(['dispatch:one', 'disposed', 'dispatch:two'], StreamProbe::$events);
+        self::assertSame(['dispatch:one', 'disposed'], StreamProbe::$events);
+        self::assertSame(1, StreamProbe::collections());
         self::assertSame([], $this->records('warning'), 'an abandoned stream is a settled one');
     }
 
@@ -283,12 +300,12 @@ final class KernelStreamScopeTest extends TestCase
     /**
      * Global middleware can answer with a buffered response of its own
      * instead of the wrapper dispatch produced. Nothing downstream will
-     * ever emit that wrapper, so Kernel settles it on this request
-     * rather than leaving it for the next one.
+     * ever emit that wrapper, and dropping it releases its scope on the
+     * next loop turn, with the warning an unsettled stream gets.
      */
-    public function test_a_middleware_replacing_the_stream_releases_its_scope_before_handle_returns(): void
+    public function test_a_middleware_replacing_the_stream_releases_its_scope_on_the_next_loop_turn(): void
     {
-        $kernel = $this->kernel(isPersistent: true, globalMiddleware: [StreamReplacingMiddleware::class]);
+        $kernel = $this->kernel(collectsCycles: true, globalMiddleware: [StreamReplacingMiddleware::class]);
 
         $response = $kernel->handle(new ServerRequest('GET', '/stream', [
             'X-Tag' => 'one',
@@ -297,13 +314,13 @@ final class KernelStreamScopeTest extends TestCase
 
         self::assertSame(202, $response->getStatusCode());
         self::assertNotInstanceOf(StreamableResponseInterface::class, $response);
-        self::assertSame(
-            ['dispatch:one', 'replaced', 'disposed'],
-            StreamProbe::$events,
-            'the replaced stream is released before handle() hands the buffered response back',
-        );
+        self::assertSame(['dispatch:one', 'replaced'], StreamProbe::$events, 'the release is not inline');
+
+        self::turnLoop();
+
+        self::assertSame(['dispatch:one', 'replaced', 'disposed'], StreamProbe::$events);
         self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
-        self::assertSame([], $this->records('warning'), 'a replaced stream is settled, not abandoned by omission');
+        self::assertCount(1, $this->records('warning'));
         self::assertSame(1, StreamProbe::collections());
     }
 
@@ -311,11 +328,11 @@ final class KernelStreamScopeTest extends TestCase
      * Global middleware can answer with a stream of its own. The final
      * response streams, but it is not the wrapper this request produced:
      * the replacement stays emittable, and the wrapper it displaced is
-     * released before handle() returns.
+     * released once, by whichever settlement reaches it.
      */
     public function test_a_middleware_replacing_the_stream_with_another_stream_releases_only_the_displaced_scope(): void
     {
-        $kernel = $this->kernel(isPersistent: true, globalMiddleware: [StreamDisplacingMiddleware::class]);
+        $kernel = $this->kernel(collectsCycles: true, globalMiddleware: [StreamDisplacingMiddleware::class]);
 
         $response = $kernel->handle(new ServerRequest('GET', '/stream', [
             'X-Tag' => 'one',
@@ -324,42 +341,34 @@ final class KernelStreamScopeTest extends TestCase
 
         self::assertInstanceOf(StreamableResponseInterface::class, $response);
         self::assertSame(203, $response->getStatusCode());
-        self::assertSame(
-            ['dispatch:one', 'displaced', 'disposed'],
-            StreamProbe::$events,
-            'the displaced wrapper is released before handle() hands the replacement back',
-        );
-        self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
-        self::assertSame([], $this->records('warning'), 'a displaced stream is settled, not abandoned by omission');
-        self::assertSame(1, StreamProbe::collections());
 
         self::emit($response);
 
         self::assertSame(
-            ['dispatch:one', 'displaced', 'disposed', 'replacement-emitted'],
+            ['dispatch:one', 'displaced', 'replacement-emitted'],
             StreamProbe::$events,
-            'the replacement is still the response an adapter emits',
+            'the replacement is the response an adapter emits, and emitting it releases nothing',
         );
+        self::assertFalse(StreamProbe::$scopes[0]->isDisposed());
 
         self::abandon(StreamProbe::$displaced);
+        StreamProbe::$displaced = null;
+        self::turnLoop();
 
-        self::assertSame(
-            ['dispatch:one', 'displaced', 'disposed', 'replacement-emitted'],
-            StreamProbe::$events,
-            'settling the displaced wrapper afterwards releases nothing further',
-        );
+        self::assertSame(['dispatch:one', 'displaced', 'replacement-emitted', 'disposed'], StreamProbe::$events);
         self::assertSame(1, StreamProbe::collections());
+        self::assertSame([], $this->records('warning'), 'an abandoned stream is a settled one');
     }
 
     /**
      * A middleware that takes delivery of the stream and then fails
      * leaves handle() exceptionally, so nothing downstream will ever
-     * settle the wrapper. Its scope is released before the exception
-     * escapes, and the request that follows finds nothing left over.
+     * settle the wrapper. Its scope is released once the last reference
+     * goes, on the next loop turn.
      */
-    public function test_a_middleware_failing_after_the_stream_releases_its_scope_before_handle_throws(): void
+    public function test_a_middleware_failing_after_the_stream_releases_its_scope_once_dropped(): void
     {
-        $kernel = $this->kernel(isPersistent: true, outermost: StreamFailingMiddleware::class);
+        $kernel = $this->kernel(collectsCycles: true, outermost: StreamFailingMiddleware::class);
 
         try {
             $kernel->handle(new ServerRequest('GET', '/stream', [
@@ -369,108 +378,94 @@ final class KernelStreamScopeTest extends TestCase
             self::fail('the middleware failure must propagate');
         } catch (RuntimeException $e) {
             self::assertSame(StreamFailingMiddleware::MESSAGE, $e->getMessage());
-            self::assertTrue(
-                StreamProbe::$scopes[0]->isDisposed(),
-                'the scope is released before the exception leaves handle()',
-            );
         }
 
+        StreamProbe::$displaced = null;
+        self::turnLoop();
+
         self::assertSame(['dispatch:one', 'disposed'], StreamProbe::$events);
+        self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
         self::assertSame(1, StreamProbe::collections());
-
-        self::abandon(StreamProbe::$displaced);
-        $this->stream($kernel, tag: 'two');
-
-        self::assertSame(['dispatch:one', 'disposed', 'dispatch:two'], StreamProbe::$events);
-        self::assertSame(1, StreamProbe::collections(), 'the failed request released its scope once');
-        self::assertSame([], $this->records('warning'), 'the failing request settled its own stream');
+        self::assertCount(1, $this->records('warning'));
     }
 
     /**
-     * A wrapper stays abandonable after the request that produced it has
-     * been replaced by later ones, and abandoning it then must settle
-     * only its own scope, never the lease the current request is
-     * holding.
+     * Abandoning one request's stream settles only its own scope, never
+     * the scope of a stream another request is still holding.
      */
-    public function test_abandoning_a_stream_from_an_earlier_request_leaves_the_current_one_pending(): void
+    public function test_abandoning_one_stream_leaves_another_pending(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $first = $this->stream($kernel, tag: 'one');
-        $this->stream($kernel, tag: 'two');
+        $second = $this->stream($kernel, tag: 'two');
 
         self::abandon($first);
-        self::assertSame(['dispatch:one', 'disposed', 'dispatch:two'], StreamProbe::$events);
-        self::assertFalse(StreamProbe::$scopes[1]->isDisposed(), 'the current request keeps its own scope');
+        self::turnLoop();
 
-        $this->stream($kernel, tag: 'three');
+        self::assertSame(['dispatch:one', 'dispatch:two', 'disposed'], StreamProbe::$events);
+        self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
+        self::assertFalse(StreamProbe::$scopes[1]->isDisposed(), 'the other request keeps its own scope');
 
-        self::assertTrue(StreamProbe::$scopes[1]->isDisposed(), 'and the next request still releases it');
-        self::assertCount(2, $this->records('warning'));
+        self::emit($second);
+
+        self::assertTrue(StreamProbe::$scopes[1]->isDisposed());
+        self::assertSame([], $this->records('warning'));
     }
 
     /**
      * The defensive path, for a wrapper an owner settled neither way: a
-     * caller that reads its status and drops it, an exception trace
-     * pinning it as a frame argument, an adapter that refuses a stream
-     * without abandoning it. The next request releases it before it has
-     * a scope at all.
+     * caller that reads its status and drops it, an adapter that refuses
+     * a stream without abandoning it. Disposal can suspend, so the
+     * destructor queues it for the next loop turn instead of running it
+     * inline, and the warning names the request.
      */
-    public function test_a_stream_that_is_settled_neither_way_is_released_by_the_next_request(): void
+    public function test_a_dropped_unsettled_stream_releases_its_scope_on_the_next_loop_turn(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $response = $this->stream($this->kernel(collectsCycles: true), tag: 'one');
 
-        $retained = $this->stream($kernel, tag: 'one');
-        self::assertSame(['dispatch:one'], StreamProbe::$events);
+        unset($response);
 
-        $this->stream($kernel, tag: 'two');
+        self::assertSame(['dispatch:one'], StreamProbe::$events, 'dropping the wrapper does not dispose inline');
+        self::assertFalse(StreamProbe::$scopes[0]->isDisposed());
+        self::assertSame([], $this->records('warning'));
 
-        self::assertSame(
-            ['dispatch:one', 'disposed', 'dispatch:two'],
-            StreamProbe::$events,
-            'the unsettled scope is released before the next request reaches a controller',
-        );
+        self::turnLoop();
+
+        self::assertSame(['dispatch:one', 'disposed'], StreamProbe::$events);
         self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
-        self::assertFalse(StreamProbe::$scopes[1]->isDisposed());
-        self::assertNotSame(StreamProbe::$scopes[0], StreamProbe::$scopes[1]);
+        self::assertSame(1, StreamProbe::collections());
 
         $warnings = $this->records('warning');
         self::assertCount(1, $warnings);
         self::assertSame('GET', $warnings[0]['context']['method']);
         self::assertSame('/stream', $warnings[0]['context']['path']);
-
-        self::assertInstanceOf(StreamableResponseInterface::class, $retained);
     }
 
     /**
-     * Global middleware runs before any of dispatch does, and shipped
-     * middleware can answer a request without ever calling its handler.
-     * The release has to sit ahead of that pipeline, or a prior stream's
-     * scope survives every short-circuited request that follows.
+     * Requests overlap on a concurrent runtime: B's `handle()` can run
+     * while A's stream is still waiting to be emitted. A's scope belongs
+     * to A until A emits it, and B neither releases it nor warns about it.
      */
-    public function test_a_short_circuiting_global_middleware_runs_after_the_prior_stream_is_released(): void
+    public function test_a_later_request_does_not_release_a_stream_still_waiting_to_be_emitted(): void
     {
-        $kernel = $this->kernel(isPersistent: true, globalMiddleware: [StreamShortCircuitMiddleware::class]);
+        $kernel = $this->kernel(collectsCycles: true);
 
-        $retained = $this->stream($kernel, tag: 'one');
-        self::assertSame(['dispatch:one'], StreamProbe::$events);
+        $first = $this->stream($kernel, tag: 'one');
+        $second = $this->stream($kernel, tag: 'two');
 
-        $response = $kernel->handle(new ServerRequest('GET', '/stream', [
-            'X-Tag' => 'two',
-            StreamShortCircuitMiddleware::HEADER => 'yes',
-        ]));
+        self::assertSame(['dispatch:one', 'dispatch:two'], StreamProbe::$events);
+        self::assertFalse(StreamProbe::$scopes[0]->isDisposed(), 'A keeps its scope while B is handled');
 
-        self::assertSame(204, $response->getStatusCode());
+        self::emit($first);
+        self::emit($second);
+
         self::assertSame(
-            ['dispatch:one', 'disposed', 'short-circuit'],
+            ['dispatch:one', 'dispatch:two', 'emitted:one', 'disposed', 'emitted:two', 'disposed'],
             StreamProbe::$events,
-            'the prior scope is released before the next request reaches its first global middleware',
+            'each emitter runs against its own live scope and releases it once',
         );
-        self::assertCount(1, StreamProbe::$scopes, '/stream is routable, and the short-circuited request never reached it');
-        self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
-        self::assertCount(1, $this->records('warning'));
-
-        self::assertInstanceOf(StreamableResponseInterface::class, $retained);
+        self::assertSame([], $this->records('warning'));
     }
 
     /**
@@ -480,7 +475,7 @@ final class KernelStreamScopeTest extends TestCase
      */
     public function test_two_persistent_requests_do_not_share_deferred_request_scoped_state(): void
     {
-        $kernel = $this->kernel(isPersistent: true);
+        $kernel = $this->kernel(collectsCycles: true);
 
         $first = $this->stream($kernel, tag: 'one');
         self::emit($first);
@@ -503,9 +498,9 @@ final class KernelStreamScopeTest extends TestCase
      * disposal already forces: it runs once the scope is released, not
      * when the response is returned.
      */
-    public function test_a_collection_cycle_follows_a_deferred_release_when_persistent(): void
+    public function test_a_collection_cycle_follows_a_deferred_release_when_cycle_collection_is_on(): void
     {
-        $response = $this->stream($this->kernel(isPersistent: true));
+        $response = $this->stream($this->kernel(collectsCycles: true));
 
         self::assertSame(0, StreamProbe::collections(), 'nothing is released yet, so nothing is collected yet');
 
@@ -515,7 +510,7 @@ final class KernelStreamScopeTest extends TestCase
         self::assertSame(1, StreamProbe::collections());
     }
 
-    public function test_no_collection_cycle_follows_a_deferred_release_when_not_persistent(): void
+    public function test_no_collection_cycle_follows_a_deferred_release_when_cycle_collection_is_off(): void
     {
         $response = $this->stream($this->kernel());
 

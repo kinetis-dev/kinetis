@@ -20,14 +20,21 @@ use Closure;
  * response holds for that body, and reaching one after the other
  * releases nothing further.
  *
- * The emitter writes body bytes only. Status, headers, protocol version
- * and reason phrase are read from the response and already sent by the
- * time it is invoked, so it cannot influence them, and a middleware
- * clone that changes any of them carries the same emitter, and the same
- * release, forward.
+ * The emitter writes body bytes only, and only through the
+ * {@see ResponseWriter} the runtime passes it. Status, headers, protocol
+ * version and reason phrase are read from the response and already sent
+ * by the time it is invoked, so it cannot influence them, and a
+ * middleware clone that changes any of them carries the same emitter,
+ * and the same release, forward.
+ *
+ * A write to a client that has left throws
+ * {@see Exception\ClientGoneException}; the emitter lets it propagate.
  */
 interface StreamableResponseInterface
 {
+    /**
+     * @return Closure(ResponseWriter): void
+     */
     public function getEmitter(): Closure;
 
     /**
@@ -37,11 +44,10 @@ interface StreamableResponseInterface
      * A stream `Kinetis\Http\Kernel` hands back holds that request's own
      * RequestScope open for its emitter to resolve from, so a runtime
      * adapter that cannot stream calls this and settles the request there
-     * rather than leaving a live scope behind it. A middleware that
-     * answers with a response of its own needs no such call: the Kernel
-     * settles the stream it displaced before `handle()` returns. Doing
-     * nothing is the correct implementation for a response that holds
-     * nothing.
+     * rather than leaving a live scope behind it. A stream nothing
+     * settles is released, with a warning, on the loop turn after its
+     * last reference is dropped. Doing nothing is the correct
+     * implementation for a response that holds nothing.
      */
     public function abandon(): void;
 }

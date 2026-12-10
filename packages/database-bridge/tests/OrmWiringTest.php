@@ -153,7 +153,6 @@ final class OrmWiringTest extends TestCase
 
         foreach ([
             static fn (): mixed => $app->get(OrmFactory::class),
-            static fn (): mixed => $app->get(EntityManager::class),
             static fn (): mixed => $scope->get(EntityManager::class),
         ] as $resolve) {
             try {
@@ -227,7 +226,7 @@ final class OrmWiringTest extends TestCase
     /**
      * Boots the way the framework does: the OrmMetadata discovery instance
      * is bound before package bootstraps run, and the application's own
-     * bootstrap.php binding of the link wins.
+     * bootstrap.php replaces the default connection.
      *
      * @param array<string, string> $config
      */
@@ -239,7 +238,7 @@ final class OrmWiringTest extends TestCase
         new PackageBootstrap()->register($app, new Config($config));
 
         if ($config !== []) {
-            $app->instance(MysqlLink::class, $this->link);
+            $app->instance('db.default', $this->link);
         }
 
         $app->boot();

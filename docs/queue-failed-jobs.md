@@ -49,7 +49,12 @@ selects, and `DB_{NAME}_*` for any other name; `reports` reads
 before any connection is built.
 
 The store opens its own link to that database the first time it is
-needed and closes it when the worker or command ends. `queue:work`
+needed and closes it when the worker or command ends. It does not use
+`kinetis/database-bridge`'s `db.<name>` binding, so a replacement in
+`bootstrap.php` does not reach it: the record is written while the
+failed job's scope may still hold an open transaction, before that scope
+rolls it back, and only a separate link lets the record commit on its
+own instead of being refused or rolled back with the job's work. `queue:work`
 builds it before it prints that it started, so missing or invalid `DB_*`
 keys stop the worker at startup. A server that cannot be reached is
 found at the first job the worker gives up on: the write fails, and the

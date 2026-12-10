@@ -29,7 +29,7 @@ testing with per-package MSI gates, Semgrep, SonarQube Cloud analysis,
 and integration tests against real backends, namely MySQL, MariaDB and
 Postgres (TLS and mutual TLS included), Redis single-node and Cluster,
 RabbitMQ, OpenSearch, Mailpit, and LocalStack (SQS/S3), plus the runtime
-adapters against real FrankenPHP, PHP-FPM and RoadRunner servers. On a
+adapters against real amphp, FrankenPHP, RoadRunner and PHP-FPM servers. On a
 pull request and on a push to `main` alike, the three heaviest workflows
 (integration, mutation testing and the SonarQube scan) are filtered to
 `packages/**`, so a docs- or tooling-only change runs the rest and skips
@@ -84,8 +84,9 @@ installable Composer package with its own `README.md` and test suite:
 | [`kinetis/mcp`](https://github.com/kinetis-dev/mcp) | The native Model Context Protocol server: stdio and HTTP | [![Version](https://img.shields.io/packagist/v/kinetis/mcp?label=)](https://packagist.org/packages/kinetis/mcp) |
 | [`kinetis/mcp-docs`](https://github.com/kinetis-dev/mcp-docs) | The Kinetis documentation catalogue and fetch as MCP resources, plus a tool that reads a bounded line window of a page and one that searches a page for a literal string: framework-agnostic, installable on its own or composed by kinetis/orbitron | [![Version](https://img.shields.io/packagist/v/kinetis/mcp-docs?label=)](https://packagist.org/packages/kinetis/mcp-docs) |
 | [`kinetis/orbitron`](https://github.com/kinetis-dev/orbitron) | A development-only construction harness: portable Kinetis context, the installed-package inventory, layout verification and one previewable scaffold, from a shell or over MCP, where it also serves the documentation pages, whole or in bounded windows, and the exact source of any package the project has installed | [![Version](https://img.shields.io/packagist/v/kinetis/orbitron?label=)](https://packagist.org/packages/kinetis/orbitron) |
-| [`kinetis/bref-adapter`](https://github.com/kinetis-dev/bref-adapter) | AWS Lambda (Bref) runtime adapter | [![Version](https://img.shields.io/packagist/v/kinetis/bref-adapter?label=)](https://packagist.org/packages/kinetis/bref-adapter) |
+| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | amphp HTTP server runtime: concurrent requests per process, with a forking supervisor | [![Version](https://img.shields.io/packagist/v/kinetis/amphp-adapter?label=)](https://packagist.org/packages/kinetis/amphp-adapter) |
 | [`kinetis/roadrunner-adapter`](https://github.com/kinetis-dev/roadrunner-adapter) | RoadRunner runtime adapter | [![Version](https://img.shields.io/packagist/v/kinetis/roadrunner-adapter?label=)](https://packagist.org/packages/kinetis/roadrunner-adapter) |
+| [`kinetis/bref-adapter`](https://github.com/kinetis-dev/bref-adapter) | AWS Lambda (Bref) runtime adapter | [![Version](https://img.shields.io/packagist/v/kinetis/bref-adapter?label=)](https://packagist.org/packages/kinetis/bref-adapter) |
 | [`kinetis/skeleton`](https://github.com/kinetis-dev/skeleton) | The smallest runnable Kinetis application: a starting point | [![Version](https://img.shields.io/packagist/v/kinetis/skeleton?label=)](https://packagist.org/packages/kinetis/skeleton) |
 | [`kinetis/pingpong`](https://github.com/kinetis-dev/pingpong) | A full demo app: MySQL, queue, events, a scheduled command, an MCP tool, live WebSocket updates | [![Version](https://img.shields.io/packagist/v/kinetis/pingpong?label=)](https://packagist.org/packages/kinetis/pingpong) |
 

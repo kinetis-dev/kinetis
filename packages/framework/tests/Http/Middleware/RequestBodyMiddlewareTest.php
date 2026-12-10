@@ -310,6 +310,143 @@ final class RequestBodyMiddlewareTest extends TestCase
         }
     }
 
+    /**
+     * A request without a body, the common GET, still reaches the handler
+     * with a staged, seekable, rewound body, and staging it opens no
+     * temporary stream: the first read already finds the end. A pipe is
+     * what a bodiless request looks like when no header announces a body
+     * and none arrives, and staging must not trust headers for that.
+     */
+    public function test_an_empty_body_opens_no_temporary_stream(): void
+    {
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$seen) {
+            $body = $request->getBody();
+            $seen = ['seekable' => $body->isSeekable(), 'tell' => $body->tell(), 'size' => $body->getSize(), 'contents' => (string) $body];
+
+            return new Response(200);
+        });
+
+        $response = $this->middleware(1_000)->process(new ServerRequest('GET', '/'), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['seekable' => true, 'tell' => 0, 'size' => 0, 'contents' => ''], $seen);
+
+        [$read, $write] = self::pipe();
+        fclose($write);
+        $opened = 0;
+
+        foreach ([Stream::create(''), Stream::create($read)] as $body) {
+            $staged = \Kinetis\Http\Form\StagedRequestBody::stage(
+                $body,
+                new FormLimits(1_000),
+                null,
+                static function () use (&$opened): mixed {
+                    ++$opened;
+
+                    return fopen('php://memory', 'r+');
+                },
+            );
+
+            self::assertTrue($staged->isSeekable());
+            self::assertSame(0, $staged->tell());
+            self::assertSame('', (string) $staged);
+        }
+
+        self::assertSame(0, $opened, 'an empty body opened a temporary stream');
+    }
+
+    /**
+     * A request that declares no body and whose stream is seekable and
+     * sized 0 has nothing to stage: the handler receives the very stream
+     * the adapter built, unread.
+     *
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function bodylessHeaders(): iterable
+    {
+        yield 'no length' => [[]];
+        yield 'a zero length' => [['Content-Length' => '0']];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('bodylessHeaders')]
+    public function test_a_known_empty_body_reaches_the_handler_unstaged(array $headers): void
+    {
+        $body = Stream::create('');
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$seen) {
+            $seen = $request->getBody();
+
+            return new Response(200);
+        });
+
+        $response = $this->middleware(1_000)->process(new ServerRequest('GET', '/', $headers, $body), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($body, $seen);
+    }
+
+    public function test_an_empty_form_is_still_parsed_to_an_empty_one(): void
+    {
+        $parsed = 'not called';
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$parsed) {
+            $parsed = $request->getParsedBody();
+
+            return new Response(200);
+        });
+
+        $this->middleware(1_000)->process(
+            new ServerRequest('POST', '/', ['Content-Type' => 'application/x-www-form-urlencoded'], ''),
+            $handler,
+        );
+
+        self::assertSame([], $parsed);
+    }
+
+    /**
+     * The headers alone never decide: a server can drop a chunked
+     * request's Transfer-Encoding, and an event can carry a body with no
+     * length. A body with bytes in it, sized or not, is staged and bounded.
+     */
+    public function test_a_body_no_header_declares_is_still_bounded(): void
+    {
+        [$read, $write] = self::pipe();
+        fwrite($write, str_repeat('x', 11));
+        fclose($write);
+
+        foreach ([Stream::create(str_repeat('x', 11)), Stream::create($read)] as $body) {
+            $response = $this->middleware(10)->process(
+                new ServerRequest('POST', '/', body: $body),
+                $this->handler(),
+            );
+
+            self::assertSame(413, $response->getStatusCode());
+        }
+    }
+
+    public function test_a_body_with_content_is_staged_through_the_temporary_stream(): void
+    {
+        $opened = 0;
+
+        $staged = \Kinetis\Http\Form\StagedRequestBody::stage(
+            Stream::create('a=1'),
+            new FormLimits(1_000),
+            3,
+            static function () use (&$opened): mixed {
+                ++$opened;
+
+                return fopen('php://memory', 'r+');
+            },
+        );
+
+        self::assertSame(1, $opened);
+        self::assertSame(0, $staged->tell());
+        self::assertSame('a=1', (string) $staged);
+    }
+
     public function test_a_temporary_stream_that_cannot_be_opened_is_an_infrastructure_failure(): void
     {
         $this->expectException(FormStagingException::class);

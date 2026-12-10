@@ -35,4 +35,23 @@ final class PlainTextResponseTest extends TestCase
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame(['text/plain; charset=utf-8'], $response->getHeader('Content-Type'));
     }
+
+    public function test_a_caller_content_type_in_any_case_leaves_exactly_one_line(): void
+    {
+        $response = PlainTextResponse::create('x', headers: ['content-type' => 'x/y']);
+
+        self::assertSame(['Content-Type' => ['text/plain; charset=utf-8']], $response->getHeaders());
+    }
+
+    public function test_the_body_reads_twice_and_takes_appended_bytes(): void
+    {
+        $body = PlainTextResponse::create('Hello')->getBody();
+
+        self::assertSame('Hello', (string) $body);
+        self::assertSame('Hello', (string) $body);
+
+        $body->write(', World!');
+
+        self::assertSame('Hello, World!', (string) $body);
+    }
 }

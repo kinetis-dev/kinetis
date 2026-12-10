@@ -166,8 +166,14 @@
         {
             "path": "runtime-adapters.md",
             "title": "Runtime Adapters",
-            "description": "Run one application under FrankenPHP, PHP-FPM, RoadRunner or AWS Lambda",
+            "description": "Run one application under the amphp runtime, Kinetis's recommended HTTP server, or under FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
             "package": "kinetis/framework"
+        },
+        {
+            "path": "amphp-runtime.md",
+            "title": "amphp Runtime",
+            "description": "kinetis/amphp-adapter: serve many concurrent requests per PHP process on amphp and Revolt, with a forking supervisor, readiness, draining and a warm database pool",
+            "package": "kinetis/amphp-adapter"
         },
         {
             "path": "concurrency.md",

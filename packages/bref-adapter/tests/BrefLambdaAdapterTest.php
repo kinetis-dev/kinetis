@@ -11,10 +11,12 @@ use Kinetis\Container\AppScope;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\StreamScopeLease;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * What only a Lambda event can exhibit, with no cross-adapter contract
@@ -30,17 +32,26 @@ final class BrefLambdaAdapterTest extends TestCase
 {
     private const string DOMAIN = 'kinetis.execute-api.eu-west-1.amazonaws.com';
 
-    public function test_is_persistent(): void
+    public function test_collects_cycles_after_each_request(): void
     {
-        self::assertTrue((new BrefLambdaAdapter('127.0.0.1:9001'))->isPersistent());
+        self::assertTrue((new BrefLambdaAdapter('127.0.0.1:9001'))->collectsCyclesAfterRequest());
     }
 
-    public function test_never_reports_the_client_gone(): void
+    public function test_passes_a_connection_that_never_reports_the_client_gone(): void
     {
-        $connection = (new BrefLambdaAdapter('127.0.0.1:9001'))->clientConnection();
+        $received = null;
 
-        self::assertInstanceOf(UnobservableClientConnection::class, $connection);
-        self::assertFalse($connection->isGone());
+        BrefLambdaAdapter::handleEvent(
+            self::event(),
+            static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use (&$received): Response {
+                $received = $connection;
+
+                return new Response(204);
+            },
+        );
+
+        self::assertInstanceOf(UnobservableClientConnection::class, $received);
+        self::assertFalse($received->isGone());
     }
 
     /**
@@ -362,8 +373,7 @@ final class BrefLambdaAdapterTest extends TestCase
      * One invocation carries one payload, so a streamed response is
      * abandoned before the refusal is raised: that releases the request
      * scope the Kernel is holding open for the emitter, on this
-     * invocation, rather than leaving it live across the freeze until
-     * the next one.
+     * invocation.
      */
     public function test_a_streaming_response_is_abandoned_before_the_refusal_is_raised(): void
     {
