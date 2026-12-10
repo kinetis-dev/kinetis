@@ -89,16 +89,109 @@ final class PackageBootstrapTest extends TestCase
         self::assertInstanceOf(SqlSessionStore::class, $app->get(SessionStoreInterface::class));
     }
 
-    public function test_sql_driver_with_no_link_bound_names_the_fix(): void
+    public function test_sql_driver_with_no_link_bound_fails_boot_naming_the_fix(): void
     {
         $app = new AppScope();
         new PackageBootstrap()->register($app, new Config(['SESSION_DRIVER' => 'sql']));
-        $app->boot();
 
         $this->expectException(SessionException::class);
-        $this->expectExceptionMessage('install kinetis/database-bridge and set DB_CONNECTION');
+        $this->expectExceptionMessage(
+            'install kinetis/database-bridge and set DB_CONNECTION, or SESSION_DB_CONNECTION',
+        );
 
-        $app->get(SessionStoreInterface::class);
+        $app->boot();
+    }
+
+    public function test_sql_driver_uses_the_named_connection_binding(): void
+    {
+        $named = new Fixtures\FakeSessionLink();
+        $default = new Fixtures\FakeSessionLink();
+        $app = new AppScope();
+        $app->instance('db.sessions', $named);
+        $app->instance('db.default', $default);
+        new PackageBootstrap()->register($app, new Config([
+            'SESSION_DRIVER' => 'sql',
+            'SESSION_DB_CONNECTION' => 'sessions',
+        ]));
+        $app->boot();
+
+        self::assertNull(self::store($app)->read('session-id'));
+        self::assertCount(1, $named->statements);
+        self::assertSame([], $default->statements);
+    }
+
+    /**
+     * DB_CONNECTION=pgsql binds "db.default" (and PostgresLink); the
+     * application also binds a MysqlLink of its own. The session belongs
+     * on the default connection, not on whichever contract is bound.
+     */
+    public function test_sql_driver_prefers_db_default_over_a_separately_bound_mysql_link(): void
+    {
+        $default = new Fixtures\FakeSessionLink();
+        $mysql = new Fixtures\FakeSessionLink();
+        $app = new AppScope();
+        $app->instance('db.default', $default);
+        $app->instance('Kinetis\\Persistence\\Contract\\MysqlLink', $mysql);
+        new PackageBootstrap()->register($app, new Config([
+            'SESSION_DRIVER' => 'sql',
+            'DB_CONNECTION' => 'pgsql',
+        ]));
+        $app->boot();
+
+        self::store($app)->read('session-id');
+
+        self::assertCount(1, $default->statements);
+        self::assertSame([], $mysql->statements);
+    }
+
+    public function test_sql_driver_with_a_missing_named_connection_names_its_key(): void
+    {
+        $app = new AppScope();
+        $app->instance('Kinetis\\Persistence\\Contract\\MysqlLink', new Fixtures\FakeSessionLink());
+        new PackageBootstrap()->register($app, new Config([
+            'SESSION_DRIVER' => 'sql',
+            'SESSION_DB_CONNECTION' => 'sessions',
+        ]));
+
+        $this->expectException(SessionException::class);
+        $this->expectExceptionMessage(
+            'SESSION_DB_CONNECTION is "sessions", and nothing is bound as "db.sessions"; set DB_SESSIONS_CONNECTION',
+        );
+
+        $app->boot();
+    }
+
+    public function test_sql_driver_refuses_a_connection_binding_that_is_not_a_sql_link(): void
+    {
+        $app = new AppScope();
+        $app->instance('db.default', new \stdClass());
+        new PackageBootstrap()->register($app, new Config(['SESSION_DRIVER' => 'sql']));
+
+        $this->expectException(SessionException::class);
+        $this->expectExceptionMessage(
+            'SESSION_DB_CONNECTION is "default", and "db.default" is bound to stdClass, which is not a '
+            . 'Kinetis\\Persistence\\Contract\\SqlLink.',
+        );
+
+        $app->boot();
+    }
+
+    public function test_sql_driver_resolves_its_link_at_boot(): void
+    {
+        $resolved = 0;
+        $app = new AppScope();
+        $app->bind('db.default', static function () use (&$resolved): Fixtures\FakeSessionLink {
+            $resolved++;
+
+            return new Fixtures\FakeSessionLink();
+        });
+        new PackageBootstrap()->register($app, new Config(['SESSION_DRIVER' => 'sql']));
+
+        self::assertSame(0, $resolved);
+
+        $app->boot();
+
+        self::assertSame(1, $resolved);
     }
 
     public function test_an_unknown_driver_throws_naming_the_valid_set(): void
@@ -107,5 +200,13 @@ final class PackageBootstrapTest extends TestCase
         $this->expectExceptionMessage('file, redis, sql');
 
         new PackageBootstrap()->register(new AppScope(), new Config(['SESSION_DRIVER' => 'memcached']));
+    }
+
+    private static function store(AppScope $app): SqlSessionStore
+    {
+        $store = $app->get(SessionStoreInterface::class);
+        self::assertInstanceOf(SqlSessionStore::class, $store);
+
+        return $store;
     }
 }
