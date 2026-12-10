@@ -51,16 +51,15 @@ use Throwable;
  * global output-buffer redirect (`StdoutHandler::register()`) sending
  * every stray `echo`/`header()` call to STDERR instead of the client,
  * required to keep the Goridge binary protocol on STDOUT uncorrupted.
- * This is also why streaming isn't supported here: `StreamedResponse`'s
- * emitter closures (`echo $chunk; flush();`, built for FrankenPHP/FPM)
- * would have their output silently redirected to RoadRunner's own log
- * stream rather than reaching the client, with nothing erroring
- * anywhere. `HttpWorker::respondStream()`'s real generator-based push
- * primitive is a genuinely different, lower-level API than
- * `PSR7Worker::respond()`, and bridging one onto the other needs its own
- * design pass, not attempted here. A streamed response reaching
- * {@see handle()} is abandoned before the refusal goes back, so the
- * request scope behind it is released on the request that created it.
+ *
+ * Streaming isn't supported here: this adapter answers each request with
+ * one `PSR7Worker::respond()` payload, and has no `ResponseWriter` for a
+ * streamed response's emitter. `HttpWorker::respondStream()`'s
+ * generator-based push primitive is a different, lower-level API, and
+ * writing an emitter through it needs its own design pass. A streamed
+ * response reaching {@see handle()} is abandoned before the `501` goes
+ * back, so the request scope behind it is released on the request that
+ * created it.
  *
  * A repeated header arrives as several separate array values, not one
  * RFC 9110 comma-joined string: `roadrunner/http`'s own behavior,

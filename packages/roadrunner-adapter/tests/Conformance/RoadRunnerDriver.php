@@ -287,11 +287,9 @@ final class RoadRunnerDriver implements RuntimeAdapterDriver
     #[\Override]
     public function supportsStreaming(): bool
     {
-        // See RoadRunnerAdapter's own class docblock: Worker::create()'s
-        // StdoutHandler redirect makes StreamedResponse's echo/flush
-        // emitter closures silently unreachable, and bridging
-        // HttpWorker::respondStream()'s generator-based push primitive
-        // onto them is a real, separate design pass, not attempted here.
+        // See RoadRunnerAdapter's own class docblock: the adapter answers
+        // with one PSR7Worker::respond() payload and has no ResponseWriter
+        // for an emitter.
         return false;
     }
 
