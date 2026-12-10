@@ -56,7 +56,6 @@ final readonly class DatabaseController
             'committed' => $committed,
             'concurrentEcho' => $echo,
             'concurrentSleep' => $sleep,
-            'pid' => getmypid(),
         ];
     }
 
