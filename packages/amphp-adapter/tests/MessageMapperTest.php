@@ -9,6 +9,7 @@ use Amp\Http\Server\Request;
 use Kinetis\AmphpAdapter\MessageMapper;
 use Kinetis\AmphpAdapter\RequestBodyStream;
 use Kinetis\AmphpAdapter\Tests\Fixtures\FakeClient;
+use Kinetis\AmphpAdapter\UnreadableHostException;
 use Kinetis\Http\TrustedProxies;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -81,7 +82,16 @@ final class MessageMapperTest extends TestCase
 
         $path = $request->getUri()->getPath();
         $query = $request->getUri()->getQuery();
-        self::assertSame($path . ($query !== '' ? '?' . $query : ''), $mapped->getRequestTarget());
+        // An empty path is amphp's reading of the asterisk-form `*`.
+        self::assertSame($path === '' ? '*' : $path . ($query !== '' ? '?' . $query : ''), $mapped->getRequestTarget());
+    }
+
+    public function test_a_host_port_no_uri_can_hold_is_refused(): void
+    {
+        $request = new Request(new FakeClient(), 'GET', new Uri('http://example.com/'), ['Host' => 'example.com:70000']);
+
+        $this->expectException(UnreadableHostException::class);
+        MessageMapper::toServerRequest($request, new RequestBodyStream(new ReadableBuffer('')), TrustedProxies::fromList([]));
     }
 
     /**

@@ -37,6 +37,7 @@ final class MessageMapper
      *
      * @throws UntrustedForwardedHeaderException for a forwarded scheme a
      *     trusted edge sent but no reader can settle
+     * @throws UnreadableHostException for a `Host` header no URI can hold
      */
     public static function toServerRequest(
         Request $request,
@@ -52,11 +53,15 @@ final class MessageMapper
         $path = $ampUri->getPath();
         $query = $ampUri->getQuery();
         $target = $path . ($query !== '' ? '?' . $query : '');
+        // amphp reads an asterisk-form target (`OPTIONS *`) and a CONNECT
+        // authority into an empty path; the first is `*`, as a SAPI
+        // reports it.
+        $requestTarget = $path === '' && $method !== 'CONNECT' ? '*' : $target;
         $now = microtime(true);
 
         $serverParams = [
             'REQUEST_METHOD' => $method,
-            'REQUEST_URI' => $target,
+            'REQUEST_URI' => $requestTarget,
             'QUERY_STRING' => $query,
             'SERVER_PROTOCOL' => 'HTTP/' . $request->getProtocolVersion(),
             'REQUEST_TIME' => (int) $now,
@@ -85,9 +90,15 @@ final class MessageMapper
         // and query, through the same filters, the with*() calls would set,
         // in one pass instead of one clone each. A request built without a
         // Host (never one the driver hands over) has no authority to compose.
-        $uri = $declaredHost !== null && $declaredHost !== ''
-            ? new Uri($scheme . '://' . $declaredHost . $target)
-            : (new Uri())->withScheme($scheme)->withPath($path)->withQuery($query);
+        // The driver's Host check admits a port past 65535, which no URI
+        // can hold.
+        try {
+            $uri = $declaredHost !== null && $declaredHost !== ''
+                ? new Uri($scheme . '://' . $declaredHost . $target)
+                : (new Uri())->withScheme($scheme)->withPath($path)->withQuery($query);
+        } catch (\InvalidArgumentException) {
+            throw UnreadableHostException::create();
+        }
 
         $psr = new ServerRequest($method, $uri, $headers, $body, $request->getProtocolVersion(), $serverParams);
 
@@ -95,7 +106,7 @@ final class MessageMapper
         // the request already returns is skipped. Nyholm derives the
         // target from the URI's path and query when none is set.
         if ($path === '' || $uri->getPath() !== $path || $uri->getQuery() !== $query) {
-            $psr = $psr->withRequestTarget($target);
+            $psr = $psr->withRequestTarget($requestTarget);
         }
 
         if ($query !== '') {

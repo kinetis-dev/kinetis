@@ -29,6 +29,7 @@ use Kinetis\Persistence\Exception\TransactionException;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\Exception\ClientGoneException;
 use Kinetis\Runtime\ResponseWriter;
+use Kinetis\Runtime\RuntimeAdapterInterface;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -98,7 +99,9 @@ final class AmphpAdapterTest extends TestCase
             ['q' => 'a b', 'tag' => ['x', 'y']],
             ['sid' => 'abc'],
         ];
-        yield 'asterisk-form' => ['OPTIONS', new Uri('http://example.com'), ['Host' => 'example.com'], '', [], []];
+        // amphp parses `OPTIONS *` into an empty path; the target is `*`,
+        // as SAPIs report it.
+        yield 'asterisk-form' => ['OPTIONS', new Uri('http://example.com'), ['Host' => 'example.com'], '*', [], []];
     }
 
     /**
@@ -594,6 +597,34 @@ final class AmphpAdapterTest extends TestCase
 
         self::assertSame(500, $response->getStatus());
         self::assertStringNotContainsString('SENSITIVE', (string) $response->getBody()->read());
+    }
+
+    /**
+     * amphp admits a Host port past 65535, which no URI can hold: the
+     * request is the fixed 400 an unreadable forwarded scheme gets, with
+     * a fixed log line, and the handler never runs.
+     */
+    public function test_a_host_port_no_uri_can_hold_is_a_400_before_the_handler(): void
+    {
+        $called = false;
+        $response = null;
+
+        $log = self::capturingTheLog(static function () use (&$called, &$response): void {
+            $response = self::adapter()->respond(
+                new Request(new FakeClient(), 'GET', new Uri('http://example.com/'), ['Host' => 'example.com:70000']),
+                static function () use (&$called): ResponseInterface {
+                    $called = true;
+
+                    return new Response(200);
+                },
+            );
+        });
+
+        self::assertInstanceOf(AmphpResponse::class, $response);
+        self::assertSame(400, $response->getStatus());
+        self::assertSame(['error' => RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE], json_decode((string) $response->getBody()->read(), true));
+        self::assertFalse($called);
+        self::assertSame(['Rejected request: unreadable-host'], $log);
     }
 
     public function test_the_health_path_answers_without_the_handler(): void

@@ -227,8 +227,8 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
 
         try {
             $psr = MessageMapper::toServerRequest($request, $body, $this->trustedProxies);
-        } catch (UntrustedForwardedHeaderException) {
-            error_log('Rejected request: unreadable-forwarded-header');
+        } catch (UntrustedForwardedHeaderException | UnreadableHostException $e) {
+            error_log('Rejected request: ' . ($e instanceof UnreadableHostException ? 'unreadable-host' : 'unreadable-forwarded-header'));
 
             return MessageMapper::toAmphpResponse(
                 ErrorResponse::create(400, RuntimeAdapterInterface::MALFORMED_BODY_MESSAGE),
