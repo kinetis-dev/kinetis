@@ -887,6 +887,38 @@ final class KernelTest extends TestCase
         );
     }
 
+    /**
+     * The expansion is kept per route after its first request: a second
+     * request runs the same order, and a Kernel built with other groups
+     * over the very same routes expands them its own way.
+     */
+    public function test_a_routes_expansion_is_reused_and_follows_its_kernels_own_groups(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+
+        $router = new Router();
+        $router->register(MiddlewareGroupController::class);
+        $kernel = new Kernel($app, $router, middlewareGroups: $this->middlewareGroups());
+        $expected = [MethodLevelMiddleware::class, GroupedAuthMiddleware::class, GroupedAdminMiddleware::class];
+
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $regrouped = new Kernel($app, $router, middlewareGroups: ['admin' => [GroupedAdminMiddleware::class]]);
+        $regrouped->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame([MethodLevelMiddleware::class, GroupedAdminMiddleware::class], RecordingMiddleware::$log);
+
+        RecordingMiddleware::$log = [];
+        $kernel->handle(new ServerRequest('GET', '/groups/mixed'));
+        self::assertSame($expected, RecordingMiddleware::$log);
+    }
+
     public function test_a_reference_to_an_undeclared_group_fails_when_the_kernel_is_constructed(): void
     {
         $app = new AppScope();

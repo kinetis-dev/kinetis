@@ -29,6 +29,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Throwable;
+use WeakMap;
 
 /**
  * The runtime-agnostic core every Kinetis\Runtime adapter drives. Consumes
@@ -101,6 +102,17 @@ final class Kernel
     /** @var list<MiddlewareInterface> */
     private readonly array $globalMiddleware;
 
+    /**
+     * Each dispatched route's middleware references with its groups
+     * expanded, built on the route's first request. Class-strings only,
+     * derived from the route's own attributes and this Kernel's fixed
+     * groups, so no request reaches it; keyed by the Route itself, so it
+     * holds at most one entry per route and drops one with its route.
+     *
+     * @var WeakMap<Route, list<class-string>>
+     */
+    private readonly WeakMap $routeMiddleware;
+
     public function __construct(
         private readonly AppScope $app,
         private readonly Router $router,
@@ -126,6 +138,7 @@ final class Kernel
         ];
 
         $this->assertMiddlewareGroupsExist();
+        $this->routeMiddleware = new WeakMap();
 
         // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
@@ -340,7 +353,7 @@ final class Kernel
             // fresh-per-request container a controller would.
             $routeMiddleware = array_map(
                 $scope->get(...),
-                Middleware::expandGroups($match->route->middleware, $this->groups),
+                $this->routeMiddleware[$match->route] ??= Middleware::expandGroups($match->route->middleware, $this->groups),
             );
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
