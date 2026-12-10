@@ -8,7 +8,6 @@ use Closure;
 use LogicException;
 use ReflectionProperty;
 use Revolt\EventLoop;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -99,6 +98,8 @@ final class Supervisor
      * Binds the listening socket every child serves from.
      *
      * @return resource
+     *
+     * @throws CannotListenException
      */
     public static function listen(ServerConfig $config)
     {
@@ -115,7 +116,7 @@ final class Supervisor
         );
 
         if ($socket === false) {
-            throw new RuntimeException("Could not listen on {$config->listenAddress()}: {$errstr} ({$errno})");
+            throw CannotListenException::create($config->listenAddress(), $errstr, $errno);
         }
 
         return $socket;

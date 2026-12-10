@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\AmphpAdapter;
 
 use Amp\ByteStream\ReadableStream;
+use Kinetis\Http\Exception\StreamException;
 use Psr\Http\Message\StreamInterface;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -87,7 +87,7 @@ final class RequestBodyStream implements StreamInterface
     #[\Override]
     public function tell(): int
     {
-        return $this->source === null ? 0 : throw new RuntimeException('A request body stream has no position.');
+        return $this->source === null ? 0 : throw new StreamException('A request body stream has no position.');
     }
 
     #[\Override]
@@ -109,11 +109,11 @@ final class RequestBodyStream implements StreamInterface
     public function seek(int $offset, int $whence = SEEK_SET): void
     {
         if (!$this->isSeekable()) {
-            throw new RuntimeException('A request body stream is not seekable.');
+            throw new StreamException('A request body stream is not seekable.');
         }
 
         if ($offset !== 0) {
-            throw new RuntimeException('An empty request body has no position but 0.');
+            throw new StreamException('An empty request body has no position but 0.');
         }
     }
 
@@ -132,7 +132,7 @@ final class RequestBodyStream implements StreamInterface
     #[\Override]
     public function write(string $string): int
     {
-        throw new RuntimeException('A request body stream is not writable.');
+        throw new StreamException('A request body stream is not writable.');
     }
 
     #[\Override]
@@ -145,7 +145,7 @@ final class RequestBodyStream implements StreamInterface
     public function read(int $length): string
     {
         if ($this->detached) {
-            throw new RuntimeException('The request body stream is detached.');
+            throw new StreamException('The request body stream is detached.');
         }
 
         if ($length < 1) {

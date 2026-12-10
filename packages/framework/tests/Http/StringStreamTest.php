@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Kinetis\Tests\Http;
 
 use InvalidArgumentException;
+use Kinetis\Http\Exception\StreamException;
 use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
-use RuntimeException;
 
 final class StringStreamTest extends TestCase
 {
@@ -59,7 +59,7 @@ final class StringStreamTest extends TestCase
             try {
                 $stream->seek($offset, $whence);
                 self::fail("seek({$offset}, {$whence}) was accepted");
-            } catch (RuntimeException) {
+            } catch (StreamException) {
                 self::assertSame(0, $stream->tell(), 'a refused seek leaves the cursor where it was');
             }
         }
@@ -122,7 +122,7 @@ final class StringStreamTest extends TestCase
             try {
                 $operation();
                 self::fail('an operation on a detached stream succeeded');
-            } catch (RuntimeException) {
+            } catch (StreamException) {
                 // expected
             }
         }
@@ -148,7 +148,7 @@ final class StringStreamTest extends TestCase
 
     public function test_a_negative_read_length_is_refused(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(StreamException::class);
 
         (new StringStream('x'))->read(-1);
     }

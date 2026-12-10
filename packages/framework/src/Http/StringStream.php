@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\Http;
 
 use InvalidArgumentException;
+use Kinetis\Http\Exception\StreamException;
 use Psr\Http\Message\StreamInterface;
-use RuntimeException;
 
 /**
  * A readable, writable, seekable PSR-7 stream held in a PHP string, with
@@ -98,7 +98,7 @@ final class StringStream implements StreamInterface
         };
 
         if ($target < 0 || $target > \strlen($this->contents)) {
-            throw new RuntimeException("Unable to seek to stream position {$target}.");
+            throw new StreamException("Unable to seek to stream position {$target}.");
         }
 
         $this->position = $target;
@@ -140,7 +140,7 @@ final class StringStream implements StreamInterface
         $this->assertAttached();
 
         if ($length < 0) {
-            throw new RuntimeException('Length parameter cannot be negative.');
+            throw new StreamException('Length parameter cannot be negative.');
         }
 
         $chunk = \substr($this->contents, $this->position, $length);
@@ -172,7 +172,7 @@ final class StringStream implements StreamInterface
     private function assertAttached(): void
     {
         if ($this->detached) {
-            throw new RuntimeException('Stream is detached.');
+            throw new StreamException('Stream is detached.');
         }
     }
 }

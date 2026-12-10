@@ -6,8 +6,8 @@ namespace Kinetis\AmphpAdapter\Tests;
 
 use Amp\ByteStream\ReadableIterableStream;
 use Kinetis\AmphpAdapter\RequestBodyStream;
+use Kinetis\Http\Exception\StreamException;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class RequestBodyStreamTest extends TestCase
 {
@@ -60,7 +60,7 @@ final class RequestBodyStreamTest extends TestCase
             try {
                 $refused();
                 self::fail('expected a refusal');
-            } catch (RuntimeException) {
+            } catch (StreamException) {
                 // refused
             }
         }
@@ -74,7 +74,7 @@ final class RequestBodyStreamTest extends TestCase
         self::assertFalse($stream->isReadable());
         self::assertTrue($stream->eof());
         self::assertFalse($stream->isFullyRead(), 'the client\'s bytes were never read');
-        $this->expectException(RuntimeException::class);
+        $this->expectException(StreamException::class);
         $stream->read(1);
     }
 
@@ -96,7 +96,7 @@ final class RequestBodyStreamTest extends TestCase
         $stream->rewind();
         $stream->seek(0, SEEK_END);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(StreamException::class);
         $stream->seek(1);
     }
 
@@ -107,7 +107,7 @@ final class RequestBodyStreamTest extends TestCase
         self::assertNull($stream->getSize());
         self::assertFalse($stream->isSeekable());
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(StreamException::class);
         $stream->rewind();
     }
 

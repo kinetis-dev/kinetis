@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Kinetis\AmphpAdapter\Tests;
 
 use Closure;
+use Kinetis\AmphpAdapter\CannotListenException;
 use Kinetis\AmphpAdapter\ServerConfig;
 use Kinetis\AmphpAdapter\Supervisor;
 use LogicException;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
-use RuntimeException;
 
 /**
  * The supervisor over children that fail, serve, crash or refuse to stop
@@ -76,7 +76,7 @@ final class SupervisorTest extends TestCase
     public function test_an_address_it_cannot_bind_is_refused_with_the_reason(): void
     {
         // TEST-NET-1: no interface of this host holds it.
-        $this->expectException(RuntimeException::class);
+        $this->expectException(CannotListenException::class);
         $this->expectExceptionMessageMatches('~^Could not listen on tcp://192\.0\.2\.1:0: .+ \(\d+\)$~');
 
         Supervisor::listen(new ServerConfig(host: '192.0.2.1', port: 0));
