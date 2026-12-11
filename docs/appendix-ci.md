@@ -278,8 +278,9 @@ rather than which form it took.
 - **`amphp-runtime`** (matrix: PHP 8.4 and 8.5 on the bare runner, with
   `mysqli`, `intl`, `pcntl`, `posix` and `sockets`; MySQL 8.4 as a
   service) runs `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST`
-  set. Its integration tests start the installed `vendor/bin/kinetis-amphp` over a
-  throwaway project as real server processes and talk to them over TCP:
+  set. Its integration tests start the installed
+  `vendor/bin/kinetis-amphp` over a throwaway project as real server
+  processes and talk to them over TCP:
   `RuntimeTest` sends overlapping requests through the real pipeline
   (identity, locale and trace context per request, `HEAD`, the `413`,
   draining and the closed listener on `SIGTERM`, the restart of a killed
@@ -371,9 +372,10 @@ tooling rather than a published package. Each job runs
 gated on `--min-msi`/`--min-covered-msi`: a real, non-zero threshold per
 package, set with a margin below that package's own measured score.
 `kinetis/persistence`, `kinetis/database-bridge` and
-`kinetis/amphp-adapter` compile `ext-sockets` into that container first, for the same requirement their `ci.yml`
-suites carry above. Runs on PHP
-8.4 only, not matrixed across 8.4/8.5 like `ci.yml`/`integration.yml`.
+`kinetis/amphp-adapter` compile `ext-sockets` into that container
+first, for the same requirement their `ci.yml` suites carry above. Runs
+on PHP 8.4 only, not matrixed across 8.4/8.5 like
+`ci.yml`/`integration.yml`.
 
 On a pull request, a package whose own `src/` is unchanged relative to
 the base branch skips its job, and every package the PR does change is
