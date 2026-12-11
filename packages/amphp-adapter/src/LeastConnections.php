@@ -13,8 +13,7 @@ namespace Kinetis\AmphpAdapter;
  * A slot waits from its want until it is handed a connection, so it is
  * handed at most one connection per want. Its count rises with each
  * connection handed to it and falls with each close it reports, never
- * below zero. Once {@see stop()} is called no slot waits again, so no
- * connection goes to a process that is draining.
+ * below zero.
  *
  * @internal
  */
@@ -26,13 +25,9 @@ final class LeastConnections
     /** @var array<int, true> slots waiting for a connection */
     private array $waiting = [];
 
-    private bool $stopped = false;
-
     public function want(int $slot): void
     {
-        if (!$this->stopped) {
-            $this->waiting[$slot] = true;
-        }
+        $this->waiting[$slot] = true;
     }
 
     public function closed(int $slot): void
@@ -71,11 +66,5 @@ final class LeastConnections
     public function remove(int $slot): void
     {
         unset($this->waiting[$slot], $this->open[$slot]);
-    }
-
-    public function stop(): void
-    {
-        $this->stopped = true;
-        $this->waiting = [];
     }
 }

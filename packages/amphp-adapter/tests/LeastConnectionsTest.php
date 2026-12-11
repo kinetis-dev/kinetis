@@ -88,20 +88,6 @@ final class LeastConnectionsTest extends TestCase
         self::assertSame([0, 1], $dispatch->candidates(), 'the restarted slot starts from none');
     }
 
-    public function test_after_stop_no_slot_waits_and_a_want_is_ignored(): void
-    {
-        $dispatch = new LeastConnections();
-        $dispatch->want(0);
-
-        $dispatch->stop();
-
-        self::assertFalse($dispatch->hasWaiting());
-
-        $dispatch->want(1);
-
-        self::assertFalse($dispatch->hasWaiting());
-    }
-
     /**
      * @param array<int, int> $open slot => connections dispatched to it
      */

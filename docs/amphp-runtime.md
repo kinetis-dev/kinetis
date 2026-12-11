@@ -120,10 +120,11 @@ one process has in flight.
 
 Every new connection passes through the supervisor, one process, and
 each server process asks for one connection at a time. That caps the
-rate at which new connections are taken: clients that open a connection
-per request (`Connection: close`) reach it before the server processes
-run out of CPU, while keep-alive clients and a proxy that pools its
-upstream connections do not.
+rate at which new connections are taken. Only new connections pay for
+it: clients that open a connection per request (`Connection: close`)
+pass through it for every request, while keep-alive clients and a proxy
+that pools its upstream connections pass through it once per
+connection.
 
 `MAX_BODY_SIZE` bounds request bodies as under every runtime (see
 {doc}`runtime-adapters`'s "Request bodies: one contract under every

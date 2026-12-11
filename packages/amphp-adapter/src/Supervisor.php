@@ -177,7 +177,6 @@ final class Supervisor
             $this->restartDue($listener);
         }
 
-        $this->dispatch->stop();
         fclose($listener);
         $killed = $this->stopChildren();
 
