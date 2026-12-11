@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Kinetis\AmphpAdapter\Tests;
 
+use Amp\CancelledException;
+use Amp\TimeoutCancellation;
 use Closure;
 use Kinetis\AmphpAdapter\CannotListenException;
+use Kinetis\AmphpAdapter\DispatchedServerSocketFactory;
 use Kinetis\AmphpAdapter\ServerConfig;
 use Kinetis\AmphpAdapter\Supervisor;
 use LogicException;
@@ -167,6 +170,42 @@ final class SupervisorTest extends TestCase
     }
 
     /**
+     * A child that asks for a connection is sent the next one the listener
+     * accepts, over its channel, and reads what the client wrote.
+     */
+    #[RunInSeparateProcess]
+    public function test_a_child_that_asks_for_a_connection_is_sent_one(): void
+    {
+        $listener = Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0));
+        $address = (string) stream_socket_get_name($listener, false);
+        $received = $this->counter = (string) tempnam(sys_get_temp_dir(), 'kinetis-received-');
+
+        [$exit, $log] = self::supervise(static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($address, $received): int {
+            $ready();
+            $client = stream_socket_client('tcp://' . $address);
+            fwrite($client, 'ping');
+
+            $server = $sockets->listen($address);
+
+            try {
+                $connection = $server->accept(new TimeoutCancellation(5));
+                file_put_contents($received, (string) $connection?->read());
+                $connection?->close();
+            } catch (CancelledException) {
+                // Nothing was dispatched; the empty file fails the test.
+            }
+
+            fclose($client);
+            $server->close();
+
+            return self::serveUntilStopped();
+        }, 1.0, $listener);
+
+        self::assertSame(0, $exit, $log);
+        self::assertSame('ping', file_get_contents($received), $log);
+    }
+
+    /**
      * A child still running SHUTDOWN_GRACE seconds after the shutdown
      * timeout is killed, and the supervisor's exit status says so.
      */
@@ -191,18 +230,19 @@ final class SupervisorTest extends TestCase
      * Runs a one-slot supervisor over $child in this process, with the
      * error log captured.
      *
-     * @param Closure(resource, Closure(): void): int $child
+     * @param Closure(DispatchedServerSocketFactory, Closure(): void): int $child
+     * @param resource|null $listener a bound listener, or null for one on a free port
      *
      * @return array{int, string} the exit code and the error log
      */
-    private static function supervise(Closure $child, float $shutdownTimeout): array
+    private static function supervise(Closure $child, float $shutdownTimeout, $listener = null): array
     {
         $log = (string) tempnam(sys_get_temp_dir(), 'kinetis-supervisor-');
         ini_set('error_log', $log);
 
         try {
             $exit = (new Supervisor(1, $shutdownTimeout, $child))
-                ->run(Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0)));
+                ->run($listener ?? Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0)));
 
             return [$exit, (string) file_get_contents($log)];
         } finally {
