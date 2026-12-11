@@ -14,7 +14,8 @@ use Kinetis\Runtime\HttpStartup;
  * The amphp runtime's program, which `bin/kinetis-amphp` runs: read the
  * server settings, bind the listener, and hand it to a
  * {@see Supervisor} whose every child boots the application through
- * {@see HttpStartup} and serves it with an {@see AmphpAdapter}.
+ * {@see HttpStartup} and serves it with an {@see AmphpAdapter} over the
+ * connections the supervisor hands it.
  *
  * The parent reads `.env` and the environment and binds the socket;
  * everything else (the application boot, the database pool warm-up, the
@@ -42,12 +43,12 @@ final class AmphpServer
         $supervisor = new Supervisor(
             $config->cores,
             $config->shutdownTimeout,
-            static function ($socket, Closure $ready) use ($projectRoot, $config, $address): int {
+            static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($projectRoot, $config, $address): int {
                 HttpStartup::assemble(
                     $projectRoot,
                     static fn (TrustedProxies $trustedProxies): AmphpAdapter => new AmphpAdapter(
                         $trustedProxies,
-                        new InheritedServerSocketFactory($socket),
+                        $sockets,
                         $address,
                         $config,
                         $ready,

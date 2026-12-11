@@ -12,7 +12,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../../vendor/autoload.php';
 
 use Kinetis\AmphpAdapter\AmphpAdapter;
-use Kinetis\AmphpAdapter\InheritedServerSocketFactory;
+use Kinetis\AmphpAdapter\DispatchedServerSocketFactory;
 use Kinetis\AmphpAdapter\ServerConfig;
 use Kinetis\AmphpAdapter\Supervisor;
 use Kinetis\Config\Config;
@@ -31,7 +31,7 @@ $server = ServerConfig::fromConfig($config);
 $listener = Supervisor::listen($server);
 $address = (string) stream_socket_get_name($listener, false);
 
-exit((new Supervisor(1, $server->shutdownTimeout, static function ($socket, Closure $ready) use ($config, $server, $address): int {
+exit((new Supervisor(1, $server->shutdownTimeout, static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($config, $server, $address): int {
     $pipeline = new MiddlewarePipeline(
         [new RequestBodyMiddleware(FormLimits::fromConfig($config))],
         new CallableRequestHandler(static function (ServerRequestInterface $request): ResponseInterface {
@@ -63,7 +63,7 @@ exit((new Supervisor(1, $server->shutdownTimeout, static function ($socket, Clos
         }),
     );
 
-    (new AmphpAdapter(TrustedProxies::fromConfig($config), new InheritedServerSocketFactory($socket), $address, $server, $ready))
+    (new AmphpAdapter(TrustedProxies::fromConfig($config), $sockets, $address, $server, $ready))
         ->run($pipeline->handle(...));
 
     return 0;

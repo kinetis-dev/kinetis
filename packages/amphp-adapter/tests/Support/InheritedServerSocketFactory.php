@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\AmphpAdapter\Tests\Support;
 
 use Amp\Socket\BindContext;
 use Amp\Socket\ResourceServerSocket;
@@ -12,16 +12,12 @@ use Amp\Socket\SocketAddress;
 use LogicException;
 
 /**
- * Hands amphp the listening socket the supervisor bound before forking,
- * instead of binding a new one. Every child accepts from that one
- * socket, so a connection waits in one kernel backlog until any child
- * that is serving accepts it, rather than in the backlog of a child
- * that is booting, draining or dead.
+ * Hands amphp a listening socket the test bound, instead of binding a
+ * new one, so a test runs the adapter in its own process, without the
+ * supervisor, on an address it already knows.
  *
  * The address amphp asks for is ignored: the socket is already bound.
  * It is handed out once, since one server owns it.
- *
- * @internal
  */
 final class InheritedServerSocketFactory implements ServerSocketFactory
 {

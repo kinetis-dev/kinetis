@@ -6,9 +6,9 @@ namespace Kinetis\AmphpAdapter\Tests;
 
 use Closure;
 use Kinetis\AmphpAdapter\AmphpAdapter;
-use Kinetis\AmphpAdapter\InheritedServerSocketFactory;
 use Kinetis\AmphpAdapter\ServerConfig;
 use Kinetis\AmphpAdapter\Supervisor;
+use Kinetis\AmphpAdapter\Tests\Support\InheritedServerSocketFactory;
 use Kinetis\Http\TrustedProxies;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
