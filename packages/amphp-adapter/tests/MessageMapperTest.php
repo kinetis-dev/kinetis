@@ -10,7 +10,9 @@ use Kinetis\AmphpAdapter\MessageMapper;
 use Kinetis\AmphpAdapter\RequestBodyStream;
 use Kinetis\AmphpAdapter\Tests\Fixtures\FakeClient;
 use Kinetis\AmphpAdapter\UnreadableHostException;
+use Kinetis\Http\StringStream;
 use Kinetis\Http\TrustedProxies;
+use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -121,6 +123,27 @@ final class MessageMapperTest extends TestCase
 
         $this->expectException(UnreadableHostException::class);
         MessageMapper::toServerRequest($request, new RequestBodyStream(new ReadableBuffer('')), TrustedProxies::fromList([]));
+    }
+
+    public function test_the_response_headers_keep_their_case_values_and_order(): void
+    {
+        $response = (new Response(200, ['Content-Type' => 'application/json', 'X-Multi' => ['a', 'b']], new StringStream('{}')))
+            ->withAddedHeader('Set-Cookie', 'a=1; Path=/')
+            ->withAddedHeader('Set-Cookie', 'b=2')
+            ->withHeader('x-single', 'only');
+
+        $amphp = MessageMapper::toAmphpResponse($response);
+
+        self::assertSame([
+            ['content-length', '2'],
+            ['Content-Type', 'application/json'],
+            ['X-Multi', 'a'],
+            ['X-Multi', 'b'],
+            ['Set-Cookie', 'a=1; Path=/'],
+            ['Set-Cookie', 'b=2'],
+            ['x-single', 'only'],
+        ], $amphp->getHeaderPairs());
+        self::assertSame(['a', 'b'], array_keys($amphp->getCookies()));
     }
 
     /**

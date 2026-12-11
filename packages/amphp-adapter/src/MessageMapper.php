@@ -159,7 +159,9 @@ final class MessageMapper
                 continue;
             }
 
-            $amphp->setHeader($name, $values);
+            // amphp stores a string value as it is, and runs an array
+            // through a per-value cast; PSR-7 values are already strings.
+            $amphp->setHeader($name, \count($values) === 1 ? $values[array_key_first($values)] : $values);
         }
 
         if ($head && $response->hasHeader('Content-Length')) {
