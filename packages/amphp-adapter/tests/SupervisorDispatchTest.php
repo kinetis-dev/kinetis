@@ -148,8 +148,9 @@ final class SupervisorDispatchTest extends TestCase
     }
 
     /**
-     * Waits up to $seconds until $count `ready <pid>` lines are in the
-     * log, counted line by line.
+     * Waits up to $seconds until $count `ready <pid>` reports are in the
+     * log. The processes share the log, so a report can follow another
+     * process's unterminated warning on the same line.
      *
      * @return list<string> the pids, in the order they became ready
      */
@@ -158,7 +159,7 @@ final class SupervisorDispatchTest extends TestCase
         $deadline = microtime(true) + $seconds;
 
         do {
-            if (preg_match_all('/^ready (\d+)$/m', $server->output(), $ready) >= $count) {
+            if (preg_match_all('/\bready (\d+)$/m', $server->output(), $ready) >= $count) {
                 return $ready[1];
             }
 
