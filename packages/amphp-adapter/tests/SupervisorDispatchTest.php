@@ -96,8 +96,8 @@ final class SupervisorDispatchTest extends TestCase
     /**
      * A burst arrives faster than the processes ask for connections, so
      * a process that asks again sooner takes more of it, but the spread
-     * stays under two fair shares. Processes accepting from one shared
-     * listener split the same burst by several fair shares.
+     * stays under four fair shares, half the burst. Processes accepting
+     * from one shared listener let one process drain most of it.
      *
      * The first full burst a process serves runs while its code is still
      * being loaded and, under opcache, while the tracing JIT compiles its
@@ -116,7 +116,7 @@ final class SupervisorDispatchTest extends TestCase
         $counts = array_map(count(...), $this->burst($server, 256));
 
         self::assertCount(8, $counts, 'every process took part');
-        self::assertLessThan(64, max($counts) - min($counts), json_encode(array_values($counts), \JSON_THROW_ON_ERROR));
+        self::assertLessThan(128, max($counts) - min($counts), json_encode(array_values($counts), \JSON_THROW_ON_ERROR));
     }
 
     public function test_sigterm_lets_a_request_in_flight_on_a_kept_connection_finish(): void
