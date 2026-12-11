@@ -405,11 +405,11 @@ final class TraceSecrecyTest extends TestCase
         }
 
         if (is_object($value)) {
-            if ($seen->contains($value)) {
+            if (isset($seen[$value])) {
                 return 0;
             }
 
-            $seen->attach($value);
+            $seen[$value] = null;
             $path .= '{' . $value::class . '}';
             $value = $value instanceof \Closure
                 ? new \ReflectionFunction($value)->getClosureUsedVariables()

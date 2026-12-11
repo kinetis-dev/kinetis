@@ -122,7 +122,7 @@
             "description": "A non-replaying, deadline-bounded Redis transport for amphp/redis, with TLS, authentication, and Redis Cluster slot routing. Usable standalone, not only with Kinetis.",
             "namespace": "Kinetis\\Redis\\",
             "testNamespace": "Kinetis\\Redis\\Tests\\",
-            "version": "1.0.10",
+            "version": "1.0.11",
             "requiresDev": [
                 "framework"
             ],
