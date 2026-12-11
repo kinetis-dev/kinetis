@@ -97,15 +97,18 @@ final class SupervisorDispatchTest extends TestCase
      * A burst arrives faster than the processes ask for connections, so
      * a process that asks again sooner takes more of it, but the spread
      * stays under one process's fair share, where processes accepting
-     * from one shared listener split the same burst by several. The first
-     * burst also pays each process's first-use class loading, so the test
-     * warms them with one first.
+     * from one shared listener split the same burst by several.
+     *
+     * The first full burst a process serves runs while its code is still
+     * being loaded and, under opcache, while the tracing JIT compiles its
+     * hot paths, and one process can take half of it. The test sends one
+     * full burst first, closes it, and measures the next.
      */
     public function test_a_burst_of_connections_spreads_across_eight_processes(): void
     {
         $server = $this->start(8);
 
-        foreach (array_merge(...array_values($this->burst($server, 64))) as $connection) {
+        foreach (array_merge(...array_values($this->burst($server, 256))) as $connection) {
             fclose($connection);
         }
 
