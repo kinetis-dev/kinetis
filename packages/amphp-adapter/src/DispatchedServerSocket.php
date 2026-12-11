@@ -77,6 +77,7 @@ final class DispatchedServerSocket implements ServerSocket
     /** @var Closure(CancelledException): void */
     private readonly Closure $cancel;
 
+    /** @var DeferredFuture<null> */
     private readonly DeferredFuture $onClose;
 
     /**
@@ -156,8 +157,9 @@ final class DispatchedServerSocket implements ServerSocket
                 EventLoop::disable($this->readable);
             }
 
-            /** @psalm-suppress PossiblyNullArgument $id is set whenever $cancellation is */
-            $cancellation?->unsubscribe($id);
+            if ($id !== null) {
+                $cancellation->unsubscribe($id);
+            }
         }
 
         if ($stream === null) {
