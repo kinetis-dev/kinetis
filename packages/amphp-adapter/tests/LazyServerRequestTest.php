@@ -129,9 +129,21 @@ final class LazyServerRequestTest extends TestCase
 
     public function test_a_header_name_no_psr7_request_can_carry_is_refused_when_the_request_is_mapped(): void
     {
-        // amphp's header parser admits a field name with a byte past 0x7F.
+        // amphp's header parser admits a field name with a byte past 0x7F,
+        // and HttpMessage checks names only with assert(), which production
+        // disables. The request is built the same way.
         $request = self::request('GET', '/');
-        $request->addHeader("X-Caf\xC3\xA9", 'latte');
+        $assertions = ini_get('zend.assertions');
+        if ($assertions === '1') {
+            ini_set('zend.assertions', '0');
+        }
+        try {
+            $request->addHeader("X-Caf\xC3\xA9", 'latte');
+        } finally {
+            if ($assertions === '1') {
+                ini_set('zend.assertions', '1');
+            }
+        }
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Header name must be an RFC 7230 compatible string');
