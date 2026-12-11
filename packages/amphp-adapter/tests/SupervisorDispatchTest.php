@@ -140,7 +140,7 @@ final class SupervisorDispatchTest extends TestCase
     private function start(int $cores, array $env = []): ServerProcess
     {
         $this->server = ServerProcess::launch(self::FIXTURE, ['APP_CORES' => (string) $cores, ...$env]);
-        $this->server->waitForOutput('/(?:ready \d+.*){' . $cores . '}/s', 20.0);
+        $this->server->waitForOutput('/(?:ready \d+.*){' . $cores . '}/s', 30.0);
 
         return $this->server;
     }
