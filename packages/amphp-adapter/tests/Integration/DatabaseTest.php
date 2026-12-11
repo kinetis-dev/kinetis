@@ -54,12 +54,22 @@ final class DatabaseTest extends TestCase
     }
 
     /**
-     * Every connection of every process is open once the server answers,
-     * and none beyond them: APP_CORES x DB_MAX_CONNECTIONS.
+     * Every process opens its whole pool at boot, and none beyond it:
+     * APP_CORES x DB_MAX_CONNECTIONS. The server answers once its first
+     * process is ready, so the count is read until every process has
+     * opened its pool.
      */
     public function test_every_process_opens_its_whole_pool_at_boot_and_no_more(): void
     {
-        self::assertSame(self::CORES * self::POOL, self::serverConnections());
+        $deadline = microtime(true) + 10.0;
+        $connections = self::serverConnections();
+
+        while ($connections < self::CORES * self::POOL && microtime(true) < $deadline) {
+            usleep(100_000);
+            $connections = self::serverConnections();
+        }
+
+        self::assertSame(self::CORES * self::POOL, $connections);
     }
 
     /**
