@@ -10,7 +10,6 @@ use Amp\Http\Server\Response;
 use Amp\Socket\InternetAddress;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\TrustedProxies;
-use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Uri;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -38,16 +37,14 @@ final class MessageMapper
      * @throws UntrustedForwardedHeaderException for a forwarded scheme a
      *     trusted edge sent but no reader can settle
      * @throws UnreadableHostException for a `Host` header no URI can hold
+     * @throws \InvalidArgumentException for a header name PSR-7 refuses
      */
     public static function toServerRequest(
         Request $request,
         RequestBodyStream $body,
         TrustedProxies $trustedProxies,
     ): ServerRequestInterface {
-        $client = $request->getClient();
-        $remote = $client->getRemoteAddress();
-        $local = $client->getLocalAddress();
-        $remoteAddr = $remote instanceof InternetAddress ? $remote->getAddress() : null;
+        $remote = $request->getClient()->getRemoteAddress();
         $method = $request->getMethod();
         $ampUri = $request->getUri();
         $path = $ampUri->getPath();
@@ -59,28 +56,10 @@ final class MessageMapper
         $requestTarget = $path === '' && $method !== 'CONNECT' ? '*' : $target;
         $now = microtime(true);
 
-        $serverParams = [
-            'REQUEST_METHOD' => $method,
-            'REQUEST_URI' => $requestTarget,
-            'QUERY_STRING' => $query,
-            'SERVER_PROTOCOL' => 'HTTP/' . $request->getProtocolVersion(),
-            'REQUEST_TIME' => (int) $now,
-            'REQUEST_TIME_FLOAT' => $now,
-        ];
-
-        if ($remote instanceof InternetAddress) {
-            $serverParams['REMOTE_ADDR'] = $remote->getAddress();
-            $serverParams['REMOTE_PORT'] = $remote->getPort();
-        }
-
-        if ($local instanceof InternetAddress) {
-            $serverParams['SERVER_ADDR'] = $local->getAddress();
-            $serverParams['SERVER_PORT'] = $local->getPort();
-        }
-
-        $headers = self::foldHeaders($request->getHeaderPairs());
-
-        $scheme = $trustedProxies->forwardedScheme($remoteAddr, implode(', ', $request->getHeaderArray('x-forwarded-proto'))) ?? 'http';
+        $scheme = $trustedProxies->forwardedScheme(
+            $remote instanceof InternetAddress ? $remote->getAddress() : null,
+            implode(', ', $request->getHeaderArray('x-forwarded-proto')),
+        ) ?? 'http';
         $declaredHost = $request->getHeader('host');
 
         // amphp's HTTP/1.1 driver admits only a request with one Host
@@ -100,23 +79,15 @@ final class MessageMapper
             throw UnreadableHostException::create();
         }
 
-        $psr = new ServerRequest($method, $uri, $headers, $body, $request->getProtocolVersion(), $serverParams);
-
-        // Each with*() below clones the request; one that would set what
-        // the request already returns is skipped. Nyholm derives the
-        // target from the URI's path and query when none is set.
-        if ($path === '' || $uri->getPath() !== $path || $uri->getQuery() !== $query) {
-            $psr = $psr->withRequestTarget($requestTarget);
+        // amphp's header parser admits the field values Nyholm admits,
+        // already trimmed, and also field names holding a NUL or a byte past
+        // 0x7F, which Nyholm refuses. They are refused here, with Nyholm's
+        // exception, before any header is read. amphp keys names lower-cased.
+        if (preg_match("@[^!#$%&'*+.^_`|~0-9a-z-]@", implode('', array_keys($request->getHeaders()))) === 1) {
+            throw new \InvalidArgumentException('Header name must be an RFC 7230 compatible string');
         }
 
-        if ($query !== '') {
-            parse_str($query, $queryParams);
-            $psr = $psr->withQueryParams($queryParams);
-        }
-
-        $cookie = $psr->getHeaderLine('Cookie');
-
-        return $cookie === '' ? $psr : $psr->withCookieParams(self::cookieParams($cookie));
+        return new LazyServerRequest($request, $body, $method, $uri, $requestTarget, $query, $now);
     }
 
     /**
@@ -173,63 +144,5 @@ final class MessageMapper
         }
 
         return $amphp;
-    }
-
-    /**
-     * One value per header name, joined the way RFC 9110 §5.3 allows:
-     * `, ` for a repeated field, `; ` for `Cookie` (RFC 6265 §5.4).
-     * Names keep the case the client sent.
-     *
-     * @param list<array{string, string}> $pairs
-     * @return array<string, string>
-     */
-    private static function foldHeaders(array $pairs): array
-    {
-        /** @var array<string, array{string, list<string>}> $byName */
-        $byName = [];
-
-        foreach ($pairs as [$name, $value]) {
-            $key = strtolower($name);
-            $byName[$key] ??= [$name, []];
-            $byName[$key][1][] = $value;
-        }
-
-        $headers = [];
-
-        foreach ($byName as $key => [$name, $values]) {
-            $headers[$name] = implode($key === 'cookie' ? '; ' : ', ', $values);
-        }
-
-        return $headers;
-    }
-
-    /**
-     * The `Cookie` header read the way PHP fills `$_COOKIE`: pairs split
-     * on `;`, values URL-decoded, and the first of a repeated name kept.
-     *
-     * @return array<string, string>
-     */
-    private static function cookieParams(string $header): array
-    {
-        $cookies = [];
-
-        foreach (explode(';', $header) as $pair) {
-            $pair = trim($pair);
-
-            if ($pair === '' || !str_contains($pair, '=')) {
-                continue;
-            }
-
-            [$name, $value] = explode('=', $pair, 2);
-            $name = trim($name);
-
-            if ($name === '' || array_key_exists($name, $cookies)) {
-                continue;
-            }
-
-            $cookies[$name] = urldecode(trim($value));
-        }
-
-        return $cookies;
     }
 }
