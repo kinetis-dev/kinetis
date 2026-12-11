@@ -13,6 +13,7 @@
         "kinetis/framework": "dev-main",
         "ext-pcntl": "*",
         "ext-posix": "*",
+        "ext-sockets": "*",
         "amphp/amp": "^3.1.3",
         "amphp/byte-stream": "^2.1.2",
         "amphp/http": "^2.1.2",
