@@ -23,7 +23,7 @@ Each process boots the application through `HttpStartup`, the same boot
 
 It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
 
-- `ext-pcntl` and `ext-posix`, for the supervisor;
+- `ext-pcntl`, `ext-posix` and `ext-sockets`, for the supervisor;
 - `ext-event`, required once a process can hold about 1000 file
   descriptors, which the default settings allow. Without it Revolt uses
   its `stream_select()` driver, which cannot watch a descriptor numbered
@@ -37,8 +37,9 @@ The database extensions follow the database:
 - MySQL: `ext-mysqli` for the native driver the runtime selects, and
   `ext-pdo_mysql` for the `migrate*` commands, which always use PDO
   ({doc}`migrations`);
-- PostgreSQL: `ext-pgsql` and `ext-sockets` for the native driver, and
-  `ext-pdo_pgsql` for the `migrate*` commands.
+- PostgreSQL: `ext-pgsql` (with the `ext-sockets` the supervisor
+  already needs) for the native driver, and `ext-pdo_pgsql` for the
+  `migrate*` commands.
 
 (php-settings)=
 
@@ -107,10 +108,23 @@ docker run -p 8080:8080 --env-file .env app
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
 container may use.
 
-A connection past `APP_MAX_CONNECTIONS` waits in the kernel's listen
-backlog until a process has room. Each request runs on its own
-connection, so the cap also bounds the requests one process has in
-flight.
+Only the supervisor accepts connections. A process that can take one
+more asks the supervisor for it, and the supervisor hands each
+connection it accepts to the asking process that holds the fewest open,
+so long-lived keep-alive connections stay balanced across the
+processes and a restarted process fills up first. A process at
+`APP_MAX_CONNECTIONS` asks for none, and a connection that no process
+can take waits in the kernel's listen backlog until one has room. Each
+request runs on its own connection, so the cap also bounds the requests
+one process has in flight.
+
+Every new connection passes through the supervisor, one process, and
+each server process asks for one connection at a time. That caps the
+rate at which new connections are taken. Only new connections pay for
+it: clients that open a connection per request (`Connection: close`)
+pass through it for every request, while keep-alive clients and a proxy
+that pools its upstream connections pass through it once per
+connection.
 
 `MAX_BODY_SIZE` bounds request bodies as under every runtime (see
 {doc}`runtime-adapters`'s "Request bodies: one contract under every
@@ -163,22 +177,22 @@ connections one request uses at once.
 
 `GET /__kinetis/health` answers `204` without reaching the application.
 A process starts serving only after its application has booted and its
-pool is open, so an answer means the process that accepted the
+pool is open, so an answer means the process that was handed the
 connection is ready.
 
 The supervisor binds the socket before any process boots, so a TCP
 connect succeeds before anything is ready: the connection waits in the
-backlog until a process accepts it. Probe the health route, not the
-port.
+backlog until a process that serves asks for it. Probe the health
+route, not the port.
 
 ## Signals, draining and restarts
 
 `SIGTERM` or `SIGINT` to the supervisor stops the server:
 
-1. The supervisor closes its listening socket and sends `SIGTERM` to
-   every server process, and each process closes its own copy at once.
-   From then on the kernel refuses a new connection instead of queueing
-   it for a process that will not accept it.
+1. The supervisor stops handing out connections, closes its listening
+   socket and sends `SIGTERM` to every server process. From then on the
+   kernel refuses a new connection instead of queueing it for a process
+   that will not accept it.
 2. Each process lets in-flight requests run for up to
    `APP_SHUTDOWN_TIMEOUT` seconds, then disposes the application and its
    pools, and exits. A query still running then gets the driver's

@@ -43,6 +43,8 @@ generated `composer.json` carries no version field:
   `kinetis/persistence` and `kinetis/database-bridge` run their suites in
   a container that compiles `ext-sockets` first: the native Postgres
   driver refuses to construct without it, and each suite constructs one.
+  `kinetis/amphp-adapter` compiles it with `ext-pcntl` and `ext-intl`,
+  since its supervisor hands connections to the processes it forks.
   Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
 - PHPStan, level 8.
@@ -274,10 +276,11 @@ rather than which form it took.
   skipped. It is disclosed in `RoadRunnerAdapter`'s own docblock and
   {doc}`runtime-adapters`.
 - **`amphp-runtime`** (matrix: PHP 8.4 and 8.5 on the bare runner, with
-  `mysqli`, `intl`, `pcntl` and `posix`; MySQL 8.4 as a service) runs
-  `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST` set. Its
-  integration tests start the installed `vendor/bin/kinetis-amphp` over a
-  throwaway project as real server processes and talk to them over TCP:
+  `mysqli`, `intl`, `pcntl`, `posix` and `sockets`; MySQL 8.4 as a
+  service) runs `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST`
+  set. Its integration tests start the installed
+  `vendor/bin/kinetis-amphp` over a throwaway project as real server
+  processes and talk to them over TCP:
   `RuntimeTest` sends overlapping requests through the real pipeline
   (identity, locale and trace context per request, `HEAD`, the `413`,
   draining and the closed listener on `SIGTERM`, the restart of a killed
@@ -288,7 +291,9 @@ rather than which form it took.
   skipped in `ci.yml` without MySQL, checks the pool every process opens
   at boot and overlapping transactions on two processes. `SupervisorTest`
   runs the supervisor over scripted children for its restart backoff,
-  its stop after repeated boot failures, and its exit status.
+  its stop after repeated boot failures, and its exit status;
+  `SupervisorDispatchTest` runs it over real server processes and
+  keep-alive connections for the spread of connections across them.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.4.27-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
@@ -366,10 +371,11 @@ tooling rather than a published package. Each job runs
 `composer install`, then Infection with PCOV as the coverage driver,
 gated on `--min-msi`/`--min-covered-msi`: a real, non-zero threshold per
 package, set with a margin below that package's own measured score.
-`kinetis/persistence` and `kinetis/database-bridge` compile `ext-sockets`
-into that container first, for the same requirement their `ci.yml`
-suites carry above. Runs on PHP
-8.4 only, not matrixed across 8.4/8.5 like `ci.yml`/`integration.yml`.
+`kinetis/persistence`, `kinetis/database-bridge` and
+`kinetis/amphp-adapter` compile `ext-sockets` into that container
+first, for the same requirement their `ci.yml` suites carry above. Runs
+on PHP 8.4 only, not matrixed across 8.4/8.5 like
+`ci.yml`/`integration.yml`.
 
 On a pull request, a package whose own `src/` is unchanged relative to
 the base branch skips its job, and every package the PR does change is

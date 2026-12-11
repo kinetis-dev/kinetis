@@ -25,7 +25,8 @@ API-first applications, developed in the
 Serves a Kinetis application from amphp's HTTP/1.1 server on the Revolt
 event loop: one PHP process serves many requests at once, each on its
 own Fiber, with no web server in front. A supervisor forks one process
-per core, restarts one that dies, and drains them on `SIGTERM` or `SIGINT`.
+per core, hands each new connection to the process holding the fewest,
+restarts one that dies, and drains them on `SIGTERM` or `SIGINT`.
 
 ```sh
 composer require kinetis/amphp-adapter
@@ -33,15 +34,15 @@ vendor/bin/kinetis-amphp
 ```
 
 The entrypoint replaces `public/index.php`; the application itself does
-not change. It runs on PHP `>=8.4 <8.6` and needs `ext-pcntl` and
-`ext-posix`, and `ext-event` once a process can hold about 1000 file
-descriptors. The runtime selects the native database drivers and warms
-each pool to `DB_MAX_CONNECTIONS`:
+not change. It runs on PHP `>=8.4 <8.6` and needs `ext-pcntl`,
+`ext-posix` and `ext-sockets`, and `ext-event` once a process can hold
+about 1000 file descriptors. The runtime selects the native database
+drivers and warms each pool to `DB_MAX_CONNECTIONS`:
 
 | Extension | Serves |
 |---|---|
 | `ext-mysqli` | MySQL, the native driver |
-| `ext-pgsql` and `ext-sockets` | PostgreSQL, the native driver |
+| `ext-pgsql` | PostgreSQL, the native driver |
 | `ext-pdo_mysql` | MySQL, for the `migrate*` commands, which always use PDO, and `DB_DRIVER=pdo` |
 | `ext-pdo_pgsql` | PostgreSQL, the same |
 

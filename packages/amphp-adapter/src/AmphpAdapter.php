@@ -352,7 +352,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
         // the connection's close hook closes the source, which fails the
         // emitter's next write.
         $inFlight = $this->streamsOn($client);
-        $inFlight->attach($source);
+        $inFlight[$source] = null;
 
         try {
             $deliver(MessageMapper::toAmphpResponse($response, false, $closeConnection, $source));
@@ -380,7 +380,7 @@ final readonly class AmphpAdapter implements RuntimeAdapterInterface
             }
         } finally {
             $sink->close();
-            $inFlight->detach($source);
+            unset($inFlight[$source]);
             // Releases nothing once the emitter has run.
             $response->abandon();
         }

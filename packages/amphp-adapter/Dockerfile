@@ -7,10 +7,12 @@
 #   docker run -p 8080:8080 --env-file .env app
 #
 # The extensions:
-# - pcntl and posix: the supervisor forks and signals the server
-#   processes (posix is built into this base image);
+# - pcntl, posix and sockets: the supervisor forks and signals the
+#   server processes and hands them connections (posix is built into
+#   this base image);
 # - mysqli: the native MySQL driver the server selects;
-# - pgsql and sockets: the native PostgreSQL driver the server selects;
+# - pgsql: the native PostgreSQL driver the server selects, which also
+#   needs sockets;
 # - pdo_mysql and pdo_pgsql: the PDO drivers, which the migrate*
 #   commands always use and DB_DRIVER=pdo selects;
 # - intl: kinetis/i18n;
@@ -20,9 +22,8 @@
 #   and its database pool passes that.
 #
 # Drop what the application does not use: mysqli and pdo_mysql without
-# MySQL; pgsql, sockets, pdo_pgsql, libpq, postgresql-dev and
-# linux-headers without PostgreSQL; intl, icu-libs and icu-dev without
-# kinetis/i18n.
+# MySQL; pgsql, pdo_pgsql, libpq and postgresql-dev without PostgreSQL;
+# intl, icu-libs and icu-dev without kinetis/i18n.
 
 FROM php:8.5.12-cli-alpine
 

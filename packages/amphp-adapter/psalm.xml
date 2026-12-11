@@ -16,6 +16,7 @@
 >
     <stubs>
         <file name="stubs/pcntl.phpstub" />
+        <file name="stubs/sockets.phpstub" />
     </stubs>
 
     <projectFiles>

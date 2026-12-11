@@ -8,13 +8,14 @@ use Closure;
 use LogicException;
 use ReflectionProperty;
 use Revolt\EventLoop;
+use Socket;
 use Throwable;
 
 /**
  * The parent process of the amphp runtime. It binds the one listening
- * socket, forks the server processes, restarts one that dies, and on
- * `SIGTERM` or `SIGINT` closes the listener, forwards `SIGTERM` to them
- * and waits.
+ * socket, forks the server processes, hands each connection it accepts
+ * to one of them, restarts one that dies, and on `SIGTERM` or `SIGINT`
+ * closes the listener, forwards `SIGTERM` to them and waits.
  *
  * Nothing runs in the parent before the fork except the bind: no event
  * loop, no database connection, no application boot, no telemetry. A
@@ -23,16 +24,23 @@ use Throwable;
  * several processes is corrupted by the first one that uses it.
  * {@see run()} refuses to fork once the Revolt loop exists.
  *
- * Every child accepts from the socket bound here, so a connection waits
- * in one kernel backlog until any serving child takes it, never in the
- * backlog of a child that is booting, draining or dead. `APP_CORES=1`
- * still forks one child, so a crash is restarted the same way.
+ * Only the parent accepts. Each child has a channel to it, a Unix socket
+ * pair that lives as long as the child, and asks for one connection at a
+ * time from inside amphp's `accept()` ({@see DispatchedServerSocket}).
+ * The parent accepts only while some child asks, and sends the
+ * connection's descriptor to the asking child that holds the fewest
+ * open connections ({@see LeastConnections}); the child reports each of
+ * them closing. A connection therefore waits in the kernel backlog until
+ * a serving child can take it, never in a child that is booting,
+ * draining or dead, and a child at `APP_MAX_CONNECTIONS` asks for none.
+ * `APP_CORES=1` still forks one child, so a crash is restarted the same
+ * way.
  *
  * A child reports once that it is serving, after its application has
  * booted and warmed, by calling the readiness callback it is handed,
- * which writes one byte to a socket pair the parent reads. A child that
- * exits before it reports is a boot failure. A child that dies while the
- * parent is running is restarted: at once when it had served for
+ * which writes one byte to its channel. A child that exits before it
+ * reports is a boot failure. A child that dies while the parent is
+ * running is restarted: at once when it had served for
  * {@see HEALTHY_LIFETIME} seconds, otherwise after a delay that doubles
  * up to {@see MAX_BACKOFF} seconds, so a child that fails, at boot or
  * soon after, does not spin. {@see MAX_BOOT_FAILURES} boot failures in
@@ -60,8 +68,13 @@ final class Supervisor
     /** @var array<int, int> pid => slot */
     private array $children = [];
 
-    /** @var array<int, resource> slot => the read end of its readiness pair */
-    private array $readiness = [];
+    /** @var array<int, resource> slot => the parent's end of its channel */
+    private array $channels = [];
+
+    /** @var array<int, Socket> slot => its channel's end, to send descriptors on */
+    private array $sockets = [];
+
+    private LeastConnections $dispatch;
 
     /** @var array<int, float> slot => the time its child reported ready */
     private array $readyAt = [];
@@ -80,9 +93,10 @@ final class Supervisor
     private bool $crashLooping = false;
 
     /**
-     * @param Closure(resource, Closure(): void): int $child runs in each
-     *     child process with the listening socket and the readiness
-     *     callback, which it calls once it serves; returns its exit code
+     * @param Closure(DispatchedServerSocketFactory, Closure(): void): int $child
+     *     runs in each child process with the factory of the socket its
+     *     server accepts from and the readiness callback, which it calls
+     *     once it serves; returns its exit code
      */
     public function __construct(
         private readonly int $processes,
@@ -92,10 +106,12 @@ final class Supervisor
         if ($processes < 1) {
             throw new LogicException("A supervisor needs at least one process, got {$processes}.");
         }
+
+        $this->dispatch = new LeastConnections();
     }
 
     /**
-     * Binds the listening socket every child serves from.
+     * Binds the listening socket the parent accepts every connection on.
      *
      * @return resource
      *
@@ -104,8 +120,9 @@ final class Supervisor
     public static function listen(ServerConfig $config)
     {
         // stream_socket_accept() applies tcp_nodelay to every connection
-        // it accepts. Without it, a response written in two parts waits
-        // for the client's delayed ACK.
+        // it accepts, and the option travels with the descriptor to the
+        // child. Without it, a response written in two parts waits for
+        // the client's delayed ACK.
         $context = stream_context_create(['socket' => ['backlog' => self::LISTEN_BACKLOG, 'tcp_nodelay' => true]]);
         $socket = @stream_socket_server(
             $config->listenAddress(),
@@ -148,18 +165,16 @@ final class Supervisor
             });
         }
 
+        stream_set_blocking($listener, false);
+
         for ($slot = 0; $slot < $this->processes; $slot++) {
             $this->spawn($slot, $listener);
         }
 
         while ($this->stopSignal === null && !$this->crashLooping) {
-            $this->collectReadiness();
+            $this->serve($listener);
             $this->reap();
             $this->restartDue($listener);
-
-            // The supervisor has no event loop; it waits between polls.
-            // @phpstan-ignore kinetis.blockingCall
-            usleep(self::POLL_MICROSECONDS);
         }
 
         fclose($listener);
@@ -183,6 +198,113 @@ final class Supervisor
     }
 
     /**
+     * Waits up to {@see POLL_MICROSECONDS} for a child's message or, while
+     * a child asks for one, a connection, and handles what arrived.
+     *
+     * Every connection passes through here, so nothing here may block:
+     * the channels and the listener are non-blocking, a descriptor is sent
+     * without waiting, and nothing is logged per connection.
+     *
+     * @param resource $listener
+     */
+    private function serve($listener): void
+    {
+        $read = $this->channels;
+
+        if ($this->dispatch->hasWaiting()) {
+            $read[-1] = $listener;
+        }
+
+        if ($read === []) {
+            // Every slot is waiting to restart.
+            // @phpstan-ignore kinetis.blockingCall
+            usleep(self::POLL_MICROSECONDS);
+
+            return;
+        }
+
+        $write = $except = null;
+
+        // A signal interrupts the wait; the caller's loop sees its flag.
+        if (!@stream_select($read, $write, $except, 0, self::POLL_MICROSECONDS)) {
+            return;
+        }
+
+        foreach (array_keys($read) as $slot) {
+            if ($slot !== -1) {
+                $this->receive($slot);
+            }
+        }
+
+        if (isset($read[-1])) {
+            $this->dispatch($listener);
+        }
+    }
+
+    /**
+     * Applies what $slot's child wrote. A channel at its end, from a child
+     * that exited or closed it, is closed here, and the child's slot holds
+     * no connections until it is restarted.
+     */
+    private function receive(int $slot): void
+    {
+        $bytes = fread($this->channels[$slot], 4096);
+
+        if ($bytes === false || $bytes === '') {
+            if (feof($this->channels[$slot])) {
+                $this->closeChannel($slot);
+            }
+
+            return;
+        }
+
+        if (str_contains($bytes, DispatchedServerSocket::READY)) {
+            $this->readyAt[$slot] = microtime(true);
+            $this->bootFailures[$slot] = 0;
+        }
+
+        for ($closed = substr_count($bytes, DispatchedServerSocket::CLOSED); $closed > 0; $closed--) {
+            $this->dispatch->closed($slot);
+        }
+
+        if (str_contains($bytes, DispatchedServerSocket::WANT)) {
+            $this->dispatch->want($slot);
+        }
+    }
+
+    /**
+     * Accepts a connection for each asking child, and sends each to the
+     * asking child with the fewest open connections. A child that cannot
+     * be sent one (it has just died) is passed over for the next.
+     *
+     * @param resource $listener
+     */
+    private function dispatch($listener): void
+    {
+        while ($this->dispatch->hasWaiting() && ($connection = @stream_socket_accept($listener, 0)) !== false) {
+            $message = [
+                'iov' => [DispatchedServerSocket::CONNECTION],
+                'control' => [['level' => \SOL_SOCKET, 'type' => \SCM_RIGHTS, 'data' => [$connection]]],
+            ];
+
+            foreach ($this->dispatch->candidates() as $slot) {
+                if (@socket_sendmsg($this->sockets[$slot], $message, \MSG_DONTWAIT) === 1) {
+                    $this->dispatch->dispatched($slot);
+
+                    break;
+                }
+
+                // Sending fails only to a child that has exited.
+                $this->dispatch->remove($slot);
+            }
+
+            // The child holds its own copy now; with no child left to
+            // take it, this closes the connection.
+            fclose($connection);
+        }
+    }
+
+    /**
      * @param resource $listener
      */
     private function spawn(int $slot, $listener): void
@@ -202,49 +324,57 @@ final class Supervisor
             return;
         }
 
-        [$read, $write] = $pair;
+        [$parent, $child] = $pair;
 
         if ($pid === 0) {
-            fclose($read);
-            $this->runChild($listener, $write);
+            fclose($parent);
+            $this->runChild($listener, $child);
         }
 
-        fclose($write);
-        stream_set_blocking($read, false);
+        fclose($child);
+        stream_set_blocking($parent, false);
+        $socket = socket_import_stream($parent);
+
+        if ($socket === false) {
+            throw new LogicException('A stream socket pair could not be imported as a socket.');
+        }
+
         $this->children[$pid] = $slot;
-        $this->readiness[$slot] = $read;
+        $this->channels[$slot] = $parent;
+        $this->sockets[$slot] = $socket;
         unset($this->readyAt[$slot], $this->restartAt[$slot]);
     }
 
     /**
      * @param resource $listener
-     * @param resource $readiness
+     * @param resource $channel
      */
-    private function runChild($listener, $readiness): never
+    private function runChild($listener, $channel): never
     {
         // The parent's handlers only set a flag; a child's own server
         // installs its handlers on the event loop.
         pcntl_signal(\SIGTERM, \SIG_DFL);
         pcntl_signal(\SIGINT, \SIG_DFL);
 
-        // The read ends of the other slots' pairs are the parent's.
-        foreach ($this->readiness as $pipe) {
-            fclose($pipe);
+        // The listener and the other slots' channels are the parent's.
+        fclose($listener);
+
+        foreach (array_keys($this->channels) as $slot) {
+            $this->closeChannel($slot);
         }
 
-        $this->readiness = [];
-
-        $ready = static function () use ($readiness): void {
-            if (is_resource($readiness)) {
-                fwrite($readiness, '1');
-                fclose($readiness);
+        $reported = false;
+        $ready = static function () use ($channel, &$reported): void {
+            if (!$reported && is_resource($channel)) {
+                $reported = true;
+                fwrite($channel, DispatchedServerSocket::READY);
             }
         };
 
         $code = 1;
 
         try {
-            $code = ($this->child)($listener, $ready);
+            $code = ($this->child)(new DispatchedServerSocketFactory($channel), $ready);
         } catch (Throwable $e) {
             error_log(sprintf('Server process failed: %s: %s', $e::class, $e->getMessage()));
         }
@@ -254,25 +384,13 @@ final class Supervisor
         exit($code);
     }
 
-    /**
-     * Records each child that has reported ready since the last poll. A
-     * pair whose child exited without writing ends here as well.
-     */
-    private function collectReadiness(): void
+    private function closeChannel(int $slot): void
     {
-        foreach ($this->readiness as $slot => $pipe) {
-            $byte = fread($pipe, 1);
-
-            if ($byte !== false && $byte !== '') {
-                $this->readyAt[$slot] = microtime(true);
-                $this->bootFailures[$slot] = 0;
-            } elseif (!feof($pipe)) {
-                continue;
-            }
-
-            fclose($pipe);
-            unset($this->readiness[$slot]);
-        }
+        // An imported socket keeps its stream open until it is released.
+        unset($this->sockets[$slot]);
+        fclose($this->channels[$slot]);
+        unset($this->channels[$slot]);
+        $this->dispatch->remove($slot);
     }
 
     private function reap(): void
@@ -286,12 +404,13 @@ final class Supervisor
 
             unset($this->children[$pid]);
 
-            // A child that reported ready and exited within one poll.
-            $this->collectReadiness();
+            if (isset($this->channels[$slot])) {
+                // A child that reported ready and exited within one poll.
+                $this->receive($slot);
 
-            if (isset($this->readiness[$slot])) {
-                fclose($this->readiness[$slot]);
-                unset($this->readiness[$slot]);
+                if (isset($this->channels[$slot])) {
+                    $this->closeChannel($slot);
+                }
             }
 
             $readyAt = $this->readyAt[$slot] ?? null;
@@ -410,12 +529,11 @@ final class Supervisor
             pcntl_waitpid($pid, $status);
         }
 
-        foreach ($this->readiness as $pipe) {
-            fclose($pipe);
+        foreach (array_keys($this->channels) as $slot) {
+            $this->closeChannel($slot);
         }
 
         $this->children = [];
-        $this->readiness = [];
 
         return $killed;
     }
