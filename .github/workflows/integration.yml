@@ -1263,7 +1263,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: mysqli, intl, pcntl, posix
+          extensions: mysqli, intl, pcntl, posix, sockets
 
       - name: Cache Composer downloads
         uses: actions/cache@v6

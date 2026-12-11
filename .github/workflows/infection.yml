@@ -94,7 +94,7 @@ jobs:
           # confirmed for real that a from-scratch install fails without
           # it under Alpine; see ci.yml's matrix for the same reasoning.
           - { name: roadrunner-adapter, dir: packages/roadrunner-adapter, minMsi: 85, minCoveredMsi: 85, composerFlags: "--ignore-platform-req=ext-sockets" }
-          - { name: amphp-adapter, dir: packages/amphp-adapter, minMsi: 70, minCoveredMsi: 70, needsPcntl: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl" }
+          - { name: amphp-adapter, dir: packages/amphp-adapter, minMsi: 70, minCoveredMsi: 70, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets" }
           - { name: mailer, dir: packages/mailer, minMsi: 90, minCoveredMsi: 90 }
           - { name: authorization, dir: packages/authorization, minMsi: 90, minCoveredMsi: 90 }
           - { name: broadcasting, dir: packages/broadcasting, minMsi: 75, minCoveredMsi: 75 }
