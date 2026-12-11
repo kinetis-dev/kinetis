@@ -85,9 +85,8 @@ final class SupervisorDispatchTest extends TestCase
 
         [$killed, $survivor] = array_keys($byPid);
         posix_kill($killed, \SIGKILL);
-        $server->waitForOutput('/(?:ready \d+.*){3}/s', 10.0);
-        preg_match_all('/ready (\d+)/', $server->output(), $ready);
-        $replacement = (int) end($ready[1]);
+        $ready = self::waitForReady($server, 3, 10.0);
+        $replacement = (int) end($ready);
 
         $next = $this->openAll($server, 5);
         self::assertSame([$replacement], array_keys($next), "the replacement takes all five while {$survivor} holds five");
@@ -140,9 +139,30 @@ final class SupervisorDispatchTest extends TestCase
     private function start(int $cores, array $env = []): ServerProcess
     {
         $this->server = ServerProcess::launch(self::FIXTURE, ['APP_CORES' => (string) $cores, ...$env]);
-        $this->server->waitForOutput('/(?:ready \d+.*){' . $cores . '}/s', 30.0);
+        self::waitForReady($this->server, $cores, 20.0);
 
         return $this->server;
+    }
+
+    /**
+     * Waits up to $seconds until $count `ready <pid>` lines are in the
+     * log, counted line by line.
+     *
+     * @return list<string> the pids, in the order they became ready
+     */
+    private static function waitForReady(ServerProcess $server, int $count, float $seconds): array
+    {
+        $deadline = microtime(true) + $seconds;
+
+        do {
+            if (preg_match_all('/^ready (\d+)$/m', $server->output(), $ready) >= $count) {
+                return $ready[1];
+            }
+
+            usleep(50_000);
+        } while (microtime(true) < $deadline);
+
+        throw new RuntimeException("Fewer than {$count} processes became ready within {$seconds} s:\n" . $server->output());
     }
 
     /**
