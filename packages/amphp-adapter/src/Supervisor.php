@@ -17,12 +17,13 @@ use Throwable;
  * to one of them, restarts one that dies, and on `SIGTERM` or `SIGINT`
  * closes the listener, forwards `SIGTERM` to them and waits.
  *
- * Nothing runs in the parent before the fork except the bind: no event
- * loop, no database connection, no application boot, no telemetry. A
- * child inherits every open descriptor and every piece of state the
- * parent holds, and a loop driver, a connection or an exporter shared by
- * several processes is corrupted by the first one that uses it.
- * {@see run()} refuses to fork once the Revolt loop exists.
+ * Nothing runs in the parent before the fork except the bind and, once,
+ * loading the classmap's classes into opcache ({@see OpcacheWarmup}): no
+ * event loop, no database connection, no application boot, no
+ * telemetry. A child inherits every open descriptor and every piece of
+ * state the parent holds, and a loop driver, a connection or an exporter
+ * shared by several processes is corrupted by the first one that uses
+ * it. {@see run()} refuses to fork once the Revolt loop exists.
  *
  * Only the parent accepts. Each child has a channel to it, a Unix socket
  * pair that lives as long as the child, and asks for one connection at a
@@ -97,11 +98,14 @@ final class Supervisor
      *     runs in each child process with the factory of the socket its
      *     server accepts from and the readiness callback, which it calls
      *     once it serves; returns its exit code
+     * @param bool $opcacheWarmup whether {@see run()} loads the classmap's
+     *     classes into opcache before the first fork
      */
     public function __construct(
         private readonly int $processes,
         private readonly float $shutdownTimeout,
         private readonly Closure $child,
+        private readonly bool $opcacheWarmup = true,
     ) {
         if ($processes < 1) {
             throw new LogicException("A supervisor needs at least one process, got {$processes}.");
@@ -154,8 +158,11 @@ final class Supervisor
      */
     public function run($listener): int
     {
-        self::assertNoEventLoopYet();
         PhpSettings::warn();
+        OpcacheWarmup::run($this->opcacheWarmup);
+        // After the warm-up, so a classmap file that starts the loop is
+        // refused too.
+        self::assertNoEventLoopYet();
 
         pcntl_async_signals(true);
 

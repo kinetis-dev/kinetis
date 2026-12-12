@@ -17,9 +17,10 @@ use Kinetis\Runtime\HttpStartup;
  * {@see HttpStartup} and serves it with an {@see AmphpAdapter} over the
  * connections the supervisor hands it.
  *
- * The parent reads `.env` and the environment and binds the socket;
- * everything else (the application boot, the database pool warm-up, the
- * event loop) happens in each child after the fork.
+ * The parent reads `.env` and the environment, binds the socket and
+ * loads the classmap's classes into opcache; everything else (the
+ * application boot, the database pool warm-up, the event loop) happens
+ * in each child after the fork.
  */
 final class AmphpServer
 {
@@ -57,6 +58,7 @@ final class AmphpServer
 
                 return 0;
             },
+            $config->opcacheWarmup,
         );
 
         return $supervisor->run($listener);
