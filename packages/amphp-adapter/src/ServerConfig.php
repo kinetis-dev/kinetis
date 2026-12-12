@@ -23,6 +23,9 @@ use Kinetis\Http\Form\FormLimits;
  * - `APP_SHUTDOWN_TIMEOUT`: seconds a process waits for in-flight
  *   requests after `SIGTERM` before it closes its pools and exits,
  *   20 by default.
+ * - `APP_OPCACHE_WARMUP`: whether the supervisor loads the classmap's
+ *   classes into opcache before it forks ({@see OpcacheWarmup}), on by
+ *   default.
  *
  * The driver's own body limit is twice `MAX_BODY_SIZE`: an outer
  * defence only, since `RequestBodyMiddleware` refuses a body past
@@ -45,6 +48,7 @@ final readonly class ServerConfig
         public int $maxConnections = self::DEFAULT_MAX_CONNECTIONS,
         public float $shutdownTimeout = self::DEFAULT_SHUTDOWN_TIMEOUT,
         public int $bodySizeLimit = 2 * FormLimits::DEFAULT_MAX_BODY_BYTES,
+        public bool $opcacheWarmup = true,
     ) {
         if ($host === '') {
             throw new InvalidArgumentException('APP_HOST must not be empty.');
@@ -80,6 +84,7 @@ final readonly class ServerConfig
             maxConnections: $config->int('APP_MAX_CONNECTIONS', self::DEFAULT_MAX_CONNECTIONS),
             shutdownTimeout: $config->float('APP_SHUTDOWN_TIMEOUT', self::DEFAULT_SHUTDOWN_TIMEOUT),
             bodySizeLimit: 2 * FormLimits::fromConfig($config)->maxBodyBytes,
+            opcacheWarmup: $config->bool('APP_OPCACHE_WARMUP', true),
         );
     }
 

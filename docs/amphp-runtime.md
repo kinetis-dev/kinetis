@@ -73,6 +73,33 @@ is not running for the CLI (`opcache.enable_cli=1`) or when the JIT is
 off (`opcache.jit=tracing` with a non-zero `opcache.jit_buffer_size`).
 It never refuses to start.
 
+(opcache-warmup)=
+
+### Loading classes before the fork
+
+Before it forks, the supervisor autoloads every class in the Composer
+classmap. Their scripts are compiled into opcache's shared memory once,
+and every server process starts with them instead of compiling them
+itself. This is on by default (`APP_OPCACHE_WARMUP=true`) and skipped
+when opcache is not running. A class whose file lies under a `tests`,
+`Tests`, `testing` or `Testing` directory is skipped. A class that
+throws while it loads, such as one extending a class from a package
+that is not installed, counts as failed. The supervisor logs one line
+with the loaded and failed counts.
+
+The classmap lists every class only when the autoloader is optimized
+(`composer dump-autoload -o`, or `--classmap-authoritative` as the
+example image installs). Without that, only the classes of `classmap`
+autoload rules load. Size `opcache.memory_consumption`,
+`opcache.interned_strings_buffer` and `opcache.max_accelerated_files`
+for the whole classmap, and install production dependencies with
+`--no-dev`.
+
+A compile-time fatal error in any classmap class, such as a vendor
+class the application never uses whose method signature is
+incompatible with its parent, cannot be caught and fails the boot. Set
+`APP_OPCACHE_WARMUP=false` to load classes on first use again.
+
 ### The image
 
 The package ships an example image,
@@ -103,6 +130,7 @@ docker run -p 8080:8080 --env-file .env app
 | `APP_CORES` | `1` | Server processes to fork |
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections one process holds open at once |
 | `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process waits for in-flight requests after `SIGTERM` or `SIGINT` |
+| `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before the fork ({ref}`opcache-warmup`) |
 
 `APP_CORES=1` still forks one server process, so a crashed process is
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
