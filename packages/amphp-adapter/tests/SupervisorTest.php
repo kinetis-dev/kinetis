@@ -58,7 +58,7 @@ final class SupervisorTest extends TestCase
             $forked = true;
 
             return 0;
-        });
+        }, false);
 
         try {
             $this->expectException(LogicException::class);
@@ -83,6 +83,55 @@ final class SupervisorTest extends TestCase
         $this->expectExceptionMessageMatches('~^Could not listen on tcp://192\.0\.2\.1:0: .+ \(\d+\)$~');
 
         Supervisor::listen(new ServerConfig(host: '192.0.2.1', port: 0));
+    }
+
+    /**
+     * The warm-up runs before the check that guards the fork, so a
+     * classmap script that starts the loop is refused, and nothing has
+     * forked when it runs.
+     */
+    public function test_the_opcache_warm_up_runs_before_the_fork_is_guarded(): void
+    {
+        EventLoop::getDriver();
+        $listener = Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0));
+        $log = (string) tempnam(sys_get_temp_dir(), 'kinetis-supervisor-');
+        $previous = (string) ini_set('error_log', $log);
+
+        try {
+            (new Supervisor(1, 1.0, static fn (): int => 0, false))->run($listener);
+            self::fail('The supervisor forked with the loop running.');
+        } catch (LogicException) {
+            self::assertStringContainsString(
+                'Skipped loading classes before the fork: APP_OPCACHE_WARMUP is off.',
+                (string) file_get_contents($log),
+            );
+        } finally {
+            ini_set('error_log', $previous);
+            @unlink($log);
+        }
+    }
+
+    /**
+     * A restarted child does not run the warm-up again.
+     */
+    #[RunInSeparateProcess]
+    public function test_the_opcache_warm_up_runs_once_across_restarts(): void
+    {
+        $generations = $this->generations();
+
+        [$exit, $log] = self::supervise(static function (mixed $socket, Closure $ready) use ($generations): int {
+            if ($generations() === 1) {
+                return 1;
+            }
+
+            $ready();
+
+            return self::serveUntilStopped();
+        }, 1.0, opcacheWarmup: false);
+
+        self::assertSame(0, $exit, $log);
+        self::assertStringContainsString('exited with code 1 before it was ready; restarting in 0.5 s.', $log);
+        self::assertSame(1, substr_count($log, 'Skipped loading classes before the fork: APP_OPCACHE_WARMUP is off.'), $log);
     }
 
     /**
@@ -228,20 +277,21 @@ final class SupervisorTest extends TestCase
 
     /**
      * Runs a one-slot supervisor over $child in this process, with the
-     * error log captured.
+     * error log captured and, unless $opcacheWarmup, no warm-up of this
+     * suite's classmap.
      *
      * @param Closure(DispatchedServerSocketFactory, Closure(): void): int $child
      * @param resource|null $listener a bound listener, or null for one on a free port
      *
      * @return array{int, string} the exit code and the error log
      */
-    private static function supervise(Closure $child, float $shutdownTimeout, $listener = null): array
+    private static function supervise(Closure $child, float $shutdownTimeout, $listener = null, bool $opcacheWarmup = false): array
     {
         $log = (string) tempnam(sys_get_temp_dir(), 'kinetis-supervisor-');
         ini_set('error_log', $log);
 
         try {
-            $exit = (new Supervisor(1, $shutdownTimeout, $child))
+            $exit = (new Supervisor(1, $shutdownTimeout, $child, $opcacheWarmup))
                 ->run($listener ?? Supervisor::listen(new ServerConfig(host: '127.0.0.1', port: 0)));
 
             return [$exit, (string) file_get_contents($log)];

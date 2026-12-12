@@ -21,6 +21,7 @@ final class ServerConfigTest extends TestCase
         self::assertSame(1000, $config->maxConnections);
         self::assertSame(20.0, $config->shutdownTimeout);
         self::assertSame(2 * 2_097_152, $config->bodySizeLimit);
+        self::assertTrue($config->opcacheWarmup);
     }
 
     public function test_the_keys_and_the_driver_body_limit_follow_the_environment(): void
@@ -32,6 +33,7 @@ final class ServerConfigTest extends TestCase
             'APP_MAX_CONNECTIONS' => '250',
             'APP_SHUTDOWN_TIMEOUT' => '2.5',
             'MAX_BODY_SIZE' => '1000',
+            'APP_OPCACHE_WARMUP' => 'false',
         ]));
 
         self::assertSame('tcp://[::1]:9000', $config->listenAddress());
@@ -39,6 +41,7 @@ final class ServerConfigTest extends TestCase
         self::assertSame(250, $config->maxConnections);
         self::assertSame(2.5, $config->shutdownTimeout);
         self::assertSame(2000, $config->bodySizeLimit);
+        self::assertFalse($config->opcacheWarmup);
     }
 
     /**
