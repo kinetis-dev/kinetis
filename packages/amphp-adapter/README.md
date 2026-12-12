@@ -57,10 +57,17 @@ installs the extensions for both databases, and `ext-intl` for
 | `APP_CORES` | `1` | Server processes |
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections per process |
 | `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` or `SIGINT` |
+| `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before forking |
 
 `GET /__kinetis/health` answers `204` once a process has booted.
 A streamed response is sent as its emitter writes it, over HTTP/1.1;
 amphp closes a streamed body that stays silent for 30 seconds.
+
+Loading classes before forking is skipped when opcache is not running,
+and covers every class only with an optimized classmap (`composer dump-autoload -o` or
+`--classmap-authoritative`); otherwise only `classmap` autoload rules
+load. A compile-time fatal error in any classmap class fails the boot;
+`APP_OPCACHE_WARMUP=false` restores loading on first use.
 
 The [amphp runtime guide](https://kinetis.dev/docs/amphp-runtime.html)
 covers the database budget, readiness, draining, an image, and what
