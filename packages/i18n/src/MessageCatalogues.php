@@ -130,6 +130,17 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
             }
         }
 
+        return self::sorted($merged);
+    }
+
+    /**
+     * A catalogue with its locales, domains and keys each sorted.
+     *
+     * @param array<string, array<string, array<string, string>>> $merged
+     * @return array<string, array<string, array<string, string>>>
+     */
+    private static function sorted(array $merged): array
+    {
         foreach ($merged as $tag => $domains) {
             foreach ($domains as $domain => $messages) {
                 ksort($messages);

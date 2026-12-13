@@ -13,17 +13,17 @@
         "kinetis/framework": "dev-main",
         "kinetis/storage": "dev-main",
         "kinetis/revolt-http-client": "dev-main",
-        "amphp/http-client": "^5.3.6",
-        "async-aws/core": "^1.29.2",
-        "async-aws/s3": "^3.4.1",
-        "league/flysystem": "^3.35.3",
+        "amphp/http-client": "^5.3.8",
+        "async-aws/core": "^1.30.0",
+        "async-aws/s3": "^3.5.0",
+        "league/flysystem": "^3.36.0",
         "league/flysystem-async-aws-s3": "^3.31.0"
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "vimeo/psalm": "^7.38.0"
     },
     "autoload": {
         "psr-4": {

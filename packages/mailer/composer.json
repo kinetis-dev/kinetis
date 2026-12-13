@@ -12,14 +12,14 @@
         "php": ">=8.4 <8.6",
         "kinetis/framework": "dev-main",
         "kinetis/revolt-http-client": "dev-main",
-        "symfony/mailer": "^8.1.12"
+        "symfony/mailer": "^8.2.1"
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "symfony/sendgrid-mailer": "^8.1.6",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "symfony/sendgrid-mailer": "^8.2.0",
+        "vimeo/psalm": "^7.38.0"
     },
     "autoload": {
         "psr-4": {
