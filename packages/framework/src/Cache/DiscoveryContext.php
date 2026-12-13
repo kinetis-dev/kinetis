@@ -146,7 +146,7 @@ final class DiscoveryContext
         if (!in_array($section, $this->packages->discoveryClasses(), true)) {
             throw DiscoverySectionException::notInstalled(
                 $section,
-                $this->compiling === [] ? null : $this->compiling[array_key_last($this->compiling)],
+                array_last($this->compiling),
                 $this->packages->skippedDiscoveryDeclaration($section),
             );
         }

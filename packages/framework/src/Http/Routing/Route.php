@@ -513,7 +513,7 @@ final class Route
                 );
             }
 
-            $previous = $segments === [] ? null : $segments[array_key_last($segments)];
+            $previous = array_last($segments);
 
             if ($previous !== null && $previous['type'] === 'placeholder') {
                 throw InvalidRoutePathException::adjacentPlaceholders($pathTemplate, $previous['name'], $name);
