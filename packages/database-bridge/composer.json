@@ -22,10 +22,10 @@
         "kinetis/orm": "dev-main",
         "kinetis/query-builder": "dev-main",
         "kinetis/queue": "dev-main",
-        "nyholm/psr7": "^1.8.2",
+        "nyholm/psr7": "^1.8.3",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "vimeo/psalm": "^7.38.0"
     },
     "suggest": {
         "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",

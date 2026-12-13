@@ -11,7 +11,7 @@
     "require": {
         "php": ">=8.4 <8.6",
         "ext-fileinfo": "*",
-        "nyholm/psr7": "^1.8.2",
+        "nyholm/psr7": "^1.8.3",
         "nyholm/psr7-server": "^1.1.0",
         "psr/container": "^2.0.2",
         "psr/event-dispatcher": "^1.0.0",
@@ -19,15 +19,15 @@
         "psr/http-server-middleware": "^1.0.2",
         "psr/log": "^3.0.2",
         "psr/simple-cache": "^3.0.0",
-        "revolt/event-loop": "^1.0.9",
-        "vlucas/phpdotenv": "^5.6.4"
+        "revolt/event-loop": "^1.1.0",
+        "vlucas/phpdotenv": "^5.8.1"
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
-        "nikic/php-parser": "^5.8.0",
+        "nikic/php-parser": "^5.10.0",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "vimeo/psalm": "^7.38.0"
     },
     "suggest": {
         "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. ext-uv/ext-ev work equally."

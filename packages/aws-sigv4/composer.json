@@ -11,20 +11,20 @@
     "require": {
         "php": ">=8.4 <8.6",
         "kinetis/revolt-http-client": "dev-main",
-        "amphp/http-client": "^5.3.6",
-        "async-aws/core": "^1.29.2",
-        "nyholm/psr7": "^1.8.2",
+        "amphp/http-client": "^5.3.8",
+        "async-aws/core": "^1.30.0",
+        "nyholm/psr7": "^1.8.3",
         "psr/http-client": "^1.0.3",
         "psr/http-message": "^2.0",
-        "symfony/http-client": "^8.1.13",
-        "symfony/http-client-contracts": "^3.7.1"
+        "symfony/http-client": "^8.2.1",
+        "symfony/http-client-contracts": "^3.8.1"
     },
     "require-dev": {
         "infection/infection": "^0.35.15",
         "kinetis/framework": "dev-main",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.1",
-        "vimeo/psalm": "^7.35.0"
+        "phpunit/phpunit": "^13.5.2",
+        "vimeo/psalm": "^7.38.0"
     },
     "autoload": {
         "psr-4": {
