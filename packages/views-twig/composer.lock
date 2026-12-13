@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2c5914d72a54ea8d399e110d6a442b42",
+    "content-hash": "b8b23023bc5d974e7016d377e49a7868",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -75,13 +75,14 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "ee75e8417e43dfbbacbbe9f53982495ac3b25aec"
+                "reference": "70c36f934a57822db43b69c4f1ded65b2bfbfec9"
             },
             "require": {
                 "ext-fileinfo": "*",
+                "ext-mbstring": "*",
                 "nyholm/psr7": "^1.8.3",
                 "nyholm/psr7-server": "^1.1.0",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/container": "^2.0.2",
                 "psr/event-dispatcher": "^1.0.0",
                 "psr/http-message": "^2.0",
@@ -99,7 +100,7 @@
                 "vimeo/psalm": "^7.38.0"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
             },
             "bin": [
                 "bin/kinetis"
@@ -140,11 +141,11 @@
             "dist": {
                 "type": "path",
                 "url": "../views",
-                "reference": "14e551ef0c4cf6d9ff546e4ec0e61f252611ee8f"
+                "reference": "95e9726fa42e7e86937431ffc2446f7a99a473fb"
             },
             "require": {
                 "kinetis/framework": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -8183,7 +8184,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4 <8.6"
+        "php": ">=8.5 <8.7"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
