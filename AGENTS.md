@@ -1,6 +1,6 @@
 # Kinetis architect and orchestrator manual
 
-Kinetis is a PHP 8.4+ framework for persistent workers and non-blocking
+Kinetis is a PHP 8.5+ framework for persistent workers and non-blocking
 I/O. This monorepo contains the framework and independently released
 satellite packages.
 
