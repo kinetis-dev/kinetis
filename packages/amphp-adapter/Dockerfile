@@ -16,16 +16,18 @@
 # - pdo_mysql and pdo_pgsql: the PDO drivers, which the migrate*
 #   commands always use and DB_DRIVER=pdo selects;
 # - intl: kinetis/i18n;
-# - event: Revolt's event-loop driver. Revolt otherwise falls back to
-#   stream_select(), which cannot watch a descriptor numbered 1024 or
-#   above, and a process holding APP_MAX_CONNECTIONS client connections
-#   and its database pool passes that.
+# - event: Revolt's event-loop driver. On PHP 8.5 Revolt otherwise falls
+#   back to stream_select(), which cannot watch a descriptor numbered
+#   1024 or above, and a process holding APP_MAX_CONNECTIONS client
+#   connections and its database pool passes that. An image built on
+#   PHP 8.6 can drop it: Revolt's built-in polling driver has no such
+#   ceiling.
 #
 # Drop what the application does not use: mysqli and pdo_mysql without
 # MySQL; pgsql, pdo_pgsql, libpq and postgresql-dev without PostgreSQL;
 # intl, icu-libs and icu-dev without kinetis/i18n.
 
-FROM php:8.5.12-cli-alpine
+FROM php:8.5.13-cli-alpine
 
 RUN apk add --no-cache icu-libs libevent libpq openssl \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libevent-dev linux-headers openssl-dev postgresql-dev \

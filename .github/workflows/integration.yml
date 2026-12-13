@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -103,8 +103,8 @@ jobs:
         # without MYSQL_HOST/POSTGRES_HOST, so plain unit runs elsewhere
         # stay database-free. Run here as well as under coverage in the
         # SonarQube workflow, so these cases get this job's full matrix
-        # (MariaDB and PHP 8.5 included) rather than only the single
-        # MySQL 9.7 + PHP 8.4 combination that job pins.
+        # (MariaDB and PHP 8.6 included) rather than only the single
+        # MySQL 9.7 + PHP 8.5 combination that job pins.
         working-directory: packages/query-builder
         run: vendor/bin/phpunit
         env:
@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -180,7 +180,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       redis:
         image: redis:8-alpine
@@ -242,7 +242,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -310,7 +310,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -373,7 +373,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -442,7 +442,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -512,7 +512,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       rabbitmq:
         image: rabbitmq:3-management
@@ -554,7 +554,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -716,7 +716,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       mailpit:
         image: axllent/mailpit
@@ -752,7 +752,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         mysql:
           - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
           - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
@@ -828,10 +828,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
         include:
-          - { php-version: '8.4', php-image: '8.4.27' }
-          - { php-version: '8.5', php-image: '8.5.12' }
+          - { php-version: '8.5', php-image: '8.5.13' }
+          - { php-version: '8.6', php-image: '8.6.0' }
     # Redis advertises container-internal addresses for cluster redirects.
     # The PHP job therefore joins the service container's Docker network.
     container:
@@ -845,6 +845,11 @@ jobs:
       # actions/checkout needs git to preserve export-ignored test files.
       - name: Install git
         run: apk add --no-cache git
+
+      # The official PHP 8.6 images ship without mbstring
+      # (docker-library/php#1720), which PHPUnit requires.
+      - name: Install mbstring
+        run: php -m | grep -qx mbstring || { docker-php-ext-configure mbstring --disable-mbregex && docker-php-ext-install mbstring; }
 
       # The image reports cluster_state:ok before it finishes assigning replicas.
       - name: Wait for Redis Cluster to finish bootstrapping
@@ -911,7 +916,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       localstack:
         image: localstack/localstack:4.14.0
@@ -1081,7 +1086,7 @@ jobs:
     #
     # The same shape as the local verification: the SAPI under test (one
     # FrankenPHP container; nginx plus a PHP-FPM container for the FPM
-    # leg), and a php:8.4.27-cli-alpine runner on the same Docker network
+    # leg), and a php:8.5.13-cli-alpine runner on the same Docker network
     # running RemoteSuperglobalsConformanceTest against it. Every
     # container mounts the checkout at /app, so the fixture's state
     # directory is the same path on every side.
@@ -1116,7 +1121,7 @@ jobs:
                 -v "$PWD/packages/framework/tests/Runtime/Conformance/Fixtures/php-conformance.ini":/usr/local/etc/php/conf.d/zz-conformance.ini:ro \
                 -e KINETIS_CONFORMANCE_STATE_DIR=/app/.conformance-state \
                 -e TRUSTED_PROXIES="$CONFORMANCE_TRUSTED_PROXIES" \
-                dunglas/frankenphp:1.13.5-php8.5.12 \
+                dunglas/frankenphp:1.14.1-php8.5.13 \
                 frankenphp php-server --listen :8080 --root "$FIXTURES" --worker "$FIXTURES/index.php,1"
               ;;
             fpm)
@@ -1125,7 +1130,7 @@ jobs:
                 -v "$PWD/packages/framework/tests/Runtime/Conformance/Fixtures/php-conformance.ini":/usr/local/etc/php/conf.d/zz-conformance.ini:ro \
                 -e KINETIS_CONFORMANCE_STATE_DIR=/app/.conformance-state \
                 -e TRUSTED_PROXIES="$CONFORMANCE_TRUSTED_PROXIES" \
-                php:8.4.27-fpm-alpine
+                php:8.5.13-fpm-alpine
               docker run -d --name sapi --network conformance \
                 -v "$PWD":/app:ro \
                 -v "$PWD/packages/framework/tests/Runtime/Conformance/Fixtures/nginx.conf.template":/etc/nginx/templates/default.conf.template:ro \
@@ -1143,7 +1148,7 @@ jobs:
         # same endpoint itself; this step exists to fail with a clear
         # message and the SAPI's logs if the stack never comes up.
         run: |
-          docker run --rm --network conformance php:8.4.27-cli-alpine php -r '
+          docker run --rm --network conformance php:8.5.13-cli-alpine php -r '
             $deadline = microtime(true) + 90; $last = "no connection";
             while (microtime(true) < $deadline) {
               if ($s = @stream_socket_client("tcp://sapi:8080", $e, $m, 1)) {
@@ -1169,7 +1174,7 @@ jobs:
             -e KINETIS_CONFORMANCE_HOST=sapi:8080 \
             -e KINETIS_CONFORMANCE_STATE_DIR=/app/.conformance-state \
             -e KINETIS_CONFORMANCE_PERSISTENT=${{ matrix.sapi.name == 'frankenphp' && '1' || '0' }} \
-            php:8.4.27-cli-alpine sh -c 'export KINETIS_CONFORMANCE_CLIENT_IP=$(hostname -i); php vendor/bin/phpunit --filter "RemoteSuperglobalsConformanceTest|WorkerRequestBoundaryTest"'
+            php:8.5.13-cli-alpine sh -c 'export KINETIS_CONFORMANCE_CLIENT_IP=$(hostname -i); php vendor/bin/phpunit --filter "RemoteSuperglobalsConformanceTest|WorkerRequestBoundaryTest"'
 
       - name: SAPI logs
         if: failure()
@@ -1194,7 +1199,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: sockets
 
       - name: Cache Composer downloads
@@ -1243,7 +1248,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       mysql:
         image: mysql:8.4
@@ -1328,12 +1333,12 @@ jobs:
           case "${{ matrix.sapi }}" in
             frankenphp)
               docker run -d --name php --network-alias sapi "${PHP_ARGS[@]}" \
-                --entrypoint sh dunglas/frankenphp:1.13.5-php8.5.12 \
+                --entrypoint sh dunglas/frankenphp:1.14.1-php8.5.13 \
                 -c "install-php-extensions mysqli pdo_mysql && exec frankenphp php-server --listen :8080 --root $FIXTURE --worker $FIXTURE/index.php,1"
               ;;
             fpm)
               docker run -d --name php "${PHP_ARGS[@]}" \
-                php:8.4.27-fpm-alpine sh -c "apk add --no-cache \$PHPIZE_DEPS >/dev/null && docker-php-ext-install mysqli pdo_mysql >/dev/null && exec php-fpm"
+                php:8.5.13-fpm-alpine sh -c "apk add --no-cache \$PHPIZE_DEPS >/dev/null && docker-php-ext-install mysqli pdo_mysql >/dev/null && exec php-fpm"
               docker run -d --name sapi --network "${{ job.services.mysql.network }}" -v "$PWD":/app:ro \
                 -v "$CONFORMANCE/nginx.conf.template":/etc/nginx/templates/default.conf.template:ro \
                 -e NGINX_PORT=8080 -e FPM_UPSTREAM=php:9000 -e FIXTURE_PATH="$FIXTURE/index.php" \
@@ -1346,7 +1351,7 @@ jobs:
         # the fixture's own response carries X-Worker: nginx answers 502
         # until PHP-FPM is up.
         run: |
-          docker run --rm --network "${{ job.services.mysql.network }}" php:8.4.27-cli-alpine php -r '
+          docker run --rm --network "${{ job.services.mysql.network }}" php:8.5.13-cli-alpine php -r '
             $deadline = microtime(true) + 240; $last = "no response";
             while (microtime(true) < $deadline) {
               @file_get_contents("http://sapi:8080/", false, stream_context_create(["http" => ["ignore_errors" => true, "timeout" => 2]]));
@@ -1399,17 +1404,17 @@ jobs:
           FIXTURE=/app/packages/neuron/tests/Fixtures/browser
           CONFORMANCE="$PWD/packages/framework/tests/Runtime/Conformance/Fixtures"
           docker run -d --name provider --network neuron -v "$PWD":/app -e PHP_CLI_SERVER_WORKERS=4 \
-            php:8.4.27-cli-alpine php -S 0.0.0.0:8090 /app/packages/neuron/tests/Fixtures/provider-server.php
+            php:8.5.13-cli-alpine php -S 0.0.0.0:8090 /app/packages/neuron/tests/Fixtures/provider-server.php
           PHP_ARGS=(--network neuron -v "$PWD":/app
             -v "$CONFORMANCE/php-conformance.ini":/usr/local/etc/php/conf.d/zz-conformance.ini:ro
             -e KINETIS_NEURON_PROVIDER=provider:8090 -e KINETIS_NEURON_STATE_DIR=/app/.neuron-state)
           case "${{ matrix.sapi }}" in
             frankenphp)
-              docker run -d --name sapi "${PHP_ARGS[@]}" dunglas/frankenphp:1.13.5-php8.5.12 \
+              docker run -d --name sapi "${PHP_ARGS[@]}" dunglas/frankenphp:1.14.1-php8.5.13 \
                 frankenphp php-server --listen :8080 --root "$FIXTURE" --worker "$FIXTURE/index.php,1"
               ;;
             fpm)
-              docker run -d --name php "${PHP_ARGS[@]}" php:8.4.27-fpm-alpine
+              docker run -d --name php "${PHP_ARGS[@]}" php:8.5.13-fpm-alpine
               docker run -d --name sapi --network neuron -v "$PWD":/app:ro \
                 -v "$CONFORMANCE/nginx.conf.template":/etc/nginx/templates/default.conf.template:ro \
                 -e NGINX_PORT=8080 -e FPM_UPSTREAM=php:9000 -e FIXTURE_PATH="$FIXTURE/index.php" \
@@ -1421,7 +1426,7 @@ jobs:
         # The fixture answers 204 to a request without a mark; nginx
         # answers 502 until PHP-FPM is up.
         run: |
-          docker run --rm --network neuron php:8.4.27-cli-alpine php -r '
+          docker run --rm --network neuron php:8.5.13-cli-alpine php -r '
             $deadline = microtime(true) + 90; $last = "no response";
             while (microtime(true) < $deadline) {
               @file_get_contents("http://sapi:8080/", false, stream_context_create(["http" => ["ignore_errors" => true, "timeout" => 2]]));
@@ -1439,7 +1444,7 @@ jobs:
           docker run --rm --network neuron -v "$PWD":/app -w /app/packages/neuron \
             -e KINETIS_NEURON_SAPI=${{ matrix.sapi }} -e KINETIS_NEURON_SAPI_HOST=sapi:8080 \
             -e KINETIS_NEURON_STATE_DIR=/app/.neuron-state \
-            php:8.4.27-cli-alpine php vendor/bin/phpunit --filter BrowserDisconnectTest
+            php:8.5.13-cli-alpine php vendor/bin/phpunit --filter BrowserDisconnectTest
 
       - name: SAPI logs
         if: failure()
@@ -1459,9 +1464,9 @@ jobs:
         # leg pins the client to the server it runs against, which is
         # also the pairing the package documents.
         include:
-          - { php-version: '8.4', elasticsearch: '9', image: '9.5.6', client: '^9.0' }
           - { php-version: '8.5', elasticsearch: '9', image: '9.5.6', client: '^9.0' }
-          - { php-version: '8.4', elasticsearch: '8', image: '8.19.24', client: '^8.19' }
+          - { php-version: '8.6', elasticsearch: '9', image: '9.5.6', client: '^9.0' }
+          - { php-version: '8.5', elasticsearch: '8', image: '8.19.24', client: '^8.19' }
     services:
       elasticsearch:
         image: docker.elastic.co/elasticsearch/elasticsearch:${{ matrix.image }}
@@ -1548,7 +1553,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.4', '8.5']
+        php-version: ['8.5', '8.6']
     services:
       opensearch:
         image: opensearchproject/opensearch:3
