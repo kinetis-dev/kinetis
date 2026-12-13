@@ -260,7 +260,7 @@ jobs:
           # instead, and its own --auto-install-build-tools/
           # --auto-install-system-dependencies flags replace the manual
           # `apk add gcc g++ make autoconf pkgconf re2c` this used to need:
-          # confirmed directly against a real php:8.5-cli-alpine container
+          # checked against a php:8.5-cli-alpine container
           # with none of those packages pre-installed. Mutation runs on
           # PHP 8.5 only: pcov has no release that builds on 8.6
           # (krakjoe/pcov#138). PIE also writes and enables the extension's own

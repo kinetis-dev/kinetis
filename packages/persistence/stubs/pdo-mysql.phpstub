@@ -4,7 +4,7 @@ namespace Pdo;
 
 /**
  * Declarations Psalm needs when analyzing without ext-pdo_mysql loaded:
- * Pdo\Mysql is a genuinely new class the mysqlnd driver adds,
+ * Pdo\Mysql is a new class the mysqlnd driver adds,
  * not an extension to an already-existing one the way the older
  * PDO::MYSQL_ATTR_* constants were, so Psalm has no built-in knowledge of
  * it at all in a plain CLI container that never loads the extension.
@@ -13,7 +13,7 @@ namespace Pdo;
  * mysqli/pgsql.
  *
  * Only the constants src/ actually references; values match the real
- * driver's own, confirmed directly against a real pdo_mysql-enabled
+ * driver's own, checked against pdo_mysql-enabled
  * PHP 8.5 and 8.6, both of which resolve these with no deprecation
  * notice, unlike the equivalent PDO::MYSQL_ATTR_* constants.
  */

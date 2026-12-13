@@ -79,9 +79,9 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * not assumed from the docs alone: with `default_socket_timeout`
      * forced down to 1 second via `-d` and a real server delaying its
      * response by 2.5 seconds, a request using `timeout: -1.0` still
-     * waited the full 2.5 seconds and succeeded, proving this genuinely
+     * waited the full 2.5 seconds and succeeded, proving this
      * disables the timeout rather than silently falling back to the
-     * (here, deliberately shrunk) ini default.
+     * (here, shrunk) ini default.
      */
     private const float DEFAULT_NEXT_INVOCATION_TIMEOUT_SECONDS = -1.0;
 
