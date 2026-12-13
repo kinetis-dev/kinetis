@@ -42,7 +42,7 @@ final readonly class EventSourcedRepository implements AggregateRootRepository
         private string $aggregateRootClass,
         private SqlLink $link,
         private MessageSerializer $serializer,
-        private ClassNameInflector $inflector,
+        ClassNameInflector $inflector,
         private MessageDecorator $decorator,
         private TransactionGuard $guard,
         private TransactionalEventDispatcher $dispatcher,
