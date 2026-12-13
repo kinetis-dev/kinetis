@@ -47,7 +47,7 @@ There's nothing to configure or call directly: install the package, and
 `RuntimeDetector` picks it up automatically the moment `AWS_LAMBDA_RUNTIME_API`
 is set in the environment, alongside the two adapters that already ship in
 core. The one PHP process a Lambda container runs must execute
-`public/index.php` directly; a `bref/php-84` image runs Bref's own runtime
+`public/index.php` directly; a `bref/php-85` image runs Bref's own runtime
 by default and needs its `/var/runtime/bootstrap` replaced; see
 [Replacing the runtime bootstrap](https://kinetis.dev/docs/runtime-adapters.html#replacing-the-runtime-bootstrap).
 
@@ -55,7 +55,9 @@ by default and needs its `/var/runtime/bootstrap` replaced; see
 composer require kinetis/bref-adapter
 ```
 
-Requires PHP 8.5 or 8.6 and [`kinetis/framework`](https://github.com/kinetis-dev/framework). See
+Requires PHP 8.5 and [`kinetis/framework`](https://github.com/kinetis-dev/framework).
+Bref publishes PHP 8.6 images only in its unreleased v4, so the adapter
+runs on PHP 8.5 until a stable Bref release ships them. See
 [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html) for how
 runtime detection works, what changes under Lambda specifically, the
 form-body contract's own numbers, and exactly which event fields are

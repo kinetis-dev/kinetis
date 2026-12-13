@@ -141,8 +141,8 @@ final readonly class Output
     }
 
     /**
-     * Counts UTF-8 characters with PCRE rather than mbstring, which the
-     * framework does not require.
+     * Counts UTF-8 characters with PCRE, or bytes for text that is not
+     * valid UTF-8.
      */
     private static function width(string $text): int
     {

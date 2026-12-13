@@ -33,19 +33,19 @@ a row.
 
 ## Requirements
 
-- PHP 8.4 or 8.5
+- PHP 8.5 or 8.6
 - [Composer](https://getcomposer.org)
 - Docker, with Compose
 
 ```{note}
-**PHP version support policy.** Kinetis targets PHP's own currently
-*actively supported* minor versions: those still receiving both bug and
-security fixes upstream, not the older security-only tail. Today that is
-PHP 8.4 and 8.5, tracked by every package's `composer.json` PHP range and by
-the CI matrix (see {doc}`appendix-ci`). As new minors enter active
-support and older ones age out, Kinetis's PHP range and CI move with them:
+**PHP version support policy.** Kinetis targets PHP's two newest minor
+versions. Today that is PHP 8.5 and 8.6, tracked by every package's
+`composer.json` PHP range and by the CI matrix (see {doc}`appendix-ci`).
+As a new minor is released, Kinetis's PHP range and CI move with it:
 this is a policy of following PHP's own release lifecycle, not a
-commitment to 8.4/8.5 specifically.
+commitment to 8.5/8.6 specifically. The AWS Lambda adapter runs on
+PHP 8.5 only, until Bref publishes stable PHP 8.6 images (see
+{doc}`runtime-adapters`).
 ```
 
 ## Setting up the project
@@ -167,7 +167,7 @@ Three files get `docker compose` running PHP-FPM behind nginx:
 ```{code-block} dockerfile
 :caption: docker/Dockerfile
 
-FROM php:8.4.27-fpm-alpine
+FROM php:8.5.13-fpm-alpine
 
 # unzip is what Composer extracts downloaded packages with. pcntl is
 # what lets the queue-worker service below stop gracefully; the official
@@ -898,7 +898,7 @@ Graceful shutdown (the worker finishing the job in flight instead of
 being cut off mid-job) needs both halves: `ext-pcntl` loaded, and
 `SIGTERM` or `SIGINT` delivered. The image above installs the
 extension. `stop_signal` is the other half, because the
-`php:8.4.27-fpm-alpine` base declares `STOPSIGNAL SIGQUIT`, which this
+`php:8.5.13-fpm-alpine` base declares `STOPSIGNAL SIGQUIT`, which this
 worker does not handle: without the line, `docker compose stop` kills it
 mid-job and leaves the ping for the backend to redeliver. See
 {doc}`queue`'s "Deploys and restarts" for the production form of both.

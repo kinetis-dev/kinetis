@@ -10,7 +10,7 @@
 > layout, and agentic applications run Neuron agents inside the same
 > non-blocking worker.
 
-Kinetis core ships as `kinetis/framework`, requiring PHP 8.4 or 8.5.
+Kinetis core ships as `kinetis/framework`, requiring PHP 8.5 or 8.6.
 Optional capabilities ship as separate packages. Reference pages hold
 exact contracts and internal workings behind the guides.
 

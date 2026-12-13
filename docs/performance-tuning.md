@@ -165,7 +165,8 @@ writes" is noise.
   sub-millisecond database, but it isn't: measured throughput is
   insensitive to it.
 - **Event-loop driver extensions.** `ext-event`/`ext-uv` exist for
-  the fd-numbering ceiling ({doc}`runtime-adapters`), not throughput;
+  PHP 8.5's fd-numbering ceiling ({doc}`runtime-adapters`'s "Install
+  `ext-event`"), not throughput;
   measured performance is identical when both work.
 
 ## See also
