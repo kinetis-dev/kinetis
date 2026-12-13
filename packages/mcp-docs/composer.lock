@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7e27a0f7117bf0696e0e6149c47392a6",
+    "content-hash": "ae76d85b2e88deee2cbe8b422c6ed43b",
     "packages": [
         {
             "name": "kinetis/mcp-protocol",
@@ -12,10 +12,10 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "ef10f90bb25508e91d964699fd52472a1168bf8c"
+                "reference": "798e0f0d53661a3a1c240642af40ac0f3b0710b5"
             },
             "require": {
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -7545,7 +7545,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4 <8.6",
+        "php": ">=8.5 <8.7",
         "composer-runtime-api": "^2.0"
     },
     "platform-dev": {},

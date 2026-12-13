@@ -79,10 +79,9 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      * not assumed from the docs alone: with `default_socket_timeout`
      * forced down to 1 second via `-d` and a real server delaying its
      * response by 2.5 seconds, a request using `timeout: -1.0` still
-     * waited the full 2.5 seconds and succeeded, on both PHP 8.4 and
-     * PHP 8.5, proving this genuinely disables the timeout rather than
-     * silently falling back to the (here, deliberately shrunk) ini
-     * default.
+     * waited the full 2.5 seconds and succeeded, proving this
+     * disables the timeout rather than silently falling back to the
+     * (here, shrunk) ini default.
      */
     private const float DEFAULT_NEXT_INVOCATION_TIMEOUT_SECONDS = -1.0;
 
@@ -720,8 +719,6 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
      */
     private function request(string $url, string $method, ?string $body, float $timeoutSeconds, array &$responseHeaders = []): string
     {
-        $http_response_header = null;
-
         $context = stream_context_create([
             'http' => [
                 'method' => $method,
@@ -739,11 +736,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         // mysqli's/pgsql's own connection failures.
         $result = @file_get_contents($url, context: $context);
 
-        // PHPStan sees the literal `null` assigned above and doesn't know
-        // file_get_contents() populates this magic variable as a side
-        // effect, so it (wrongly) considers the ?? here redundant.
-        // @phpstan-ignore-next-line nullCoalesce.variable
-        $responseHeaders = $http_response_header ?? [];
+        $responseHeaders = http_get_last_response_headers() ?? [];
 
         // A transport failure (the Runtime API sidecar unreachable, a
         // reset connection, ...) is fatal for a Lambda worker (there's

@@ -23,10 +23,11 @@ release repo and tags the release here as `<key>/v<version>`; see
 ## `ci.yml`: static checks and unit tests, per package
 
 One job per package (every package in `packages.manifest.json`, plus
-`tools/`), matrixed across PHP 8.4 and 8.5 (`php:8.4.27-cli-alpine` and
-`php:8.5.12-cli-alpine`) so every check below runs against both,
+`tools/`), matrixed across PHP 8.5 and 8.6 (`php:8.5.13-cli-alpine` and
+`php:8.6.0-cli-alpine`) so every check below runs against both,
 not just one, each running against the exact same Docker images used
-for local development. Every push to `main` runs the whole matrix,
+for local development. The official PHP 8.6 images ship without
+mbstring, so the job first builds the leg's image with it added. Every push to `main` runs the whole matrix,
 whatever the push touched: a release round gates on this workflow having
 succeeded at the exact commit it publishes, and it can publish a version
 whose own push came earlier, so a commit that skipped the matrix would
@@ -240,13 +241,13 @@ rather than which form it took.
   slots it changes. The job runs the suite twice against one cluster to
   enforce that isolation.
 - **`runtime-conformance`** (matrix: a `dunglas/frankenphp` worker behind
-  Caddy; `php:8.4.27-fpm-alpine` behind `nginx:alpine`) runs the shared runtime
+  Caddy; `php:8.5.13-fpm-alpine` behind `nginx:alpine`) runs the shared runtime
   adapter conformance suite (`Kinetis\Testing\Runtime`, see
   {doc}`testing`) against each real SAPI, where the committed framework
   suite can only spawn `php -S`. The same shape as the local
   verification: the SAPI serving the conformance fixture (one FrankenPHP
   container; nginx plus a PHP-FPM container for the FPM leg), and a
-  `php:8.4.27-cli-alpine` runner on the same Docker network executing
+  `php:8.5.13-cli-alpine` runner on the same Docker network executing
   `RemoteSuperglobalsConformanceTest` against it, every container
   mounting the checkout at `/app` so the fixture's state directory is
   one path on every side. Readiness is the fixture's own
@@ -275,7 +276,7 @@ rather than which form it took.
   directions by the shared suite, so it is covered here rather than
   skipped. It is disclosed in `RoadRunnerAdapter`'s own docblock and
   {doc}`runtime-adapters`.
-- **`amphp-runtime`** (matrix: PHP 8.4 and 8.5 on the bare runner, with
+- **`amphp-runtime`** (matrix: PHP 8.5 and 8.6 on the bare runner, with
   `mysqli`, `intl`, `pcntl`, `posix` and `sockets`; MySQL 8.4 as a
   service) runs `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST`
   set. Its integration tests start the installed
@@ -294,7 +295,7 @@ rather than which form it took.
   its stop after repeated boot failures, and its exit status;
   `SupervisorDispatchTest` runs it over real server processes and
   keep-alive connections for the spread of connections across them.
-- **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.4.27-fpm-alpine`
+- **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.13-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
   which puts the bridge's `PackageBootstrap` behind a `Kernel` under the
@@ -332,7 +333,7 @@ command (`mysqladmin` vs. `mariadb-admin`) differ between the two matrix
 entries.
 
 Every job above except `pingpong`, `runtime-conformance`, `orm-runtime`,
-and `roadrunner-conformance` also runs across PHP 8.4 and 8.5, the same
+and `roadrunner-conformance` also runs across PHP 8.5 and 8.6, the same
 matrix `ci.yml` uses, so real-backend correctness is checked against
 both, not just one. Those four each exercise a real multi-container
 stack or, in `roadrunner-conformance`'s case, a fixed PHP version chosen
@@ -374,8 +375,8 @@ package, set with a margin below that package's own measured score.
 `kinetis/persistence`, `kinetis/database-bridge` and
 `kinetis/amphp-adapter` compile `ext-sockets` into that container
 first, for the same requirement their `ci.yml` suites carry above. Runs
-on PHP 8.4 only, not matrixed across 8.4/8.5 like
-`ci.yml`/`integration.yml`.
+on PHP 8.5 only, not matrixed across 8.5/8.6 like
+`ci.yml`/`integration.yml`: PCOV has no release that builds on PHP 8.6.
 
 On a pull request, a package whose own `src/` is unchanged relative to
 the base branch skips its job, and every package the PR does change is
@@ -450,8 +451,9 @@ core's `src/` plus every satellite package's own `src/`).
 
 Runs PHPUnit with PCOV coverage for core and every satellite package
 with a PHPUnit suite, feeding the resulting Clover reports into the
-scan via `sonar.php.coverage.reportPaths`, on PHP 8.4 only, not
-matrixed across 8.4/8.5 like `ci.yml`/`integration.yml`. This job brings
+scan via `sonar.php.coverage.reportPaths`, on PHP 8.5 only, not
+matrixed across 8.5/8.6 like `ci.yml`/`integration.yml`, for the same
+PCOV reason as `infection.yml`. This job brings
 up MySQL, Postgres, a single Redis and a Redis Cluster of its own, for
 one reason: `kinetis/persistence`'s and `kinetis/cache-redis`'s
 env-gated `tests/Integration` suites have to run *under PCOV here* for

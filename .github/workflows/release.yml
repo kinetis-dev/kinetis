@@ -59,7 +59,7 @@ jobs:
       # process, and that process needs the same git the checkout used.
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           coverage: none
 
       - name: Compute this round's release plan

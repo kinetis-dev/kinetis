@@ -9,7 +9,7 @@
         }
     ],
     "require": {
-        "php": ">=8.4 <8.6",
+        "php": ">=8.5 <8.7",
         "kinetis/revolt-http-client": "dev-main",
         "amphp/http-client": "^5.3.8",
         "async-aws/core": "^1.30.0",

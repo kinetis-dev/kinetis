@@ -120,7 +120,8 @@ function readGitHubApi(string $path, string $token): array
     ]]);
 
     $body = @file_get_contents(GITHUB_API_ORIGIN . $path, false, $context);
-    $status = isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m) === 1
+    $headers = http_get_last_response_headers();
+    $status = isset($headers[0]) && preg_match('#\s(\d{3})\s#', $headers[0], $m) === 1
         ? (int) $m[1]
         : 0;
 

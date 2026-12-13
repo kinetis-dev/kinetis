@@ -83,7 +83,7 @@ enable_post_data_reading=0
 ```{code-block} bash
 docker run --rm -p 8080:8080 -v "$PWD":/app -w /app \
     -v "$PWD/docker/kinetis.ini":/usr/local/etc/php/conf.d/zz-kinetis.ini:ro \
-    dunglas/frankenphp:1.13.5-php8.5.12 \
+    dunglas/frankenphp:1.14.1-php8.5.13 \
     frankenphp php-server --listen :8080 --root /app/public --worker /app/public/index.php
 ```
 
@@ -196,19 +196,25 @@ which `kinetis/i18n` requires. Under FrankenPHP, add
 
 ### Install `ext-event`
 
-Without a loop extension, Revolt uses a `select()`-based driver that
-cannot watch a file descriptor numbered above 1024. The native Postgres
-driver, the Redis client and the HTTP client register socket watchers,
-and under FrankenPHP the Go server's client sockets share the process's
-descriptor table, so descriptor numbers pass 1024 under load. Install
-`ext-event` (`pecl install event`) in any image that uses those clients;
-Revolt selects it automatically. This is a correctness requirement, not
-tuning. Under the amphp runtime every client connection is a descriptor
-the process's own loop watches, up to `APP_MAX_CONNECTIONS` (1000 by
-default), so it needs `ext-event` whatever clients the application uses;
-its example image installs it (see {doc}`amphp-runtime`). `ext-ev` and
-`ext-uv` also work; `ext-uv`'s only release is a beta that must be
-pinned (`pecl install uv-0.3.0`).
+Revolt picks its loop driver when the process starts. An installed
+`ext-event`, `ext-ev` or `ext-uv` always takes precedence. Without one,
+PHP 8.5 gets a `select()`-based driver that cannot watch a file
+descriptor numbered above 1024, while PHP 8.6 gets Revolt's driver for
+PHP's built-in `Io\Poll` API, which has no such ceiling.
+
+On PHP 8.5, the ceiling makes a loop extension a correctness
+requirement, not tuning. The native Postgres driver, the Redis client
+and the HTTP client register socket watchers, and under FrankenPHP the
+Go server's client sockets share the process's descriptor table, so
+descriptor numbers pass 1024 under load. Install `ext-event`
+(`pecl install event`) in any PHP 8.5 image that uses those clients;
+Revolt selects it automatically. Under the amphp runtime every client
+connection is a descriptor the process's own loop watches, up to
+`APP_MAX_CONNECTIONS` (1000 by default), so a PHP 8.5 process needs
+`ext-event` whatever clients the application uses; the runtime's example
+image installs it (see {doc}`amphp-runtime`). `ext-ev` and `ext-uv` also
+work; `ext-uv`'s only release is a beta that must be pinned
+(`pecl install uv-0.3.0`). On PHP 8.6 no extension is needed for this.
 
 The native MySQL driver registers no socket watcher, but mysqli's own
 poll has a separate descriptor ceiling that no loop extension lifts (see
@@ -270,7 +276,7 @@ body between the two limits reaches PHP and is refused there.
 `docker-php-ext-install sockets` also needs `linux-headers`:
 
 ```{code-block} dockerfile
-FROM php:8.4.27-cli-alpine
+FROM php:8.5.13-cli-alpine
 RUN apk add --no-cache $PHPIZE_DEPS linux-headers \
  && docker-php-ext-install sockets
 ```
@@ -308,7 +314,7 @@ the web server in front of it needs a body limit at least as large as
 ```{code-block} dockerfile
 :caption: docker/Dockerfile
 
-FROM php:8.4.27-fpm-alpine
+FROM php:8.5.13-fpm-alpine
 WORKDIR /app
 COPY docker/kinetis.ini /usr/local/etc/php/conf.d/zz-kinetis.ini
 CMD ["php-fpm", "-F"]
@@ -376,7 +382,11 @@ runs must execute `public/index.php` directly, and it is that process
 for which Lambda sets `AWS_LAMBDA_RUNTIME_API`, which the adapter reads
 to select itself.
 
-A `bref/php-84` image does not do that on its own. Its `CMD` is a
+The adapter runs on PHP 8.5 only: Bref publishes PHP 8.6 images only in
+its unreleased v4, so the recipe below uses `bref/php-85` until a stable
+Bref release ships PHP 8.6.
+
+A `bref/php-85` image does not do that on its own. Its `CMD` is a
 handler string, not a command: the image's entrypoint reads `CMD` into
 `_HANDLER` and then runs `/var/runtime/bootstrap`, which starts Bref's
 own runtime and never reaches Kinetis's front controller.
@@ -388,7 +398,7 @@ Replace `/var/runtime/bootstrap` so it runs `public/index.php` instead:
 ```{code-block} dockerfile
 :caption: docker/lambda/Dockerfile
 
-FROM bref/php-84:3
+FROM bref/php-85:3
 COPY . /var/task
 COPY docker/lambda/bootstrap /var/runtime/bootstrap
 RUN chmod 0755 /var/runtime/bootstrap
@@ -407,7 +417,7 @@ Kinetis reads no `_HANDLER` and ignores it. `exec` replaces the shell
 with PHP, so PHP itself becomes the container's runtime process. The
 entrypoint itself is unchanged, and the Runtime Interface Emulator it
 embeds for local invocations runs this same replacement bootstrap. Pin
-`bref/php-84` by tag or digest: this recipe relies on
+`bref/php-85` by tag or digest: this recipe relies on
 `/var/runtime/bootstrap` and `/opt/bin/php` existing at those exact
 paths.
 

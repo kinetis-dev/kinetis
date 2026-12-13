@@ -78,10 +78,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # PHP 8.4 is the supported minimum; dunglas/frankenphp (the
-        # documented primary deployment target) ships PHP 8.5. The
-        # include below pins each leg's image to an exact patch release.
-        php-version: ['8.4', '8.5']
+        # The supported range, PHP 8.5 and 8.6. The include below pins
+        # each leg's image to an exact patch release.
+        php-version: ['8.5', '8.6']
         package:
           - { name: core, dir: packages/framework, phpunit: true }
           # The native pgsql driver refuses to construct without ext-sockets.
@@ -155,8 +154,8 @@ jobs:
           - { name: skeleton, dir: packages/skeleton, phpunit: true }
           - { name: tools, dir: tools, phpunit: true, needsGit: true }
         include:
-          - { php-version: '8.4', php-image: '8.4.27' }
-          - { php-version: '8.5', php-image: '8.5.12' }
+          - { php-version: '8.5', php-image: '8.5.13' }
+          - { php-version: '8.6', php-image: '8.6.0' }
     steps:
       - uses: actions/checkout@v7
 
@@ -192,20 +191,31 @@ jobs:
       - name: Composer audit
         run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v "$PWD":/app -w /app/${{ matrix.package.dir }} composer:2.11 audit
 
+      # The official PHP 8.6 images ship without mbstring
+      # (docker-library/php#1720), which PHPUnit, framework and queue
+      # require; --disable-mbregex drops the oniguruma dependency. Every
+      # step below runs this image.
+      - name: Prepare the PHP image
+        run: |
+          docker build -t kinetis-php - <<'EOF'
+          FROM php:${{ matrix.php-image }}-cli-alpine
+          RUN php -m | grep -qx mbstring || { docker-php-ext-configure mbstring --disable-mbregex >/dev/null && docker-php-ext-install mbstring >/dev/null; }
+          EOF
+
       - name: PHPUnit
         if: matrix.package.phpunit && !matrix.package.needsGit && !matrix.package.needsSockets && !matrix.package.needsBash && !matrix.package.needsIntl && !matrix.package.needsPcntl
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/phpunit
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php php vendor/bin/phpunit
 
       - name: PHPUnit (needs ext-sockets, which needs linux-headers on top of $PHPIZE_DEPS under Alpine)
         if: matrix.package.phpunit && matrix.package.needsSockets && !matrix.package.needsPcntl
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null && php vendor/bin/phpunit"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null && php vendor/bin/phpunit"
 
       # icu-data-full carries every locale's data; Alpine's default ICU
       # package holds English only, which formats numbers in English for
       # every locale.
       - name: PHPUnit (needs ext-intl, with full ICU data under Alpine)
         if: matrix.package.phpunit && matrix.package.needsIntl
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/phpunit"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/phpunit"
 
       # setup.sh is a bash script - it builds the docker command as an
       # array - and mcp-docs' suite runs it against stand-in binaries.
@@ -214,31 +224,31 @@ jobs:
       # ext-sockets leg above.
       - name: PHPUnit (needs ext-pcntl and ext-intl, since amphp-adapter's suite forks server processes that boot kinetis/i18n)
         if: matrix.package.phpunit && matrix.package.needsPcntl
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "if [ -n '${{ matrix.package.needsSockets }}' ]; then apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null; fi && apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "if [ -n '${{ matrix.package.needsSockets }}' ]; then apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null; fi && apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
 
       - name: PHPUnit (needs bash, since mcp-docs' suite drives setup.sh)
         if: matrix.package.phpunit && matrix.package.needsBash
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache bash >/dev/null && php vendor/bin/phpunit"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache bash >/dev/null && php vendor/bin/phpunit"
 
       # git-subtree is its own Alpine package. The publication splits
       # each package out with `git subtree split`, and this suite runs
       # that command against a scratch repository.
       - name: PHPUnit (needs a real git binary, since tools/'s own suite shells out to it)
         if: matrix.package.phpunit && matrix.package.needsGit
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache git git-subtree >/dev/null 2>&1 && php vendor/bin/phpunit"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache git git-subtree >/dev/null 2>&1 && php vendor/bin/phpunit"
 
       - name: PHPStan
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php php vendor/bin/phpstan analyse --no-progress --memory-limit=512M
 
       # One run reports both ordinary and taint issues. --taint-analysis
       # keeps taint tracking on whatever a package's psalm.xml sets.
       - name: Psalm
         if: '!matrix.package.needsIntl'
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false
 
       - name: Psalm (needs ext-intl)
         if: matrix.package.needsIntl
-        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} php:${{ matrix.php-image }}-cli-alpine sh -c "apk add --no-cache icu-dev >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false"
+        run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache icu-dev >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false"
 
       - name: Upload Psalm SARIF to code scanning
         # Requires GitHub Code Security enabled on the repo to work while

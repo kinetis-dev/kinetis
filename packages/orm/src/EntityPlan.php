@@ -832,6 +832,7 @@ final class EntityPlan
     private function leafValue(array $held, string $name): null|bool|int|float|string
     {
         $property = $this->properties[$name];
+        // @phpstan-ignore offsetAccess.invalidOffset (both callers pass only #[Embedded] leaves, whose embedded path is set)
         $owner = $held[$property['embedded']];
         $accessor = $this->accessors[$name];
 

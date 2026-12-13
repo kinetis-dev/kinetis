@@ -30,7 +30,7 @@ final class BinKinetisDisposalTest extends TestCase
 {
     /**
      * What a retained AMQP client puts in an application-disposal
-     * failure: its PHP 8.4 destructor disconnects,
+     * failure: its destructor disconnects,
      * re-awaits the connection that already failed, and re-raises it
      * naming the broker endpoint, credentials and internal host
      * included. The application scope releases its bindings as part of

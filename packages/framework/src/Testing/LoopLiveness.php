@@ -37,7 +37,7 @@ final class LoopLiveness
         if (!\is_finite($sentinelSeconds) || $sentinelSeconds <= 0.0) {
             throw new InvalidArgumentException(\sprintf(
                 'The sentinel interval must be a finite number of seconds greater than zero, got %s.',
-                $sentinelSeconds,
+                \var_export($sentinelSeconds, true),
             ));
         }
 

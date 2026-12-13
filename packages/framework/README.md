@@ -102,7 +102,7 @@ baked into the framework itself.
 composer require kinetis/framework
 ```
 
-Requires PHP 8.4 or 8.5. See the [Tutorial](https://kinetis.dev/docs/tutorial.html)
+Requires PHP 8.5 or 8.6. See the [Tutorial](https://kinetis.dev/docs/tutorial.html)
 for a complete walkthrough, and
 [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html) for
 choosing a runtime.
@@ -196,10 +196,10 @@ never run on the host:
 
 ```sh
 # tests
-docker run --rm -v "$PWD":/app -w /app php:8.4.27-cli-alpine php vendor/bin/phpunit
+docker run --rm -v "$PWD":/app -w /app php:8.5.13-cli-alpine php vendor/bin/phpunit
 
 # static analysis (PHPStan level 8)
-docker run --rm -v "$PWD":/app -w /app php:8.4.27-cli-alpine php vendor/bin/phpstan analyse --no-progress
+docker run --rm -v "$PWD":/app -w /app php:8.5.13-cli-alpine php vendor/bin/phpstan analyse --no-progress
 ```
 
 ## License

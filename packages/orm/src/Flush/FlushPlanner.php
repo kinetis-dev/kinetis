@@ -282,7 +282,7 @@ final class FlushPlanner
      */
     private static function ownerKey(array $node): int|string|null
     {
-        $owner = array_values($node['sent'])[0];
+        $owner = array_first($node['sent']);
 
         return is_int($owner) || is_string($owner) ? $owner : null;
     }

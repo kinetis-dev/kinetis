@@ -158,7 +158,7 @@ setup and presence per driver:
 composer require kinetis/broadcasting
 ```
 
-Requires PHP 8.4 or 8.5, [`kinetis/framework`](https://github.com/kinetis-dev/framework), [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client), and [`firebase/php-jwt`](https://github.com/googleapis/php-jwt).
+Requires PHP 8.5 or 8.6, [`kinetis/framework`](https://github.com/kinetis-dev/framework), [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client), and [`firebase/php-jwt`](https://github.com/googleapis/php-jwt).
 Full documentation:
 [kinetis.dev/docs/broadcasting.html](https://kinetis.dev/docs/broadcasting.html).
 

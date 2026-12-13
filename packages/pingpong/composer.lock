@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "59c6d5942f76f496f32edfb5162e3a0a",
+    "content-hash": "60b7eccfe9ea23b3cd69d783a3bf6237",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1382,13 +1382,13 @@
             "dist": {
                 "type": "path",
                 "url": "../broadcasting",
-                "reference": "70d1e964b0ad5da144425a88595c578bbb383d9d"
+                "reference": "51d53a5a641a5754aae92892913ca87ce6a0c4b8"
             },
             "require": {
                 "firebase/php-jwt": "^7.3.0",
                 "kinetis/framework": "dev-main",
                 "kinetis/revolt-http-client": "dev-main",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/http-message": "^2.0"
             },
             "require-dev": {
@@ -1434,7 +1434,7 @@
             "dist": {
                 "type": "path",
                 "url": "../cache-redis",
-                "reference": "7c2d495eab3ed200c40b658beadd4af1685d3e5a"
+                "reference": "f504392e827e591ceef053b28583a48cf7c24bf8"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -1443,7 +1443,7 @@
                 "amphp/socket": "^2.4.2",
                 "kinetis/framework": "dev-main",
                 "kinetis/redis": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -1484,12 +1484,12 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "e4192382cac14775f9e8f0178f60631dd73693dd"
+                "reference": "b144d4cc296c7c790ac174a37deb73f328dafebe"
             },
             "require": {
                 "kinetis/framework": "dev-main",
                 "kinetis/persistence": "dev-main",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/event-dispatcher": "^1.0.0",
                 "psr/log": "^3.0.2"
             },
@@ -1549,13 +1549,14 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "ee75e8417e43dfbbacbbe9f53982495ac3b25aec"
+                "reference": "70c36f934a57822db43b69c4f1ded65b2bfbfec9"
             },
             "require": {
                 "ext-fileinfo": "*",
+                "ext-mbstring": "*",
                 "nyholm/psr7": "^1.8.3",
                 "nyholm/psr7-server": "^1.1.0",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/container": "^2.0.2",
                 "psr/event-dispatcher": "^1.0.0",
                 "psr/http-message": "^2.0",
@@ -1573,7 +1574,7 @@
                 "vimeo/psalm": "^7.38.0"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll), removing select()'s 1024 fd-number ceiling. Needed under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
             },
             "bin": [
                 "bin/kinetis"
@@ -1614,14 +1615,14 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "77e895e99422ed08756498eccf55e7cb0c45aa95"
+                "reference": "3b2c6ad7d40d42d0675fde2f7bcf96aac934aa95"
             },
             "require": {
                 "composer-runtime-api": "^2.0",
                 "kinetis/framework": "dev-main",
                 "kinetis/mcp-protocol": "dev-main",
                 "nyholm/psr7": "^1.8.3",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/container": "^2.0.2",
                 "psr/http-message": "^2.0",
                 "psr/http-server-middleware": "^1.0.2",
@@ -1672,10 +1673,10 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "ef10f90bb25508e91d964699fd52472a1168bf8c"
+                "reference": "798e0f0d53661a3a1c240642af40ac0f3b0710b5"
             },
             "require": {
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -1713,13 +1714,13 @@
             "dist": {
                 "type": "path",
                 "url": "../migrations",
-                "reference": "6fbf2f7d23b6f9d19c3835bc37ad28c430d3417b"
+                "reference": "8fed7fa3691bb4b922e7b458ecf5674476a5b724"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
                 "kinetis/framework": "dev-main",
                 "kinetis/persistence": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -1766,12 +1767,12 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "303b417439a222418c967a4b2749c8b9eeb6b15f"
+                "reference": "15ad14f8e54172512e571820e4469ac7ea030f75"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
                 "kinetis/query-builder": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -1816,10 +1817,10 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "431a0cc5f1b662c187e9eaf424cf648bb729ea13"
+                "reference": "6024a1f28ecb439d0e613e64a0822b89ed4dbb0d"
             },
             "require": {
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/log": "^3.0.2",
                 "revolt/event-loop": "^1.1.0"
             },
@@ -1870,11 +1871,11 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "ec79d31d1875e02a279298f4fcce86ecb0ea49c5"
+                "reference": "8947fdb301cc5a814a9d7e744328918e66653647"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -1916,11 +1917,12 @@
             "dist": {
                 "type": "path",
                 "url": "../queue",
-                "reference": "5e0c38738c28ec166a4026d1f3bbac0961a501d5"
+                "reference": "5a62acc33cab5cafdee0dc5cafe233e40b203f88"
             },
             "require": {
+                "ext-mbstring": "*",
                 "kinetis/framework": "dev-main",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/container": "^2.0.2",
                 "psr/log": "^3.0.2",
                 "revolt/event-loop": "^1.1.0"
@@ -1971,7 +1973,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue-redis",
-                "reference": "1d4c05914b73cd7e935f1603f15fdc0efba36b2e"
+                "reference": "23acb9e03d6fe03f1949ff0456620d7c296394b6"
             },
             "require": {
                 "amphp/redis": "^2.0.4",
@@ -1979,7 +1981,7 @@
                 "kinetis/framework": "dev-main",
                 "kinetis/queue": "dev-main",
                 "kinetis/redis": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -2020,13 +2022,13 @@
             "dist": {
                 "type": "path",
                 "url": "../redis",
-                "reference": "cb57c364de1ef74041258956a9ac36273bf5fcfe"
+                "reference": "690b645ee9d5663ccae00ad5dc0f6feefa139ab8"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
                 "amphp/redis": "^2.0.4",
                 "amphp/socket": "^2.4.2",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "revolt/event-loop": "^1.1.0"
             },
             "require-dev": {
@@ -2069,12 +2071,12 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "470850b782f68a7012acf99abd0b01a04068db52"
+                "reference": "e58c0158c3ab2cc76f903954de0befa0e789b0d1"
             },
             "require": {
                 "amphp/http-client": "^5.3.8",
                 "ext-zlib": "*",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "revolt/event-loop": "^1.1.0",
                 "symfony/http-client": "^8.2.1",
                 "symfony/http-client-contracts": "^3.8.1"
@@ -2119,7 +2121,7 @@
             "dist": {
                 "type": "path",
                 "url": "../scheduler",
-                "reference": "45e3241e12e4b6eb7afaaca3a50766ce4be45939"
+                "reference": "ed44a56ebbaa5df9735e10adbd92306f0950f9d7"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
@@ -2127,7 +2129,7 @@
                 "kinetis/framework": "dev-main",
                 "kinetis/persistence": "dev-main",
                 "kinetis/queue": "dev-main",
-                "php": ">=8.4 <8.6",
+                "php": ">=8.5 <8.7",
                 "psr/log": "^3.0.2"
             },
             "conflict": {
@@ -2181,11 +2183,11 @@
             "dist": {
                 "type": "path",
                 "url": "../views",
-                "reference": "14e551ef0c4cf6d9ff546e4ec0e61f252611ee8f"
+                "reference": "95e9726fa42e7e86937431ffc2446f7a99a473fb"
             },
             "require": {
                 "kinetis/framework": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "require-dev": {
                 "infection/infection": "^0.35.15",
@@ -2228,11 +2230,11 @@
             "dist": {
                 "type": "path",
                 "url": "../views-php",
-                "reference": "38bc8b37bfd2318f03c3a2c92e219c64a985fe5f"
+                "reference": "2dc077419479930856a2ae80e2416a0f3f1b7e7e"
             },
             "require": {
                 "kinetis/views": "dev-main",
-                "php": ">=8.4 <8.6"
+                "php": ">=8.5 <8.7"
             },
             "conflict": {
                 "kinetis/views-latte": "*",
@@ -8363,7 +8365,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4 <8.6"
+        "php": ">=8.5 <8.7"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

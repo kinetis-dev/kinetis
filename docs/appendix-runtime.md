@@ -477,7 +477,7 @@ type: `Lambda invocation failed: ` followed by `get_debug_type()` of the
 throwable, meaning the class name, or `Parent@anonymous` for an anonymous class,
 whose own name embeds its declaring file. A message may carry event
 content, a request-specific identifier or application internals, so it
-never reaches the log. Under the `bref/php-84` image PHP runs as the
+never reaches the log. Under the `bref/php-85` image PHP runs as the
 CLI with no `error_log` set, so the log is stderr, which Lambda forwards
 to CloudWatch. A direct invoker sees the Runtime API error payload; API
 Gateway exposes only a `502`.

@@ -17,7 +17,7 @@ final class GenerateComposerTest extends TestCase
         $out = assembleComposerJson($manifest['packages']['persistence'], $manifest, release: false);
 
         self::assertSame([
-            'php' => '^8.4',
+            'php' => '>=8.5 <8.7',
             'kinetis/framework' => 'dev-main',
             'amphp/sql' => '^2',
         ], $out['require']);
@@ -301,7 +301,7 @@ final class GenerateComposerTest extends TestCase
                 'authors' => [['name' => 'Test']],
                 'minimumStability' => 'stable',
                 'preferStable' => true,
-                'phpVersion' => '^8.4',
+                'phpVersion' => '>=8.5 <8.7',
                 'requireDev' => ['phpunit/phpunit' => '^12.5', 'phpstan/phpstan' => '^2.2'],
             ],
             'packages' => [

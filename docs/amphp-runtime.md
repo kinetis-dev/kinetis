@@ -21,15 +21,14 @@ environment, binds the listening socket, and forks the server processes.
 Each process boots the application through `HttpStartup`, the same boot
 `public/index.php` runs, and then serves.
 
-It runs on PHP `>=8.4 <8.6`, on Linux or macOS, and needs:
+It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
 
 - `ext-pcntl`, `ext-posix` and `ext-sockets`, for the supervisor;
-- `ext-event`, required once a process can hold about 1000 file
-  descriptors, which the default settings allow. Without it Revolt uses
-  its `stream_select()` driver, which cannot watch a descriptor numbered
-  1024 or above, and every client connection is a descriptor the
-  process's loop watches: `APP_MAX_CONNECTIONS` defaults to 1000, and the
-  database pool and other clients add their own (see
+- on PHP 8.5, `ext-event`, required once a process can hold about 1000
+  file descriptors, which the default settings allow: every client
+  connection is a descriptor the process's loop watches,
+  `APP_MAX_CONNECTIONS` defaults to 1000, and the database pool and
+  other clients add their own. PHP 8.6 needs no extension for this (see
   {doc}`runtime-adapters`'s "Install `ext-event`").
 
 The database extensions follow the database:

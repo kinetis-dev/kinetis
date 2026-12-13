@@ -73,7 +73,7 @@ and never caught up. See
 composer require kinetis/scheduler
 ```
 
-Requires PHP 8.4 or 8.5, [`kinetis/framework`](https://github.com/kinetis-dev/framework),
+Requires PHP 8.5 or 8.6, [`kinetis/framework`](https://github.com/kinetis-dev/framework),
 [`kinetis/queue`](https://github.com/kinetis-dev/queue),
 [`kinetis/persistence`](https://github.com/kinetis-dev/persistence),
 [`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge) and

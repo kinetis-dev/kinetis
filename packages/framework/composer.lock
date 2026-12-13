@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8525f680a6adc95e48ee03740d1b898",
+    "content-hash": "8cba252b5cf484993e552821e6b344b8",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -7987,8 +7987,9 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4 <8.6",
-        "ext-fileinfo": "*"
+        "php": ">=8.5 <8.7",
+        "ext-fileinfo": "*",
+        "ext-mbstring": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

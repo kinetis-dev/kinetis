@@ -138,7 +138,7 @@ final readonly class LocaleNegotiator
      */
     private function wildcard(array $acceptable): ?Locale
     {
-        return $acceptable[$this->default->tag] ?? (array_values($acceptable)[0] ?? null);
+        return $acceptable[$this->default->tag] ?? array_first($acceptable);
     }
 
     /**

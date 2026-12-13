@@ -18,7 +18,7 @@ final class FrankenPhpAdapterTest extends TestCase
 
     public function test_run_throws_when_the_frankenphp_extension_is_unavailable(): void
     {
-        // The php:8.4-cli-alpine image this suite runs in has no FrankenPHP
+        // The php:*-cli-alpine image this suite runs in has no FrankenPHP
         // extension loaded, so frankenphp_handle_request() never exists
         // here, which is exactly the guard clause this test exercises.
         self::assertFalse(function_exists('frankenphp_handle_request'));
