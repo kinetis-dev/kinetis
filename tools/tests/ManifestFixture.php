@@ -41,7 +41,7 @@ final class ManifestFixture
             'authors' => [['name' => 'Test']],
             'minimumStability' => 'stable',
             'preferStable' => true,
-            'phpVersion' => '^8.4',
+            'phpVersion' => '>=8.5 <8.7',
             'requireDev' => ['phpunit/phpunit' => '^12.5'],
             'phpstanRules' => [],
         ];
