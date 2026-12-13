@@ -13,7 +13,7 @@ use RuntimeException;
  * that assignment.
  *
  * Not a contrived shape: the AMQP client `kinetis/queue-rabbitmq`
- * installs disconnects from its own PHP 8.4 destructor and re-raises a
+ * installs disconnects from its own destructor and re-raises a
  * failed connection, endpoint included, from there.
  */
 final class ThrowingDestructor

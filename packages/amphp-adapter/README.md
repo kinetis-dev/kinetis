@@ -34,9 +34,11 @@ vendor/bin/kinetis-amphp
 ```
 
 The entrypoint replaces `public/index.php`; the application itself does
-not change. It runs on PHP `>=8.4 <8.6` and needs `ext-pcntl`,
-`ext-posix` and `ext-sockets`, and `ext-event` once a process can hold
-about 1000 file descriptors. The runtime selects the native database
+not change. It runs on PHP `>=8.5 <8.7` and needs `ext-pcntl`,
+`ext-posix` and `ext-sockets`, and, on PHP 8.5, `ext-event` once a
+process can hold about 1000 file descriptors
+([descriptor ceiling](https://kinetis.dev/docs/runtime-adapters.html#the-event-loop-and-the-descriptor-ceiling)).
+The runtime selects the native database
 drivers and warms each pool to `DB_MAX_CONNECTIONS`:
 
 | Extension | Serves |

@@ -384,7 +384,7 @@ final class ConfigTest extends TestCase
      * Skips when no comma-decimal locale is genuinely installed
      * (confirmed by checking localeconv() actually changed, not just
      * that setlocale() returned a name: musl libc, the standard
-     * php:8.4-cli-alpine image's own libc, accepts any locale name
+     * php:*-cli-alpine images' own libc, accepts any locale name
      * without error but never actually changes numeric formatting).
      */
     public function test_float_parsing_is_locale_independent(): void
