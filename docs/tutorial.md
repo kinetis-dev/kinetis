@@ -38,10 +38,12 @@ a row.
 - Docker, with Compose
 
 ```{note}
-**PHP version support policy.** Kinetis targets PHP's two newest minor
-versions. Today that is PHP 8.5 and 8.6, tracked by every package's
-`composer.json` PHP range and by the CI matrix (see {doc}`appendix-ci`).
-As a new minor is released, Kinetis's PHP range and CI move with it:
+**PHP version support policy.** Kinetis targets PHP's own currently
+*actively supported* minor versions: those still receiving both bug and
+security fixes upstream, not the older security-only tail. Today that is
+PHP 8.5 and 8.6, tracked by every package's `composer.json` PHP range and by
+the CI matrix (see {doc}`appendix-ci`). As new minors enter active
+support and older ones age out, Kinetis's PHP range and CI move with them:
 this is a policy of following PHP's own release lifecycle, not a
 commitment to 8.5/8.6 specifically. The AWS Lambda adapter runs on
 PHP 8.5 only, until Bref publishes stable PHP 8.6 images (see
