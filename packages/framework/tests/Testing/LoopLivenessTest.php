@@ -56,18 +56,18 @@ final class LoopLivenessTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{float}>
+     * @return iterable<string, array{float, string}>
      */
     public static function invalidSentinelIntervals(): iterable
     {
-        yield 'zero' => [0.0];
-        yield 'negative' => [-0.02];
-        yield 'infinite' => [\INF];
-        yield 'not a number' => [\NAN];
+        yield 'zero' => [0.0, '0.0'];
+        yield 'negative' => [-0.02, '-0.02'];
+        yield 'infinite' => [\INF, 'INF'];
+        yield 'not a number' => [\NAN, 'NAN'];
     }
 
     #[DataProvider('invalidSentinelIntervals')]
-    public function test_rejects_a_sentinel_interval_that_is_not_finite_and_positive(float $sentinelSeconds): void
+    public function test_rejects_a_sentinel_interval_that_is_not_finite_and_positive(float $sentinelSeconds, string $rendered): void
     {
         $ran = false;
 
@@ -76,7 +76,11 @@ final class LoopLivenessTest extends TestCase
                 $ran = true;
             }, $sentinelSeconds);
             self::fail('Expected an InvalidArgumentException.');
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException $e) {
+            self::assertSame(
+                "The sentinel interval must be a finite number of seconds greater than zero, got {$rendered}.",
+                $e->getMessage(),
+            );
         }
 
         self::assertFalse($ran);

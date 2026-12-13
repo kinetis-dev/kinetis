@@ -72,6 +72,12 @@ final class FailingChmodStreamWrapper
         }
     }
 
+    /** PHP 8.6 fails fclose() and file_put_contents() on a wrapper without it. */
+    public function stream_flush(): bool
+    {
+        return true;
+    }
+
     public function stream_eof(): bool
     {
         return true;
