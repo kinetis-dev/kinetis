@@ -1014,6 +1014,31 @@
                 "bin/kinetis-amphp"
             ],
             "kinetis": []
+        },
+        "eventloop-revolt-bridge": {
+            "name": "kinetis/eventloop-revolt-bridge",
+            "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and amphp code works unchanged.",
+            "namespace": "Kinetis\\EventLoopRevoltBridge\\",
+            "testNamespace": "Kinetis\\EventLoopRevoltBridge\\Tests\\",
+            "version": "1.0.0",
+            "php": ">=8.4",
+            "requiresDev": [
+                "framework"
+            ],
+            "requireDevOverride": {
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.2",
+                "vimeo/psalm": "^7.38.0"
+            },
+            "require": {
+                "ext-kinetis_eventloop": "*"
+            },
+            "replace": {
+                "revolt/event-loop": "~1.1.0"
+            },
+            "autoloadFiles": [
+                "src/aliases.php"
+            ]
         }
     }
 }
