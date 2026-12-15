@@ -167,12 +167,17 @@ writes" is noise.
 - **Event-loop driver extensions.** `ext-event`/`ext-uv` exist for
   PHP 8.5's fd-numbering ceiling ({doc}`runtime-adapters`'s "Install
   `ext-event`"), not throughput;
-  measured performance is identical when both work.
+  measured performance is identical when both work. Replacing
+  revolt/event-loop itself with the native event loop extension is a
+  different change; {doc}`event-loop-extension` gives its published
+  comparison.
 
 ## See also
 
 - {doc}`runtime-adapters`: worker-thread sizing and the event-loop
   fd ceiling this page's budget interacts with.
+- {doc}`event-loop-extension`: the event loop in C, and what it gains
+  over Revolt's drivers.
 - {doc}`persistence`: the drivers, `maxConnections`, and the
   prepared-statement cache.
 - {doc}`concurrency`: what `concurrently()` does and when its tasks

@@ -29,7 +29,9 @@ It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
   connection is a descriptor the process's loop watches,
   `APP_MAX_CONNECTIONS` defaults to 1000, and the database pool and
   other clients add their own. PHP 8.6 needs no extension for this (see
-  {doc}`runtime-adapters`'s "Install `ext-event`").
+  {doc}`runtime-adapters`'s "Install `ext-event`"), and neither does
+  the native event loop extension on either version (see
+  {doc}`event-loop-extension`).
 
 The database extensions follow the database:
 
@@ -331,4 +333,6 @@ whatever an earlier request left on a reused Fiber.
 - {doc}`runtime-adapters`: the other runtimes and the settings every
   runtime shares.
 - {doc}`concurrency`: what overlaps inside one request.
+- {doc}`event-loop-extension`: running the loop in C instead of
+  revolt/event-loop.
 - {doc}`performance-tuning`: sizing the database pool.

@@ -23,8 +23,6 @@ Revolt use it. Neither depends on Kinetis, and an application needs
 both: the bridge requires the extension, and Kinetis and its satellites
 name only `Revolt\` classes.
 
-(event-loop-extension-gains)=
-
 ## What it changes
 
 **Throughput.** The extension's own comparison
@@ -33,8 +31,9 @@ ran two builds of one Kinetis application on the amphp runtime that
 differed only in the loop: userland revolt/event-loop with `ext-event`'s
 driver against the extension with the bridge. On PHP 8.6, over
 TechEmpower-style json, plaintext, db, fortunes, queries and updates
-tests on MySQL, at concurrency 16 to 256 and in 4 rounds, the extension served about 14% more requests per
-second, and was faster at every measured point, by 1.05× to 1.31×. The
+tests on MySQL, at concurrency 16 to 256 and in 4 rounds, the extension
+served about 14% more requests per second, and was faster at every
+measured point, by 1.05× to 1.31×. The
 gain was largest with database I/O: +16-22% on db, fortunes and
 updates, +10-15% on queries, and +6-8% on json and plaintext. p99
 latency was 10% lower (a median of 8.7 ms against 10.6 ms), CPU use was
@@ -127,8 +126,8 @@ composer require kinetis/eventloop-revolt-bridge
 
 The bridge declares `replace: revolt/event-loop ~1.1.0`. Composer
 removes an installed revolt/event-loop and resolves every package whose
-requirement accepts 1.1.x, such as amphp's `^1` and `kinetis/amphp-adapter`'s
-`^1.1.0`, to the bridge instead. A requirement that excludes 1.1.x
+requirement accepts 1.1.x, such as amphp's `^1` and
+`kinetis/amphp-adapter`'s `^1.1.0`, to the bridge instead. A requirement that excludes 1.1.x
 cannot be installed beside it.
 
 When `vendor/autoload.php` loads, the bridge aliases every `Revolt\`
@@ -145,7 +144,8 @@ does with Revolt, and each process then starts its own.
 
 ## Check it is active
 
-The extension reports its version and the backend it selects:
+The extension reports its version and the backend it selects, here on
+Linux:
 
 ```{code-block} bash
 php --ri kinetis_eventloop
@@ -192,11 +192,9 @@ The extension reads its own environment variables, not Revolt's
 
 | Variable | Effect |
 |---|---|
-| `KINETIS_EVENTLOOP_DRIVER` | Driver class to create instead of `NativeDriver` |
-| `KINETIS_EVENTLOOP_DRIVER_DEBUG_TRACE` | Wraps the driver in `TracingDriver` when set |
+| `KINETIS_EVENTLOOP_DRIVER` | Name of a `Driver` class to create instead of `NativeDriver` |
+| `KINETIS_EVENTLOOP_DRIVER_DEBUG_TRACE` | Wraps the driver in `TracingDriver` when set to a true value |
 | `KINETIS_EVENTLOOP_NATIVE_BACKEND` | Forces `NativeDriver`'s backend: `epoll`, `kqueue`, `poll` or `select` |
-
-(event-loop-extension-differences)=
 
 ## Differences from Revolt
 

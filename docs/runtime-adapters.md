@@ -215,6 +215,8 @@ connection is a descriptor the process's own loop watches, up to
 image installs it (see {doc}`amphp-runtime`). `ext-ev` and `ext-uv` also
 work; `ext-uv`'s only release is a beta that must be pinned
 (`pecl install uv-0.3.0`). On PHP 8.6 no extension is needed for this.
+The native event loop extension replaces Revolt's drivers and has no
+such ceiling on either version; {doc}`event-loop-extension` covers it.
 
 The native MySQL driver registers no socket watcher, but mysqli's own
 poll has a separate descriptor ceiling that no loop extension lifts (see
