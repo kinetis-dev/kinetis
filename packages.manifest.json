@@ -886,7 +886,7 @@
             "description": "RoadRunner runtime adapter for Kinetis: speaks the PSR7Worker/Goridge protocol and converts to/from PSR-7.",
             "namespace": "Kinetis\\RoadRunnerAdapter\\",
             "testNamespace": "Kinetis\\RoadRunnerAdapter\\Tests\\",
-            "version": "1.5.0",
+            "version": "1.5.1",
             "requires": [
                 "framework"
             ],
@@ -894,7 +894,7 @@
                 "nyholm/psr7": "^1.8.3",
                 "psr/http-message": "^2.0",
                 "revolt/event-loop": "^1.1.0",
-                "roadrunner/http": "^4.2.1",
+                "roadrunner/http": "^4.2.2",
                 "roadrunner/worker": "^3.8.2"
             },
             "requireDevExtra": {
