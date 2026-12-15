@@ -1,0 +1,37 @@
+{
+    "name": "kinetis/eventloop-revolt-bridge",
+    "description": "Runs revolt/event-loop and amphp code on the kinetis_eventloop extension: aliases the Revolt\\ classes to the extension's Kinetis\\ classes and replaces revolt/event-loop.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["revolt", "event-loop", "amphp", "async", "extension"],
+    "authors": [
+        {
+            "name": "Alon Noy"
+        }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "ext-kinetis_eventloop": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5 || ^13.5"
+    },
+    "replace": {
+        "revolt/event-loop": "~1.1.0"
+    },
+    "autoload": {
+        "files": [
+            "src/aliases.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kinetis\\EventLoopRevoltBridge\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
