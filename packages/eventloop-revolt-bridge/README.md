@@ -96,7 +96,7 @@ lists them. Revolt's internal classes that the extension does not provide
 
 ## Testing
 
-The tests need PHP with the extension loaded:
+The tests need PHP 8.5 or later with the extension loaded:
 
 ```sh
 composer install
