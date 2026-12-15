@@ -156,6 +156,12 @@ jobs:
         include:
           - { php-version: '8.5', php-image: '8.5.13' }
           - { php-version: '8.6', php-image: '8.6.0' }
+          # Outside the package list, so it runs on PHP 8.5 only: the
+          # leg builds ext-kinetis_eventloop with PIE, and its suite
+          # tests the extension's classes under their Revolt names. The
+          # Composer image lacks the extension; every PHP step below
+          # runs with it.
+          - { php-version: '8.5', php-image: '8.5.13', package: { name: eventloop-revolt-bridge, dir: packages/eventloop-revolt-bridge, phpunit: true, needsKinetisEventloop: true, composerFlags: "--ignore-platform-req=ext-kinetis_eventloop" } }
     steps:
       - uses: actions/checkout@v7
 
@@ -200,6 +206,19 @@ jobs:
           docker build -t kinetis-php - <<'EOF'
           FROM php:${{ matrix.php-image }}-cli-alpine
           RUN php -m | grep -qx mbstring || { docker-php-ext-configure mbstring --disable-mbregex >/dev/null && docker-php-ext-install mbstring >/dev/null; }
+          EOF
+
+      # PIE resolves the extension through Packagist and builds it; see
+      # sonarqube.yml's coverage image for the same pcov install.
+      - name: Add ext-kinetis_eventloop to the PHP image
+        if: matrix.package.needsKinetisEventloop
+        run: |
+          docker build -t kinetis-php - <<'EOF'
+          FROM kinetis-php
+          RUN apk add --no-cache $PHPIZE_DEPS curl \
+           && curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 --output /usr/local/bin/pie.phar https://github.com/php/pie/releases/download/1.4.10/pie.phar \
+           && php /usr/local/bin/pie.phar install kinetis/ext-eventloop -n --auto-install-build-tools --auto-install-system-dependencies \
+           && php -m | grep -qx kinetis_eventloop
           EOF
 
       - name: PHPUnit

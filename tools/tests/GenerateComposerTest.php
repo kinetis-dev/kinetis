@@ -122,6 +122,30 @@ final class GenerateComposerTest extends TestCase
         );
     }
 
+    public function test_a_package_php_constraint_overrides_the_default(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['persistence']['php'] = '>=8.4';
+
+        self::assertSame('>=8.4', assembleComposerJson($manifest['packages']['persistence'], $manifest)['require']['php']);
+    }
+
+    public function test_replace_is_copied_to_dev_and_release_metadata(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['persistence']['replace'] = ['revolt/event-loop' => '~1.1.0'];
+
+        self::assertSame(
+            ['revolt/event-loop' => '~1.1.0'],
+            assembleComposerJson($manifest['packages']['persistence'], $manifest, release: false)['replace'],
+        );
+        self::assertSame(
+            ['revolt/event-loop' => '~1.1.0'],
+            assembleComposerJson($manifest['packages']['persistence'], $manifest, release: true)['replace'],
+        );
+        self::assertArrayNotHasKey('replace', assembleComposerJson($manifest['packages']['framework'], $manifest));
+    }
+
     public function test_generated_json_ends_with_one_newline(): void
     {
         self::assertStringEndsWith("}\n", encodeComposerJson(['a' => 1]));

@@ -114,8 +114,9 @@ Step by step, from the manifest edit to the commit:
 
 1. Edit `packages.manifest.json`: change whatever `require`/
    `requires`/`requiresDev`/`conflict`/etc. entry needs to change.
-   `conflict` is the ordinary Composer package-name => constraint map
-   and is copied unchanged into development and release metadata.
+   `conflict` and `replace` are ordinary Composer package-name =>
+   constraint maps, copied unchanged into development and release
+   metadata. `php` overrides `defaults.phpVersion` for one package.
 2. **Bump that package's `version` field in the same edit.** Required
    whenever any other field in its manifest entry changes, enforced
    by `validate-manifest.php`'s version-bump-completeness check, which
