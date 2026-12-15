@@ -13,6 +13,7 @@
   <a href="https://packagist.org/packages/kinetis/eventloop-revolt-bridge"><img src="https://img.shields.io/packagist/dt/kinetis/eventloop-revolt-bridge" alt="Packagist Downloads"></a>
   <a href="https://packagist.org/packages/kinetis/eventloop-revolt-bridge"><img src="https://img.shields.io/packagist/php-v/kinetis/eventloop-revolt-bridge" alt="PHP Version"></a>
   <a href="https://packagist.org/packages/kinetis/eventloop-revolt-bridge"><img src="https://img.shields.io/packagist/l/kinetis/eventloop-revolt-bridge" alt="License"></a>
+  <a href="https://github.com/kinetis-dev/kinetis/actions/workflows/ci.yml"><img src="https://github.com/kinetis-dev/kinetis/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 ---
