@@ -319,7 +319,10 @@ step 1. `roadrunner-adapter` additionally takes
 or Psalm ever loads. `i18n` takes `--ignore-platform-req=ext-intl`, and
 `amphp-adapter` takes `--ignore-platform-req=ext-pcntl
 --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets`; the
-suite runs below compile those extensions.
+suite runs below compile those extensions. `eventloop-revolt-bridge`
+takes `--ignore-platform-req=ext-kinetis_eventloop`; its suite needs the
+extension, which the stock image lacks, so its PHPUnit run is CI's
+(`ci.yml`'s PIE leg), while PHPStan and Psalm run without it.
 
 Then the suite:
 
