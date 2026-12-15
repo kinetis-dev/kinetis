@@ -37,6 +37,14 @@ Separate Composer package, not part of `kinetis/framework` core.
 - `ServerConfig`: `APP_HOST`, `APP_PORT`, `APP_CORES`, `APP_MAX_CONNECTIONS`, `APP_SHUTDOWN_TIMEOUT`, `APP_OPCACHE_WARMUP`, and a driver body limit of twice `MAX_BODY_SIZE`. `AmphpServer::run(string $projectRoot)` is the program `bin/kinetis-amphp` runs after setting `KINETIS_RUNTIME=amphp`, and returns the supervisor's exit status. The package root's `Dockerfile` is an example application image.
 - Depends on `kinetis/framework` (via a `path` repository to this monorepo's root), `amphp/http-server` (`^3.4.10`), `amphp/amp`, `amphp/byte-stream`, `amphp/http`, `amphp/socket`, `amphp/sync`, `nyholm/psr7`, `psr/http-message`, `psr/log`, `revolt/event-loop`, `ext-pcntl`, `ext-posix` and `ext-sockets`; suggests `ext-event`, whose loop driver watches descriptors numbered 1024 and above. Own `composer.json`/`phpunit.xml`/`phpstan.neon`. User guide: {doc}`amphp-runtime`.
 
+## `packages/eventloop-revolt-bridge` (`kinetis/eventloop-revolt-bridge`)
+
+Separate Composer package, not part of `kinetis/framework` core.
+
+- `src/aliases.php`, loaded through Composer's `autoload.files`: `class_alias()` from each class, interface and enum of the `kinetis_eventloop` extension (`Kinetis\EventLoop`, `Kinetis\EventLoop\*`, the drivers under `Kinetis\EventLoop\Driver\`, and `Kinetis\EventLoop\Internal\AbstractDriver`, `CallbackFiber` and `DriverSuspension`) to the same name under `Revolt\`, all at once when the autoloader loads, because PHP does not autoload for type checks. No other source.
+- `replace: revolt/event-loop ~1.1.0`, so Composer resolves every revolt/event-loop requirement that accepts 1.1.x to this package.
+- Depends on `ext-kinetis_eventloop` (released from [kinetis-dev/ext-eventloop](https://github.com/kinetis-dev/ext-eventloop), not from this monorepo), and on no Kinetis package (`kinetis/framework` only in `require-dev`). Own `composer.json`/`phpunit.xml`/`phpstan.neon`. User guide: {doc}`event-loop-extension`.
+
 ## `packages/persistence` (`kinetis/persistence`)
 
 Separate Composer package, not part of `kinetis/framework` core, so core
