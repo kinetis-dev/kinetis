@@ -423,6 +423,7 @@ function checkContentBumpCompleteness(array $oldManifest, array $newManifest, ar
 /** Packages with no infection.yml job, and why. */
 const INFECTION_EXEMPT = [
     'pingpong' => 'a demo application, read and run rather than mutated; its suite runs in ci.yml and is measured for coverage',
+    'eventloop-revolt-bridge' => 'class_alias() calls only, with no branch to mutate, and the infection image lacks the extension they alias',
 ];
 
 /** Workflow job directories that are deliberately not manifest packages. */
