@@ -249,8 +249,12 @@ one entry per package: `requires`/`requiresDev` name *sibling package
 keys* (not full Composer names: `"framework"`, not `"kinetis/framework"`),
 `require` lists real third-party dependencies, and a handful of
 per-package fields (`bin`, `autoloadFiles`, `namespace`/`testNamespace`,
-`requireDevExtra`/`requireDevOverride`) cover the differences between
-packages.
+`requireDevExtra`/`requireDevOverride`, `php`, `replace`) cover the
+differences between packages. `php` replaces `defaults.phpVersion` for
+one package, and `replace` is copied unchanged into Composer's `replace`.
+A package that declares `replace` stands in for another package, so no
+manifest package may name it in `requires` or `requiresDev`: it is in the
+monorepo only to be published.
 
 `bin` and `autoloadFiles` are package-relative paths, and the manifest
 checks hold them to one spelling that every supported platform reads the

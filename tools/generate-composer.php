@@ -151,7 +151,7 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
         ? static fn (string $sibling): string => siblingConstraint($manifest['packages'][$sibling]['version'])
         : static fn (string $sibling): string => 'dev-main';
 
-    $require = ['php' => $defaults['phpVersion']];
+    $require = ['php' => $pkg['php'] ?? $defaults['phpVersion']];
 
     foreach ($requiresSiblings as $sibling) {
         $require["kinetis/{$sibling}"] = $siblingConstraint($sibling);
@@ -191,6 +191,10 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
 
     if (!empty($pkg['conflict'])) {
         $out['conflict'] = $pkg['conflict'];
+    }
+
+    if (!empty($pkg['replace'])) {
+        $out['replace'] = $pkg['replace'];
     }
 
     $autoload = ['psr-4' => [$pkg['namespace'] => 'src/']];

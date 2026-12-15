@@ -115,6 +115,48 @@ final class ValidateManifestTest extends TestCase
         );
     }
 
+    public function test_a_replace_block_that_is_not_a_constraint_map_is_rejected(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['replace'] = ['revolt/event-loop' => 1];
+
+        self::assertContains(
+            "demo: 'replace' must be an object of package name => string",
+            checkManifestSchema($manifest, self::root()),
+        );
+    }
+
+    public function test_a_php_constraint_that_is_not_a_non_empty_string_is_rejected(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['php'] = ' ';
+
+        self::assertContains("demo: 'php' must be a non-empty string", checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_package_may_override_php_and_declare_replace(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['php'] = '>=8.4';
+        $manifest['packages']['demo']['replace'] = ['revolt/event-loop' => '~1.1.0'];
+
+        self::assertSame([], checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_requiring_a_replacing_package_is_rejected(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['replace'] = ['revolt/event-loop' => '~1.1.0'];
+        $manifest['packages']['other'] = [...$manifest['packages']['demo'], 'requiresDev' => ['demo']];
+        unset($manifest['packages']['other']['replace']);
+        is_dir(self::root() . '/packages/other') || mkdir(self::root() . '/packages/other', 0o755, recursive: true);
+
+        self::assertContains(
+            "other: 'requiresDev' names 'demo', which declares 'replace' and is never installed in the monorepo",
+            checkManifestSchema($manifest, self::root()),
+        );
+    }
+
     public function test_the_repository_manifest_is_acyclic(): void
     {
         self::assertNull(checkCycles(loadManifest()));

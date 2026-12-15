@@ -83,8 +83,8 @@ const MANIFEST_DEFAULTS_KEYS = [
 
 const MANIFEST_PACKAGE_KEYS = [
     'name', 'description', 'namespace', 'version', 'type', 'requires', 'requiresDev',
-    'require', 'requireDevExtra', 'requireDevOverride', 'conflict', 'suggest', 'autoloadFiles',
-    'testNamespace', 'bin', 'kinetis',
+    'require', 'requireDevExtra', 'requireDevOverride', 'conflict', 'replace', 'suggest', 'autoloadFiles',
+    'testNamespace', 'bin', 'kinetis', 'php',
 ];
 
 const MANIFEST_REQUIRED_PACKAGE_KEYS = ['name', 'description', 'namespace', 'version'];
@@ -164,14 +164,23 @@ function packageSchemaProblems(string $key, mixed $pkg, array $packages, ?string
                 $problems[] = "{$key}: '{$field}' names " . describeValue($sibling) . ', which is not a manifest package';
             } elseif ($sibling === $key) {
                 $problems[] = "{$key}: '{$field}' names the package itself";
+            } elseif (isset($packages[$sibling]['replace'])) {
+                // Its path repository would replace the real package
+                // for every sibling in the install; it exists here only
+                // to be published.
+                $problems[] = "{$key}: '{$field}' names '{$sibling}', which declares 'replace' and is never installed in the monorepo";
             }
         }
     }
 
-    foreach (['require', 'requireDevExtra', 'requireDevOverride', 'conflict', 'suggest'] as $field) {
+    foreach (['require', 'requireDevExtra', 'requireDevOverride', 'conflict', 'replace', 'suggest'] as $field) {
         if (array_key_exists($field, $pkg) && !isConstraintMap($pkg[$field])) {
             $problems[] = "{$key}: '{$field}' must be an object of package name => string";
         }
+    }
+
+    if (array_key_exists('php', $pkg) && (!is_string($pkg['php']) || trim($pkg['php']) === '')) {
+        $problems[] = "{$key}: 'php' must be a non-empty string";
     }
 
     return $problems;
