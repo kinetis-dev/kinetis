@@ -255,6 +255,7 @@ authorization
 
 amphp-runtime
 runtime-adapters
+event-loop-extension
 concurrency
 caching
 performance-tuning

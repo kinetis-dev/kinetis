@@ -176,6 +176,12 @@
             "package": "kinetis/amphp-adapter"
         },
         {
+            "path": "event-loop-extension.md",
+            "title": "Native Event Loop",
+            "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and amphp code on an event loop implemented in C, installed with PIE and selected through Composer",
+            "package": "kinetis/eventloop-revolt-bridge"
+        },
+        {
             "path": "concurrency.md",
             "title": "Concurrency",
             "description": "Run independent I/O side by side and know when blocking calls prevent overlap",
