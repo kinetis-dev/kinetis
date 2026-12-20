@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 
 final class BufferedResponseTest extends TestCase
 {
@@ -38,6 +40,95 @@ final class BufferedResponseTest extends TestCase
         self::assertSame("x-frame-options: SAMEORIGIN\r\nContent-Type: text/plain\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n", $defaulted->headerLines());
         self::assertSame([201, 'Created', 'body'], [$defaulted->getStatusCode(), $defaulted->getReasonPhrase(), (string) $defaulted->getBody()]);
         self::assertSame($defaulted, $defaulted->withDefaultHeaders(['x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"]]), 'nothing missing, no clone');
+    }
+
+    private const array DEFAULTS = [
+        'x-content-type-options' => ['X-Content-Type-Options', 'nosniff', "X-Content-Type-Options: nosniff\r\n"],
+        'x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"],
+        'referrer-policy' => ['Referrer-Policy', 'no-referrer', "Referrer-Policy: no-referrer\r\n"],
+    ];
+
+    /**
+     * @return iterable<string, array{\Closure(ResponseInterface): ResponseInterface}>
+     */
+    public static function editsAfterTheDefaults(): iterable
+    {
+        yield 'none' => [static fn (ResponseInterface $r): ResponseInterface => $r];
+        yield 'a default replaced' => [static fn (ResponseInterface $r): ResponseInterface => $r->withHeader('x-frame-options', 'SAMEORIGIN')];
+        yield 'a default appended to' => [static fn (ResponseInterface $r): ResponseInterface => $r->withAddedHeader('X-CONTENT-TYPE-OPTIONS', 'more')];
+        yield 'a default removed' => [static fn (ResponseInterface $r): ResponseInterface => $r->withoutHeader('Referrer-policy')];
+        yield 'an absent header removed' => [static fn (ResponseInterface $r): ResponseInterface => $r->withoutHeader('X-Absent')];
+        yield 'an own header removed' => [static fn (ResponseInterface $r): ResponseInterface => $r->withoutHeader('content-type')];
+        yield 'a new header' => [static fn (ResponseInterface $r): ResponseInterface => $r->withHeader('X-New', '1')->withAddedHeader('x-new', '2')];
+        yield 'more defaults' => [static fn (ResponseInterface $r): ResponseInterface => self::defaults($r, [
+            'x-frame-options' => ['X-Frame-Options', 'SAMEORIGIN', "X-Frame-Options: SAMEORIGIN\r\n"],
+            'permissions-policy' => ['Permissions-Policy', 'camera=()', "Permissions-Policy: camera=()\r\n"],
+        ])];
+        yield 'status, protocol and body' => [static fn (ResponseInterface $r): ResponseInterface => $r->withStatus(299, 'Fine')->withProtocolVersion('1.0')->withBody(new StringStream('new'))];
+    }
+
+    /**
+     * A response given the default headers answers every header accessor,
+     * and writes the lines, the Nyholm response the same calls build
+     * answers, before and after any later edit, and the response it was
+     * given them from is unchanged.
+     *
+     * @param \Closure(ResponseInterface): ResponseInterface $edit
+     */
+    #[DataProvider('editsAfterTheDefaults')]
+    public function test_a_defaulted_response_answers_as_one_given_each_header_by_hand(\Closure $edit): void
+    {
+        $headers = ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain', 'Connection' => 'close'];
+        $response = new BufferedResponse(201, $headers, 'body');
+        $native = self::defaults($response, self::DEFAULTS);
+        $nyholm = self::defaults(new Response(201, $headers, 'body'), self::DEFAULTS);
+
+        foreach ([[$native, $nyholm], [$edit($native), $edit($nyholm)]] as [$actual, $expected]) {
+            self::assertInstanceOf(BufferedResponse::class, $actual);
+            self::assertSame($expected->getHeaders(), $actual->getHeaders());
+
+            foreach (['X-Frame-Options', 'x-content-type-options', 'REFERRER-POLICY', 'Permissions-Policy', 'content-type', 'X-NEW', 'X-Absent'] as $name) {
+                self::assertSame($expected->hasHeader($name), $actual->hasHeader($name), $name);
+                self::assertSame($expected->getHeader($name), $actual->getHeader($name), $name);
+                self::assertSame($expected->getHeaderLine($name), $actual->getHeaderLine($name), $name);
+            }
+
+            $lines = '';
+            $framed = '';
+
+            foreach ($expected->getHeaders() as $name => $values) {
+                foreach ($values as $value) {
+                    $lines .= "{$name}: {$value}\r\n";
+                    $framed .= strtolower((string) $name) === 'connection' ? '' : "{$name}: {$value}\r\n";
+                }
+            }
+
+            self::assertSame($lines, $actual->headerLines());
+            self::assertSame($framed, $actual->headerLines(['connection' => true]));
+            self::assertSame([$expected->getStatusCode(), $expected->getReasonPhrase(), $expected->getProtocolVersion(), (string) $expected->getBody()], [$actual->getStatusCode(), $actual->getReasonPhrase(), $actual->getProtocolVersion(), $actual->contents()]);
+        }
+
+        self::assertSame(['x-frame-options' => ['SAMEORIGIN'], 'Content-Type' => ['text/plain'], 'Connection' => ['close']], $response->getHeaders());
+        self::assertSame("x-frame-options: SAMEORIGIN\r\nContent-Type: text/plain\r\nConnection: close\r\n", $response->headerLines());
+    }
+
+    /**
+     * $headers added to $response where missing: in one call for a
+     * BufferedResponse, one withHeader() each for any other.
+     *
+     * @param array<string, array{string, string, string}> $headers
+     */
+    private static function defaults(ResponseInterface $response, array $headers): ResponseInterface
+    {
+        if ($response instanceof BufferedResponse) {
+            return $response->withDefaultHeaders($headers);
+        }
+
+        foreach ($headers as [$name, $value]) {
+            $response = $response->hasHeader($name) ? $response : $response->withHeader($name, $value);
+        }
+
+        return $response;
     }
 
     /**
