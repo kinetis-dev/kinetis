@@ -1,0 +1,369 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\HttpServer\Tests;
+
+use Closure;
+use Fiber;
+use InvalidArgumentException;
+use Kinetis\Async\Timer;
+use Kinetis\Http\StreamedResponse;
+use Kinetis\Http\TrustedProxies;
+use Kinetis\HttpServer\Connection;
+use Kinetis\HttpServer\Server;
+use Kinetis\Orm\EntityManagerRegistry;
+use Kinetis\Orm\Exception\CrossFiberAccessException;
+use Kinetis\Orm\Metadata\MetadataRegistry;
+use Kinetis\Orm\OrmFactoryRegistry;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\ResponseWriter;
+use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
+use RuntimeException;
+
+/**
+ * Connections over socket pairs in this process, with this test as the
+ * client: what reaches the wire, and what reaches the handler, for each
+ * request a client can send.
+ */
+final class ConnectionTest extends TestCase
+{
+    private const int CEILING = 1_024;
+
+    private ?Server $server = null;
+
+    /** @var resource|null the supervisor's end of the dispatch channel */
+    private $supervisor = null;
+
+    /** @var list<resource> */
+    private array $clients = [];
+
+    private int $handled = 0;
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        foreach ($this->clients as $client) {
+            if (\is_resource($client)) {
+                fclose($client);
+            }
+        }
+
+        if (\is_resource($this->supervisor)) {
+            fclose($this->supervisor);
+        }
+    }
+
+    public function test_two_pipelined_requests_in_one_write_are_both_answered(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], $request->getUri()->getPath()));
+
+        fwrite($client, "GET /one HTTP/1.1\r\nHost: a\r\n\r\nGET /two HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => substr_count($wire, 'HTTP/1.1 200') === 2 && str_ends_with($wire, '/two'));
+
+        self::assertSame(2, $this->handled);
+        self::assertStringContainsString("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/one", $wire);
+        self::assertStringEndsWith("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/two", $wire);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function ambiguousFraming(): iterable
+    {
+        yield 'Content-Length and Transfer-Encoding' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"];
+        yield 'two different Content-Lengths' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab"];
+        yield 'a bare LF' => ["GET / HTTP/1.1\nHost: a\r\n\r\n"];
+        yield 'a non-empty trailer' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\nX-T: 1\r\n\r\n"];
+    }
+
+    #[DataProvider('ambiguousFraming')]
+    public function test_ambiguous_framing_is_a_400_that_closes_and_never_reaches_the_handler(string $raw): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200));
+
+        fwrite($client, $raw);
+        $wire = self::readUntil($client, static fn (string $wire, bool $ended): bool => $ended);
+
+        self::assertStringStartsWith("HTTP/1.1 400 Bad Request\r\n", $wire);
+        self::assertStringContainsString("Connection: close\r\n", $wire);
+        self::assertStringEndsWith('{"error":"Bad Request"}', $wire);
+        self::assertSame(0, $this->handled);
+    }
+
+    public function test_a_declared_length_one_byte_over_the_ceiling_is_refused_before_the_body_is_read(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200));
+
+        // The head alone: no body byte is sent before the answer.
+        fwrite($client, "POST /echo HTTP/1.1\r\nHost: a\r\nContent-Length: " . (self::CEILING + 1) . "\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_contains($wire, '}'));
+
+        self::assertStringStartsWith("HTTP/1.1 413 Request Entity Too Large\r\n", $wire);
+        self::assertStringContainsString("Connection: close\r\n", $wire);
+        self::assertStringEndsWith('{"error":"Request body exceeds the maximum allowed size of 1024 bytes."}', $wire);
+        self::assertSame(0, $this->handled);
+    }
+
+    /**
+     * What a refused client goes on sending is read and dropped, never
+     * buffered.
+     */
+    public function test_the_body_of_a_refused_request_is_dropped_as_it_arrives(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200));
+        $body = 8 * 1024 * 1024;
+
+        fwrite($client, "POST /echo HTTP/1.1\r\nHost: a\r\nContent-Length: {$body}\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_contains($wire, '}'));
+
+        $chunk = str_repeat('a', 65_536);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        for ($sent = 0; $sent < $body;) {
+            $written = @fwrite($client, $chunk);
+            $sent += $written === false ? 0 : $written;
+            self::wait(0.0);
+        }
+
+        self::assertLessThan(1024 * 1024, memory_get_peak_usage() - $before, 'the server buffered the body it refused');
+        self::assertSame(0, $this->handled);
+    }
+
+    public function test_a_handler_that_throws_is_a_500_and_the_connection_serves_the_next_request(): void
+    {
+        $client = $this->connect(static function (ServerRequestInterface $request): ResponseInterface {
+            if ($request->getUri()->getPath() === '/sync') {
+                throw new RuntimeException('SENSITIVE_INTERNAL_DETAIL');
+            }
+
+            if ($request->getUri()->getPath() === '/after-await') {
+                Timer::delay(0.01);
+
+                throw new RuntimeException('SENSITIVE_INTERNAL_DETAIL');
+            }
+
+            return new Response(200, [], 'next');
+        });
+
+        fwrite($client, "GET /sync HTTP/1.1\r\nHost: a\r\n\r\n");
+        $sync = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '}'));
+        fwrite($client, "GET /after-await HTTP/1.1\r\nHost: a\r\n\r\n");
+        $afterAwait = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '}'));
+        fwrite($client, "GET /next HTTP/1.1\r\nHost: a\r\n\r\n");
+        $next = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'next'));
+
+        foreach ([$sync, $afterAwait] as $failed) {
+            self::assertStringStartsWith("HTTP/1.1 500 Internal Server Error\r\n", $failed);
+            self::assertStringNotContainsString('SENSITIVE_INTERNAL_DETAIL', $failed);
+        }
+
+        self::assertStringStartsWith("HTTP/1.1 200 OK\r\n", $next);
+    }
+
+    public function test_a_request_suspended_beside_a_failing_one_completes(): void
+    {
+        $handler = static function (ServerRequestInterface $request): ResponseInterface {
+            if ($request->getUri()->getPath() === '/throw') {
+                throw new RuntimeException('failed');
+            }
+
+            Timer::delay(0.2);
+
+            return new Response(200, [], 'slept');
+        };
+        $slow = $this->connect($handler);
+        $failing = $this->connect($handler);
+
+        fwrite($slow, "GET /slow HTTP/1.1\r\nHost: a\r\n\r\n");
+        fwrite($failing, "GET /throw HTTP/1.1\r\nHost: a\r\n\r\n");
+
+        self::assertStringStartsWith('HTTP/1.1 500', self::readUntil($failing, static fn (string $wire): bool => str_ends_with($wire, '}')));
+        self::assertStringEndsWith('slept', self::readUntil($slow, static fn (string $wire): bool => str_ends_with($wire, 'slept')));
+    }
+
+    /**
+     * The emitter runs on the Fiber the request was dispatched on, so
+     * what dispatch opened serves the emitter; any other Fiber is
+     * refused.
+     */
+    public function test_the_emitter_runs_on_the_dispatch_fiber_and_may_use_what_dispatch_opened(): void
+    {
+        $fibers = [];
+        $registry = null;
+        $client = $this->connect(static function () use (&$fibers, &$registry): ResponseInterface {
+            $fibers['dispatch'] = Fiber::getCurrent();
+            $registry = EntityManagerRegistry::create(OrmFactoryRegistry::create([], MetadataRegistry::fromClasses([])));
+
+            return new StreamedResponse(new Response(200), static function (ResponseWriter $writer) use (&$fibers, &$registry): void {
+                $fibers['emitter'] = Fiber::getCurrent();
+
+                try {
+                    $registry?->manager('none');
+                } catch (InvalidArgumentException) {
+                    // Past the Fiber check: this Fiber owns the registry,
+                    // which merely has no such connection.
+                    $writer->write('owner');
+                }
+            });
+        });
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "0\r\n\r\n"));
+
+        self::assertStringContainsString("Transfer-Encoding: chunked\r\n", $wire);
+        self::assertStringEndsWith("\r\n\r\n5\r\nowner\r\n0\r\n\r\n", $wire);
+        self::assertInstanceOf(Fiber::class, $fibers['dispatch'] ?? null);
+        self::assertSame($fibers['dispatch'], $fibers['emitter'] ?? null);
+        self::assertInstanceOf(EntityManagerRegistry::class, $registry);
+
+        $this->expectException(CrossFiberAccessException::class);
+        (new Fiber(static fn () => $registry->manager('none')))->start();
+    }
+
+    public function test_a_client_that_leaves_during_the_handler_is_reported_gone(): void
+    {
+        $gone = null;
+        $client = $this->connect(static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use (&$gone): ResponseInterface {
+            Timer::delay(0.1);
+            $gone = $connection->isGone();
+
+            return new Response(200);
+        });
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        fclose($client);
+        self::wait(0.3);
+
+        self::assertTrue($gone);
+    }
+
+    public function test_an_expecting_client_is_told_to_continue_and_its_body_is_read(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], (string) $request->getBody()));
+
+        fwrite($client, "POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n");
+        self::assertSame("HTTP/1.1 100 Continue\r\n\r\n", self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\n")));
+        fwrite($client, 'hello');
+
+        self::assertStringEndsWith("\r\n\r\nhello", self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'hello')));
+    }
+
+    public function test_head_keeps_the_length_and_sends_no_body_and_http_1_0_closes(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200, [], 'hello world'));
+
+        fwrite($client, "HEAD / HTTP/1.0\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire, bool $ended): bool => $ended);
+
+        self::assertStringContainsString("Content-Length: 11\r\nConnection: close\r\n\r\n", $wire);
+        self::assertStringEndsWith("\r\n\r\n", $wire);
+    }
+
+    public function test_the_health_path_answers_without_the_handler(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(500));
+
+        fwrite($client, "GET /__kinetis/health HTTP/1.1\r\nHost: a\r\n\r\n");
+
+        self::assertStringStartsWith('HTTP/1.1 204 No Content', self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\n")));
+        self::assertSame(0, $this->handled);
+    }
+
+    public function test_a_host_port_no_uri_can_hold_is_a_400_before_the_handler(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: example.com:99999\r\n\r\n");
+
+        self::assertStringStartsWith('HTTP/1.1 400 Bad Request', self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '}')));
+        self::assertSame(0, $this->handled);
+    }
+
+    /**
+     * @param Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
+     *
+     * @return resource the client's end of a new connection
+     */
+    private function connect(Closure $handler)
+    {
+        if ($this->server === null) {
+            [$this->supervisor, $channel] = self::pair();
+            $handled = &$this->handled;
+            $this->server = new Server(
+                static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use ($handler, &$handled): ResponseInterface {
+                    $handled++;
+
+                    return $handler($request, $connection);
+                },
+                self::CEILING,
+                TrustedProxies::fromList([]),
+                new DispatchChannel($channel),
+                100,
+            );
+        }
+
+        [$server, $client] = self::pair();
+        stream_set_blocking($server, false);
+        stream_set_read_buffer($server, 0);
+        new Connection($this->server, $server);
+        stream_set_blocking($client, false);
+        $this->clients[] = $client;
+
+        return $client;
+    }
+
+    /**
+     * @return array{resource, resource}
+     */
+    private static function pair(): array
+    {
+        $pair = stream_socket_pair(\STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        self::assertIsArray($pair);
+
+        return $pair;
+    }
+
+    /**
+     * Runs the loop until what $client has received satisfies $done.
+     *
+     * @param resource $client
+     * @param Closure(string, bool): bool $done given the bytes so far and whether the server closed
+     */
+    private static function readUntil($client, Closure $done, float $timeout = 2.0): string
+    {
+        $wire = '';
+        $deadline = microtime(true) + $timeout;
+
+        while (microtime(true) < $deadline) {
+            self::wait(0.005);
+            $wire .= (string) fread($client, 1_048_576);
+            $ended = feof($client);
+
+            if ($done($wire, $ended)) {
+                return $wire;
+            }
+
+            if ($ended) {
+                break;
+            }
+        }
+
+        self::fail("The expected response did not arrive:\n{$wire}");
+    }
+
+    private static function wait(float $seconds): void
+    {
+        $suspension = EventLoop::getSuspension();
+        EventLoop::delay($seconds, static fn () => $suspension->resume());
+        $suspension->suspend();
+    }
+}
