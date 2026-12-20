@@ -12,6 +12,8 @@ use Kinetis\Cache\EventCache;
 use Kinetis\Cache\HttpCache;
 use Kinetis\Cache\OpenApiCache;
 use Kinetis\Config\Config;
+use Kinetis\Http\Middleware\CorsMiddleware;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Container\AppScope;
 use Kinetis\Container\Exception\NotFoundException;
 use Kinetis\Container\RequestScope;
@@ -91,6 +93,43 @@ final class KernelTest extends TestCase
         $router->register(DocumentationController::class);
 
         return new Kernel($app, ($access ?? OpenApiAccess::disabled())->routes($router));
+    }
+
+    /**
+     * A controller's data return, a factory's response and a 404 leave
+     * the Kernel, through the default global middleware and a registered
+     * CorsMiddleware, still a BufferedResponse whose rendered lines are
+     * its headers, security and CORS headers included.
+     */
+    public function test_a_kernel_response_keeps_its_rendered_header_lines_through_the_global_middleware(): void
+    {
+        $app = new AppScope();
+        $app->instance(Config::class, new Config(['SECURITY_CSP' => "script-src 'nonce-{nonce}'"]));
+        $app->middleware(CorsMiddleware::class);
+        $app->bind(CorsMiddleware::class, static fn () => new CorsMiddleware(allowedOrigins: ['https://example.com']));
+        $app->boot();
+        $router = new Router();
+        $router->register(UserController::class);
+        $kernel = new Kernel($app, $router);
+
+        foreach (['/users/7', '/users/7/maybe', '/users/999/maybe', '/missing'] as $path) {
+            $response = $kernel->handle(new ServerRequest('GET', $path, ['Origin' => 'https://example.com']));
+
+            self::assertInstanceOf(BufferedResponse::class, $response, $path);
+            self::assertTrue($response->hasHeader('X-Content-Type-Options'), $path);
+            self::assertStringContainsString("'nonce-", $response->getHeaderLine('Content-Security-Policy'), $path);
+            self::assertSame('https://example.com', $response->getHeaderLine('Access-Control-Allow-Origin'), $path);
+
+            $lines = '';
+
+            foreach ($response->getHeaders() as $name => $values) {
+                foreach ($values as $value) {
+                    $lines .= "{$name}: {$value}\r\n";
+                }
+            }
+
+            self::assertSame($lines, $response->headerLines(), $path);
+        }
     }
 
     public function test_handles_a_registered_route_end_to_end(): void

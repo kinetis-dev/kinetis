@@ -12,6 +12,9 @@ use Kinetis\Config\Config;
 use Kinetis\Http\CallableRequestHandler;
 use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
 use Kinetis\Http\Responses\BufferedResponse;
+use Kinetis\Http\Responses\HtmlResponse;
+use Kinetis\Http\Responses\JsonResponse;
+use Kinetis\Http\Responses\PlainTextResponse;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\HttpServer\Connection;
@@ -387,6 +390,95 @@ final class ConnectionTest extends TestCase
 
         self::assertStringContainsString("\r\nContent-Length: 4\r\nConnection: keep-alive\r\n\r\nbody", $nyholm);
         self::assertSame($nyholm, $native);
+    }
+
+    /**
+     * @return iterable<string, array{Closure(): ResponseInterface, Closure(): ResponseInterface}>
+     */
+    public static function factories(): iterable
+    {
+        $caller = ['X-B' => '2', 'content-type' => 'text/csv', 'Connection' => 'close', 'X-A' => ' 1 '];
+
+        foreach (['no caller headers' => [], 'caller headers' => $caller] as $label => $headers) {
+            $text = array_filter($headers, static fn (string $name): bool => strcasecmp($name, 'Content-Type') !== 0, \ARRAY_FILTER_USE_KEY);
+
+            yield "plain text, {$label}" => [
+                static fn (): ResponseInterface => PlainTextResponse::create('body', 200, $headers),
+                static fn (): ResponseInterface => new Response(200, [...$text, 'Content-Type' => 'text/plain; charset=utf-8'], 'body'),
+            ];
+            yield "json, {$label}" => [
+                static fn (): ResponseInterface => JsonResponse::create('body', 201, $headers),
+                static fn (): ResponseInterface => new Response(201, [...$text, 'Content-Type' => 'application/json'], '"body"'),
+            ];
+            yield "html, {$label}" => [
+                static fn (): ResponseInterface => HtmlResponse::create('body', 200, $headers),
+                static fn (): ResponseInterface => (new Response(200, $headers, 'body'))->withHeader('Content-Type', 'text/html; charset=utf-8'),
+            ];
+        }
+    }
+
+    /**
+     * A factory's response, as built and after SecurityHeadersMiddleware,
+     * goes out as the bytes the Nyholm response the same calls used to
+     * build goes out as.
+     *
+     * @param Closure(): ResponseInterface $factory
+     * @param Closure(): ResponseInterface $nyholm
+     */
+    #[DataProvider('factories')]
+    public function test_a_factory_response_is_written_as_the_same_bytes_as_the_nyholm_one(Closure $factory, Closure $nyholm): void
+    {
+        $middleware = new SecurityHeadersMiddleware(new Config(['SECURITY_CSP' => "default-src 'self'", 'SECURITY_HSTS_MAX_AGE' => '60']));
+        $handler = static function (ServerRequestInterface $request) use ($factory, $nyholm, $middleware): ResponseInterface {
+            $response = str_starts_with($request->getUri()->getPath(), '/factory') ? $factory : $nyholm;
+
+            return str_ends_with($request->getUri()->getPath(), '/secured')
+                ? $middleware->process($request, new CallableRequestHandler(static fn (): ResponseInterface => $response()))
+                : $response();
+        };
+        $wires = [];
+
+        // A connection each: a caller's own Connection: close ends one.
+        foreach (['/nyholm', '/factory', '/nyholm/secured', '/factory/secured'] as $path) {
+            $client = $this->connect($handler);
+            fwrite($client, "GET {$path} HTTP/1.1\r\nHost: a\r\n\r\n");
+            $wires[$path] = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'body') || str_ends_with($wire, '"body"'));
+        }
+
+        self::assertSame($wires['/nyholm'], $wires['/factory']);
+        self::assertSame($wires['/nyholm/secured'], $wires['/factory/secured']);
+        self::assertStringContainsString("\r\nX-Content-Type-Options: nosniff\r\n", $wires['/factory/secured']);
+    }
+
+    /**
+     * A response of any other PSR-7 implementation still receives every
+     * security header and is written through the generic path.
+     */
+    public function test_a_foreign_response_gets_every_security_header_and_is_written_whole(): void
+    {
+        $middleware = new SecurityHeadersMiddleware(new Config([
+            'SECURITY_CSP' => "default-src 'self'",
+            'SECURITY_PERMISSIONS_POLICY' => 'camera=()',
+            'SECURITY_HSTS_MAX_AGE' => '60',
+            'SECURITY_COOP' => 'same-origin',
+            'SECURITY_CORP' => 'same-origin',
+            'SECURITY_COEP' => 'require-corp',
+        ]));
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => $middleware->process(
+            $request,
+            new CallableRequestHandler(static fn (): ResponseInterface => new Response(200, ['X-Frame-Options' => 'SAMEORIGIN'], 'body')),
+        ));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'body'));
+
+        self::assertMatchesRegularExpression(
+            "~^HTTP/1\\.1 200 OK\r\nX-Frame-Options: SAMEORIGIN\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
+            . "Content-Security-Policy: default-src 'self'\r\nPermissions-Policy: camera=\\(\\)\r\nStrict-Transport-Security: max-age=60; includeSubDomains\r\n"
+            . "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n"
+            . "Date: [^\r]+ GMT\r\nContent-Length: 4\r\nConnection: keep-alive\r\n\r\nbody$~D",
+            $wire,
+        );
     }
 
     /**
