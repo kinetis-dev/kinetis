@@ -22,9 +22,9 @@ final class BufferedResponseTest extends TestCase
         $response = new BufferedResponse(201, ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain'], 'body');
 
         $defaulted = $response->withDefaultHeaders([
-            'x-content-type-options' => ['X-Content-Type-Options', 'nosniff'],
-            'x-frame-options' => ['X-Frame-Options', 'DENY'],
-            'referrer-policy' => ['Referrer-Policy', 'no-referrer'],
+            'x-content-type-options' => ['X-Content-Type-Options', 'nosniff', "X-Content-Type-Options: nosniff\r\n"],
+            'x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"],
+            'referrer-policy' => ['Referrer-Policy', 'no-referrer', "Referrer-Policy: no-referrer\r\n"],
         ]);
 
         self::assertNotSame($response, $defaulted);
@@ -37,7 +37,7 @@ final class BufferedResponseTest extends TestCase
         ], $defaulted->getHeaders());
         self::assertSame("x-frame-options: SAMEORIGIN\r\nContent-Type: text/plain\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n", $defaulted->headerLines());
         self::assertSame([201, 'Created', 'body'], [$defaulted->getStatusCode(), $defaulted->getReasonPhrase(), (string) $defaulted->getBody()]);
-        self::assertSame($defaulted, $defaulted->withDefaultHeaders(['x-frame-options' => ['X-Frame-Options', 'DENY']]), 'nothing missing, no clone');
+        self::assertSame($defaulted, $defaulted->withDefaultHeaders(['x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"]]), 'nothing missing, no clone');
     }
 
     /**

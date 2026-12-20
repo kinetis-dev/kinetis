@@ -94,9 +94,10 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     /**
      * The headers to send, keyed by lowercase name, each with the name
-     * it is sent under.
+     * it is sent under, its value and its line as it goes on the wire,
+     * rendered once here rather than per response.
      *
-     * @var array<string, array{string, string}>
+     * @var array<string, array{string, string, string}>
      */
     private readonly array $headers;
 
@@ -133,7 +134,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
                 throw new InvalidArgumentException("The configured {$name} value carries a character a header value cannot hold.");
             }
 
-            $byName[\strtolower($name)] = [$name, $value];
+            $byName[\strtolower($name)] = [$name, $value, "{$name}: {$value}\r\n"];
         }
 
         $this->headers = $byName;
@@ -148,7 +149,8 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
         if ($this->nonceCsp !== null) {
             $nonce = \base64_encode(\random_bytes(16));
-            $headers[self::CSP_KEY] = [self::CSP, \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp)];
+            $csp = \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp);
+            $headers[self::CSP_KEY] = [self::CSP, $csp, self::CSP . ": {$csp}\r\n"];
             $request = $request->withAttribute(self::NONCE_ATTRIBUTE, $nonce);
         }
 

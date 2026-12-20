@@ -22,9 +22,10 @@ interface DefaultHeadersResponseInterface
      *
      * The caller validated every name as an RFC 9110 field name and every
      * value as a field value, so the implementation need not validate
-     * them again.
+     * them again. Each header also comes with its line as it goes on the
+     * wire, `Name: value` and CRLF, for an implementation that keeps one.
      *
-     * @param array<string, array{string, string}> $headers keyed by lowercase name, each a [name, value] pair
+     * @param array<string, array{string, string, string}> $headers keyed by lowercase name, each a [name, value, line] triple
      */
     public function withDefaultHeaders(array $headers): static;
 }

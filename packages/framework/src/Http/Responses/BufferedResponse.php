@@ -20,7 +20,8 @@ use Psr\Http\Message\StreamInterface;
  * the head written for one equals the head written for a Nyholm response
  * built by the same calls.
  *
- * `withDefaultHeaders()` adds every missing default header in one clone.
+ * `withDefaultHeaders()` adds every missing default header in one clone,
+ * with the wire line it is given.
  *
  * @internal
  */
@@ -111,13 +112,15 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     {
         $new = null;
 
-        foreach ($headers as $lower => [$name, $value]) {
+        foreach ($headers as $lower => [$name, $value, $line]) {
             if (isset($this->names[$lower])) {
                 continue;
             }
 
             $new ??= clone $this;
-            $new->set($name, $lower, [$value]);
+            $new->names[$lower] = $name;
+            $new->headers[$name] = [$value];
+            $new->lines[$lower] = $line;
         }
 
         return $new ?? $this;
