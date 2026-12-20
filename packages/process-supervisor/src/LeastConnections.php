@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\ProcessSupervisor;
 
 /**
  * The supervisor's view of its server processes for dispatch: which slots

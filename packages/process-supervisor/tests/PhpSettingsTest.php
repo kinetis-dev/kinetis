@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\ProcessSupervisor\Tests;
 
-use Kinetis\AmphpAdapter\PhpSettings;
+use Kinetis\ProcessSupervisor\PhpSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

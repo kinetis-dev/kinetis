@@ -24,6 +24,8 @@ use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\Logging\ErrorLogLogger;
+use Kinetis\ProcessSupervisor\ServerConfig;
+use Kinetis\ProcessSupervisor\Supervisor;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\Exception\ClientGoneException;
 use Kinetis\Runtime\RuntimeAdapterInterface;

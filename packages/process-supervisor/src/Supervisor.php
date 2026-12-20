@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\ProcessSupervisor;
 
 use Closure;
 use LogicException;
@@ -12,8 +12,8 @@ use Socket;
 use Throwable;
 
 /**
- * The parent process of the amphp runtime. It binds the one listening
- * socket, forks the server processes, hands each connection it accepts
+ * The parent process of a Kinetis server runtime. It binds the one
+ * listening socket, forks the server processes, hands each connection it accepts
  * to one of them, restarts one that dies, and on `SIGTERM` or `SIGINT`
  * closes the listener, forwards `SIGTERM` to them and waits.
  *
@@ -27,7 +27,7 @@ use Throwable;
  *
  * Only the parent accepts. Each child has a channel to it, a Unix socket
  * pair that lives as long as the child, and asks for one connection at a
- * time from inside amphp's `accept()` ({@see DispatchedServerSocket}).
+ * time from inside its server's `accept()` ({@see DispatchChannel}).
  * The parent accepts only while some child asks, and sends the
  * connection's descriptor to the asking child that holds the fewest
  * open connections ({@see LeastConnections}); the child reports each of
@@ -94,9 +94,9 @@ final class Supervisor
     private bool $crashLooping = false;
 
     /**
-     * @param Closure(DispatchedServerSocketFactory, Closure(): void): int $child
-     *     runs in each child process with the factory of the socket its
-     *     server accepts from and the readiness callback, which it calls
+     * @param Closure(DispatchChannel, Closure(): void): int $child
+     *     runs in each child process with the channel its server accepts
+     *     connections from and the readiness callback, which it calls
      *     once it serves; returns its exit code
      * @param bool $opcacheWarmup whether {@see run()} loads the classmap's
      *     classes into opcache before the first fork
@@ -265,16 +265,16 @@ final class Supervisor
             return;
         }
 
-        if (str_contains($bytes, DispatchedServerSocket::READY)) {
+        if (str_contains($bytes, DispatchChannel::READY)) {
             $this->readyAt[$slot] = microtime(true);
             $this->bootFailures[$slot] = 0;
         }
 
-        for ($closed = substr_count($bytes, DispatchedServerSocket::CLOSED); $closed > 0; $closed--) {
+        for ($closed = substr_count($bytes, DispatchChannel::CLOSED); $closed > 0; $closed--) {
             $this->dispatch->closed($slot);
         }
 
-        if (str_contains($bytes, DispatchedServerSocket::WANT)) {
+        if (str_contains($bytes, DispatchChannel::WANT)) {
             $this->dispatch->want($slot);
         }
     }
@@ -290,7 +290,7 @@ final class Supervisor
     {
         while ($this->dispatch->hasWaiting() && ($connection = @stream_socket_accept($listener, 0)) !== false) {
             $message = [
-                'iov' => [DispatchedServerSocket::CONNECTION],
+                'iov' => [DispatchChannel::CONNECTION],
                 'control' => [['level' => \SOL_SOCKET, 'type' => \SCM_RIGHTS, 'data' => [$connection]]],
             ];
 
@@ -374,14 +374,14 @@ final class Supervisor
         $ready = static function () use ($channel, &$reported): void {
             if (!$reported && is_resource($channel)) {
                 $reported = true;
-                fwrite($channel, DispatchedServerSocket::READY);
+                fwrite($channel, DispatchChannel::READY);
             }
         };
 
         $code = 1;
 
         try {
-            $code = ($this->child)(new DispatchedServerSocketFactory($channel), $ready);
+            $code = ($this->child)(new DispatchChannel($channel), $ready);
         } catch (Throwable $e) {
             error_log(sprintf('Server process failed: %s: %s', $e::class, $e->getMessage()));
         }

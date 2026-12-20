@@ -11,8 +11,9 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 use Kinetis\AmphpAdapter\AmphpAdapter;
 use Kinetis\AmphpAdapter\DispatchedServerSocketFactory;
-use Kinetis\AmphpAdapter\ServerConfig;
-use Kinetis\AmphpAdapter\Supervisor;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\ProcessSupervisor\ServerConfig;
+use Kinetis\ProcessSupervisor\Supervisor;
 use Kinetis\Config\Config;
 use Kinetis\Http\TrustedProxies;
 use Nyholm\Psr7\Response;
@@ -26,13 +27,13 @@ $config = ServerConfig::fromConfig(Config::fromEnvironment());
 $listener = Supervisor::listen($config);
 $address = (string) stream_socket_get_name($listener, false);
 
-exit((new Supervisor($config->cores, $config->shutdownTimeout, static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($config, $address): int {
+exit((new Supervisor($config->cores, $config->shutdownTimeout, static function (DispatchChannel $channel, Closure $ready) use ($config, $address): int {
     $announce = static function () use ($ready): void {
         $ready();
         EventLoop::queue(static fn () => error_log('ready ' . getmypid()));
     };
 
-    (new AmphpAdapter(TrustedProxies::fromList([]), $sockets, $address, $config, $announce))
+    (new AmphpAdapter(TrustedProxies::fromList([]), new DispatchedServerSocketFactory($channel), $address, $config, $announce))
         ->run(static function (ServerRequestInterface $request): ResponseInterface {
             if ($request->getUri()->getPath() === '/slow') {
                 delay(1.0);

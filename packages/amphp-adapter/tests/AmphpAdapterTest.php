@@ -12,7 +12,7 @@ use Closure;
 use Fiber;
 use InvalidArgumentException;
 use Kinetis\AmphpAdapter\AmphpAdapter;
-use Kinetis\AmphpAdapter\ServerConfig;
+use Kinetis\ProcessSupervisor\ServerConfig;
 use Kinetis\AmphpAdapter\Tests\Fixtures\FakeClient;
 use Kinetis\AmphpAdapter\Tests\Support\InheritedServerSocketFactory;
 use Kinetis\Container\AppScope;

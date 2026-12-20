@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\ProcessSupervisor;
 
 use RuntimeException;
 

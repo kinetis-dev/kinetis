@@ -8,6 +8,9 @@ use Closure;
 use Kinetis\Config\Config;
 use Kinetis\Config\EnvFile;
 use Kinetis\Http\TrustedProxies;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\ProcessSupervisor\ServerConfig;
+use Kinetis\ProcessSupervisor\Supervisor;
 use Kinetis\Runtime\HttpStartup;
 
 /**
@@ -44,12 +47,12 @@ final class AmphpServer
         $supervisor = new Supervisor(
             $config->cores,
             $config->shutdownTimeout,
-            static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($projectRoot, $config, $address): int {
+            static function (DispatchChannel $channel, Closure $ready) use ($projectRoot, $config, $address): int {
                 HttpStartup::assemble(
                     $projectRoot,
                     static fn (TrustedProxies $trustedProxies): AmphpAdapter => new AmphpAdapter(
                         $trustedProxies,
-                        $sockets,
+                        new DispatchedServerSocketFactory($channel),
                         $address,
                         $config,
                         $ready,

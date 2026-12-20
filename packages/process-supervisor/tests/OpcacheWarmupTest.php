@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\ProcessSupervisor\Tests;
 
 use Composer\Autoload\ClassLoader;
 use FilesystemIterator;
-use Kinetis\AmphpAdapter\OpcacheWarmup;
+use Kinetis\ProcessSupervisor\OpcacheWarmup;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;

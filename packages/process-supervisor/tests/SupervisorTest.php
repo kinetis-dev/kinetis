@@ -2,19 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\ProcessSupervisor\Tests;
 
-use Amp\CancelledException;
-use Amp\TimeoutCancellation;
 use Closure;
-use Kinetis\AmphpAdapter\CannotListenException;
-use Kinetis\AmphpAdapter\DispatchedServerSocketFactory;
-use Kinetis\AmphpAdapter\ServerConfig;
-use Kinetis\AmphpAdapter\Supervisor;
+use Kinetis\ProcessSupervisor\CannotListenException;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\ProcessSupervisor\ServerConfig;
+use Kinetis\ProcessSupervisor\Supervisor;
 use LogicException;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
+use RuntimeException;
 
 /**
  * The supervisor over children that fail, serve, crash or refuse to stop
@@ -229,23 +228,30 @@ final class SupervisorTest extends TestCase
         $address = (string) stream_socket_get_name($listener, false);
         $received = $this->counter = (string) tempnam(sys_get_temp_dir(), 'kinetis-received-');
 
-        [$exit, $log] = self::supervise(static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($address, $received): int {
+        [$exit, $log] = self::supervise(static function (DispatchChannel $channel, Closure $ready) use ($address, $received): int {
             $ready();
             $client = stream_socket_client('tcp://' . $address);
             fwrite($client, 'ping');
 
-            $server = $sockets->listen($address);
+            $timeout = EventLoop::delay(5, static function () use ($channel): void {
+                $channel->abortAccept(new RuntimeException('Nothing was dispatched.'));
+            });
 
             try {
-                $connection = $server->accept(new TimeoutCancellation(5));
-                file_put_contents($received, (string) $connection?->read());
-                $connection?->close();
-            } catch (CancelledException) {
+                $connection = $channel->accept();
+                file_put_contents($received, $connection === null ? '' : (string) fread($connection, 4));
+
+                if ($connection !== null) {
+                    fclose($connection);
+                }
+            } catch (RuntimeException) {
                 // Nothing was dispatched; the empty file fails the test.
+            } finally {
+                EventLoop::cancel($timeout);
             }
 
             fclose($client);
-            $server->close();
+            $channel->close();
 
             return self::serveUntilStopped();
         }, 1.0, $listener);
@@ -280,7 +286,7 @@ final class SupervisorTest extends TestCase
      * error log captured and, unless $opcacheWarmup, no warm-up of this
      * suite's classmap.
      *
-     * @param Closure(DispatchedServerSocketFactory, Closure(): void): int $child
+     * @param Closure(DispatchChannel, Closure(): void): int $child
      * @param resource|null $listener a bound listener, or null for one on a free port
      *
      * @return array{int, string} the exit code and the error log

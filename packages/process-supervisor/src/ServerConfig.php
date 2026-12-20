@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\ProcessSupervisor;
 
 use InvalidArgumentException;
 use Kinetis\Config\Config;
 use Kinetis\Http\Form\FormLimits;
 
 /**
- * What the amphp runtime reads from the environment, validated once in
- * the supervisor before anything forks.
+ * What a supervised server runtime reads from the environment,
+ * validated once in the supervisor before anything forks.
  *
  * - `APP_HOST` / `APP_PORT`: the address the one listening socket binds,
  *   `0.0.0.0:8080` by default.
@@ -27,7 +27,7 @@ use Kinetis\Http\Form\FormLimits;
  *   classes into opcache before it forks ({@see OpcacheWarmup}), on by
  *   default.
  *
- * The driver's own body limit is twice `MAX_BODY_SIZE`: an outer
+ * The HTTP driver's own body limit is twice `MAX_BODY_SIZE`: an outer
  * defence only, since `RequestBodyMiddleware` refuses a body past
  * `MAX_BODY_SIZE` first.
  */

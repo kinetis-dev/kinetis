@@ -10,8 +10,8 @@ use Amp\Socket\PendingAcceptError;
 use Amp\Socket\ResourceSocket;
 use Amp\Socket\ServerSocket;
 use Closure;
-use Kinetis\AmphpAdapter\DispatchedServerSocket;
 use Kinetis\AmphpAdapter\DispatchedServerSocketFactory;
+use Kinetis\ProcessSupervisor\DispatchChannel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Socket;
@@ -44,7 +44,7 @@ final class DispatchedServerSocketTest extends TestCase
         [$this->supervisor, $channel] = $pair;
         stream_set_timeout($this->supervisor, 2);
         $this->supervisorSocket = socket_import_stream($this->supervisor) ?: throw new \LogicException('not a socket');
-        $this->server = (new DispatchedServerSocketFactory($channel))->listen('127.0.0.1:8080');
+        $this->server = (new DispatchedServerSocketFactory(new DispatchChannel($channel)))->listen('127.0.0.1:8080');
 
         $listener = stream_socket_server('tcp://127.0.0.1:0');
         self::assertIsResource($listener);
@@ -70,7 +70,7 @@ final class DispatchedServerSocketTest extends TestCase
         $accepted = async($this->server->accept(...));
         delay(0.01);
 
-        self::assertSame(DispatchedServerSocket::WANT, $this->readAll());
+        self::assertSame(DispatchChannel::WANT, $this->readAll());
 
         $client = $this->dispatch();
         $connection = $accepted->await();
@@ -130,7 +130,7 @@ final class DispatchedServerSocketTest extends TestCase
         delay(0.01);
         $connection->close();
 
-        self::assertSame(DispatchedServerSocket::CLOSED, $this->readAll());
+        self::assertSame(DispatchChannel::CLOSED, $this->readAll());
     }
 
     public function test_only_one_accept_may_wait_at_a_time(): void
@@ -181,7 +181,7 @@ final class DispatchedServerSocketTest extends TestCase
         $cancellation = new DeferredCancellation();
         $first = async(fn () => $this->server->accept($cancellation->getCancellation()));
         delay(0.01);
-        self::assertSame(DispatchedServerSocket::WANT, $this->readAll());
+        self::assertSame(DispatchChannel::WANT, $this->readAll());
 
         $cancellation->cancel();
 
@@ -206,10 +206,10 @@ final class DispatchedServerSocketTest extends TestCase
         delay(0.01);
         $this->readAll();
 
-        fwrite($this->supervisor, DispatchedServerSocket::CONNECTION);
+        fwrite($this->supervisor, DispatchChannel::CONNECTION);
         delay(0.01);
 
-        self::assertSame(DispatchedServerSocket::CLOSED . DispatchedServerSocket::WANT, $this->readAll());
+        self::assertSame(DispatchChannel::CLOSED . DispatchChannel::WANT, $this->readAll());
 
         $client = $this->dispatch();
         $connection = $accepted->await();
@@ -231,7 +231,7 @@ final class DispatchedServerSocketTest extends TestCase
         self::assertIsResource($connection);
 
         self::assertSame(1, socket_sendmsg($this->supervisorSocket, [
-            'iov' => [DispatchedServerSocket::CONNECTION],
+            'iov' => [DispatchChannel::CONNECTION],
             'control' => [['level' => \SOL_SOCKET, 'type' => \SCM_RIGHTS, 'data' => [$connection]]],
         ]));
         fclose($connection);

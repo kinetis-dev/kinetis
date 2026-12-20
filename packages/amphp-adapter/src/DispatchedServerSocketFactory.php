@@ -8,6 +8,8 @@ use Amp\Socket\BindContext;
 use Amp\Socket\ServerSocket;
 use Amp\Socket\ServerSocketFactory;
 use Amp\Socket\SocketAddress;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\ProcessSupervisor\Supervisor;
 use LogicException;
 
 /**
@@ -21,13 +23,9 @@ use LogicException;
  */
 final class DispatchedServerSocketFactory implements ServerSocketFactory
 {
-    /** @var resource|null */
-    private $channel;
+    private ?DispatchChannel $channel;
 
-    /**
-     * @param resource $channel this process's end of its channel
-     */
-    public function __construct($channel)
+    public function __construct(DispatchChannel $channel)
     {
         $this->channel = $channel;
     }

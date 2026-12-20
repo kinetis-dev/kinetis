@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\ProcessSupervisor\Tests;
 
-use Kinetis\AmphpAdapter\LeastConnections;
+use Kinetis\ProcessSupervisor\LeastConnections;
 use PHPUnit\Framework\TestCase;
 
 final class LeastConnectionsTest extends TestCase

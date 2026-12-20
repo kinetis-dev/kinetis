@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\ProcessSupervisor\Tests;
 
 use InvalidArgumentException;
-use Kinetis\AmphpAdapter\ServerConfig;
+use Kinetis\ProcessSupervisor\ServerConfig;
 use Kinetis\Config\Config;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
