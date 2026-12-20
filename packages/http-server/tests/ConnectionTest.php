@@ -16,6 +16,7 @@ use Kinetis\Http\Responses\HtmlResponse;
 use Kinetis\Http\Responses\JsonResponse;
 use Kinetis\Http\Responses\PlainTextResponse;
 use Kinetis\Http\StreamedResponse;
+use Kinetis\Http\StringStream;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\HttpServer\Connection;
 use Kinetis\HttpServer\Server;
@@ -294,6 +295,88 @@ final class ConnectionTest extends TestCase
 
         self::assertStringStartsWith('HTTP/1.1 400 Bad Request', self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '}')));
         self::assertSame(0, $this->handled);
+    }
+
+    /**
+     * A head that arrives over several reads is answered once, when its
+     * last byte is in.
+     */
+    public function test_a_head_split_across_reads_is_answered_once_it_is_whole(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => PlainTextResponse::create('whole'));
+
+        foreach (["GET /a HT", "TP/1.1\r\nHo", "st: a\r\n"] as $piece) {
+            fwrite($client, $piece);
+            self::wait(0.02);
+            self::assertSame('', (string) fread($client, 1024), 'nothing is answered before the head ends');
+        }
+
+        fwrite($client, "\r\n");
+
+        self::assertStringEndsWith("\r\n\r\nwhole", self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'whole')));
+        self::assertSame(1, $this->handled);
+    }
+
+    /**
+     * A BufferedResponse is written with the body it carries when it is
+     * written: one a middleware replaced, wrote to or read to its end.
+     */
+    public function test_a_buffered_response_is_written_with_the_body_it_carries(): void
+    {
+        $client = $this->connect(static function (ServerRequestInterface $request): ResponseInterface {
+            $response = PlainTextResponse::create('original');
+
+            return match ($request->getUri()->getPath()) {
+                '/replaced' => $response->withBody(new StringStream('replaced')),
+                '/written' => (static function (ResponseInterface $response): ResponseInterface {
+                    $response->getBody()->seek(0, \SEEK_END);
+                    $response->getBody()->write('+more');
+
+                    return $response;
+                })($response),
+                '/read' => (static function (ResponseInterface $response): ResponseInterface {
+                    $response->getBody()->getContents();
+
+                    return $response;
+                })($response),
+                default => $response,
+            };
+        });
+
+        foreach (['/as-built' => 'original', '/replaced' => 'replaced', '/written' => 'original+more', '/read' => 'original'] as $path => $body) {
+            fwrite($client, "GET {$path} HTTP/1.1\r\nHost: a\r\n\r\n");
+            $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\n{$body}"));
+
+            self::assertStringContainsString('Content-Length: ' . \strlen($body) . "\r\n", $wire, $path);
+        }
+    }
+
+    /**
+     * A client that closes while its response is still being written
+     * closes only its own connection; the server serves the next one.
+     */
+    public function test_a_client_that_closes_mid_response_leaves_the_server_serving(): void
+    {
+        $body = str_repeat('c', 4 * 1024 * 1024);
+        $connections = [];
+        $client = $this->connect(static function (ServerRequestInterface $request, ClientConnectionInterface $connection) use ($body, &$connections): ResponseInterface {
+            $connections[] = $connection;
+
+            return PlainTextResponse::create($request->getUri()->getPath() === '/big' ? $body : 'next');
+        });
+
+        fwrite($client, "GET /big HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => \strlen($wire) > 65_536);
+        self::assertFalse($connections[0]->isGone(), 'the response is still being written');
+        fclose($client);
+        self::wait(0.05);
+        self::assertTrue($connections[0]->isGone(), 'the client left mid-response');
+
+        $next = $this->connect(static fn (): ResponseInterface => PlainTextResponse::create('unused'));
+        fwrite($next, "GET /next HTTP/1.1\r\nHost: a\r\n\r\n");
+
+        self::assertStringEndsWith("\r\n\r\nnext", self::readUntil($next, static fn (string $wire): bool => str_ends_with($wire, 'next')));
+        self::assertSame(2, $this->handled);
     }
 
     /**

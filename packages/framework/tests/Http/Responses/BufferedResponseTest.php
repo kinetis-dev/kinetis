@@ -6,6 +6,7 @@ namespace Kinetis\Tests\Http\Responses;
 
 use InvalidArgumentException;
 use Kinetis\Http\Responses\BufferedResponse;
+use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 
@@ -81,5 +82,23 @@ final class BufferedResponseTest extends TestCase
                 self::addToAssertionCount(1);
             }
         }
+    }
+
+    /**
+     * contents() answers with the body the response carries: the one it
+     * was built with, a replacement, a stream written to, and the whole of
+     * one already read.
+     */
+    public function test_contents_is_the_body_the_response_carries(): void
+    {
+        $response = new BufferedResponse(200, [], 'built');
+        self::assertSame('built', $response->contents());
+        self::assertSame('other', $response->withBody(new StringStream('other'))->contents());
+
+        $response->getBody()->getContents();
+        self::assertSame('built', $response->contents(), 'a stream read to its end');
+
+        $response->getBody()->write('!');
+        self::assertSame('built!', $response->contents(), 'a stream written to');
     }
 }

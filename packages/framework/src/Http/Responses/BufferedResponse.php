@@ -208,6 +208,16 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
         return $new;
     }
 
+    /**
+     * The body as a string: the stream's contents once getBody() or
+     * withBody() made one, else the string it was built with, without
+     * building a stream to read it through.
+     */
+    public function contents(): string
+    {
+        return $this->stream === null ? $this->body : (string) $this->stream;
+    }
+
     #[\Override]
     public function getBody(): StreamInterface
     {

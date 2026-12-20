@@ -496,7 +496,11 @@ final class Connection implements ClientConnectionInterface
         $status = $response->getStatusCode();
         $close = $this->closesAfter($response, $head);
         $bodiless = $status < 200 || $status === 204 || $status === 304;
-        $body = $bodiless ? '' : (string) $response->getBody();
+        $body = match (true) {
+            $bodiless => '',
+            $response instanceof BufferedResponse => $response->contents(),
+            default => (string) $response->getBody(),
+        };
 
         if ($bodiless) {
             $length = $status === 304 && $response->hasHeader('Content-Length') ? (int) $response->getHeaderLine('Content-Length') : null;
