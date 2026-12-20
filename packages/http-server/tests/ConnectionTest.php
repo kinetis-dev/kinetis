@@ -565,6 +565,67 @@ final class ConnectionTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{Closure(): ResponseInterface, string, 2?: Closure(ResponseInterface): ResponseInterface}>
+     */
+    public static function securedResponses(): iterable
+    {
+        $defaults = "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n";
+
+        yield 'a factory response' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('Hello, World!'),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 13\r\nConnection: keep-alive\r\n\r\nHello, World!",
+        ];
+        yield 'a json response' => [
+            static fn (): ResponseInterface => JsonResponse::create(['message' => 'Hello, World!']),
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{$defaults}DATE\r\nContent-Length: 27\r\nConnection: keep-alive\r\n\r\n{\"message\":\"Hello, World!\"}",
+        ];
+        yield 'a response setting a security header itself' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x', 200, ['x-frame-options' => 'SAMEORIGIN']),
+            "HTTP/1.1 200 OK\r\nx-frame-options: SAMEORIGIN\r\nContent-Type: text/plain; charset=utf-8\r\n"
+            . "X-Content-Type-Options: nosniff\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nDATE\r\nContent-Length: 1\r\nConnection: keep-alive\r\n\r\nx",
+        ];
+        yield 'a custom reason phrase' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x')->withStatus(200, 'Fine'),
+            "HTTP/1.1 200 Fine\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 1\r\nConnection: keep-alive\r\n\r\nx",
+        ];
+        yield 'a header set after the defaults' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x'),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
+            . "X-Frame-Options: SAMEORIGIN\r\nDATE\r\nContent-Length: 1\r\nConnection: keep-alive\r\n\r\nx",
+            static fn (ResponseInterface $secured): ResponseInterface => $secured->withHeader('X-Frame-Options', 'SAMEORIGIN'),
+        ];
+        yield 'connection close' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x', 200, ['Connection' => 'close']),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
+        ];
+    }
+
+    /**
+     * A response through the default SecurityHeadersMiddleware goes out
+     * as these exact bytes: the status line, every header in its order,
+     * and the body, $after applied to what the middleware returned.
+     * `DATE` stands for the server's `Date` line.
+     *
+     * @param Closure(): ResponseInterface $response
+     * @param (Closure(ResponseInterface): ResponseInterface)|null $after
+     */
+    #[DataProvider('securedResponses')]
+    public function test_a_secured_response_is_written_as_these_exact_bytes(Closure $response, string $expected, ?Closure $after = null): void
+    {
+        $middleware = new SecurityHeadersMiddleware(new Config([]));
+        $client = $this->connect(static function (ServerRequestInterface $request) use ($middleware, $response, $after): ResponseInterface {
+            $secured = $middleware->process($request, new CallableRequestHandler(static fn (): ResponseInterface => $response()));
+
+            return $after === null ? $secured : $after($secured);
+        });
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\n" . substr($expected, strpos($expected, "\r\n\r\n") + 4)));
+
+        self::assertSame($expected, (string) preg_replace("~\r\nDate: [^\r]+ GMT\r\n~", "\r\nDATE\r\n", $wire));
+    }
+
+    /**
      * The cached status line follows the reason phrase a response
      * carries.
      */

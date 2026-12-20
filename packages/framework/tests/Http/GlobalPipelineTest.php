@@ -99,6 +99,52 @@ final class GlobalPipelineTest extends TestCase
         self::assertSame([$gone, $connected, $gone], $this->reached);
     }
 
+    /**
+     * With telemetry on, each step reports entering and leaving its own
+     * middleware, nested in list order; a middleware that answers itself
+     * runs nothing inside it, and the pipeline holds nothing back for the
+     * next request, which runs the whole chain again.
+     */
+    public function test_traced_steps_nest_in_order_and_a_short_circuit_runs_nothing_inside_it(): void
+    {
+        $recording = new RecordingTelemetry();
+        $telemetry = new Telemetry($recording);
+        $answering = new class () implements MiddlewareInterface {
+            public bool $answers = true;
+
+            #[\Override]
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                return $this->answers ? new Response(204) : $handler->handle($request);
+            }
+        };
+        $middleware = [new ClassLevelMiddleware(), $answering, new RecordingMiddleware()];
+        $connection = new GoneClientConnection();
+
+        $first = $this->pipeline($middleware, $connection, $telemetry)->handle(new ServerRequest('GET', '/'));
+        $answering->answers = false;
+        $second = $this->pipeline($middleware, $connection, $telemetry)->handle(new ServerRequest('GET', '/'));
+
+        self::assertSame([204, 200], [$first->getStatusCode(), $second->getStatusCode()]);
+        self::assertSame([ClassLevelMiddleware::class, ClassLevelMiddleware::class, RecordingMiddleware::class], RecordingMiddleware::$log);
+        self::assertSame([$connection], $this->reached);
+        self::assertSame(
+            [
+                ['middlewareEntered', [ClassLevelMiddleware::class]],
+                ['middlewareEntered', [$answering::class]],
+                ['middlewareExited', [2, null]],
+                ['middlewareExited', [1, null]],
+                ['middlewareEntered', [ClassLevelMiddleware::class]],
+                ['middlewareEntered', [$answering::class]],
+                ['middlewareEntered', [RecordingMiddleware::class]],
+                ['middlewareExited', [5, null]],
+                ['middlewareExited', [4, null]],
+                ['middlewareExited', [3, null]],
+            ],
+            $recording->calls,
+        );
+    }
+
     public function test_a_traced_middleware_failure_is_reported_on_exit_and_rethrown(): void
     {
         $recording = new RecordingTelemetry();
