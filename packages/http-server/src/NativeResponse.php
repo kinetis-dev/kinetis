@@ -57,7 +57,7 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
         array $headers = [],
         private string $body = '',
     ) {
-        $this->reason = self::phrase($status);
+        $this->reason = self::defaultPhrase($status);
 
         foreach ($headers as $name => $value) {
             $this->add((string) $name, $value);
@@ -232,7 +232,7 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
             throw new InvalidArgumentException(\sprintf('Status code has to be an integer between 100 and 599. A status code of %d was given', $code));
         }
 
-        $reason = $reasonPhrase === '' ? self::phrase($code) : $reasonPhrase;
+        $reason = $reasonPhrase === '' ? self::defaultPhrase($code) : $reasonPhrase;
 
         if (preg_match(self::VALUE, $reason) !== 1) {
             throw new InvalidArgumentException('Reason phrase must be a valid HTTP reason phrase');
@@ -318,10 +318,11 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
     }
 
     /**
+     * The reason phrase a status carries when none is given, Nyholm's.
      * Cached per status a response may carry, so the cache holds at most
      * one phrase for each of them.
      */
-    private static function phrase(int $status): string
+    public static function defaultPhrase(int $status): string
     {
         if ($status < 100 || $status > 599) {
             return '';

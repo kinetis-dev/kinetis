@@ -76,7 +76,7 @@ final class RequestParserTest extends TestCase
         yield 'a chunk past the ceiling' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n400\r\n" . str_repeat('a', 1024) . "\r\n1\r\nb\r\n0\r\n\r\n"];
         yield 'a declared length past the ceiling' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1025\r\n\r\nabc"];
         yield 'repeated fields in mixed case' => ["GET /p?q=1 HTTP/1.1\r\nHost: a\r\nCookie: a=1\r\ncookie: b=2\r\nX-A: 1\r\nx-a:2\r\nX-Empty:\r\nExpect: 100-continue\r\nConnection: keep-alive, Close\r\nX-Forwarded-Proto: https\r\n\r\n"];
-        yield 'a missing chunk terminator' =>["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nabX\r\n0\r\n\r\n"];
+        yield 'a missing chunk terminator' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nabX\r\n0\r\n\r\n"];
     }
 
     /**

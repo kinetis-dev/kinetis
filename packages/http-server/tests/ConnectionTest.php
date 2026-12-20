@@ -407,6 +407,22 @@ final class ConnectionTest extends TestCase
     }
 
     /**
+     * A reason phrase the application chose is written but never kept:
+     * the worker's status-line cache holds only default phrases.
+     */
+    public function test_a_custom_reason_phrase_is_not_kept_in_the_status_line_cache(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], 'x', '1.1', $request->getUri()->getQuery() === '' ? null : $request->getUri()->getQuery()));
+
+        foreach (['Fine', ''] as $reason) {
+            fwrite($client, "GET /?{$reason} HTTP/1.1\r\nHost: a\r\n\r\n");
+            self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\nx"));
+        }
+
+        self::assertSame([200 => "HTTP/1.1 200 OK\r\n"], (new \ReflectionProperty(Server::class, 'statusLines'))->getValue($this->server));
+    }
+
+    /**
      * @param Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      *
      * @return resource the client's end of a new connection

@@ -40,7 +40,7 @@ final class Server
     /** @var array<int, Connection> */
     private array $connections = [];
 
-    /** @var array<int, array{string, string}> status => its first reason phrase and status line */
+    /** @var array<int, string> status => its status line with the default reason phrase */
     private array $statusLines = [];
 
     /** @var Suspension<null>|null the accept loop, waiting for a connection to close */
@@ -104,22 +104,18 @@ final class Server
     }
 
     /**
-     * The status line for $status and $reason. The line for the first
-     * reason phrase each status is written with is kept, so the cache
-     * holds at most one line per status and nothing from a request.
+     * The status line for $status and $reason. Only a line carrying the
+     * status's default reason phrase is kept, so the cache holds at most
+     * one line per status and nothing a request or an application chose;
+     * a line with any other phrase is rendered each time.
      */
     public function statusLine(int $status, string $reason): string
     {
-        $cached = $this->statusLines[$status] ?? null;
-
-        if ($cached !== null && $cached[0] === $reason) {
-            return $cached[1];
+        if ($reason !== NativeResponse::defaultPhrase($status)) {
+            return "HTTP/1.1 {$status} {$reason}\r\n";
         }
 
-        $line = "HTTP/1.1 {$status} {$reason}\r\n";
-        $this->statusLines[$status] ??= [$reason, $line];
-
-        return $line;
+        return $this->statusLines[$status] ??= "HTTP/1.1 {$status} {$reason}\r\n";
     }
 
     public function forget(Connection $connection): void
