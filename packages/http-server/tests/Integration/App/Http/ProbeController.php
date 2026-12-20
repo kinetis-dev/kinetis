@@ -50,6 +50,22 @@ final class ProbeController
     /**
      * @return array{slept: float, pid: int}
      */
+    /**
+     * Sleeps `?seconds=`, then writes `done` to the file `?record=`
+     * names, so a test sees whether the request ran to its end.
+     *
+     * @return array{slept: float}
+     */
+    #[Get('/slow/record')]
+    public function slowRecord(ServerRequestInterface $request): array
+    {
+        $seconds = (float) ($request->getQueryParams()['seconds'] ?? 1);
+        Timer::delay($seconds);
+        file_put_contents((string) ($request->getQueryParams()['record'] ?? ''), 'done');
+
+        return ['slept' => $seconds];
+    }
+
     #[Get('/slow')]
     public function slow(ServerRequestInterface $request): array
     {

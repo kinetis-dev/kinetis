@@ -348,6 +348,35 @@ final class RuntimeTest extends TestCase
     }
 
     /**
+     * A client that leaves while its request runs does not end the drain:
+     * the request still runs to its end before the process exits, rather
+     * than the application and its pools being disposed under it.
+     */
+    public function test_a_client_that_leaves_during_the_drain_does_not_cut_its_request_short(): void
+    {
+        $server = self::start(['APP_SHUTDOWN_TIMEOUT' => '5']);
+        $record = (string) tempnam(sys_get_temp_dir(), 'kinetis-drain-');
+        unlink($record);
+
+        try {
+            $slow = self::send($server->hostPort, '/slow/record?seconds=1&record=' . rawurlencode($record));
+            usleep(300_000);
+            $server->signal(\SIGTERM);
+            usleep(200_000);
+            fclose($slow);
+
+            $exit = $server->waitForExit(10.0);
+            $done = is_file($record) ? (string) file_get_contents($record) : '';
+        } finally {
+            $server->stop();
+            @unlink($record);
+        }
+
+        self::assertSame(0, $exit);
+        self::assertSame('done', $done, 'the process exited before the request whose client left had finished');
+    }
+
+    /**
      * SIGTERM closes the listening socket before the processes drain, so
      * a new connection is refused at once rather than completed into a
      * backlog that nothing accepts from and reset when the server exits.

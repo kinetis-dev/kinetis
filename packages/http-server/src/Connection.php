@@ -195,7 +195,12 @@ final class Connection implements ClientConnectionInterface
         $this->drained = null;
         $drained?->resume();
 
-        $this->server->forget($this);
+        // A request still running keeps the connection counted: its slot,
+        // the supervisor's count and the drain are released by its end,
+        // in finished(), not by its client leaving.
+        if (!$this->busy) {
+            $this->server->forget($this);
+        }
     }
 
     /**
@@ -429,6 +434,8 @@ final class Connection implements ClientConnectionInterface
         $this->busy = false;
 
         if ($this->closed) {
+            $this->server->forget($this);
+
             return;
         }
 
