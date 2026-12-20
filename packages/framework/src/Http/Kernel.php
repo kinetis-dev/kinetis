@@ -377,7 +377,14 @@ final class Kernel
                 return $this->dispatch($scope, $match, $request);
             }
 
-            $routeMiddleware = array_map($scope->get(...), $routeMiddlewareClasses);
+            // A loop rather than array_map($scope->get(...)): no closure
+            // and no callable check per request.
+            $routeMiddleware = [];
+
+            foreach ($routeMiddlewareClasses as $class) {
+                $routeMiddleware[] = $scope->get($class);
+            }
+
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
                 new CallableRequestHandler(

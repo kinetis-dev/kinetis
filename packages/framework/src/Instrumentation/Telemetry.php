@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Instrumentation;
 
+use Closure;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
@@ -365,12 +366,15 @@ final class Telemetry implements TelemetryInterface
      * `jobPushMetadata()` passes `[]` instead, matching its own real
      * return type.
      *
+     * A Closure rather than a callable: a `callable` parameter checks its
+     * argument's callability on every hook call.
+     *
      * @template T
-     * @param callable(): T $call
+     * @param Closure(): T $call
      * @param T $fallback
      * @return T
      */
-    private function guarded(string $hook, callable $call, mixed $fallback = null): mixed
+    private function guarded(string $hook, Closure $call, mixed $fallback = null): mixed
     {
         try {
             return $call();
