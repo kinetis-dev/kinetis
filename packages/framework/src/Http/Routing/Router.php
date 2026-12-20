@@ -35,6 +35,22 @@ final class Router
     private array $routes = [];
 
     /**
+     * Every route without a placeholder, as its reusable match, keyed by
+     * its normalized path and then its HTTP method. Rebuilt from
+     * `$routes` whenever that list changes; see index().
+     *
+     * @var array<string, array<string, RouteMatch>>
+     */
+    private array $staticMatches = [];
+
+    /**
+     * Every route with a placeholder, in `$routes`' matching order.
+     *
+     * @var list<Route>
+     */
+    private array $parameterizedRoutes = [];
+
+    /**
      * Maintained by both `register()` and `fromArray()`; a compiled
      * artifact is expected to have already passed `register()`'s own
      * conflict check when it was built, but `fromArray()` re-checks
@@ -172,6 +188,7 @@ final class Router
         $this->registrationContexts[$controllerClass] = $contextSignature;
 
         usort($this->routes, Route::compareForMatching(...));
+        $this->index();
     }
 
     /**
@@ -365,6 +382,7 @@ final class Router
             static fn (Route $route): bool => $route->controllerClass !== $controllerClass,
         );
         unset($router->registrationContexts[$controllerClass]);
+        $router->index();
 
         return $router;
     }
@@ -498,31 +516,61 @@ final class Router
         }
 
         usort($router->routes, Route::compareForMatching(...));
+        $router->index();
 
         return $router;
     }
 
     /**
+     * The first route in matching order whose template matches $path and
+     * whose method is $method.
+     *
+     * A static route answers its own path without the scan. Matching
+     * order already ranks it ahead of every placeholder route that could
+     * match the same path: a static route is fully literal in every
+     * segment, so a placeholder route ranks ahead of it only with fully
+     * literal shared segments and more segments, and each extra segment
+     * needs a literal `/` the static path does not hold.
+     *
      * @throws RouteNotFoundException no route's path template matches $path
      * @throws MethodNotAllowedException a route matches $path but not $method
      * @throws RouteMatchingException PCRE failed while testing a route; never reported as a miss
      */
     public function match(string $method, string $path): RouteMatch
     {
+        $static = $this->staticMatches[Route::normalizePath($path)] ?? null;
+
+        if (isset($static[$method])) {
+            return $static[$method];
+        }
+
         $allowedMethods = [];
 
-        foreach ($this->routes as $route) {
+        foreach ($this->parameterizedRoutes as $route) {
             $params = $route->matchPath($path);
 
             if ($params === null) {
                 continue;
             }
 
-            $allowedMethods[] = $route->httpMethod;
-
             if ($route->httpMethod === $method) {
                 return new RouteMatch($route, $params);
             }
+
+            $allowedMethods[] = $route->httpMethod;
+        }
+
+        if ($static !== null) {
+            // The same ranking puts every static route on this path ahead
+            // of every placeholder route that matches it, and $static
+            // holds them in matching order.
+            $staticMethods = [];
+
+            foreach ($static as $match) {
+                $staticMethods[] = $match->route->httpMethod;
+            }
+
+            $allowedMethods = [...$staticMethods, ...$allowedMethods];
         }
 
         if ($allowedMethods !== []) {
@@ -530,5 +578,24 @@ final class Router
         }
 
         throw RouteNotFoundException::forPath($path);
+    }
+
+    /**
+     * Splits `$routes` into the static map and the placeholder list
+     * match() reads. A static route's match carries no path parameters
+     * and nothing from a request, so one instance serves every request.
+     */
+    private function index(): void
+    {
+        $this->staticMatches = [];
+        $this->parameterizedRoutes = [];
+
+        foreach ($this->routes as $route) {
+            if ($route->pathParameterNames() === []) {
+                $this->staticMatches[$route->pathTemplate][$route->httpMethod] = new RouteMatch($route, []);
+            } else {
+                $this->parameterizedRoutes[] = $route;
+            }
+        }
     }
 }
