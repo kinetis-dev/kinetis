@@ -988,6 +988,37 @@
             },
             "kinetis": []
         },
+        "http-server": {
+            "name": "kinetis/http-server",
+            "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
+            "namespace": "Kinetis\\HttpServer\\",
+            "testNamespace": "Kinetis\\HttpServer\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "process-supervisor"
+            ],
+            "requiresDev": [
+                "auth",
+                "i18n",
+                "persistence",
+                "database-bridge",
+                "orm",
+                "query-builder",
+                "revolt-http-client",
+                "telemetry"
+            ],
+            "require": {
+                "ext-pcntl": "*",
+                "nyholm/psr7": "^1.8.3",
+                "psr/http-message": "^2.0",
+                "revolt/event-loop": "^1.1.0"
+            },
+            "bin": [
+                "bin/kinetis-serve"
+            ],
+            "kinetis": []
+        },
         "amphp-adapter": {
             "name": "kinetis/amphp-adapter",
             "description": "amphp HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",

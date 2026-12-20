@@ -173,7 +173,8 @@ jobs:
         # queue-sql and event-sourcing all create kinetis_queue_jobs (the
         # table name SqlQueue fixes) in the shared databases, so they run
         # one after another once the parallel batch finishes, and so does
-        # amphp-adapter, which counts the database user's connections;
+        # amphp-adapter and http-server, which count the database user's
+        # connections;
         # every other package uses its own table names. Each package's output
         # goes to its own log file, printed only on failure so the step's
         # own log stays readable.
@@ -203,6 +204,7 @@ jobs:
             if [ "$pkg" = "i18n" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-intl); fi
             if [ "$pkg" = "amphp-adapter" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-intl --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-sockets); fi
             if [ "$pkg" = "process-supervisor" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-sockets); fi
+            if [ "$pkg" = "http-server" ]; then COMPOSER_FLAGS=(--ignore-platform-req=ext-intl --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-sockets); fi
             {
               docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e COMPOSER_AUTH -v "$PWD":/app -v "$RUNNER_TEMP/composer-cache":/tmp/cache -w "/app/packages/$pkg" composer:2.11 install --no-interaction --prefer-dist "${COMPOSER_FLAGS[@]}" &&
               docker run --rm --network "$NETWORK" -e MYSQL_HOST=127.0.0.1 -e POSTGRES_HOST=127.0.0.1 "${REDIS_ENV[@]}" -e REDIS_CLUSTER_SEEDS -v "$PWD":/app -w "/app/packages/$pkg" kinetis-coverage php -d memory_limit=256M vendor/bin/phpunit --coverage-clover=coverage.xml
@@ -214,7 +216,7 @@ jobs:
             while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 1; done
           done
           wait
-          for pkg in orm queue-sql event-sourcing amphp-adapter; do run_pkg "$pkg"; done
+          for pkg in orm queue-sql event-sourcing amphp-adapter http-server; do run_pkg "$pkg"; done
           if [ -s /tmp/cov-failed ]; then
             while read -r pkg; do
               echo "::group::$pkg failed"
