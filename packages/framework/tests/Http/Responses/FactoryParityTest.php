@@ -129,22 +129,95 @@ final class FactoryParityTest extends TestCase
     }
 
     /**
-     * A caller's own Content-Type or Location is still refused when it is
-     * no header value, as the Nyholm response refused it.
+     * A factory adds its fixed header from prepared parts, a constant; the
+     * response holds exactly what the validating constructor builds from
+     * the same headers: names, values, wire lines and the case-insensitive
+     * lookup that replaces or removes the header.
+     *
+     * @return iterable<string, array{Closure(): ResponseInterface, Closure(): BufferedResponse}>
      */
-    public function test_a_caller_header_no_response_can_hold_is_still_refused(): void
+    public static function prepared(): iterable
     {
-        foreach ([
-            static fn (): ResponseInterface => HtmlResponse::create('x', 200, ['content-type' => "a\nb"]),
-            static fn (): ResponseInterface => RedirectResponse::to('/x', 302, ['Location' => "a\nb"]),
-            static fn (): ResponseInterface => RedirectResponse::to("/x\n"),
-        ] as $i => $refused) {
-            try {
-                $refused();
-                self::fail("case {$i} was accepted");
-            } catch (InvalidArgumentException $e) {
-                self::assertSame('Header values must be RFC 7230 compatible strings', $e->getMessage());
-            }
+        foreach (['no caller headers' => [], 'caller headers' => ['X-B' => '2', 'X-A' => ' 1 ']] as $label => $headers) {
+            yield "plain text, {$label}" => [
+                static fn (): ResponseInterface => PlainTextResponse::create('hello', 201, $headers),
+                static fn (): BufferedResponse => new BufferedResponse(201, [...$headers, 'Content-Type' => 'text/plain; charset=utf-8'], 'hello'),
+            ];
+            yield "json, {$label}" => [
+                static fn (): ResponseInterface => JsonResponse::create(['a' => 1], 200, $headers),
+                static fn (): BufferedResponse => new BufferedResponse(200, [...$headers, 'Content-Type' => 'application/json'], '{"a":1}'),
+            ];
+            yield "html, {$label}" => [
+                static fn (): ResponseInterface => HtmlResponse::create('<p>x</p>', 200, $headers),
+                static fn (): BufferedResponse => new BufferedResponse(200, [...$headers, 'Content-Type' => 'text/html; charset=utf-8'], '<p>x</p>'),
+            ];
+        }
+    }
+
+    /**
+     * @param Closure(): ResponseInterface $factory
+     * @param Closure(): BufferedResponse $validated
+     */
+    #[DataProvider('prepared')]
+    public function test_a_prepared_header_holds_what_the_constructor_builds(Closure $factory, Closure $validated): void
+    {
+        $expected = $validated();
+        $response = $factory();
+        self::assertInstanceOf(BufferedResponse::class, $response);
+
+        $view = static fn (BufferedResponse $r): array => [
+            $r->getStatusCode(),
+            $r->getReasonPhrase(),
+            $r->getHeaders(),
+            $r->headerLines(),
+            $r->headerLines(['content-type' => true]),
+            $r->hasHeader('CONTENT-TYPE'),
+            $r->getHeaderLine('content-type'),
+            $r->contents(),
+        ];
+
+        self::assertSame($view($expected), $view($response));
+        self::assertSame($view($expected->withHeader('content-TYPE', 'text/csv')), $view($response->withHeader('content-TYPE', 'text/csv')));
+        self::assertSame($view($expected->withAddedHeader('CONTENT-type', 'b')), $view($response->withAddedHeader('CONTENT-type', 'b')));
+        self::assertSame($view($expected->withoutHeader('CONTENT-TYPE')), $view($response->withoutHeader('CONTENT-TYPE')));
+    }
+
+    /**
+     * @return iterable<string, array{Closure(): ResponseInterface, string}>
+     */
+    public static function refused(): iterable
+    {
+        $name = 'Header name must be an RFC 7230 compatible string';
+        $value = 'Header values must be RFC 7230 compatible strings';
+
+        foreach (['name' => [['X A' => '1'], $name], 'value' => [['X-A' => "a\nb"], $value]] as $kind => [$headers, $message]) {
+            yield "plain text, caller header {$kind}" => [static fn (): ResponseInterface => PlainTextResponse::create('x', 200, $headers), $message];
+            yield "json, caller header {$kind}" => [static fn (): ResponseInterface => JsonResponse::create('x', 200, $headers), $message];
+            yield "html, caller header {$kind}" => [static fn (): ResponseInterface => HtmlResponse::create('x', 200, $headers), $message];
+            yield "redirect, caller header {$kind}" => [static fn (): ResponseInterface => RedirectResponse::to('/x', 302, $headers), $message];
+            yield "error, caller header {$kind}" => [static fn (): ResponseInterface => ErrorResponse::create(405, 'x', $headers), $message];
+        }
+
+        yield 'html, caller content-type' => [static fn (): ResponseInterface => HtmlResponse::create('x', 200, ['content-type' => "a\nb"]), $value];
+        yield 'redirect, caller location' => [static fn (): ResponseInterface => RedirectResponse::to('/x', 302, ['Location' => "a\nb"]), $value];
+        yield 'redirect, url' => [static fn (): ResponseInterface => RedirectResponse::to("/x\n"), $value];
+        yield 'redirect, url beside a caller location' => [static fn (): ResponseInterface => RedirectResponse::to("/x\n", 302, ['location' => '/y']), $value];
+    }
+
+    /**
+     * A caller's header or URL that no response can hold is still
+     * refused, with the message the Nyholm response refused it with.
+     *
+     * @param Closure(): ResponseInterface $refused
+     */
+    #[DataProvider('refused')]
+    public function test_a_caller_header_no_response_can_hold_is_still_refused(Closure $refused, string $message): void
+    {
+        try {
+            $refused();
+            self::fail('accepted');
+        } catch (InvalidArgumentException $e) {
+            self::assertSame($message, $e->getMessage());
         }
     }
 

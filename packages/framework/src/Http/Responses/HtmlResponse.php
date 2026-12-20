@@ -9,6 +9,12 @@ use Psr\Http\Message\ResponseInterface;
 final class HtmlResponse
 {
     /**
+     * The fixed Content-Type as BufferedResponse stores it, for
+     * {@see BufferedResponse::withPreparedHeader()}.
+     */
+    private const array CONTENT_TYPE = ['Content-Type', 'content-type', ['text/html; charset=utf-8'], "Content-Type: text/html; charset=utf-8\r\n"];
+
+    /**
      * @param array<string, string> $headers
      */
     public static function create(string $html, int $status = 200, array $headers = []): ResponseInterface
@@ -21,8 +27,6 @@ final class HtmlResponse
             }
         }
 
-        $headers['Content-Type'] = 'text/html; charset=utf-8';
-
-        return new BufferedResponse($status, $headers, $html);
+        return BufferedResponse::withPreparedHeader($status, $headers, $html, self::CONTENT_TYPE);
     }
 }

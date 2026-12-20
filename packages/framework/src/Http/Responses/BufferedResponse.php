@@ -64,6 +64,31 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     }
 
     /**
+     * A response built by the constructor, with every header in $headers
+     * validated, and one prepared header added after them without
+     * validating it again. $prepared is a class constant in framework
+     * source holding the header as the constructor stores it: the name,
+     * its lower-case form, the values and the wire lines; never a value
+     * built from a request or a caller's argument. Its name must not be
+     * among $headers.
+     *
+     * @internal for the factories in this namespace
+     *
+     * @param array<string, string> $headers
+     * @param array{string, string, list<string>, string} $prepared
+     */
+    public static function withPreparedHeader(int $status, array $headers, string $body, array $prepared): self
+    {
+        $response = new self($status, $headers, $body);
+        [$name, $lower, $values, $lines] = $prepared;
+        $response->names[$lower] = $name;
+        $response->headers[$name] = $values;
+        $response->lines[$lower] = $lines;
+
+        return $response;
+    }
+
+    /**
      * The wire lines of every header, in the order getHeaders() lists
      * them, but those whose lower-case name is a key of $omit: the
      * headers a server writes itself.
