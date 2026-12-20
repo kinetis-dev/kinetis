@@ -750,7 +750,7 @@
                 "framework"
             ],
             "require": {
-                "twig/twig": "^3.31.1"
+                "twig/twig": "^3.32.0"
             },
             "conflict": {
                 "kinetis/views-latte": "*",
@@ -832,8 +832,8 @@
                 "session"
             ],
             "require": {
-                "open-telemetry/sdk": "^1.19.0",
-                "open-telemetry/exporter-otlp": "^1.7.0",
+                "open-telemetry/sdk": "^1.20.0",
+                "open-telemetry/exporter-otlp": "^1.8.0",
                 "revolt/event-loop": "^1.1.0",
                 "symfony/http-client": "^8.2.2",
                 "symfony/http-client-contracts": "^3.8.1",
