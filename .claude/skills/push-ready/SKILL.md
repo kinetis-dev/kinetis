@@ -316,8 +316,10 @@ From a worktree, that install takes `-v "$COMMON":"$COMMON"` too; see
 step 1. `roadrunner-adapter` additionally takes
 `--ignore-platform-req=ext-sockets`, a hard `require` of
 `roadrunner/worker` that nothing in its committed suite, PHPStan
-or Psalm ever loads. `i18n` takes `--ignore-platform-req=ext-intl`, and
-`amphp-adapter` takes `--ignore-platform-req=ext-pcntl
+or Psalm ever loads. `i18n` takes `--ignore-platform-req=ext-intl`,
+`process-supervisor` takes `--ignore-platform-req=ext-pcntl
+--ignore-platform-req=ext-sockets`, and `amphp-adapter` and
+`http-server` take `--ignore-platform-req=ext-pcntl
 --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets`; the
 suite runs below compile those extensions. `eventloop-revolt-bridge`
 takes `--ignore-platform-req=ext-kinetis_eventloop`; its suite needs the
@@ -350,12 +352,21 @@ own matrix records:
     "apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/phpunit"
   ```
 
-- **`amphp-adapter`**: its suite forks real server processes
-  (`ext-pcntl`), hands them connections (`ext-sockets`) and boots an
-  application with `kinetis/i18n` (`ext-intl`):
+- **`process-supervisor`**: its suite forks real processes
+  (`ext-pcntl`) and sends them descriptors (`ext-sockets`):
 
   ```sh
-  docker run --rm -v "$PWD":/app -w /app/packages/amphp-adapter php:8.5.14-cli-alpine sh -c \
+  docker run --rm -v "$PWD":/app -w /app/packages/process-supervisor php:8.5.14-cli-alpine sh -c \
+    "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets pcntl >/dev/null && php vendor/bin/phpunit"
+  ```
+
+- **`amphp-adapter`** and **`http-server`**: each suite forks real
+  server processes (`ext-pcntl`), hands them connections
+  (`ext-sockets`) and boots an application with `kinetis/i18n`
+  (`ext-intl`):
+
+  ```sh
+  docker run --rm -v "$PWD":/app -w /app/packages/<pkg> php:8.5.14-cli-alpine sh -c \
     "apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null && apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
   ```
 
