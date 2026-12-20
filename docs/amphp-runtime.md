@@ -171,7 +171,7 @@ request's scheme is `http` unless that peer is listed in
 
 ## Database connections
 
-The entrypoint sets `KINETIS_RUNTIME=amphp`. With `DB_DRIVER=auto` that
+The entrypoint sets `KINETIS_RUNTIME=resident-event-loop`. With `DB_DRIVER=auto` that
 selects the native non-blocking driver, and `DB_WARM_CONNECTIONS`
 defaults to `DB_MAX_CONNECTIONS`, so every process opens its whole pool
 while it boots, before it accepts a request. Opening a MySQL connection

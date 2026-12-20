@@ -45,7 +45,8 @@ generated `composer.json` carries no version field:
   a container that compiles `ext-sockets` first: the native Postgres
   driver refuses to construct without it, and each suite constructs one.
   `kinetis/amphp-adapter` compiles it with `ext-pcntl` and `ext-intl`,
-  since its supervisor hands connections to the processes it forks.
+  and `kinetis/process-supervisor` with `ext-pcntl`, since the
+  supervisor hands connections to the processes it forks.
   Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
 - PHPStan, level 8.
@@ -290,11 +291,13 @@ rather than which form it took.
   that does not read, one that leaves, an emitter that fails), and
   `DatabaseTest`,
   skipped in `ci.yml` without MySQL, checks the pool every process opens
-  at boot and overlapping transactions on two processes. `SupervisorTest`
+  at boot and overlapping transactions on two processes.
+  `SupervisorDispatchTest` runs the supervisor over real amphp server
+  processes and keep-alive connections for the spread of connections
+  across them. kinetis/process-supervisor's own `SupervisorTest`, which
   runs the supervisor over scripted children for its restart backoff,
-  its stop after repeated boot failures, and its exit status;
-  `SupervisorDispatchTest` runs it over real server processes and
-  keep-alive connections for the spread of connections across them.
+  its stop after repeated boot failures, and its exit status, runs in
+  `ci.yml`.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.14-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,

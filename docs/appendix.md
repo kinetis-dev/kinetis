@@ -113,6 +113,7 @@ The request-body contract every runtime adapter answers to (see "Request bodies:
 - `Timer::delay()`: Fiber-suspending delay.
 - `concurrently(array $tasks)`: runs each task in its own `Fiber` drawn from `FiberPool`, collects results in task order, and rethrows the first failure (in task order) once every task has finished. Nested calls are supported. A task that suspends with nothing registered to resume it surfaces as `Exception\DeadlockException` naming the task's index.
 - `FiberPool`: resident worker Fibers that park between jobs instead of terminating, so a job served from the idle list allocates no Fiber stack. Per PHP thread, retains at most 64 idle residents; a Fiber suspended mid-job is never returned to service. `@internal`: only `concurrently()` submits jobs.
+- `RequestFiberPool`: the Fibers a server adapter runs its requests on. A Fiber parks after its job returns and runs the next one; the pool grows to the most jobs ever in flight at once and keeps every Fiber, and a Fiber whose job threw is never run again. One per server, not shared process-wide.
 - `ConcurrentBatch` is one `concurrently()` call's coordination state, which records each task's result or failure, parks the caller on a Revolt suspension the last task resumes, diagnoses deadlocks by first unfinished index, and assembles results. `@internal`.
 
 ## `Kinetis\SimpleCache`

@@ -61,7 +61,8 @@ credentials, `ConnectionOptions` (charset, TLS, connect timeout, pool
 width) and how many connections to open at construction.
 `SqlConnectionFactory::create()` builds the client its driver selection
 names: `native` (mysqli or ext-pgsql async), `pdo`, or `auto`, which
-picks native under the amphp runtime (`KINETIS_RUNTIME=amphp`),
+picks native under the amphp runtime
+(`KINETIS_RUNTIME=resident-event-loop`),
 FrankenPHP worker mode or RoadRunner, PDO everywhere else.
 `SqlConnectionFactory::singleSession()` builds a PDO client pinned to
 the first session it opens, which never opens a replacement: the client
