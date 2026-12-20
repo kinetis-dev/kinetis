@@ -11,10 +11,10 @@ use Kinetis\Async\Timer;
 use Kinetis\Config\Config;
 use Kinetis\Http\CallableRequestHandler;
 use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\HttpServer\Connection;
-use Kinetis\HttpServer\NativeResponse;
 use Kinetis\HttpServer\Server;
 use Kinetis\Orm\EntityManagerRegistry;
 use Kinetis\Orm\Exception\CrossFiberAccessException;
@@ -360,14 +360,14 @@ final class ConnectionTest extends TestCase
     }
 
     /**
-     * A NativeResponse and a Nyholm response built by the same calls go
+     * A BufferedResponse and a Nyholm response built by the same calls go
      * out as the same bytes, the framing headers the application set
      * replaced by this server's.
      *
      * @param Closure(ResponseInterface): ResponseInterface $edit
      */
     #[DataProvider('responseEdits')]
-    public function test_a_native_response_is_written_as_the_same_bytes_as_a_nyholm_one(Closure $edit): void
+    public function test_a_buffered_response_is_written_as_the_same_bytes_as_a_nyholm_one(Closure $edit): void
     {
         $headers = [
             'Content-Type' => 'text/plain',
@@ -377,7 +377,7 @@ final class ConnectionTest extends TestCase
             'x-frame-options' => 'SAMEORIGIN',
         ];
         $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => $edit(
-            $request->getUri()->getPath() === '/native' ? new NativeResponse(200, $headers, 'body') : new Response(200, $headers, 'body'),
+            $request->getUri()->getPath() === '/native' ? new BufferedResponse(200, $headers, 'body') : new Response(200, $headers, 'body'),
         ));
 
         fwrite($client, "GET /nyholm HTTP/1.1\r\nHost: a\r\n\r\n");

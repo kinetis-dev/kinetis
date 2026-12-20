@@ -6,6 +6,7 @@ namespace Kinetis\HttpServer;
 
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Middleware\Exception\BodyTooLargeException;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Logging\ErrorLogLogger;
 use Kinetis\Runtime\ClientConnectionInterface;
@@ -61,6 +62,9 @@ final class Connection implements ClientConnectionInterface
 
     /** Seconds a refused request's connection keeps reading, and dropping, what its client still sends. */
     private const float LINGER_TIMEOUT = 2.0;
+
+    /** The headers whose lines this server writes itself, from what it sends. */
+    private const array FRAMING = ['content-length' => true, 'transfer-encoding' => true, 'connection' => true];
 
     private const int IDLE = 0;
 
@@ -396,7 +400,7 @@ final class Connection implements ClientConnectionInterface
     private function dispatch(ParsedHead $head, string $body): void
     {
         if ($head->path === HttpServerAdapter::HEALTH_PATH) {
-            $this->write($this->serializeHead(new NativeResponse(204), null, false, !$head->keepAlive));
+            $this->write($this->serializeHead(new BufferedResponse(204), null, false, !$head->keepAlive));
             $this->closing = $this->closing || !$head->keepAlive;
 
             return;
@@ -567,15 +571,15 @@ final class Connection implements ClientConnectionInterface
      * The status line and header section of $response. The connection
      * framing headers are this server's: the application's
      * `Content-Length`, `Transfer-Encoding` and `Connection` are replaced
-     * by the ones that describe what is sent. A {@see NativeResponse}
+     * by the ones that describe what is sent. A {@see BufferedResponse}
      * hands over the lines it rendered as its headers were set.
      */
     private function serializeHead(ResponseInterface $response, ?int $length, bool $chunked, bool $close): string
     {
         $wire = $this->server->statusLine($response->getStatusCode(), $response->getReasonPhrase());
 
-        if ($response instanceof NativeResponse) {
-            $wire .= $response->headerLines();
+        if ($response instanceof BufferedResponse) {
+            $wire .= $response->headerLines(self::FRAMING);
             $dated = $response->hasHeader('Date');
         } else {
             $dated = false;
@@ -584,7 +588,7 @@ final class Connection implements ClientConnectionInterface
                 $name = (string) $name;
                 $lower = strtolower($name);
 
-                if ($name === '' || isset(NativeResponse::FRAMING[$lower])) {
+                if ($name === '' || isset(self::FRAMING[$lower])) {
                     continue;
                 }
 

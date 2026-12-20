@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\HttpServer\Tests;
+namespace Kinetis\Tests\Http\Responses;
 
 use InvalidArgumentException;
-use Kinetis\HttpServer\NativeResponse;
+use Kinetis\Http\Responses\BufferedResponse;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 
-final class NativeResponseTest extends TestCase
+final class BufferedResponseTest extends TestCase
 {
     /**
      * Every missing default header is added under its own name and value
@@ -18,7 +18,7 @@ final class NativeResponseTest extends TestCase
      */
     public function test_default_headers_are_added_only_where_missing_in_one_clone(): void
     {
-        $response = new NativeResponse(201, ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain'], 'body');
+        $response = new BufferedResponse(201, ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain'], 'body');
 
         $defaulted = $response->withDefaultHeaders([
             'x-content-type-options' => ['X-Content-Type-Options', 'nosniff'],
@@ -40,16 +40,19 @@ final class NativeResponseTest extends TestCase
     }
 
     /**
-     * Headers this server writes itself are answered like any other but
-     * never rendered as lines of their own.
+     * The names a server writes itself are answered like any other header
+     * and left out of the lines only when the server asks.
      */
-    public function test_framing_headers_are_kept_but_not_rendered(): void
+    public function test_header_lines_leave_out_only_the_names_asked_for(): void
     {
-        $response = new NativeResponse(200, ['Content-Length' => '5', 'Transfer-Encoding' => 'chunked', 'connection' => 'close', 'X-A' => '1']);
+        $response = new BufferedResponse(200, ['Content-Length' => '5', 'X-A' => ['1', '2'], 'connection' => 'close']);
+        $framing = ['content-length' => true, 'transfer-encoding' => true, 'connection' => true];
 
         self::assertSame(['5'], $response->getHeader('content-length'));
-        self::assertSame("X-A: 1\r\n", $response->headerLines());
-        self::assertSame('', $response->withoutHeader('X-A')->headerLines());
+        self::assertSame("Content-Length: 5\r\nX-A: 1\r\nX-A: 2\r\nconnection: close\r\n", $response->headerLines());
+        self::assertSame("X-A: 1\r\nX-A: 2\r\n", $response->headerLines($framing));
+        self::assertSame("X-A: 1\r\nX-A: 2\r\n", $response->withoutHeader('Content-Length')->withoutHeader('Connection')->headerLines($framing));
+        self::assertSame('', $response->withoutHeader('X-A')->headerLines($framing));
     }
 
     /**
@@ -58,18 +61,18 @@ final class NativeResponseTest extends TestCase
      */
     public function test_it_refuses_and_defaults_what_nyholm_does(): void
     {
-        self::assertSame((new Response(299))->getReasonPhrase(), (new NativeResponse(299))->getReasonPhrase());
-        self::assertSame((new Response(700))->getReasonPhrase(), (new NativeResponse(700))->getReasonPhrase());
-        self::assertSame((new Response())->withStatus(451)->getReasonPhrase(), (new NativeResponse())->withStatus(451)->getReasonPhrase());
+        self::assertSame((new Response(299))->getReasonPhrase(), (new BufferedResponse(299))->getReasonPhrase());
+        self::assertSame((new Response(700))->getReasonPhrase(), (new BufferedResponse(700))->getReasonPhrase());
+        self::assertSame((new Response())->withStatus(451)->getReasonPhrase(), (new BufferedResponse())->withStatus(451)->getReasonPhrase());
 
         foreach ([
-            static fn () => new NativeResponse(200, ['X A' => '1']),
-            static fn () => new NativeResponse(200, ['X-A' => "a\r\nb"]),
-            static fn () => new NativeResponse(200, ['X-A' => []]),
-            static fn () => (new NativeResponse())->withAddedHeader('', 'a'),
-            static fn () => (new NativeResponse())->withStatus(600),
-            static fn () => (new NativeResponse())->withStatus(200, "O\nK"),
-            static fn () => (new NativeResponse())->withProtocolVersion('one'),
+            static fn () => new BufferedResponse(200, ['X A' => '1']),
+            static fn () => new BufferedResponse(200, ['X-A' => "a\r\nb"]),
+            static fn () => new BufferedResponse(200, ['X-A' => []]),
+            static fn () => (new BufferedResponse())->withAddedHeader('', 'a'),
+            static fn () => (new BufferedResponse())->withStatus(600),
+            static fn () => (new BufferedResponse())->withStatus(200, "O\nK"),
+            static fn () => (new BufferedResponse())->withProtocolVersion('one'),
         ] as $i => $refused) {
             try {
                 $refused();

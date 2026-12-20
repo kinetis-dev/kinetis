@@ -6,6 +6,7 @@ namespace Kinetis\HttpServer;
 
 use Closure;
 use Kinetis\Async\RequestFiberPool;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\ProcessSupervisor\DispatchChannel;
 use Kinetis\Runtime\ClientConnectionInterface;
@@ -111,7 +112,7 @@ final class Server
      */
     public function statusLine(int $status, string $reason): string
     {
-        if ($reason !== NativeResponse::defaultPhrase($status)) {
+        if ($reason !== BufferedResponse::defaultPhrase($status)) {
             return "HTTP/1.1 {$status} {$reason}\r\n";
         }
 

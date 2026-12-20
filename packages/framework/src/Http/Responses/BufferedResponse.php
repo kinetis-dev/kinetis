@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\HttpServer;
+namespace Kinetis\Http\Responses;
 
 use InvalidArgumentException;
 use Kinetis\Http\StringStream;
@@ -11,22 +11,21 @@ use Nyholm\Psr7\Response;
 use Psr\Http\Message\StreamInterface;
 
 /**
- * A buffered response that keeps, beside each header, the lines
- * {@see Connection} writes for it, rendered when the header is set, so
- * its head is written without another pass over the headers. Headers,
- * status and reason phrase are validated and ordered as Nyholm's response
- * validates and orders them: the head written for one equals the head
- * written for a Nyholm response built by the same calls.
+ * The buffered response the factories in this namespace build. Beside
+ * each header it keeps the header's lines as they go on the wire
+ * (`Name: value` and CRLF, one line per value), rendered when the header
+ * is set, so a server writing its head concatenates them instead of
+ * walking the headers again. Headers, status and reason phrase are
+ * validated and ordered as Nyholm's response validates and orders them:
+ * the head written for one equals the head written for a Nyholm response
+ * built by the same calls.
  *
  * `withDefaultHeaders()` adds every missing default header in one clone.
  *
  * @internal
  */
-final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http\Message\ResponseInterface
+final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Http\Message\ResponseInterface
 {
-    /** The headers whose lines this server writes itself, from what it sends. */
-    public const array FRAMING = ['content-length' => true, 'transfer-encoding' => true, 'connection' => true];
-
     private const string NAME = "@^[!#$%&'*+.^_`|~0-9A-Za-z-]+$@D";
 
     private const string VALUE = "@^[ \t\x21-\x7E\x80-\xFF]*$@D";
@@ -40,7 +39,7 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
     /** @var array<string, string> lower-case name => name as stored */
     private array $names = [];
 
-    /** @var array<string, string> lower-case name => its lines on the wire, for every header but FRAMING */
+    /** @var array<string, string> lower-case name => its lines on the wire */
     private array $lines = [];
 
     private ?StreamInterface $stream = null;
@@ -65,11 +64,20 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
     }
 
     /**
-     * The lines of every header this server does not write itself, in
-     * the order getHeaders() lists them.
+     * The wire lines of every header, in the order getHeaders() lists
+     * them, but those whose lower-case name is a key of $omit: the
+     * headers a server writes itself.
+     *
+     * @param array<string, mixed> $omit
      */
-    public function headerLines(): string
+    public function headerLines(array $omit = []): string
     {
+        foreach ($omit as $lower => $_) {
+            if (isset($this->lines[$lower])) {
+                return implode('', array_diff_key($this->lines, $omit));
+            }
+        }
+
         return implode('', $this->lines);
     }
 
@@ -276,16 +284,13 @@ final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http
     {
         $this->names[$lower] = $name;
         $this->headers[$name] = $values;
+        $lines = '';
 
-        if (!isset(self::FRAMING[$lower])) {
-            $lines = '';
-
-            foreach ($values as $value) {
-                $lines .= "{$name}: {$value}\r\n";
-            }
-
-            $this->lines[$lower] = $lines;
+        foreach ($values as $value) {
+            $lines .= "{$name}: {$value}\r\n";
         }
+
+        $this->lines[$lower] = $lines;
     }
 
     /**
