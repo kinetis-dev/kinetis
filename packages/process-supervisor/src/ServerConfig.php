@@ -27,9 +27,10 @@ use Kinetis\Http\Form\FormLimits;
  *   classes into opcache before it forks ({@see OpcacheWarmup}), on by
  *   default.
  *
- * The HTTP driver's own body limit is twice `MAX_BODY_SIZE`: an outer
- * defence only, since `RequestBodyMiddleware` refuses a body past
- * `MAX_BODY_SIZE` first.
+ * `$bodySizeLimit` is amphp's driver limit, twice `MAX_BODY_SIZE`: an
+ * outer defence only, since `RequestBodyMiddleware` refuses a body past
+ * `MAX_BODY_SIZE` first. kinetis/http-server reads `MAX_BODY_SIZE`
+ * itself and does not use it.
  */
 final readonly class ServerConfig
 {
@@ -83,6 +84,8 @@ final readonly class ServerConfig
             cores: $config->int('APP_CORES', 1),
             maxConnections: $config->int('APP_MAX_CONNECTIONS', self::DEFAULT_MAX_CONNECTIONS),
             shutdownTimeout: $config->float('APP_SHUTDOWN_TIMEOUT', self::DEFAULT_SHUTDOWN_TIMEOUT),
+            // Doubled for amphp: at MAX_BODY_SIZE its driver refuses a chunked
+            // body past it before RequestBodyMiddleware gives the Kinetis 413.
             bodySizeLimit: 2 * FormLimits::fromConfig($config)->maxBodyBytes,
             opcacheWarmup: $config->bool('APP_OPCACHE_WARMUP', true),
         );
