@@ -515,6 +515,43 @@ final class KernelTest extends TestCase
         self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $first->getBody(), true));
     }
 
+    /**
+     * Two requests both suspended inside the shared global pipeline, and
+     * resumed in the opposite order to the one they entered in, each
+     * reach the controller with their own connection.
+     */
+    public function test_two_requests_interleaved_in_fibers_each_reach_dispatch_with_their_own_connection(): void
+    {
+        $app = new AppScope();
+        $app->middleware(SuspendingMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+        $handle = static fn (string $id, ClientConnectionInterface $connection): \Fiber => new \Fiber(
+            static fn (): ResponseInterface => $kernel->handle(
+                new ServerRequest('GET', '/client-connection', ['X-Suspend' => '1', 'X-Request-Id' => $id]),
+                $connection,
+            ),
+        );
+
+        $gone = $handle('gone', new GoneClientConnection());
+        $connected = $handle('connected', new UnobservableClientConnection());
+        $gone->start();
+        $connected->start();
+        self::assertTrue($gone->isSuspended() && $connected->isSuspended());
+
+        $connected->resume();
+        $gone->resume();
+
+        foreach ([[$gone, 'gone', true], [$connected, 'connected', false]] as [$fiber, $id, $isGone]) {
+            $response = $fiber->getReturn();
+            self::assertInstanceOf(ResponseInterface::class, $response);
+            self::assertSame($id, $response->getHeaderLine('X-Request-Id'));
+            self::assertSame(['constructor' => $isGone, 'parameter' => $isGone], json_decode((string) $response->getBody(), true));
+        }
+    }
+
     public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void
     {
         $app = new AppScope();

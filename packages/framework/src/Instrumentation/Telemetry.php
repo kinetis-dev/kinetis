@@ -27,7 +27,7 @@ use Throwable;
  * This class is also the one place a backend's own failure is contained.
  * Instrumentation is observational (it must never become application
  * behavior), but every call site throughout the framework (`Kernel`,
- * `Dispatcher`, `MiddlewarePipeline`, `ConcurrentBatch`/`concurrently()`,
+ * `Dispatcher`, `GlobalPipeline`, `MiddlewarePipeline`, `ConcurrentBatch`/`concurrently()`,
  * every queue producer, the persistence drivers, events, MCP) calls a
  * hook either inside a `try`/`catch`/`finally` around real work, or
  * right before deciding what to do next. A throwing backend, unguarded,

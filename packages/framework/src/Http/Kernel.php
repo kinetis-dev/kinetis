@@ -108,6 +108,14 @@ final class Kernel
     private readonly array $globalMiddleware;
 
     /**
+     * `dispatchCore()`, the global pipeline's terminal, as a closure
+     * built once rather than per request.
+     *
+     * @var \Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface
+     */
+    private readonly \Closure $core;
+
+    /**
      * Each dispatched route's middleware references with its groups
      * expanded, built on the route's first request. Class-strings only,
      * derived from the route's own attributes and this Kernel's fixed
@@ -186,6 +194,7 @@ final class Kernel
         /** @var list<MiddlewareInterface> $globalMiddleware */
         $globalMiddleware = array_map($this->app->get(...), $order);
         $this->globalMiddleware = $globalMiddleware;
+        $this->core = $this->dispatchCore(...);
     }
 
     /**
@@ -203,14 +212,11 @@ final class Kernel
         $traced = $telemetry->enabled();
         $requestToken = $traced ? $telemetry->requestStarted($request) : null;
 
-        // Built per request around this request's own connection, so
-        // nothing about one request is held where another can reach it.
-        $pipeline = new MiddlewarePipeline(
-            $this->globalMiddleware,
-            new CallableRequestHandler(
-                fn (ServerRequestInterface $request): ResponseInterface => $this->dispatchCore($request, $connection),
-            ),
-        );
+        // The middleware list and the core are this Kernel's; only the
+        // pipeline object, which carries this request's own connection,
+        // is per request, so nothing about one request is held where
+        // another can reach it.
+        $pipeline = new GlobalPipeline($this->globalMiddleware, $this->core, $connection, $telemetry);
 
         try {
             $response = $pipeline->handle($request);

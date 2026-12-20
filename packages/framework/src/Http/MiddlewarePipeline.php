@@ -14,9 +14,9 @@ use Throwable;
 /**
  * The standard PSR-15 "onion": each middleware wraps the next handler in
  * the list, terminating at $core once the list is exhausted. Kernel uses
- * this for two independent pipelines (a global one wrapping the entire
- * request, and a per-route one wrapping just Dispatcher::dispatch())
- * rather than building two separate composition mechanisms.
+ * this for a matched route's own middleware, wrapping just
+ * Dispatcher::dispatch(); its global pipeline is {@see GlobalPipeline},
+ * which carries the request's client connection to its core.
  *
  * The handler a middleware receives is a clone of this pipeline
  * positioned one layer further in, sharing the same list. It is
