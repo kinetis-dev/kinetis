@@ -32,9 +32,9 @@ final class AmphpServer
     /**
      * Returns the process exit code once the supervisor has stopped, as
      * {@see Supervisor::run()} describes it.
-     * `KINETIS_RUNTIME=amphp` must already be in the environment, so the
-     * database layer chooses the native driver and warms the whole pool
-     * when each child boots.
+     * `KINETIS_RUNTIME=resident-event-loop` must already be in the
+     * environment, so the database layer chooses the native driver and
+     * warms the whole pool when each child boots.
      */
     public static function run(string $projectRoot): int
     {

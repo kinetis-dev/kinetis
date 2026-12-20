@@ -19,12 +19,14 @@ if (!is_file($autoloadPath)) {
 
 require $autoloadPath;
 
-// Selects the native SQL driver and a pool warmed to its full size in
+// Kinetis\Persistence\SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME,
+// written out because this package does not depend on kinetis/persistence.
+// It selects the native SQL driver and a pool warmed to its full size in
 // kinetis/persistence and kinetis/database-bridge. Set in every place
 // configuration is read from, before anything reads it; each child
 // inherits it.
-putenv('KINETIS_RUNTIME=amphp');
-$_ENV['KINETIS_RUNTIME'] = 'amphp';
-$_SERVER['KINETIS_RUNTIME'] = 'amphp';
+putenv('KINETIS_RUNTIME=resident-event-loop');
+$_ENV['KINETIS_RUNTIME'] = 'resident-event-loop';
+$_SERVER['KINETIS_RUNTIME'] = 'resident-event-loop';
 
 exit(AmphpServer::run(ProjectRoot::detect(__DIR__)));

@@ -119,15 +119,14 @@ final class ConnectionFactory
         $options = self::options($config, $connection, $poolOptions);
 
         // An explicit code-level poolOption wins over the env key, same
-        // as maxConnections in options(). The amphp runtime entrypoint sets
-        // KINETIS_RUNTIME=amphp; there the default is the whole pool,
-        // because a lazy blocking mysqli connect would stall every
-        // in-flight request.
+        // as maxConnections in options(). Under a resident event-loop
+        // server the default is the whole pool, because a lazy blocking
+        // mysqli connect would stall every in-flight request.
         $warmConnectionsKey = Config::scopedKey('DB_WARM_CONNECTIONS', $connection);
         $warmConnections = self::intPoolOption($poolOptions, 'warmConnections')
             ?? $config->int(
                 $warmConnectionsKey,
-                \getenv('KINETIS_RUNTIME') === 'amphp' ? $options->maxConnections : 0,
+                \getenv('KINETIS_RUNTIME') === SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME ? $options->maxConnections : 0,
             );
 
         if ($warmConnections < 0) {
