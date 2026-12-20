@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\HttpServer\Tests;
 
+use Kinetis\HttpServer\ChunkedBody;
 use Kinetis\HttpServer\ParsedHead;
 use Kinetis\HttpServer\RequestParser;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -119,6 +120,44 @@ final class RequestParserTest extends TestCase
         yield 'an unknown protocol version' => ["GET / HTTP/2.0\r\nHost: a\r\n\r\n"];
         yield 'two spaces in the request line' => ["GET  / HTTP/1.1\r\nHost: a\r\n\r\n"];
         yield 'a relative target' => ["GET users HTTP/1.1\r\nHost: a\r\n\r\n"];
+    }
+
+    /**
+     * Decoding a chunked body while its buffer grows reads each chunk
+     * once: many tiny chunks arriving in 32 KiB appends cost a few times
+     * one parse of the whole body, where decoding from the start on every
+     * append costs about half as many times as there are appends.
+     */
+    public function test_a_chunked_body_decoded_as_its_buffer_grows_reads_each_chunk_once(): void
+    {
+        $data = str_repeat('a', 128 * 1024);
+        $raw = "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"
+            . implode('', array_map(static fn (string $byte): string => "1\r\n{$byte}\r\n", str_split($data)))
+            . "0\r\n\r\n";
+        $head = RequestParser::head($raw);
+        self::assertInstanceOf(ParsedHead::class, $head);
+
+        $started = hrtime(true);
+        $once = RequestParser::body($head, $raw, \strlen($data));
+        $whole = hrtime(true) - $started;
+
+        $state = new ChunkedBody($head->length);
+        $result = null;
+        $started = hrtime(true);
+
+        for ($offset = 32_768; $result === null; $offset += 32_768) {
+            $result = RequestParser::body($head, substr($raw, 0, $offset), \strlen($data), $state);
+        }
+
+        $grown = hrtime(true) - $started;
+
+        self::assertSame($once, $result);
+        self::assertSame($data, $result[0] ?? null);
+        self::assertLessThan(4 * $whole + 50_000_000, $grown, sprintf(
+            'decoding as the buffer grew took %.0f ms, one whole parse %.0f ms',
+            $grown / 1e6,
+            $whole / 1e6,
+        ));
     }
 
     #[DataProvider('ambiguousFraming')]

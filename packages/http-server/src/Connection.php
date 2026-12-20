@@ -83,6 +83,9 @@ final class Connection implements ClientConnectionInterface
     /** The head of the request being read, once its header section is complete. */
     private ?ParsedHead $head = null;
 
+    /** How far the chunked body of that request has been decoded. */
+    private ?ChunkedBody $chunked = null;
+
     private bool $continued = false;
 
     private int $state = self::IDLE;
@@ -190,6 +193,7 @@ final class Connection implements ClientConnectionInterface
         @fclose($this->stream);
         $this->buffer = $this->outbox = '';
         $this->head = null;
+        $this->chunked = null;
 
         $drained = $this->drained;
         $this->drained = null;
@@ -342,7 +346,11 @@ final class Connection implements ClientConnectionInterface
                 }
 
                 $this->head = $head;
-                $body = RequestParser::body($head, $this->buffer, $this->server->maxBodyBytes);
+                if ($head->chunked) {
+                    $this->chunked ??= new ChunkedBody($head->length);
+                }
+
+                $body = RequestParser::body($head, $this->buffer, $this->server->maxBodyBytes, $this->chunked);
 
                 if ($body === null) {
                     if ($head->expectsContinue && !$this->continued) {
@@ -363,6 +371,7 @@ final class Connection implements ClientConnectionInterface
 
                 $this->buffer = (string) substr($this->buffer, $head->length + $body[1]);
                 $this->head = null;
+                $this->chunked = null;
                 $this->continued = false;
                 $this->dispatch($head, $body[0]);
             }
@@ -608,6 +617,7 @@ final class Connection implements ClientConnectionInterface
         $this->lingering = true;
         $this->buffer = '';
         $this->head = null;
+        $this->chunked = null;
         $this->write($this->serializeHead($response, \strlen($body), false, true) . $body);
     }
 

@@ -128,10 +128,15 @@ final class RequestParser
      * Reads the body that follows $head in $buffer, at most
      * $maxBodyBytes of it.
      *
+     * A chunked body is decoded from where $chunked says the last call
+     * stopped, so a caller that passes the same state while its buffer
+     * grows has each chunk read once. Without one, decoding starts at the
+     * body's first byte.
+     *
      * @return array{string, int}|int|null the body and the bytes it took
      *     on the wire, a status, or null while it is incomplete
      */
-    public static function body(ParsedHead $head, string $buffer, int $maxBodyBytes): array|int|null
+    public static function body(ParsedHead $head, string $buffer, int $maxBodyBytes, ?ChunkedBody $chunked = null): array|int|null
     {
         if (!$head->chunked) {
             $declared = $head->contentLength ?? 0;
@@ -147,12 +152,11 @@ final class RequestParser
             return [$declared === 0 ? '' : substr($buffer, $head->length, $declared), $declared];
         }
 
+        $state = $chunked ?? new ChunkedBody($head->length);
         $length = \strlen($buffer);
-        $position = $head->length;
-        $total = 0;
-        $parts = [];
 
         while (true) {
+            $position = $state->position;
             $lineEnd = strpos($buffer, "\n", $position);
 
             if ($lineEnd === false) {
@@ -172,17 +176,18 @@ final class RequestParser
 
             if ($size === 0) {
                 // The last chunk: only the empty line that closes an empty
-                // trailer section may follow.
+                // trailer section may follow. Left at this chunk's line
+                // until that line is in, which is constant work per call.
                 if ($length < $dataStart + 2) {
                     return $length > $dataStart && $buffer[$dataStart] !== "\r" ? 400 : null;
                 }
 
                 return $buffer[$dataStart] === "\r" && $buffer[$dataStart + 1] === "\n"
-                    ? [implode('', $parts), $dataStart + 2 - $head->length]
+                    ? [$state->decoded, $dataStart + 2 - $head->length]
                     : 400;
             }
 
-            if ($size > $maxBodyBytes - $total) {
+            if ($size > $maxBodyBytes - \strlen($state->decoded)) {
                 return 413;
             }
 
@@ -196,9 +201,8 @@ final class RequestParser
                 return 400;
             }
 
-            $parts[] = substr($buffer, $dataStart, $size);
-            $total += $size;
-            $position = $dataEnd + 2;
+            $state->decoded .= substr($buffer, $dataStart, $size);
+            $state->position = $dataEnd + 2;
         }
     }
 
