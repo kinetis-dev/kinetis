@@ -53,10 +53,6 @@ final class RouteTest extends TestCase
     }
 
     /**
-     * The request path goes through the same rule as the declared one, so
-     * one route answers one set of requests however either was written.
-     */
-    /**
      * @return iterable<string, array{string, array<string, string>, string, array<string, string>|null}>
      */
     public static function literalPrefixes(): iterable
@@ -80,7 +76,7 @@ final class RouteTest extends TestCase
      * @param array<string, string> $where
      * @param array<string, string>|null $expected
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('literalPrefixes')]
+    #[DataProvider('literalPrefixes')]
     public function test_the_leading_literal_check_keeps_every_match(string $template, array $where, string $path, ?array $expected): void
     {
         $route = new Route('GET', $template, 'C', 'm', 200, [], $where);
@@ -89,6 +85,10 @@ final class RouteTest extends TestCase
         self::assertSame($expected, $route->matchNormalizedPath(Route::normalizePath($path)));
     }
 
+    /**
+     * The request path goes through the same rule as the declared one, so
+     * one route answers one set of requests however either was written.
+     */
     public function test_a_trailing_slash_on_the_request_path_still_matches(): void
     {
         $route = new Route('GET', '/users', 'C', 'm', 200);
