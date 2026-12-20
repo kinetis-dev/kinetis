@@ -26,10 +26,11 @@ use Psr\Log\LoggerInterface;
  * application's own bootstrap.php.
  *
  * Every RequestScope (an HTTP request, a job, an MCP message, a command)
- * gets a lazy TransactionGuard binding. The guard is built the first
- * time that unit of work resolves it, and its rollbackDangling() is
+ * resolves a lazy TransactionGuard, declared once on the application
+ * scope through AppScope::bindRequestScoped(). The guard is built the
+ * first time that unit of work resolves it, and its rollbackDangling() is
  * registered on that same scope's disposal then; a unit that never
- * resolves it constructs none.
+ * resolves it constructs none and registers nothing.
  *
  * Every connection follows one rule. Each one configured by its
  * DB_CONNECTION or DB_{NAME}_CONNECTION key is bound as "db.{name}"
@@ -51,7 +52,7 @@ use Psr\Log\LoggerInterface;
  *
  * kinetis/orm is optional and detected with class_exists(). With it, an
  * OrmFactoryRegistry is bound for the worker and a lazy
- * EntityManagerRegistry on every RequestScope, over the "db.{name}"
+ * EntityManagerRegistry for every RequestScope, over the "db.{name}"
  * links; see bindOrm(). OrmFactory and a request-scoped EntityManager
  * are the registries' default-connection entries. Without kinetis/orm,
  * no ORM service is bound.
@@ -61,7 +62,7 @@ final class PackageBootstrap implements PackageBootstrapInterface
     #[\Override]
     public function register(AppScope $app, Config $config): void
     {
-        $app->onRequestScopeCreated(self::bindTransactionGuard(...));
+        self::bindTransactionGuard($app);
 
         $orm = class_exists(OrmFactory::class);
         $entityConnections = [];
@@ -146,11 +147,11 @@ final class PackageBootstrap implements PackageBootstrapInterface
         };
     }
 
-    private static function bindTransactionGuard(RequestScope $scope): void
+    private static function bindTransactionGuard(AppScope $app): void
     {
         // The scope resolving the binding is the one passed in, so the
         // cleanup lands on the unit of work that owns the guard.
-        $scope->bind(TransactionGuard::class, static function (RequestScope $scope): TransactionGuard {
+        $app->bindRequestScoped(TransactionGuard::class, static function (RequestScope $scope): TransactionGuard {
             /** @var LoggerInterface $logger */
             $logger = $scope->get(LoggerInterface::class);
             $guard = new TransactionGuard($logger);
@@ -181,23 +182,21 @@ final class PackageBootstrap implements PackageBootstrapInterface
             return OrmFactoryRegistry::create(self::ormLinks($app, $registry->connections()), $registry);
         });
 
-        $app->onRequestScopeCreated(static function (RequestScope $scope): void {
-            $scope->bind(EntityManagerRegistry::class, static function (RequestScope $scope): EntityManagerRegistry {
-                /** @var OrmFactoryRegistry $factories */
-                $factories = $scope->get(OrmFactoryRegistry::class);
-                $managers = EntityManagerRegistry::create($factories);
-                $scope->onDispose($managers->close(...));
+        $app->bindRequestScoped(EntityManagerRegistry::class, static function (RequestScope $scope): EntityManagerRegistry {
+            /** @var OrmFactoryRegistry $factories */
+            $factories = $scope->get(OrmFactoryRegistry::class);
+            $managers = EntityManagerRegistry::create($factories);
+            $scope->onDispose($managers->close(...));
 
-                return $managers;
-            });
-
-            $scope->bind(EntityManager::class, static function (RequestScope $scope): EntityManager {
-                /** @var EntityManagerRegistry $managers */
-                $managers = $scope->get(EntityManagerRegistry::class);
-
-                return $managers->manager('default');
-            }, shared: false);
+            return $managers;
         });
+
+        $app->bindRequestScoped(EntityManager::class, static function (RequestScope $scope): EntityManager {
+            /** @var EntityManagerRegistry $managers */
+            $managers = $scope->get(EntityManagerRegistry::class);
+
+            return $managers->manager('default');
+        }, shared: false);
 
         $app->bind(OrmFactory::class, static function (AppScope $app): OrmFactory {
             /** @var OrmFactoryRegistry $factories */

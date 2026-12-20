@@ -14,10 +14,12 @@ use Throwable;
  * The ephemeral, per-request container. Created fresh for every incoming
  * request and discarded via dispose() when the request completes.
  *
- * Resolution order for an id with no local binding:
- *   1. Delegate to AppScope, but only if AppScope has an *explicit*
+ * Resolution order for an id with no local binding or provided instance:
+ *   1. The binding AppScope::bindRequestScoped() declared for it, built
+ *      on this scope as one of its own.
+ *   2. Delegate to AppScope, but only if AppScope has an *explicit*
  *      registration for it, never an implicit one.
- *   2. Otherwise, autowire it locally. The instance is cached only for the
+ *   3. Otherwise, autowire it locally. The instance is cached only for the
  *      remainder of this request (in this container's own binding table,
  *      which is wiped on dispose()); it is never promoted to AppScope.
  *
@@ -57,8 +59,14 @@ final class RequestScope implements ContainerInterface
 
     private bool $disposed = false;
 
+    /**
+     * @param array<string, Binding> $declared AppScope's request-scoped
+     *        bindings, shared between every scope it creates and never
+     *        written here; see AppScope::bindRequestScoped().
+     */
     public function __construct(
         private readonly AppScope $parent,
+        private readonly array $declared = [],
     ) {
         $this->constructions = new Constructions();
     }
@@ -99,12 +107,13 @@ final class RequestScope implements ContainerInterface
     #[\Override]
     public function has(string $id): bool
     {
-        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id) || class_exists($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id) || class_exists($id);
     }
 
     /**
      * Whether something actually registered this id: a local binding,
-     * or an explicit one on AppScope.
+     * a request-scoped one declared on AppScope, or an explicit one on
+     * AppScope.
      *
      * has() cannot answer that question: it also reports true for any
      * autowirable class, because get() would indeed return one. This
@@ -114,7 +123,7 @@ final class RequestScope implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id);
     }
 
     #[\Override]
@@ -249,6 +258,11 @@ final class RequestScope implements ContainerInterface
         if ($binding === null && isset($this->provided[$id])) {
             return $this->provided[$id];
         }
+
+        // A declared binding builds like a local one; its instance is
+        // remembered in this scope's own table, never on the Binding,
+        // which every scope shares.
+        $binding ??= $this->declared[$id] ?? null;
 
         if ($binding === null && $this->parent->has($id)) {
             return $this->parent->get($id);

@@ -335,7 +335,11 @@ each. A `#[Command(bootstrap: false)]` command runs no package bootstrap
 and gets no package initializer.
 
 Bind lazily inside an initializer, so a unit of work that never
-resolves the binding constructs nothing. If an initializer throws, the scope is
+resolves the binding constructs nothing. Kinetis packages declare their
+request-scoped bindings once on `AppScope` instead, so creating a scope
+registers nothing for them; each scope builds such a binding on its
+first resolution, as one of its own, and a binding, instance or
+provided instance the scope holds for the same id answers first. If an initializer throws, the scope is
 disposed (running whatever earlier initializers registered on it) and
 that failure propagates from `createRequestScope()`.
 

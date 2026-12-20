@@ -321,8 +321,8 @@ production deployment that compiles lazily against an empty
 
 **Over HTTP**, `/mcp` is an ordinary route and gets the full request
 lifecycle: a fresh `RequestScope` per request, every
-`AppScope::onRequestScopeCreated()` initializer run on it (including
-`kinetis/database-bridge`'s lazy `TransactionGuard` binding; see
+`AppScope::onRequestScopeCreated()` initializer run on it, and
+`kinetis/database-bridge`'s lazy `TransactionGuard` (see
 {doc}`container`), the tool or resource class and its dependencies
 resolved from it, and disposal once the response is written. A tool
 constructor-injecting `RequestScope` receives that live scope, and

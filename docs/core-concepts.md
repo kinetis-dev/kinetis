@@ -158,9 +158,9 @@ Every call to `Kernel::handle()` follows the same shape:
    into it ({ref}`runtime-client-connection`).
 3. Creating the scope runs every initializer registered by installed
    packages through `AppScope::onRequestScopeCreated()` (see
-   {doc}`container`). With `kinetis/database-bridge` installed, one of
-   them binds a lazy `TransactionGuard`: the first resolution in the
-   scope builds the guard and registers `rollbackDangling()` on the
+   {doc}`container`). With `kinetis/database-bridge` installed, the
+   scope resolves a lazy `TransactionGuard` the bridge declares on
+   `AppScope`: the first resolution in the scope builds the guard and registers `rollbackDangling()` on the
    scope's disposal. If a request opens a transaction through the guard
    and something goes wrong before it's explicitly committed or rolled
    back, this is the safety net that closes it anyway; a request that

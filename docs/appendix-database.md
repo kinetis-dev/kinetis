@@ -93,9 +93,9 @@ not at application disposal.
 
 ### The request-scoped `TransactionGuard`
 
-The bridge's package bootstrap registers an
-`AppScope::onRequestScopeCreated()` initializer (see {doc}`container`)
-that binds `TransactionGuard` on every `RequestScope`. The first
+The bridge's package bootstrap declares `TransactionGuard` once on
+`AppScope` as a request-scoped binding (see {doc}`container`), which
+every `RequestScope` resolves as one of its own. The first
 resolution in a scope builds the guard and registers its
 `rollbackDangling()` on that scope's disposal; a scope that never
 resolves it builds none. Every entry point takes its scopes from
@@ -114,10 +114,10 @@ resolves it builds none. Every entry point takes its scopes from
   whatever job the same connection serves next.
 
 Request-scoped wiring a database package needs belongs in the bridge's
-request-scope initializer, as the guard's does. Replacing the guard
-means registering a later `onRequestScopeCreated()` initializer that
-binds the replacement on the scope and registers its own disposal
-callback there. A `TransactionGuard` bound on `AppScope` would be one
+request-scoped bindings, as the guard's does. Replacing the guard
+means registering an `onRequestScopeCreated()` initializer that binds
+the replacement on the scope and registers its own disposal callback
+there; a binding on the scope answers before the bridge's. A `TransactionGuard` bound on `AppScope` would be one
 worker-lifetime guard shared by every unit of work, never a safe
 override.
 
