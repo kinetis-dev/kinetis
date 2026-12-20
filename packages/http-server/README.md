@@ -22,10 +22,6 @@ Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
 API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
-Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
-API-first applications, developed in the
-[kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
-
 A native HTTP/1.1 server for a Kinetis application, built directly on
 the Revolt event loop with no amphp dependency. One PHP process serves
 many requests at once, each on its own Fiber, with no web server in
