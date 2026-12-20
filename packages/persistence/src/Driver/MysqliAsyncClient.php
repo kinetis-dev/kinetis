@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Persistence\Driver;
 
-use Closure;
 use Kinetis\Persistence\ConnectionOptions;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\MysqlTransaction;
@@ -219,7 +218,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
     {
         $this->transactions->assertNone();
 
-        return $this->runPooled($sql, fn (mysqli $connection): SqlResult => $this->queryOn($connection, $sql));
+        return $this->runPooled($sql, null);
     }
 
     #[\Override]
@@ -232,10 +231,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         // the contract.
         $query = $this->preflight->run($sql, $params);
 
-        return $this->runPooled(
-            $sql,
-            fn (mysqli $connection): SqlResult => $this->queryOn($connection, $this->render($connection, $query)),
-        );
+        return $this->runPooled($sql, $query);
     }
 
     #[\Override]
@@ -300,11 +296,11 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
 
     /**
      * Acquire → run → release, with the one-retry policy for
-     * dispatch-phase deaths of pooled connections.
-     *
-     * @param Closure(mysqli): SqlResult $operation
+     * dispatch-phase deaths of pooled connections. Runs $sql as it is,
+     * or $query rendered on the acquired connection when execute()
+     * passed one.
      */
-    private function runPooled(string $sql, Closure $operation): SqlResult
+    private function runPooled(string $sql, ?PreflightedQuery $query): SqlResult
     {
         $token = $this->instrumentation->queryDispatched('mysql', $sql);
 
@@ -317,7 +313,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
                 $this->instrumentation->queryServerStarted($token);
 
                 try {
-                    $result = $operation($connection);
+                    $result = $this->queryOn($connection, $query === null ? $sql : $this->render($connection, $query));
                     $this->instrumentation->queryReaped($token, null);
 
                     return $result;
