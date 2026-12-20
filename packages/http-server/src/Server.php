@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\HttpServer;
+
+use Closure;
+use Kinetis\Async\RequestFiberPool;
+use Kinetis\Http\TrustedProxies;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\Runtime\ClientConnectionInterface;
+use Nyholm\Psr7\Uri;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
+use Revolt\EventLoop\Suspension;
+
+/**
+ * What one server process shares across its connections: the handler,
+ * the Fibers requests run on, the limits, the `Date` header the sweep
+ * refreshes, and the open connections themselves.
+ *
+ * Connections come from the {@see DispatchChannel}, one at a time and
+ * never more than `$maxConnections` open at once; each one that closes is
+ * reported back to the supervisor.
+ *
+ * @internal
+ */
+final class Server
+{
+    public readonly RequestFiberPool $fibers;
+
+    /** Bytes a connection buffers while a request runs before it stops reading. */
+    public readonly int $bufferCap;
+
+    public string $date;
+
+    public bool $stopping = false;
+
+    /** @var array<int, Connection> */
+    private array $connections = [];
+
+    /** @var Suspension<null>|null the accept loop, waiting for a connection to close */
+    private ?Suspension $capacity = null;
+
+    /** @var Suspension<null>|null the drain, waiting for the last connection to close */
+    private ?Suspension $drained = null;
+
+    /**
+     * @param Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
+     */
+    public function __construct(
+        public readonly Closure $handler,
+        public readonly int $maxBodyBytes,
+        private readonly TrustedProxies $trustedProxies,
+        private readonly DispatchChannel $channel,
+        private readonly int $maxConnections,
+    ) {
+        $this->fibers = new RequestFiberPool();
+        $this->bufferCap = RequestParser::MAX_HEAD_BYTES + $maxBodyBytes + Connection::READ_BYTES;
+        $this->date = gmdate('D, d M Y H:i:s') . ' GMT';
+    }
+
+    /**
+     * Takes connections from the channel until it closes or the server
+     * stops. Runs on a Fiber of its own.
+     */
+    public function accept(): void
+    {
+        while (!$this->stopping) {
+            if (\count($this->connections) >= $this->maxConnections) {
+                $this->capacity = EventLoop::getSuspension();
+                $this->capacity->suspend();
+
+                continue;
+            }
+
+            $stream = $this->channel->accept();
+
+            if ($stream === null) {
+                return;
+            }
+
+            stream_set_blocking($stream, false);
+            stream_set_read_buffer($stream, 0);
+            stream_set_write_buffer($stream, 0);
+            $connection = new Connection($this, $stream);
+            $this->connections[spl_object_id($connection)] = $connection;
+        }
+    }
+
+    /** The per-second sweep: the `Date` header, and every connection's deadline. */
+    public function sweep(): void
+    {
+        $this->date = gmdate('D, d M Y H:i:s') . ' GMT';
+        $now = microtime(true);
+
+        foreach ($this->connections as $connection) {
+            $connection->expire($now);
+        }
+    }
+
+    public function forget(Connection $connection): void
+    {
+        unset($this->connections[spl_object_id($connection)]);
+        $this->channel->closed();
+
+        $capacity = $this->capacity;
+        $this->capacity = null;
+        $capacity?->resume();
+
+        if ($this->connections === [] && $this->drained !== null) {
+            $drained = $this->drained;
+            $this->drained = null;
+            $drained->resume();
+        }
+    }
+
+    /**
+     * Stops accepting and closes every idle connection, then waits up to
+     * $timeout seconds for the others to finish their request.
+     *
+     * @return bool whether every connection finished in time
+     */
+    public function stop(float $timeout): bool
+    {
+        $this->stopping = true;
+        $this->channel->close();
+
+        $capacity = $this->capacity;
+        $this->capacity = null;
+        $capacity?->resume();
+
+        foreach ($this->connections as $connection) {
+            $connection->stop();
+        }
+
+        if ($this->connections === []) {
+            return true;
+        }
+
+        $this->drained = EventLoop::getSuspension();
+        $drained = $this->drained;
+        $timer = EventLoop::delay($timeout, static fn () => $drained->resume());
+        $drained->suspend();
+        EventLoop::cancel($timer);
+        $this->drained = null;
+
+        $finished = $this->connections === [];
+
+        foreach ($this->connections as $connection) {
+            $connection->close();
+        }
+
+        return $finished;
+    }
+
+    /**
+     * The PSR-7 request for $head, with the scheme and authority settled
+     * the way the other runtimes settle them: the scheme this listener
+     * serves (`http`), moved by `X-Forwarded-Proto` only from a peer
+     * {@see TrustedProxies} trusts, and the authority the request names.
+     *
+     * @throws \Kinetis\Http\Exception\UntrustedForwardedHeaderException
+     * @throws \InvalidArgumentException for an authority no URI can hold
+     */
+    public function request(Connection $connection, ParsedHead $head, string $body): ServerRequestInterface
+    {
+        $proto = [];
+
+        foreach ($head->headers as [$name, $value]) {
+            if (strcasecmp($name, 'X-Forwarded-Proto') === 0) {
+                $proto[] = $value;
+            }
+        }
+
+        $scheme = $proto === []
+            ? 'http'
+            : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], implode(', ', $proto)) ?? 'http');
+        $target = $head->path . ($head->query !== '' ? '?' . $head->query : '');
+
+        // The parser admits only an authority without userinfo and a
+        // target that starts with "/" (or is empty), so the composed URI
+        // reads back that host, port, path and query. A port past 65535
+        // is admitted there and refused here.
+        $uri = $head->authority !== null
+            ? new Uri($scheme . '://' . $head->authority . $target)
+            : (new Uri())->withScheme($scheme)->withPath($head->path)->withQuery($head->query);
+
+        return new NativeServerRequest($head, $body, $connection, $uri, microtime(true));
+    }
+}
