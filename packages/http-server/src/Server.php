@@ -166,17 +166,10 @@ final class Server
      */
     public function request(Connection $connection, ParsedHead $head, string $body): ServerRequestInterface
     {
-        $proto = [];
-
-        foreach ($head->headers as [$name, $value]) {
-            if (strcasecmp($name, 'X-Forwarded-Proto') === 0) {
-                $proto[] = $value;
-            }
-        }
-
-        $scheme = $proto === []
+        $proto = $head->headerNames['x-forwarded-proto'] ?? null;
+        $scheme = $proto === null
             ? 'http'
-            : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], implode(', ', $proto)) ?? 'http');
+            : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], $head->headers[$proto][0]) ?? 'http');
         $target = $head->path . ($head->query !== '' ? '?' . $head->query : '');
 
         // The parser admits only an authority without userinfo and a

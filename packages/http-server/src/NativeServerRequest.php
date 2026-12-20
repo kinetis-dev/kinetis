@@ -12,10 +12,10 @@ use Psr\Http\Message\UriInterface;
 
 /**
  * The PSR-7 view of one parsed request that {@see Server::request()}
- * builds. Method, URI, request target and request time are settled when
- * it is built; headers, query, cookie and server parameters and the body
- * stream are built from the parsed request the first time they are asked
- * for.
+ * builds. Method, URI, request target, headers and request time are
+ * settled when it is built, the headers as {@see RequestParser} folded
+ * them; query, cookie and server parameters and the body stream are built
+ * from the parsed request the first time they are asked for.
  *
  * An attribute change clones this view. Any other with*() call builds
  * the equivalent Nyholm request once, applies the change to it, and
@@ -28,11 +28,11 @@ final class NativeServerRequest implements ServerRequestInterface
     /** Set once a with*() call other than an attribute change was made. */
     private ?ServerRequestInterface $delegate = null;
 
-    /** @var array<string, list<string>>|null */
-    private ?array $headers = null;
+    /** @var array<string, list<string>> */
+    private readonly array $headers;
 
     /** @var array<string, string> lower-case name => name as stored */
-    private array $headerNames = [];
+    private readonly array $headerNames;
 
     /** @var array<array-key, mixed>|null */
     private ?array $queryParams = null;
@@ -64,6 +64,8 @@ final class NativeServerRequest implements ServerRequestInterface
         $this->method = $head->method;
         $this->requestTarget = $head->requestTarget;
         $this->query = $head->query;
+        $this->headers = $head->headers;
+        $this->headerNames = $head->headerNames;
     }
 
     #[\Override]
@@ -89,7 +91,7 @@ final class NativeServerRequest implements ServerRequestInterface
             return $this->delegate->getHeaders();
         }
 
-        return $this->headers ??= $this->foldHeaders();
+        return $this->headers;
     }
 
     #[\Override]
@@ -98,8 +100,6 @@ final class NativeServerRequest implements ServerRequestInterface
         if ($this->delegate !== null) {
             return $this->delegate->hasHeader($name);
         }
-
-        $this->headers ??= $this->foldHeaders();
 
         return isset($this->headerNames[strtolower($name)]);
     }
@@ -115,7 +115,6 @@ final class NativeServerRequest implements ServerRequestInterface
             return $this->delegate->getHeader($name);
         }
 
-        $this->headers ??= $this->foldHeaders();
         $stored = $this->headerNames[strtolower($name)] ?? null;
 
         return $stored === null ? [] : $this->headers[$stored];
@@ -371,34 +370,6 @@ final class NativeServerRequest implements ServerRequestInterface
         }
 
         return $psr;
-    }
-
-    /**
-     * One value per header name, joined the way RFC 9110 §5.3 allows:
-     * `, ` for a repeated field, `; ` for `Cookie` (RFC 6265 §5.4).
-     * Names keep the case the client sent first; lookup ignores case.
-     *
-     * @return array<string, list<string>>
-     */
-    private function foldHeaders(): array
-    {
-        /** @var array<string, array{string, list<string>}> $byName */
-        $byName = [];
-
-        foreach ($this->head->headers as [$name, $value]) {
-            $key = strtolower($name);
-            $byName[$key] ??= [$name, []];
-            $byName[$key][1][] = $value;
-        }
-
-        $headers = [];
-
-        foreach ($byName as $key => [$name, $values]) {
-            $headers[$name] = [implode($key === 'cookie' ? '; ' : ', ', $values)];
-            $this->headerNames[$key] = $name;
-        }
-
-        return $headers;
     }
 
     /**

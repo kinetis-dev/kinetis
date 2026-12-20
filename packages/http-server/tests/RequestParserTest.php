@@ -27,10 +27,24 @@ final class RequestParserTest extends TestCase
         self::assertSame('sort=name', $head->query);
         self::assertSame('example.com:8080', $head->authority);
         self::assertSame('1.1', $head->protocolVersion);
-        self::assertSame([['Host', 'example.com:8080'], ['X-A', '1'], ['X-A', '2']], $head->headers);
+        self::assertSame(['Host' => ['example.com:8080'], 'X-A' => ['1, 2']], $head->headers);
+        self::assertSame(['host' => 'Host', 'x-a' => 'X-A'], $head->headerNames);
         self::assertTrue($head->keepAlive);
         self::assertSame('', $body);
         self::assertSame(\strlen($raw), $length);
+    }
+
+    /**
+     * A repeated field folds into one value under the name the client
+     * sent first, `Cookie` with `; `, every other field with `, `.
+     */
+    public function test_repeated_fields_fold_under_the_first_name_sent(): void
+    {
+        $head = RequestParser::head("GET / HTTP/1.1\r\nhost: a\r\nCookie: a=1\r\nX-A: 1\r\ncookie: b=2\r\nx-a:  2 \r\nX-Empty:\r\n\r\n");
+
+        self::assertInstanceOf(ParsedHead::class, $head);
+        self::assertSame(['host' => ['a'], 'Cookie' => ['a=1; b=2'], 'X-A' => ['1, 2'], 'X-Empty' => ['']], $head->headers);
+        self::assertSame(['host' => 'host', 'cookie' => 'Cookie', 'x-a' => 'X-A', 'x-empty' => 'X-Empty'], $head->headerNames);
     }
 
     public function test_a_sized_and_a_chunked_body_are_read_whole(): void
@@ -61,7 +75,8 @@ final class RequestParserTest extends TestCase
         yield 'a non-empty trailer' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\nX-T: 1\r\n\r\n"];
         yield 'a chunk past the ceiling' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n400\r\n" . str_repeat('a', 1024) . "\r\n1\r\nb\r\n0\r\n\r\n"];
         yield 'a declared length past the ceiling' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1025\r\n\r\nabc"];
-        yield 'a missing chunk terminator' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nabX\r\n0\r\n\r\n"];
+        yield 'repeated fields in mixed case' => ["GET /p?q=1 HTTP/1.1\r\nHost: a\r\nCookie: a=1\r\ncookie: b=2\r\nX-A: 1\r\nx-a:2\r\nX-Empty:\r\nExpect: 100-continue\r\nConnection: keep-alive, Close\r\nX-Forwarded-Proto: https\r\n\r\n"];
+        yield 'a missing chunk terminator' =>["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nabX\r\n0\r\n\r\n"];
     }
 
     /**
@@ -120,6 +135,47 @@ final class RequestParserTest extends TestCase
         yield 'an unknown protocol version' => ["GET / HTTP/2.0\r\nHost: a\r\n\r\n"];
         yield 'two spaces in the request line' => ["GET  / HTTP/1.1\r\nHost: a\r\n\r\n"];
         yield 'a relative target' => ["GET users HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'a bare LF before the request line' => ["\r\n\nGET / HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'a bare LF ending a header line' => ["GET / HTTP/1.1\r\nHost: a\nX-A: one\r\n\r\n"];
+        yield 'a bare CR ending a header line' => ["GET / HTTP/1.1\r\nHost: a\r\nX-A: one\r\r\n\r\n"];
+        yield 'a DEL in a value' => ["GET / HTTP/1.1\r\nHost: a\r\nX-A: o\x7Fne\r\n\r\n"];
+        yield 'an empty field name' => ["GET / HTTP/1.1\r\nHost: a\r\n: one\r\n\r\n"];
+        yield 'a field line without a colon' => ["GET / HTTP/1.1\r\nHost: a\r\nX-A one\r\n\r\n"];
+        yield 'a lowercase protocol name' => ["GET / http/1.1\r\nHost: a\r\n\r\n"];
+        yield 'no target' => ["GET HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'a control byte in the target' => ["GET /a\x01 HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'a method that is not a token' => ["GE(T / HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'an empty Content-Length' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: \r\n\r\n"];
+        yield 'an absolute-form target with userinfo' => ["GET http://u@a/ HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'an absolute-form target with a fragment' => ["GET http://a#f HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'an authority target on a method other than CONNECT' => ["GET example.com:443 HTTP/1.1\r\nHost: a\r\n\r\n"];
+        yield 'a chunk line past 1 KiB' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n1;" . str_repeat('x', 1_100) . "\r\na\r\n0\r\n\r\n"];
+    }
+
+    /**
+     * Within a header section the first line that fails decides the
+     * answer, in the order the lines are sent.
+     */
+    public function test_the_first_failing_line_decides_between_400_and_431(): void
+    {
+        $fields = str_repeat("X-A: 1\r\n", 99);
+
+        self::assertSame(431, RequestParser::parse("GET / HTTP/1.1\r\nHost: a\r\n{$fields}X-B : bad\r\n\r\n", self::CEILING), 'the 101st field, though malformed');
+        self::assertSame(400, RequestParser::parse("GET / HTTP/1.1\r\nHost: a\r\nX-B : bad\r\n{$fields}X-C: 1\r\n\r\n", self::CEILING), 'a malformed line before the 101st');
+        self::assertSame(400, RequestParser::parse("GET / HTTP/1.1\r\nHost: a\r\nX-B : bad\r\nX-Big: " . str_repeat('a', RequestParser::MAX_HEAD_BYTES) . "\r\n\r\n", self::CEILING), 'a malformed line before the section passes 32 KiB');
+        self::assertSame(400, RequestParser::head(str_repeat("\r\n", RequestParser::MAX_HEAD_BYTES / 2 + 1) . "GET / HTTP/1.1\r\nHost: a\r\n\r\n"), 'empty lines past the section limit');
+    }
+
+    public function test_a_repeated_expect_is_read_from_its_last_field_and_a_repeated_host_from_neither(): void
+    {
+        $expecting = RequestParser::head("POST / HTTP/1.1\r\nHost: a\r\nExpect: foo\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n");
+        $notExpecting = RequestParser::head("POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nExpect: foo\r\nContent-Length: 3\r\n\r\n");
+
+        self::assertInstanceOf(ParsedHead::class, $expecting);
+        self::assertTrue($expecting->expectsContinue);
+        self::assertInstanceOf(ParsedHead::class, $notExpecting);
+        self::assertFalse($notExpecting->expectsContinue);
+        self::assertSame(400, RequestParser::head("GET / HTTP/1.1\r\nhost: a\r\nHOST: a\r\n\r\n"), 'two Hosts in different case');
     }
 
     /**
