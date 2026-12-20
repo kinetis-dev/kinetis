@@ -209,13 +209,22 @@ final class Server
     {
         $colon = strrpos($authority, ':');
 
-        if ($colon === false || $colon < (int) strrpos($authority, ']')) {
+        if ($colon === false) {
+            return;
+        }
+
+        // At most four characters after the last colon cannot be a port
+        // past 65535, nor more than five digits, so the common case stops
+        // here; only a longer tail needs the IP-literal check and a parse.
+        $length = \strlen($authority) - $colon - 1;
+
+        if ($length < 5 || $colon < (int) strrpos($authority, ']')) {
             return;
         }
 
         $port = substr($authority, $colon + 1);
 
-        if (\strlen($port) > 5 || (int) $port > 0xFFFF) {
+        if ($length > 5 || (int) $port > 0xFFFF) {
             throw new \InvalidArgumentException("Invalid port: {$port}");
         }
     }

@@ -16,6 +16,7 @@ use Kinetis\HttpServer\Server;
 use Kinetis\ProcessSupervisor\DispatchChannel;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
+use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -85,6 +86,43 @@ final class NativeServerRequestTest extends TestCase
         self::assertSame('v', $delegated->getAttribute('k'));
         self::assertSame(['1'], $delegated->getHeader('x-a'));
         self::assertSame('/', $delegated->getRequestTarget());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function authorities(): iterable
+    {
+        foreach ([
+            'a', 'a:', 'a:8080', 'a:00080', 'a:65535', 'a:65536', 'a:99999', 'a:000080', 'a:1000000',
+            '[::1]', '[::ffff]', '[1:2:3:4:5:6:7:8]', '[::1]:', '[::1]:443', '[::1]:65535', '[::1]:65536', '[::1]:000001',
+        ] as $authority) {
+            yield $authority => [$authority];
+        }
+    }
+
+    /**
+     * A request is refused before it is built exactly when the URI it
+     * names could not be built.
+     */
+    #[DataProvider('authorities')]
+    public function test_an_authority_is_refused_exactly_when_no_uri_can_hold_it(string $authority): void
+    {
+        try {
+            new Uri('http://' . $authority . '/');
+            $holdable = true;
+        } catch (InvalidArgumentException) {
+            $holdable = false;
+        }
+
+        try {
+            $this->request("GET / HTTP/1.1\r\nHost: {$authority}\r\n\r\n");
+            $accepted = true;
+        } catch (InvalidArgumentException) {
+            $accepted = false;
+        }
+
+        self::assertSame($holdable, $accepted);
     }
 
     public function test_a_parsed_body_that_is_neither_array_object_nor_null_is_refused(): void
