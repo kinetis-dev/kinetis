@@ -426,10 +426,16 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
      */
     private function render(mysqli $connection, PreflightedQuery $query): string
     {
-        // The pre-flight the caller already passed is why these arms are
-        // the whole set and the last one is a string.
-        return SqlParamInterpolator::render($query, static function (null|bool|int|float|string $value) use ($connection): string {
-            return match (true) {
+        // SqlParamInterpolator::render()'s join, written out here so the
+        // encoder needs no closure over $connection per call: one segment
+        // more than there are values, each value between two of them.
+        $segments = $query->segments;
+        $sql = $segments[0] ?? '';
+
+        foreach ($query->values as $index => $value) {
+            // The pre-flight the caller already passed is why these arms
+            // are the whole set and the last one is a string.
+            $sql .= match (true) {
                 $value === null => 'NULL',
                 \is_bool($value) => $value ? '1' : '0',
                 \is_int($value) => (string) $value,
@@ -439,8 +445,10 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
                 // ({@see SqlParamInterpolator::encodeFloat()}).
                 \is_float($value) => SqlParamInterpolator::encodeFloat($value),
                 default => "'" . $connection->real_escape_string($value) . "'",
-            };
-        });
+            } . $segments[$index + 1];
+        }
+
+        return $sql;
     }
 
     private function acquire(): mysqli
