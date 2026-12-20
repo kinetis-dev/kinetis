@@ -30,6 +30,7 @@ use Kinetis\Tests\Fixtures\InMemoryLogger;
 use Kinetis\Tests\Http\Fixtures\AppScopedConnectionWatcher;
 use Kinetis\Tests\Http\Fixtures\ClientConnectionController;
 use Kinetis\Tests\Http\Fixtures\GoneClientConnection;
+use Kinetis\Tests\Http\Fixtures\SuspendingMiddleware;
 use Kinetis\Tests\Fixtures\ThrowingLogger;
 use Kinetis\Tests\Http\Fixtures\ClassLevelMiddleware;
 use Kinetis\Tests\Http\Fixtures\ConstrainedRouteController;
@@ -64,6 +65,7 @@ use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -475,6 +477,41 @@ final class KernelTest extends TestCase
         self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $gone->getBody(), true));
         self::assertSame(['constructor' => false, 'parameter' => false], json_decode((string) $connected->getBody(), true));
         self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $goneAgain->getBody(), true));
+    }
+
+    /**
+     * A request suspended inside global middleware resumes with its own
+     * request and connection after another request has run to completion
+     * on the same Kernel.
+     */
+    public function test_a_request_suspended_in_middleware_keeps_its_own_request_and_connection(): void
+    {
+        $app = new AppScope();
+        $app->middleware(SuspendingMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+
+        $suspended = new \Fiber(static fn (): ResponseInterface => $kernel->handle(
+            new ServerRequest('GET', '/client-connection', ['X-Suspend' => '1', 'X-Request-Id' => 'first']),
+            new GoneClientConnection(),
+        ));
+        $suspended->start();
+        self::assertTrue($suspended->isSuspended());
+
+        $second = $kernel->handle(
+            new ServerRequest('GET', '/client-connection', ['X-Request-Id' => 'second']),
+            new UnobservableClientConnection(),
+        );
+        $suspended->resume();
+        $first = $suspended->getReturn();
+        self::assertInstanceOf(ResponseInterface::class, $first);
+
+        self::assertSame('second', $second->getHeaderLine('X-Request-Id'));
+        self::assertSame(['constructor' => false, 'parameter' => false], json_decode((string) $second->getBody(), true));
+        self::assertSame('first', $first->getHeaderLine('X-Request-Id'));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $first->getBody(), true));
     }
 
     public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void

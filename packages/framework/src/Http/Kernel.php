@@ -351,10 +351,15 @@ final class Kernel
             // the kind likely to need a per-request dependency (a resolved
             // "current user", TransactionGuard, ...), so it gets the same
             // fresh-per-request container a controller would.
-            $routeMiddleware = array_map(
-                $scope->get(...),
-                $this->routeMiddleware[$match->route] ??= Middleware::expandGroups($match->route->middleware, $this->groups),
-            );
+            $routeMiddlewareClasses = $this->routeMiddleware[$match->route]
+                ??= Middleware::expandGroups($match->route->middleware, $this->groups);
+
+            // An empty pipeline would only call its core.
+            if ($routeMiddlewareClasses === []) {
+                return $dispatcher->dispatch($match, $request);
+            }
+
+            $routeMiddleware = array_map($scope->get(...), $routeMiddlewareClasses);
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
                 new CallableRequestHandler(
