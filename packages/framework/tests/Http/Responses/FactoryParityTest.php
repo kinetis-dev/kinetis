@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\Tests\Http\Responses;
+
+use Closure;
+use InvalidArgumentException;
+use Kinetis\Config\Config;
+use Kinetis\Http\CallableRequestHandler;
+use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
+use Kinetis\Http\Responses\BufferedResponse;
+use Kinetis\Http\Responses\ErrorResponse;
+use Kinetis\Http\Responses\HtmlResponse;
+use Kinetis\Http\Responses\JsonResponse;
+use Kinetis\Http\Responses\PlainTextResponse;
+use Kinetis\Http\Responses\RedirectResponse;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+
+/**
+ * Each factory builds a BufferedResponse that answers exactly as the
+ * Nyholm response it used to build, by the same calls, answers: status,
+ * reason phrase, protocol, header names, case, order and values, and
+ * body, and its rendered header lines are those headers.
+ */
+final class FactoryParityTest extends TestCase
+{
+    private const array CALLER = ['X-B' => '2', 'content-type' => 'text/csv', 'X-A' => ' 1 ', 'location' => '/old'];
+
+    /**
+     * @return iterable<string, array{Closure(): ResponseInterface, Closure(): ResponseInterface}>
+     */
+    public static function factories(): iterable
+    {
+        foreach (['no caller headers' => [], 'caller headers' => self::CALLER] as $label => $headers) {
+            $text = $headers;
+
+            foreach ($text as $name => $_) {
+                if (strcasecmp($name, 'Content-Type') === 0) {
+                    unset($text[$name]);
+                }
+            }
+
+            yield "plain text, {$label}" => [
+                static fn (): ResponseInterface => PlainTextResponse::create('hello', 201, $headers),
+                static fn (): ResponseInterface => new Response(201, [...$text, 'Content-Type' => 'text/plain; charset=utf-8'], 'hello'),
+            ];
+            yield "json, {$label}" => [
+                static fn (): ResponseInterface => JsonResponse::create(['a' => 'é/1'], 200, $headers),
+                static fn (): ResponseInterface => new Response(200, [...$text, 'Content-Type' => 'application/json'], json_encode(['a' => 'é/1'], JSON_THROW_ON_ERROR)),
+            ];
+            yield "html, {$label}" => [
+                static fn (): ResponseInterface => HtmlResponse::create('<p>x</p>', 200, $headers),
+                static fn (): ResponseInterface => (new Response(200, $headers, '<p>x</p>'))->withHeader('Content-Type', 'text/html; charset=utf-8'),
+            ];
+            yield "redirect, {$label}" => [
+                static fn (): ResponseInterface => RedirectResponse::to('/next ', 303, $headers),
+                static fn (): ResponseInterface => (new Response(303, $headers))->withHeader('Location', '/next '),
+            ];
+            yield "error, {$label}" => [
+                static fn (): ResponseInterface => ErrorResponse::create(405, 'no', $headers),
+                static fn (): ResponseInterface => new Response(405, [...$headers, 'Content-Type' => 'application/json'], json_encode(['error' => 'no'], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)),
+            ];
+        }
+    }
+
+    /**
+     * @param Closure(): ResponseInterface $factory
+     * @param Closure(): ResponseInterface $nyholm
+     */
+    #[DataProvider('factories')]
+    public function test_a_factory_response_answers_as_the_nyholm_one_did(Closure $factory, Closure $nyholm): void
+    {
+        self::assertParity($nyholm(), $factory());
+    }
+
+    /**
+     * After the security headers are added both answer alike, and the
+     * factory's response is still one whose lines are current.
+     *
+     * @param Closure(): ResponseInterface $factory
+     * @param Closure(): ResponseInterface $nyholm
+     */
+    #[DataProvider('factories')]
+    public function test_a_factory_response_with_security_headers_answers_as_the_nyholm_one_did(Closure $factory, Closure $nyholm): void
+    {
+        $middleware = new SecurityHeadersMiddleware(new Config([
+            'SECURITY_CSP' => "default-src 'self'",
+            'SECURITY_HSTS_MAX_AGE' => '60',
+            'SECURITY_FRAME_OPTIONS' => 'SAMEORIGIN',
+        ]));
+        $through = static fn (Closure $response): ResponseInterface => $middleware->process(
+            new ServerRequest('GET', '/'),
+            new CallableRequestHandler(static fn (): ResponseInterface => $response()),
+        );
+
+        self::assertParity($through($nyholm), $through($factory));
+    }
+
+    /**
+     * A per-request nonce policy reaches a factory's response through the
+     * same one-clone path, with the nonce the handler received.
+     */
+    public function test_the_nonce_policy_reaches_a_factory_response_with_its_own_nonce(): void
+    {
+        $middleware = new SecurityHeadersMiddleware(new Config(['SECURITY_CSP' => "script-src 'nonce-{nonce}'"]));
+        $nonces = [];
+        $responses = [];
+
+        for ($i = 0; $i < 2; $i++) {
+            $responses[] = $middleware->process(new ServerRequest('GET', '/'), new CallableRequestHandler(static function ($request) use (&$nonces): ResponseInterface {
+                $nonces[] = $request->getAttribute(SecurityHeadersMiddleware::NONCE_ATTRIBUTE);
+
+                return HtmlResponse::create('<p>x</p>');
+            }));
+        }
+
+        self::assertNotSame($nonces[0], $nonces[1]);
+
+        foreach ($responses as $i => $response) {
+            self::assertInstanceOf(BufferedResponse::class, $response);
+            self::assertSame("script-src 'nonce-{$nonces[$i]}'", $response->getHeaderLine('Content-Security-Policy'));
+            self::assertSame(self::render($response), $response->headerLines());
+        }
+    }
+
+    /**
+     * A caller's own Content-Type or Location is still refused when it is
+     * no header value, as the Nyholm response refused it.
+     */
+    public function test_a_caller_header_no_response_can_hold_is_still_refused(): void
+    {
+        foreach ([
+            static fn (): ResponseInterface => HtmlResponse::create('x', 200, ['content-type' => "a\nb"]),
+            static fn (): ResponseInterface => RedirectResponse::to('/x', 302, ['Location' => "a\nb"]),
+            static fn (): ResponseInterface => RedirectResponse::to("/x\n"),
+        ] as $i => $refused) {
+            try {
+                $refused();
+                self::fail("case {$i} was accepted");
+            } catch (InvalidArgumentException $e) {
+                self::assertSame('Header values must be RFC 7230 compatible strings', $e->getMessage());
+            }
+        }
+    }
+
+    private static function assertParity(ResponseInterface $nyholm, ResponseInterface $factory): void
+    {
+        self::assertInstanceOf(BufferedResponse::class, $factory);
+        self::assertSame(
+            [$nyholm->getStatusCode(), $nyholm->getReasonPhrase(), $nyholm->getProtocolVersion(), $nyholm->getHeaders(), (string) $nyholm->getBody()],
+            [$factory->getStatusCode(), $factory->getReasonPhrase(), $factory->getProtocolVersion(), $factory->getHeaders(), (string) $factory->getBody()],
+        );
+        self::assertSame(self::render($nyholm), $factory->headerLines());
+    }
+
+    /** The lines a server writes for a response's headers, from getHeaders(). */
+    private static function render(ResponseInterface $response): string
+    {
+        $lines = '';
+
+        foreach ($response->getHeaders() as $name => $values) {
+            foreach ($values as $value) {
+                $lines .= "{$name}: {$value}\r\n";
+            }
+        }
+
+        return $lines;
+    }
+}

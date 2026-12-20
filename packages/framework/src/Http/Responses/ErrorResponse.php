@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Http\Responses;
 
-use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -28,7 +27,7 @@ final class ErrorResponse
      */
     public static function create(int $status, string $message, array $headers = []): ResponseInterface
     {
-        return new Response(
+        return new BufferedResponse(
             status: $status,
             headers: [...$headers, 'Content-Type' => 'application/json'],
             // JSON_INVALID_UTF8_SUBSTITUTE: $message can be arbitrary

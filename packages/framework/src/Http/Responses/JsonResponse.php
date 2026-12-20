@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Http\Responses;
 
-use Kinetis\Http\StringStream;
-use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
 final class JsonResponse
@@ -23,10 +21,6 @@ final class JsonResponse
 
         $headers['Content-Type'] = 'application/json';
 
-        return new Response(
-            status: $status,
-            headers: $headers,
-            body: new StringStream(json_encode($data, JSON_THROW_ON_ERROR)),
-        );
+        return new BufferedResponse($status, $headers, json_encode($data, JSON_THROW_ON_ERROR));
     }
 }

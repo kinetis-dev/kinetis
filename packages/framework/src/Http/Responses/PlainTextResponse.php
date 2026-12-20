@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Http\Responses;
 
-use Kinetis\Http\StringStream;
-use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
 final class PlainTextResponse
@@ -23,10 +21,6 @@ final class PlainTextResponse
 
         $headers['Content-Type'] = 'text/plain; charset=utf-8';
 
-        return new Response(
-            status: $status,
-            headers: $headers,
-            body: new StringStream($text),
-        );
+        return new BufferedResponse($status, $headers, $text);
     }
 }
