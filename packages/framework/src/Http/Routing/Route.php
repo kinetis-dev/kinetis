@@ -43,6 +43,13 @@ final class Route
 
     private readonly string $pattern;
 
+    /**
+     * The template's text before its first placeholder, which the
+     * compiled pattern matches byte for byte right after `\A`: a path
+     * that does not start with it cannot match.
+     */
+    private readonly string $literalPrefix;
+
     /** @var list<string> */
     private readonly array $paramNames;
 
@@ -110,6 +117,7 @@ final class Route
         $this->paramNames = self::collectParams($segments, $this->pathTemplate);
         $this->where = self::canonicalConstraints($where, $this->paramNames, $this->pathTemplate);
         $this->pattern = self::compile($segments, $this->where);
+        $this->literalPrefix = isset($segments[0]) && $segments[0]['type'] === 'literal' ? $segments[0]['value'] : '';
 
         // Each fragment compiles alone; this probes their combination,
         // such as two fragments defining one group name.
@@ -438,6 +446,10 @@ final class Route
      */
     public function matchNormalizedPath(string $path): ?array
     {
+        if (!str_starts_with($path, $this->literalPrefix)) {
+            return null;
+        }
+
         $result = preg_match($this->pattern, $path, $matches);
 
         if ($result === false) {
