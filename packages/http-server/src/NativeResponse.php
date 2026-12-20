@@ -1,0 +1,332 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\HttpServer;
+
+use InvalidArgumentException;
+use Kinetis\Http\StringStream;
+use Kinetis\Runtime\DefaultHeadersResponseInterface;
+use Nyholm\Psr7\Response;
+use Psr\Http\Message\StreamInterface;
+
+/**
+ * A buffered response that keeps, beside each header, the lines
+ * {@see Connection} writes for it, rendered when the header is set, so
+ * its head is written without another pass over the headers. Headers,
+ * status and reason phrase are validated and ordered as Nyholm's response
+ * validates and orders them: the head written for one equals the head
+ * written for a Nyholm response built by the same calls.
+ *
+ * `withDefaultHeaders()` adds every missing default header in one clone.
+ *
+ * @internal
+ */
+final class NativeResponse implements DefaultHeadersResponseInterface, \Psr\Http\Message\ResponseInterface
+{
+    /** The headers whose lines this server writes itself, from what it sends. */
+    public const array FRAMING = ['content-length' => true, 'transfer-encoding' => true, 'connection' => true];
+
+    private const string NAME = "@^[!#$%&'*+.^_`|~0-9A-Za-z-]+$@D";
+
+    private const string VALUE = "@^[ \t\x21-\x7E\x80-\xFF]*$@D";
+
+    /** @var array<int, string> each status's default reason phrase, Nyholm's */
+    private static array $phrases = [];
+
+    /** @var array<string, list<string>> */
+    private array $headers = [];
+
+    /** @var array<string, string> lower-case name => name as stored */
+    private array $names = [];
+
+    /** @var array<string, string> lower-case name => its lines on the wire, for every header but FRAMING */
+    private array $lines = [];
+
+    private ?StreamInterface $stream = null;
+
+    private string $reason;
+
+    private string $protocol = '1.1';
+
+    /**
+     * @param array<string, string|int|float|list<string|int|float>> $headers
+     */
+    public function __construct(
+        private int $status = 200,
+        array $headers = [],
+        private string $body = '',
+    ) {
+        $this->reason = self::phrase($status);
+
+        foreach ($headers as $name => $value) {
+            $this->add((string) $name, $value);
+        }
+    }
+
+    /**
+     * The lines of every header this server does not write itself, in
+     * the order getHeaders() lists them.
+     */
+    public function headerLines(): string
+    {
+        return implode('', $this->lines);
+    }
+
+    #[\Override]
+    public function withDefaultHeaders(array $headers): static
+    {
+        $new = null;
+
+        foreach ($headers as $lower => [$name, $value]) {
+            if (isset($this->names[$lower])) {
+                continue;
+            }
+
+            $new ??= clone $this;
+            $new->set($name, $lower, [$value]);
+        }
+
+        return $new ?? $this;
+    }
+
+    #[\Override]
+    public function getProtocolVersion(): string
+    {
+        return $this->protocol;
+    }
+
+    #[\Override]
+    public function withProtocolVersion(string $version): static
+    {
+        if (preg_match('@^[0-9]+(?:\.[0-9]+)?$@D', $version) !== 1) {
+            throw new InvalidArgumentException('Protocol version must be a valid HTTP version number');
+        }
+
+        if ($this->protocol === $version) {
+            return $this;
+        }
+
+        $new = clone $this;
+        $new->protocol = $version;
+
+        return $new;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    #[\Override]
+    public function getHeaders(): array
+    {
+        return $this->headers;
+    }
+
+    #[\Override]
+    public function hasHeader(string $name): bool
+    {
+        return isset($this->names[strtolower($name)]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    #[\Override]
+    public function getHeader(string $name): array
+    {
+        $stored = $this->names[strtolower($name)] ?? null;
+
+        return $stored === null ? [] : $this->headers[$stored];
+    }
+
+    #[\Override]
+    public function getHeaderLine(string $name): string
+    {
+        return implode(', ', $this->getHeader($name));
+    }
+
+    /**
+     * Replaces the header, moving it to the end, as Nyholm does.
+     *
+     * @param string|int|float|list<string|int|float> $value
+     */
+    #[\Override]
+    public function withHeader(string $name, $value): static
+    {
+        $values = self::values($name, $value);
+        $lower = strtolower($name);
+        $new = clone $this;
+
+        if (isset($new->names[$lower])) {
+            unset($new->headers[$new->names[$lower]], $new->lines[$lower]);
+        }
+
+        $new->set($name, $lower, $values);
+
+        return $new;
+    }
+
+    /**
+     * Appends to the header in its place, under the name it has, as
+     * Nyholm does.
+     *
+     * @param string|int|float|list<string|int|float> $value
+     */
+    #[\Override]
+    public function withAddedHeader(string $name, $value): static
+    {
+        if ($name === '') {
+            throw new InvalidArgumentException('Header name must be an RFC 7230 compatible string');
+        }
+
+        $new = clone $this;
+        $new->add($name, $value);
+
+        return $new;
+    }
+
+    #[\Override]
+    public function withoutHeader(string $name): static
+    {
+        $lower = strtolower($name);
+
+        if (!isset($this->names[$lower])) {
+            return $this;
+        }
+
+        $new = clone $this;
+        unset($new->headers[$new->names[$lower]], $new->names[$lower], $new->lines[$lower]);
+
+        return $new;
+    }
+
+    #[\Override]
+    public function getBody(): StreamInterface
+    {
+        return $this->stream ??= new StringStream($this->body);
+    }
+
+    #[\Override]
+    public function withBody(StreamInterface $body): static
+    {
+        if ($body === $this->stream) {
+            return $this;
+        }
+
+        $new = clone $this;
+        $new->stream = $body;
+
+        return $new;
+    }
+
+    #[\Override]
+    public function getStatusCode(): int
+    {
+        return $this->status;
+    }
+
+    #[\Override]
+    public function withStatus(int $code, string $reasonPhrase = ''): static
+    {
+        if ($code < 100 || $code > 599) {
+            throw new InvalidArgumentException(\sprintf('Status code has to be an integer between 100 and 599. A status code of %d was given', $code));
+        }
+
+        $reason = $reasonPhrase === '' ? self::phrase($code) : $reasonPhrase;
+
+        if (preg_match(self::VALUE, $reason) !== 1) {
+            throw new InvalidArgumentException('Reason phrase must be a valid HTTP reason phrase');
+        }
+
+        $new = clone $this;
+        $new->status = $code;
+        $new->reason = $reason;
+
+        return $new;
+    }
+
+    #[\Override]
+    public function getReasonPhrase(): string
+    {
+        return $this->reason;
+    }
+
+    /**
+     * @param string|int|float|list<string|int|float> $value
+     */
+    private function add(string $name, mixed $value): void
+    {
+        $values = self::values($name, $value);
+        $lower = strtolower($name);
+        $stored = $this->names[$lower] ?? null;
+
+        if ($stored === null) {
+            $this->set($name, $lower, $values);
+
+            return;
+        }
+
+        $this->set($stored, $lower, [...$this->headers[$stored], ...$values]);
+    }
+
+    /**
+     * @param list<string> $values
+     */
+    private function set(string $name, string $lower, array $values): void
+    {
+        $this->names[$lower] = $name;
+        $this->headers[$name] = $values;
+
+        if (!isset(self::FRAMING[$lower])) {
+            $lines = '';
+
+            foreach ($values as $value) {
+                $lines .= "{$name}: {$value}\r\n";
+            }
+
+            $this->lines[$lower] = $lines;
+        }
+    }
+
+    /**
+     * The header's values, each trimmed, refused unless the name is a
+     * token and every value a field value: Nyholm's rule.
+     *
+     * @return list<string>
+     */
+    private static function values(string $name, mixed $value): array
+    {
+        if (preg_match(self::NAME, $name) !== 1) {
+            throw new InvalidArgumentException('Header name must be an RFC 7230 compatible string');
+        }
+
+        if (\is_array($value) && $value === []) {
+            throw new InvalidArgumentException('Header values must be a string or an array of strings, empty array given');
+        }
+
+        $values = [];
+
+        foreach (\is_array($value) ? $value : [$value] as $item) {
+            if ((!is_numeric($item) && !\is_string($item)) || preg_match(self::VALUE, (string) $item) !== 1) {
+                throw new InvalidArgumentException('Header values must be RFC 7230 compatible strings');
+            }
+
+            $values[] = trim((string) $item, " \t");
+        }
+
+        return $values;
+    }
+
+    /**
+     * Cached per status a response may carry, so the cache holds at most
+     * one phrase for each of them.
+     */
+    private static function phrase(int $status): string
+    {
+        if ($status < 100 || $status > 599) {
+            return '';
+        }
+
+        return self::$phrases[$status] ??= (new Response($status))->getReasonPhrase();
+    }
+}

@@ -32,12 +32,16 @@ final class Server
     /** Bytes a connection buffers while a request runs before it stops reading. */
     public readonly int $bufferCap;
 
-    public string $date;
+    /** The `Date` header line, refreshed by the sweep. */
+    public string $dateLine;
 
     public bool $stopping = false;
 
     /** @var array<int, Connection> */
     private array $connections = [];
+
+    /** @var array<int, array{string, string}> status => its first reason phrase and status line */
+    private array $statusLines = [];
 
     /** @var Suspension<null>|null the accept loop, waiting for a connection to close */
     private ?Suspension $capacity = null;
@@ -57,7 +61,7 @@ final class Server
     ) {
         $this->fibers = new RequestFiberPool();
         $this->bufferCap = RequestParser::MAX_HEAD_BYTES + $maxBodyBytes + Connection::READ_BYTES;
-        $this->date = gmdate('D, d M Y H:i:s') . ' GMT';
+        $this->dateLine = self::dateLine();
     }
 
     /**
@@ -91,12 +95,31 @@ final class Server
     /** The per-second sweep: the `Date` header, and every connection's deadline. */
     public function sweep(): void
     {
-        $this->date = gmdate('D, d M Y H:i:s') . ' GMT';
+        $this->dateLine = self::dateLine();
         $now = microtime(true);
 
         foreach ($this->connections as $connection) {
             $connection->expire($now);
         }
+    }
+
+    /**
+     * The status line for $status and $reason. The line for the first
+     * reason phrase each status is written with is kept, so the cache
+     * holds at most one line per status and nothing from a request.
+     */
+    public function statusLine(int $status, string $reason): string
+    {
+        $cached = $this->statusLines[$status] ?? null;
+
+        if ($cached !== null && $cached[0] === $reason) {
+            return $cached[1];
+        }
+
+        $line = "HTTP/1.1 {$status} {$reason}\r\n";
+        $this->statusLines[$status] ??= [$reason, $line];
+
+        return $line;
     }
 
     public function forget(Connection $connection): void
@@ -198,5 +221,10 @@ final class Server
         if (\strlen($port) > 5 || (int) $port > 0xFFFF) {
             throw new \InvalidArgumentException("Invalid port: {$port}");
         }
+    }
+
+    private static function dateLine(): string
+    {
+        return 'Date: ' . gmdate('D, d M Y H:i:s') . " GMT\r\n";
     }
 }

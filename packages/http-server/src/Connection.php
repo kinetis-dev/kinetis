@@ -391,7 +391,7 @@ final class Connection implements ClientConnectionInterface
     private function dispatch(ParsedHead $head, string $body): void
     {
         if ($head->path === HttpServerAdapter::HEALTH_PATH) {
-            $this->write($this->serializeHead(new Response(204), null, false, !$head->keepAlive));
+            $this->write($this->serializeHead(new NativeResponse(204), null, false, !$head->keepAlive));
             $this->closing = $this->closing || !$head->keepAlive;
 
             return;
@@ -562,31 +562,37 @@ final class Connection implements ClientConnectionInterface
      * The status line and header section of $response. The connection
      * framing headers are this server's: the application's
      * `Content-Length`, `Transfer-Encoding` and `Connection` are replaced
-     * by the ones that describe what is sent.
+     * by the ones that describe what is sent. A {@see NativeResponse}
+     * hands over the lines it rendered as its headers were set.
      */
     private function serializeHead(ResponseInterface $response, ?int $length, bool $chunked, bool $close): string
     {
-        $status = $response->getStatusCode();
-        $wire = "HTTP/1.1 {$status} " . $response->getReasonPhrase() . "\r\n";
-        $dated = false;
+        $wire = $this->server->statusLine($response->getStatusCode(), $response->getReasonPhrase());
 
-        foreach ($response->getHeaders() as $name => $values) {
-            $name = (string) $name;
-            $lower = strtolower($name);
+        if ($response instanceof NativeResponse) {
+            $wire .= $response->headerLines();
+            $dated = $response->hasHeader('Date');
+        } else {
+            $dated = false;
 
-            if ($name === '' || $lower === 'content-length' || $lower === 'transfer-encoding' || $lower === 'connection') {
-                continue;
-            }
+            foreach ($response->getHeaders() as $name => $values) {
+                $name = (string) $name;
+                $lower = strtolower($name);
 
-            $dated = $dated || $lower === 'date';
+                if ($name === '' || isset(NativeResponse::FRAMING[$lower])) {
+                    continue;
+                }
 
-            foreach ($values as $value) {
-                $wire .= "{$name}: {$value}\r\n";
+                $dated = $dated || $lower === 'date';
+
+                foreach ($values as $value) {
+                    $wire .= "{$name}: {$value}\r\n";
+                }
             }
         }
 
         if (!$dated) {
-            $wire .= 'Date: ' . $this->server->date . "\r\n";
+            $wire .= $this->server->dateLine;
         }
 
         if ($length !== null) {

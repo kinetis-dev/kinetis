@@ -8,9 +8,13 @@ use Closure;
 use Fiber;
 use InvalidArgumentException;
 use Kinetis\Async\Timer;
+use Kinetis\Config\Config;
+use Kinetis\Http\CallableRequestHandler;
+use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\HttpServer\Connection;
+use Kinetis\HttpServer\NativeResponse;
 use Kinetis\HttpServer\Server;
 use Kinetis\Orm\EntityManagerRegistry;
 use Kinetis\Orm\Exception\CrossFiberAccessException;
@@ -20,6 +24,7 @@ use Kinetis\ProcessSupervisor\DispatchChannel;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\ResponseWriter;
 use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -286,6 +291,71 @@ final class ConnectionTest extends TestCase
 
         self::assertStringStartsWith('HTTP/1.1 400 Bad Request', self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '}')));
         self::assertSame(0, $this->handled);
+    }
+
+    /**
+     * @return iterable<string, array{Closure(ResponseInterface): ResponseInterface}>
+     */
+    public static function responseEdits(): iterable
+    {
+        yield 'as constructed' => [static fn (ResponseInterface $r): ResponseInterface => $r];
+        yield 'a header replaced, moving it last' => [static fn (ResponseInterface $r): ResponseInterface => $r->withHeader('x-multi', ['c ', ' d'])];
+        yield 'a header appended in place' => [static fn (ResponseInterface $r): ResponseInterface => $r->withAddedHeader('CONTENT-TYPE', 'charset=utf-8')->withAddedHeader('X-New', 7)];
+        yield 'a header removed' => [static fn (ResponseInterface $r): ResponseInterface => $r->withoutHeader('x-MULTI')];
+        yield 'a date of its own' => [static fn (ResponseInterface $r): ResponseInterface => $r->withHeader('date', 'Thu, 01 Jan 1970 00:00:00 GMT')];
+        yield 'a status with its own reason' => [static fn (ResponseInterface $r): ResponseInterface => $r->withStatus(299, 'Fine')];
+        yield 'a status with the default reason' => [static fn (ResponseInterface $r): ResponseInterface => $r->withStatus(418)];
+        yield 'security headers added' => [static fn (ResponseInterface $r): ResponseInterface => new SecurityHeadersMiddleware(new Config([
+            'SECURITY_CSP' => "default-src 'self'",
+            'SECURITY_HSTS_MAX_AGE' => '60',
+        ]))->process(new ServerRequest('GET', '/'), new CallableRequestHandler(static fn (): ResponseInterface => $r))];
+    }
+
+    /**
+     * A NativeResponse and a Nyholm response built by the same calls go
+     * out as the same bytes, the framing headers the application set
+     * replaced by this server's.
+     *
+     * @param Closure(ResponseInterface): ResponseInterface $edit
+     */
+    #[DataProvider('responseEdits')]
+    public function test_a_native_response_is_written_as_the_same_bytes_as_a_nyholm_one(Closure $edit): void
+    {
+        $headers = [
+            'Content-Type' => 'text/plain',
+            'X-Multi' => ['a', 'b'],
+            'content-length' => '99',
+            'Connection' => 'keep-alive',
+            'x-frame-options' => 'SAMEORIGIN',
+        ];
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => $edit(
+            $request->getUri()->getPath() === '/native' ? new NativeResponse(200, $headers, 'body') : new Response(200, $headers, 'body'),
+        ));
+
+        fwrite($client, "GET /nyholm HTTP/1.1\r\nHost: a\r\n\r\n");
+        $nyholm = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'body'));
+        fwrite($client, "GET /native HTTP/1.1\r\nHost: a\r\n\r\n");
+        $native = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'body'));
+
+        self::assertStringContainsString("\r\nContent-Length: 4\r\nConnection: keep-alive\r\n\r\nbody", $nyholm);
+        self::assertSame($nyholm, $native);
+    }
+
+    /**
+     * The cached status line follows the reason phrase a response
+     * carries.
+     */
+    public function test_each_response_is_written_with_its_own_reason_phrase(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], 'x', '1.1', $request->getUri()->getQuery() === '' ? null : $request->getUri()->getQuery()));
+        $lines = [];
+
+        foreach (['', 'Fine', '', 'Fine'] as $reason) {
+            fwrite($client, "GET /?{$reason} HTTP/1.1\r\nHost: a\r\n\r\n");
+            $lines[] = strstr(self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\nx")), "\r\n", true);
+        }
+
+        self::assertSame(['HTTP/1.1 200 OK', 'HTTP/1.1 200 Fine', 'HTTP/1.1 200 OK', 'HTTP/1.1 200 Fine'], $lines);
     }
 
     /**
