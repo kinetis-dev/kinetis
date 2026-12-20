@@ -638,6 +638,12 @@ configuration never means something different on another runtime:
 | `DB_APP_NAME` | Rejected | Rejected | `application_name` | `application_name` |
 | `DB_COMPRESSION` | `MYSQLI_CLIENT_COMPRESS` | `Pdo\Mysql::ATTR_COMPRESS` | Rejected | Rejected |
 
+`DB_CONNECT_TIMEOUT` bounds only establishing a connection. Kinetis sets
+no client-side statement or read timeout: a query runs until the server
+answers or the connection fails. Bound long statements on the server,
+for example with `max_execution_time` on MySQL or `statement_timeout` on
+Postgres.
+
 A TLS connection that verifies the server, with a client certificate for
 servers that authenticate the client too:
 

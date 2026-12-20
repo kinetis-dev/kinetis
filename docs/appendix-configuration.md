@@ -261,7 +261,7 @@ ORM is first used.
 | `DB_SSL_CA` | | CA bundle path for the verify modes. |
 | `DB_SSL_CERT` | | Client certificate for mutual TLS; requires `DB_SSL_KEY` and a TLS `DB_SSLMODE`. |
 | `DB_SSL_KEY` | | Client private key; requires `DB_SSL_CERT`. Postgres requires `0600` permissions. |
-| `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Unset means no client-side connect timeout. |
+| `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Bounds connecting only; no statement timeout exists. Unset means no client-side connect timeout. |
 | `DB_APP_NAME` | | Postgres `application_name`. Rejected by the MySQL drivers. |
 | `DB_COMPRESSION` | | MySQL protocol compression. On for `1`/`true`/`on`/`yes` (case-insensitively); any other value is off. Rejected by the Postgres drivers. |
 | `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per server process under the amphp runtime, where `APP_CORES` is the process count, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
