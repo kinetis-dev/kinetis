@@ -20,8 +20,8 @@ use Throwable;
  *
  * The handler a middleware receives is a clone of this pipeline
  * positioned one layer further in, sharing the same list. It is
- * immutable, so a middleware may call it any number of times, from any
- * Fiber, during or after its own process() call.
+ * immutable, so a middleware may call it more than once, or from
+ * another Fiber, and each call runs every inner layer.
  */
 final readonly class MiddlewarePipeline implements RequestHandlerInterface
 {
