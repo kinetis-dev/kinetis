@@ -27,7 +27,7 @@
 # MySQL; pgsql, pdo_pgsql, libpq and postgresql-dev without PostgreSQL;
 # intl, icu-libs and icu-dev without kinetis/i18n.
 
-FROM php:8.5.13-cli-alpine
+FROM php:8.5.14-cli-alpine
 
 RUN apk add --no-cache icu-libs libevent libpq openssl \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libevent-dev linux-headers openssl-dev postgresql-dev \

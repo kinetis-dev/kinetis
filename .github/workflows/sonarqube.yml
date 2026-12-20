@@ -154,7 +154,7 @@ jobs:
           # bash is for mcp-docs' suite, which drives setup.sh; see
           # ci.yml's own bash leg.
           cat > /tmp/coverage-image/Dockerfile <<'DOCKERFILE'
-          FROM php:8.5.13-cli-alpine
+          FROM php:8.5.14-cli-alpine
           RUN apk add --no-cache bash gcc g++ make autoconf pkgconf re2c postgresql-dev linux-headers curl icu-dev icu-data-full \
            && docker-php-ext-install mysqli pdo_mysql pgsql pdo_pgsql sockets intl pcntl \
            && curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 --output /usr/local/bin/pie.phar https://github.com/php/pie/releases/download/1.4.10/pie.phar \
@@ -224,7 +224,7 @@ jobs:
           fi
 
       - name: SonarQube Cloud scan
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 

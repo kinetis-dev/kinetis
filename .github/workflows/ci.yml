@@ -154,14 +154,14 @@ jobs:
           - { name: skeleton, dir: packages/skeleton, phpunit: true }
           - { name: tools, dir: tools, phpunit: true, needsGit: true }
         include:
-          - { php-version: '8.5', php-image: '8.5.13' }
-          - { php-version: '8.6', php-image: '8.6.0' }
+          - { php-version: '8.5', php-image: '8.5.14' }
+          - { php-version: '8.6', php-image: '8.6.1' }
           # Outside the package list, so it runs on PHP 8.5 only: the
           # leg builds ext-kinetis_eventloop with PIE, and its suite
           # tests the extension's classes under their Revolt names. The
           # Composer image lacks the extension; every PHP step below
           # runs with it.
-          - { php-version: '8.5', php-image: '8.5.13', package: { name: eventloop-revolt-bridge, dir: packages/eventloop-revolt-bridge, phpunit: true, needsKinetisEventloop: true, composerFlags: "--ignore-platform-req=ext-kinetis_eventloop" } }
+          - { php-version: '8.5', php-image: '8.5.14', package: { name: eventloop-revolt-bridge, dir: packages/eventloop-revolt-bridge, phpunit: true, needsKinetisEventloop: true, composerFlags: "--ignore-platform-req=ext-kinetis_eventloop" } }
     steps:
       - uses: actions/checkout@v7
 

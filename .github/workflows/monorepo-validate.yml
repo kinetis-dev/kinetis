@@ -61,14 +61,14 @@ jobs:
           docker run --rm \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
             -e GITHUB_EVENT_BEFORE \
-            -v "$PWD":/app -w /app php:8.5.13-cli-alpine sh -c "apk add --no-cache git >/dev/null 2>&1 && php tools/validate-manifest.php $base_arg"
+            -v "$PWD":/app -w /app php:8.5.14-cli-alpine sh -c "apk add --no-cache git >/dev/null 2>&1 && php tools/validate-manifest.php $base_arg"
 
       - name: Validate docs/_extra/catalogue.json
         # The page list kinetis/mcp-docs serves: schema, every path a
         # real page, every docs/*.md page listed, every package in the
         # manifest (see tools/validate-docs-catalogue.php).
         run: |
-          docker run --rm -v "$PWD":/app -w /app php:8.5.13-cli-alpine php tools/validate-docs-catalogue.php
+          docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php tools/validate-docs-catalogue.php
 
       - name: composer validate --strict (every package)
         # Not matrixed: each check is near-instant and there's no build

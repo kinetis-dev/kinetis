@@ -23,8 +23,8 @@ release repo and tags the release here as `<key>/v<version>`; see
 ## `ci.yml`: static checks and unit tests, per package
 
 One job per package (every package in `packages.manifest.json`, plus
-`tools/`), matrixed across PHP 8.5 and 8.6 (`php:8.5.13-cli-alpine` and
-`php:8.6.0-cli-alpine`) so every check below runs against both,
+`tools/`), matrixed across PHP 8.5 and 8.6 (`php:8.5.14-cli-alpine` and
+`php:8.6.1-cli-alpine`) so every check below runs against both,
 not just one, each running against the exact same Docker images used
 for local development. The official PHP 8.6 images ship without
 mbstring, so the job first builds the leg's image with it added. Every push to `main` runs the whole matrix,
@@ -241,13 +241,13 @@ rather than which form it took.
   slots it changes. The job runs the suite twice against one cluster to
   enforce that isolation.
 - **`runtime-conformance`** (matrix: a `dunglas/frankenphp` worker behind
-  Caddy; `php:8.5.13-fpm-alpine` behind `nginx:alpine`) runs the shared runtime
+  Caddy; `php:8.5.14-fpm-alpine` behind `nginx:alpine`) runs the shared runtime
   adapter conformance suite (`Kinetis\Testing\Runtime`, see
   {doc}`testing`) against each real SAPI, where the committed framework
   suite can only spawn `php -S`. The same shape as the local
   verification: the SAPI serving the conformance fixture (one FrankenPHP
   container; nginx plus a PHP-FPM container for the FPM leg), and a
-  `php:8.5.13-cli-alpine` runner on the same Docker network executing
+  `php:8.5.14-cli-alpine` runner on the same Docker network executing
   `RemoteSuperglobalsConformanceTest` against it, every container
   mounting the checkout at `/app` so the fixture's state directory is
   one path on every side. Readiness is the fixture's own
@@ -295,7 +295,7 @@ rather than which form it took.
   its stop after repeated boot failures, and its exit status;
   `SupervisorDispatchTest` runs it over real server processes and
   keep-alive connections for the spread of connections across them.
-- **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.13-fpm-alpine`
+- **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.14-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
   which puts the bridge's `PackageBootstrap` behind a `Kernel` under the
