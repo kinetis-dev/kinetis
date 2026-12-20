@@ -30,7 +30,15 @@ use Throwable;
  */
 final class RequestScope implements ContainerInterface
 {
-    /** @var array<string, Binding> */
+    /**
+     * Each id's registration, in registration order: the Binding while it
+     * has no instance, then the instance itself once instance() stored
+     * it or a shared resolution built it, at the same key. Keeping the
+     * object rather than a resolved Binding avoids building a Binding and
+     * an unused factory closure for every instance this scope holds.
+     *
+     * @var array<string, Binding|object>
+     */
     private array $bindings = [];
 
     private readonly Constructions $constructions;
@@ -55,9 +63,7 @@ final class RequestScope implements ContainerInterface
     public function instance(string $id, object $instance): void
     {
         $this->assertNotDisposed();
-        $binding = new Binding(static fn (): object => $instance);
-        $binding->remember($instance);
-        $this->bindings[$id] = $binding;
+        $this->remember($id, $instance);
     }
 
     #[\Override]
@@ -195,6 +201,10 @@ final class RequestScope implements ContainerInterface
     {
         $binding = $this->bindings[$id] ?? null;
 
+        if ($binding !== null && !$binding instanceof Binding) {
+            return $binding;
+        }
+
         if ($binding?->resolved() !== null) {
             return $binding->resolved();
         }
@@ -218,13 +228,31 @@ final class RequestScope implements ContainerInterface
                 : Autowire::instantiate($id, $this);
 
             if ($shared) {
-                $binding ??= new Binding(static fn (): object => $instance);
-                $binding->remember($instance);
-                $this->bindings[$id] = $binding;
+                $this->remember($id, $instance);
             }
 
             return $instance;
         });
+    }
+
+    /**
+     * Stores $instance as $id's resolution, at $id's existing position.
+     * An instance that is itself a Binding is wrapped in a resolved one,
+     * so an entry's own type always tells a registration from a
+     * resolution; anything but an object goes the same way, and is
+     * refused by Binding::remember() as before.
+     */
+    private function remember(string $id, mixed $instance): void
+    {
+        if (\is_object($instance) && !$instance instanceof Binding) {
+            $this->bindings[$id] = $instance;
+
+            return;
+        }
+
+        $binding = new Binding(static fn (): object => $instance);
+        $binding->remember($instance);
+        $this->bindings[$id] = $binding;
     }
 
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure

@@ -62,11 +62,13 @@ use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
 use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
+use Kinetis\Tests\Http\Fixtures\PerRequestBindingController;
 use Kinetis\Tests\Http\Fixtures\UserController;
 use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
 use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
@@ -652,6 +654,51 @@ final class KernelTest extends TestCase
                 self::assertSame(['id' => $id], json_decode((string) $response->getBody(), true), "{$method} {$path}");
             }
         }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function planSources(): iterable
+    {
+        yield 'live plans' => [false];
+        yield 'compiled plans' => [true];
+    }
+
+    /**
+     * Requests to one route, and to another method of the same controller,
+     * each bind their own path parameter, query value, body and
+     * request-scoped service, through the controller's constructor and a
+     * method parameter alike, however often the route was served before.
+     */
+    #[DataProvider('planSources')]
+    public function test_every_request_binds_its_own_arguments_and_request_scoped_services(bool $compiled): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(PerRequestBindingController::class);
+        $kernel = new Kernel($app, $router, httpCache: $compiled ? (new Compiler())->compile($router)->http : null);
+        $update = static fn (int $id, string $tag, string $title, ?string $subtitle, string $user): ResponseInterface => $kernel->handle(new ServerRequest(
+            'PATCH',
+            "/per-request/{$id}?tag={$tag}",
+            [...self::JSON_HEADERS, 'X-User' => $user],
+            json_encode(['title' => $title, 'subtitle' => $subtitle], JSON_THROW_ON_ERROR),
+        ));
+
+        $responses = [
+            $update(1, 'first', 'One', 'sub', 'alice'),
+            $update(2, 'second', 'Two', null, 'bob'),
+            $kernel->handle(new ServerRequest('GET', '/per-request/abc/other', ['X-User' => 'carol'])),
+            $update(3, 'third', 'Three', 'again', 'dave'),
+        ];
+
+        self::assertSame([
+            ['id' => 1, 'tag' => 'first', 'title' => 'One', 'subtitle' => 'sub', 'constructedUser' => 'alice', 'user' => 'alice'],
+            ['id' => 2, 'tag' => 'second', 'title' => 'Two', 'subtitle' => null, 'constructedUser' => 'bob', 'user' => 'bob'],
+            ['method' => 'other', 'id' => 'abc', 'tag' => null, 'user' => 'carol'],
+            ['id' => 3, 'tag' => 'third', 'title' => 'Three', 'subtitle' => 'again', 'constructedUser' => 'dave', 'user' => 'dave'],
+        ], array_map(static fn (ResponseInterface $response): mixed => json_decode((string) $response->getBody(), true), $responses));
     }
 
     public function test_dispatch_uses_the_compiled_binding_plan_end_to_end(): void
