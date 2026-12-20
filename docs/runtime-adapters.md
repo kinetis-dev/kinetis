@@ -52,10 +52,11 @@ The choice changes four things an application acts on:
   drivers under amphp, FrankenPHP and RoadRunner, and one blocking PDO
   connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
-- **Streaming.** amphp, FrankenPHP and PHP-FPM stream a
-  `StreamedResponse`. RoadRunner answers one with `501`, and Lambda fails
-  the invocation. amphp and FrankenPHP report a client that leaves
-  mid-stream; see {ref}`runtime-client-connection`.
+- **Streaming.** amphp, the native HTTP server, FrankenPHP and PHP-FPM
+  stream a `StreamedResponse`. RoadRunner answers one with `501`, and
+  Lambda fails the invocation. amphp, the native HTTP server and
+  FrankenPHP report a client that leaves mid-stream; see
+  {ref}`runtime-client-connection`.
 
 Every runtime also needs the settings under "Request bodies: one contract
 under every runtime" and, behind a proxy, `TRUSTED_PROXIES`.
@@ -867,6 +868,7 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 | Runtime | `isGone()` | When it turns true |
 |---|---|---|
 | amphp | observed | Once amphp has closed the connection, which a write that fails on it does. amphp reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
+| Native HTTP server | observed | As soon as the server sees the connection close, while the request runs and before the response is written; the next write throws `ClientGoneException`. |
 | FrankenPHP worker mode | observed | At the first write after the client left, which throws `ClientGoneException`. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
