@@ -152,6 +152,11 @@ final class FactoryParityTest extends TestCase
                 static fn (): BufferedResponse => new BufferedResponse(200, [...$headers, 'Content-Type' => 'text/html; charset=utf-8'], '<p>x</p>'),
             ];
         }
+
+        yield 'error, no caller headers' => [
+            static fn (): ResponseInterface => ErrorResponse::create(404, 'no'),
+            static fn (): BufferedResponse => new BufferedResponse(404, ['Content-Type' => 'application/json'], '{"error":"no"}'),
+        ];
     }
 
     /**
