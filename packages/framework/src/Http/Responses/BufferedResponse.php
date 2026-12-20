@@ -20,8 +20,13 @@ use Psr\Http\Message\StreamInterface;
  * the head written for one equals the head written for a Nyholm response
  * built by the same calls.
  *
- * `withDefaultHeaders()` adds every missing default header in one clone,
- * with the wire line it is given.
+ * `withDefaultHeaders()` keeps the default headers it is given, those the
+ * response lacks, as the caller's block rather than copying each into
+ * the header tables: every accessor and the wire lines answer as if each
+ * had been set after the response's own headers, in the block's order,
+ * and the first call that edits the headers or lists them all folds the
+ * block into the tables. The block a caller hands over is read, never
+ * written.
  *
  * @internal
  */
@@ -42,6 +47,14 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
 
     /** @var array<string, string> lower-case name => its lines on the wire */
     private array $lines = [];
+
+    /**
+     * Default headers this response carries but has not folded into the
+     * tables above, none of them among `$names`.
+     *
+     * @var array<string, array{string, string, string}> lower-case name => [name, value, line]
+     */
+    private array $defaults = [];
 
     private ?StreamInterface $stream = null;
 
@@ -99,32 +112,50 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
      */
     public function headerLines(array $omit = []): string
     {
+        $lines = $this->lines;
+
         foreach ($omit as $lower => $_) {
-            if (isset($this->lines[$lower])) {
-                return implode('', array_diff_key($this->lines, $omit));
+            if (isset($lines[$lower])) {
+                $lines = array_diff_key($lines, $omit);
+
+                break;
             }
         }
 
-        return implode('', $this->lines);
+        $wire = implode('', $lines);
+
+        foreach ($this->defaults as $lower => [, , $line]) {
+            if (!isset($omit[$lower])) {
+                $wire .= $line;
+            }
+        }
+
+        return $wire;
     }
 
+    /**
+     * Keeps $headers as they are when the response lacks all of them, so
+     * the caller's block is shared rather than copied.
+     */
     #[\Override]
     public function withDefaultHeaders(array $headers): static
     {
-        $new = null;
+        $missing = $headers;
 
-        foreach ($headers as $lower => [$name, $value, $line]) {
-            if (isset($this->names[$lower])) {
-                continue;
+        foreach ($headers as $lower => $_) {
+            if (isset($this->names[$lower]) || isset($this->defaults[$lower])) {
+                unset($missing[$lower]);
             }
-
-            $new ??= clone $this;
-            $new->names[$lower] = $name;
-            $new->headers[$name] = [$value];
-            $new->lines[$lower] = $line;
         }
 
-        return $new ?? $this;
+        if ($missing === []) {
+            return $this;
+        }
+
+        $new = clone $this;
+        $new->defaults = $this->defaults === [] ? $missing : $this->defaults + $missing;
+
+        return $new;
     }
 
     #[\Override]
@@ -156,13 +187,17 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     #[\Override]
     public function getHeaders(): array
     {
+        $this->fold();
+
         return $this->headers;
     }
 
     #[\Override]
     public function hasHeader(string $name): bool
     {
-        return isset($this->names[strtolower($name)]);
+        $lower = strtolower($name);
+
+        return isset($this->names[$lower]) || isset($this->defaults[$lower]);
     }
 
     /**
@@ -171,9 +206,14 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     #[\Override]
     public function getHeader(string $name): array
     {
-        $stored = $this->names[strtolower($name)] ?? null;
+        $lower = strtolower($name);
+        $stored = $this->names[$lower] ?? null;
 
-        return $stored === null ? [] : $this->headers[$stored];
+        if ($stored !== null) {
+            return $this->headers[$stored];
+        }
+
+        return isset($this->defaults[$lower]) ? [$this->defaults[$lower][1]] : [];
     }
 
     #[\Override]
@@ -193,6 +233,7 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
         $values = self::values($name, $value);
         $lower = strtolower($name);
         $new = clone $this;
+        $new->fold();
 
         if (isset($new->names[$lower])) {
             unset($new->headers[$new->names[$lower]], $new->lines[$lower]);
@@ -217,6 +258,7 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
         }
 
         $new = clone $this;
+        $new->fold();
         $new->add($name, $value);
 
         return $new;
@@ -227,11 +269,12 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     {
         $lower = strtolower($name);
 
-        if (!isset($this->names[$lower])) {
+        if (!isset($this->names[$lower]) && !isset($this->defaults[$lower])) {
             return $this;
         }
 
         $new = clone $this;
+        $new->fold();
         unset($new->headers[$new->names[$lower]], $new->names[$lower], $new->lines[$lower]);
 
         return $new;
@@ -296,6 +339,23 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     public function getReasonPhrase(): string
     {
         return $this->reason;
+    }
+
+    /**
+     * Moves the default headers into the header tables, after the
+     * response's own, in the block's order: what each accessor already
+     * answered, now held where every edit reads it. Changes nothing
+     * observable, so a read may fold its own instance.
+     */
+    private function fold(): void
+    {
+        foreach ($this->defaults as $lower => [$name, $value, $line]) {
+            $this->names[$lower] = $name;
+            $this->headers[$name] = [$value];
+            $this->lines[$lower] = $line;
+        }
+
+        $this->defaults = [];
     }
 
     /**

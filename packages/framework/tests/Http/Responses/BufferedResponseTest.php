@@ -83,9 +83,10 @@ final class BufferedResponseTest extends TestCase
         $native = self::defaults($response, self::DEFAULTS);
         $nyholm = self::defaults(new Response(201, $headers, 'body'), self::DEFAULTS);
 
-        foreach ([[$native, $nyholm], [$edit($native), $edit($nyholm)]] as [$actual, $expected]) {
+        // getHeaders() is asked last: listing every header may fold the
+        // defaults into the response's own tables.
+        foreach ([[$native, $nyholm], [$edit(self::defaults($response, self::DEFAULTS)), $edit($nyholm)]] as [$actual, $expected]) {
             self::assertInstanceOf(BufferedResponse::class, $actual);
-            self::assertSame($expected->getHeaders(), $actual->getHeaders());
 
             foreach (['X-Frame-Options', 'x-content-type-options', 'REFERRER-POLICY', 'Permissions-Policy', 'content-type', 'X-NEW', 'X-Absent'] as $name) {
                 self::assertSame($expected->hasHeader($name), $actual->hasHeader($name), $name);
@@ -106,6 +107,8 @@ final class BufferedResponseTest extends TestCase
             self::assertSame($lines, $actual->headerLines());
             self::assertSame($framed, $actual->headerLines(['connection' => true]));
             self::assertSame([$expected->getStatusCode(), $expected->getReasonPhrase(), $expected->getProtocolVersion(), (string) $expected->getBody()], [$actual->getStatusCode(), $actual->getReasonPhrase(), $actual->getProtocolVersion(), $actual->contents()]);
+            self::assertSame($expected->getHeaders(), $actual->getHeaders());
+            self::assertSame($lines, $actual->headerLines(), 'the same lines once listed');
         }
 
         self::assertSame(['x-frame-options' => ['SAMEORIGIN'], 'Content-Type' => ['text/plain'], 'Connection' => ['close']], $response->getHeaders());
