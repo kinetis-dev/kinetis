@@ -20,6 +20,7 @@ use Amp\Socket\ServerSocketFactory;
 use Amp\Sync\LocalSemaphore;
 use Amp\TimeoutCancellation;
 use Closure;
+use Kinetis\Async\RequestFiberPool;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\TrustedProxies;

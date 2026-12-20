@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter;
+namespace Kinetis\Async;
 
 use Closure;
 use Fiber;
 
 /**
- * The Fibers {@see AmphpAdapter::respond()} serves requests on. A Fiber
- * that has run a request parks (a raw `Fiber::suspend()`, with this pool
+ * The Fibers a server runtime adapter serves requests on. A Fiber that
+ * has run a request parks (a raw `Fiber::suspend()`, with this pool
  * holding the only reference) and runs the next one, so a request does
  * not pay for creating and destroying a Fiber of its own.
  *
@@ -24,7 +24,8 @@ use Fiber;
  * are never resumed except to run a job: dropping the pool destroys them
  * where they wait.
  *
- * @internal
+ * Unlike {@see FiberPool}, it has no idle cap and is not shared
+ * process-wide: each server owns one.
  */
 final class RequestFiberPool
 {

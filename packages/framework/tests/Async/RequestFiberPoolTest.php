@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests;
+namespace Kinetis\Tests\Async;
 
 use Fiber;
-use Kinetis\AmphpAdapter\RequestFiberPool;
+use Kinetis\Async\RequestFiberPool;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
