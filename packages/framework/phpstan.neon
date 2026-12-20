@@ -20,6 +20,12 @@ parameters:
         -
             identifier: kinetis.noStaticProperties
             path: src/Validation/Hydrator.php
+        # BufferedResponse's reason phrases are the same kind of derived
+        # data: Nyholm's default phrase per status, keyed only by codes
+        # 100 to 599, never a request's own phrase.
+        -
+            identifier: kinetis.noStaticProperties
+            path: src/Http/Responses/BufferedResponse.php
         # Autowire's constructor plans are the same kind of derived data:
         # per class, the parameter list reflection gives, never an instance
         # or a resolved binding. See Autowire's class docblock.
