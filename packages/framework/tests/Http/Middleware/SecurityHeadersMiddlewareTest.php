@@ -8,6 +8,7 @@ use Kinetis\Config\Config;
 use Kinetis\Http\CallableRequestHandler;
 use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
 use Kinetis\Http\StringStream;
+use Kinetis\Tests\Http\Fixtures\DefaultHeadersResponse;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
@@ -341,6 +342,45 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         $response = self::process(['SECURITY_CSP' => "  default-src 'self'  "]);
 
         self::assertSame("default-src 'self'", $response->getHeaderLine('Content-Security-Policy'));
+    }
+
+    /**
+     * A response that can add default headers in one clone receives every
+     * configured header, under its own name and with this request's
+     * nonce, through one call and no withHeader(); a header it already
+     * carries keeps its own case and value.
+     */
+    public function test_a_default_headers_response_receives_every_header_in_one_call(): void
+    {
+        $calls = new \ArrayObject();
+        $nonce = null;
+        $response = self::process(
+            ['SECURITY_CSP' => "script-src 'nonce-{nonce}'", 'SECURITY_HSTS_MAX_AGE' => '60'],
+            handler: static function (ServerRequestInterface $request) use ($calls, &$nonce): ResponseInterface {
+                $nonce = $request->getAttribute(SecurityHeadersMiddleware::NONCE_ATTRIBUTE);
+
+                return new DefaultHeadersResponse($calls, ['x-frame-options' => 'SAMEORIGIN']);
+            },
+        );
+
+        self::assertIsString($nonce);
+        self::assertSame([[
+            'withDefaultHeaders',
+            [
+                'x-content-type-options' => ['X-Content-Type-Options', 'nosniff'],
+                'x-frame-options' => ['X-Frame-Options', 'DENY'],
+                'referrer-policy' => ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+                'content-security-policy' => ['Content-Security-Policy', "script-src 'nonce-{$nonce}'"],
+                'strict-transport-security' => ['Strict-Transport-Security', 'max-age=60; includeSubDomains'],
+            ],
+        ]], $calls->getArrayCopy());
+        self::assertSame([
+            'x-frame-options' => ['SAMEORIGIN'],
+            'X-Content-Type-Options' => ['nosniff'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+            'Content-Security-Policy' => ["script-src 'nonce-{$nonce}'"],
+            'Strict-Transport-Security' => ['max-age=60; includeSubDomains'],
+        ], $response->getHeaders());
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Kinetis\Http\Middleware;
 
 use InvalidArgumentException;
 use Kinetis\Config\Config;
+use Kinetis\Runtime\DefaultHeadersResponseInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -80,6 +81,9 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     private const string CSP = 'Content-Security-Policy';
 
+    /** CSP's key in `$headers`. */
+    private const string CSP_KEY = 'content-security-policy';
+
     /**
      * Any of the configurable values set to this, in any case, since
      * the valid values of these headers are conventionally uppercase
@@ -144,11 +148,18 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
         if ($this->nonceCsp !== null) {
             $nonce = \base64_encode(\random_bytes(16));
-            $headers[\strtolower(self::CSP)] = [self::CSP, \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp)];
+            $headers[self::CSP_KEY] = [self::CSP, \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp)];
             $request = $request->withAttribute(self::NONCE_ATTRIBUTE, $nonce);
         }
 
         $response = $handler->handle($request);
+
+        // Every name and value here was validated at construction, and a
+        // substituted nonce is base64, so the response may add them all in
+        // one clone without validating them again.
+        if ($response instanceof DefaultHeadersResponseInterface) {
+            return $response->withDefaultHeaders($headers);
+        }
 
         // One pass over the response's own names, lowercased, instead of a
         // case-insensitive lookup per configured header.

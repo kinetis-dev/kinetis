@@ -626,6 +626,15 @@ called on: no `Transfer-Encoding`, no `Content-Length` other than `0`,
 no `Content-Type`, and a seekable body of size 0. False is always
 correct and selects the generic check.
 
+A response class may implement
+`Kinetis\Runtime\DefaultHeadersResponseInterface`.
+`SecurityHeadersMiddleware` then adds its headers through one
+`withDefaultHeaders()` call instead of one `withHeader()` clone per
+missing header. The implementation adds each header the response does
+not already carry, compared case-insensitively, leaves the ones it
+carries as they are, and need not validate the names and values, which
+the middleware validated at construction.
+
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
 the status and headers from the response itself, then invokes the
 closure `getEmitter()` returns with a `Kinetis\Runtime\ResponseWriter`
