@@ -88,9 +88,10 @@ use WeakMap;
  * DocumentationController references like any other route middleware.
  *
  * `$httpCache` is the optional, production-only AOT cache (see
- * `Kinetis\Cache`), null by default. Without it, binding plans come
- * from live reflection: each route's plan is derived on the route's
- * first request and reused for the Kernel's lifetime.
+ * `Kinetis\Cache`), null by default. A route's binding plan is taken
+ * from it, or, for a route it lacks or without it, derived from live
+ * reflection; either way on the route's first request, then reused for
+ * the Kernel's lifetime.
  *
  * Nothing about a request is kept on this class between calls, so
  * `handle()` may be entered again, from another Fiber, before an earlier
@@ -128,7 +129,7 @@ final class Kernel
     private readonly WeakMap $routeMiddleware;
 
     /**
-     * Each dispatched route's binding plan when there is no HttpCache,
+     * Each dispatched route's binding plan, taken from the HttpCache or
      * derived on the route's first request. The plan reads only the
      * controller method's signature and the route's own placeholders,
      * so no request reaches it; keyed by the Route itself, like
@@ -137,7 +138,7 @@ final class Kernel
      *
      * @var WeakMap<Route, list<HttpBindingPlan>>
      */
-    private readonly WeakMap $derivedBindingPlans;
+    private readonly WeakMap $bindingPlans;
 
     public function __construct(
         private readonly AppScope $app,
@@ -165,7 +166,7 @@ final class Kernel
 
         $this->assertMiddlewareGroupsExist();
         $this->routeMiddleware = new WeakMap();
-        $this->derivedBindingPlans = new WeakMap();
+        $this->bindingPlans = new WeakMap();
 
         // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
@@ -402,23 +403,17 @@ final class Kernel
     }
 
     /**
-     * Dispatches $match on $scope. Without an HttpCache, the route's
-     * binding plan is derived on its first request and reused; see
-     * `$derivedBindingPlans`.
+     * Dispatches $match on $scope with the route's binding plan, looked
+     * up or derived on its first request and reused; see `$bindingPlans`.
      */
     private function dispatch(RequestScope $scope, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
     {
-        if ($this->httpCache !== null) {
-            return new Dispatcher($scope, $this->httpCache->httpBindingPlans, $this->httpCache->hydrationPlans)
-                ->dispatch($match, $request);
-        }
-
         $route = $match->route;
-        $plan = $this->derivedBindingPlans[$route]
-            ??= Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
+        $plan = $this->bindingPlans[$route] ??= $this->httpCache?->httpBindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
+            ?? Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
 
-        return new Dispatcher($scope, ["{$route->controllerClass}::{$route->controllerMethod}" => $plan])
-            ->dispatch($match, $request);
+        return new Dispatcher($scope, hydrationPlans: $this->httpCache->hydrationPlans ?? [])
+            ->dispatchPlanned($plan, $match, $request);
     }
 
     /**

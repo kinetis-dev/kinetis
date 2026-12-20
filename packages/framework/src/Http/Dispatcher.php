@@ -133,18 +133,36 @@ final class Dispatcher
     public function dispatch(RouteMatch $match, ServerRequestInterface $request): ResponseInterface
     {
         $route = $match->route;
-        $key = "{$route->controllerClass}::{$route->controllerMethod}";
+
         // The uncached plan reflects the controller *class string*, so no
         // instance is needed to derive it. That keeps container
         // resolution of the controller (and with it its constructor or
-        // registered factory) behind the argument-binding step below, so
-        // a request rejected as a 400/415, or refused by validation,
-        // never constructs the controller.
-        $plan = $this->bindingPlans[$key]
-            ?? self::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
+        // registered factory) behind the argument-binding step in
+        // dispatchPlanned(), so a request rejected as a 400/415, or
+        // refused by validation, never constructs the controller.
+        return $this->dispatchPlanned(
+            $this->bindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
+                ?? self::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route),
+            $match,
+            $request,
+        );
+    }
+
+    /**
+     * Dispatches $match with $plan, the binding plan its route's method
+     * has; what `dispatch()` does once it has looked the plan up.
+     *
+     * @internal Kernel's entry, for the plan it keeps per route.
+     * @param list<HttpBindingPlan> $plan
+     * @throws ValidationException
+     */
+    public function dispatchPlanned(array $plan, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
+    {
+        $route = $match->route;
 
         try {
-            $arguments = $this->resolveFromPlan($plan, $match, $request);
+            // A method with no parameters reads nothing from the request.
+            $arguments = $plan === [] ? [] : $this->resolveFromPlan($plan, $match, $request);
         } catch (MalformedRequestBodyException $e) {
             return ErrorResponse::create(400, $e->getMessage());
         } catch (UnsupportedBodyMediaTypeException $e) {
