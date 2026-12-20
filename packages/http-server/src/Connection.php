@@ -262,12 +262,12 @@ final class Connection implements ClientConnectionInterface
             $this->since = microtime(true);
         }
 
-        $this->guarded($this->process(...));
+        $this->processGuarded();
     }
 
     private function onWritable(): void
     {
-        $this->guarded(function (): void {
+        try {
             $this->flush();
 
             if ($this->drained !== null && \strlen($this->outbox) <= self::OUTBOX_BYTES) {
@@ -280,7 +280,9 @@ final class Connection implements ClientConnectionInterface
                 $this->resumeReading();
                 $this->process();
             }
-        });
+        } catch (Throwable $e) {
+            $this->failed($e);
+        }
     }
 
     private function resumeReading(): void
@@ -292,19 +294,22 @@ final class Connection implements ClientConnectionInterface
     }
 
     /**
-     * Runs $work, which may not let a throw reach the event loop: one
+     * Runs process() from the event loop, which no throw may reach: one
      * there would end the loop and with it every request in the process.
-     *
-     * @param \Closure(): void $work
      */
-    private function guarded(\Closure $work): void
+    private function processGuarded(): void
     {
         try {
-            $work();
+            $this->process();
         } catch (Throwable $e) {
-            error_log(sprintf('HTTP connection failed: %s: %s', $e::class, $e->getMessage()));
-            $this->close();
+            $this->failed($e);
         }
+    }
+
+    private function failed(Throwable $e): void
+    {
+        error_log(sprintf('HTTP connection failed: %s: %s', $e::class, $e->getMessage()));
+        $this->close();
     }
 
     /**
@@ -453,7 +458,7 @@ final class Connection implements ClientConnectionInterface
         if (!$this->processing) {
             // Off this Fiber, so a pipelined request starts on a Fiber of
             // its own rather than inside this one.
-            EventLoop::queue(fn () => $this->guarded($this->process(...)));
+            EventLoop::queue($this->processGuarded(...));
         }
     }
 

@@ -294,6 +294,54 @@ final class ConnectionTest extends TestCase
     }
 
     /**
+     * A response larger than the socket takes at once is written as the
+     * client reads it, and the request pipelined behind it is started
+     * only once it has gone, then answered in order.
+     */
+    public function test_a_response_the_socket_cannot_take_at_once_is_finished_before_the_next_pipelined_request(): void
+    {
+        $body = str_repeat('a', 4 * 1024 * 1024);
+        $started = [];
+        $client = $this->connect(static function (ServerRequestInterface $request) use ($body, &$started): ResponseInterface {
+            $started[] = $request->getUri()->getPath();
+
+            return new Response(200, [], $request->getUri()->getPath() === '/big' ? $body : 'small');
+        });
+
+        fwrite($client, "GET /big HTTP/1.1\r\nHost: a\r\n\r\nGET /small HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::wait(0.05);
+        self::assertSame(['/big'], $started, 'the pipelined request waits for the unsent response');
+
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'small'), 10.0);
+
+        self::assertSame(['/big', '/small'], $started);
+        self::assertStringContainsString("Content-Length: 4194304\r\nConnection: keep-alive\r\n\r\n{$body}HTTP/1.1 200 OK\r\n", $wire);
+        self::assertStringEndsWith("Content-Length: 5\r\nConnection: keep-alive\r\n\r\nsmall", $wire);
+    }
+
+    /**
+     * A streamed body written faster than the client reads suspends its
+     * emitter past the outbox limit and resumes it as the client takes
+     * the bytes, which all arrive in order.
+     */
+    public function test_a_streamed_body_past_the_outbox_limit_waits_for_the_client_and_arrives_whole(): void
+    {
+        $pieces = 64;
+        $piece = str_repeat('b', Connection::OUTBOX_BYTES);
+        $client = $this->connect(static fn (): ResponseInterface => new StreamedResponse(new Response(200), static function (ResponseWriter $writer) use ($pieces, $piece): void {
+            for ($i = 0; $i < $pieces; $i++) {
+                $writer->write($piece);
+            }
+        }));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n0\r\n\r\n"), 10.0);
+        $body = substr($wire, strpos($wire, "\r\n\r\n") + 4);
+
+        self::assertSame(str_repeat(dechex(\strlen($piece)) . "\r\n{$piece}\r\n", $pieces) . "0\r\n\r\n", $body);
+    }
+
+    /**
      * @return iterable<string, array{Closure(ResponseInterface): ResponseInterface}>
      */
     public static function responseEdits(): iterable
