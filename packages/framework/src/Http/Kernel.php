@@ -22,6 +22,7 @@ use Kinetis\Logging\SafeLogger;
 use Kinetis\OpenApi\OpenApiDocumentProvider;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\PathRequestInterface;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Psr\Http\Message\ResponseInterface;
@@ -333,7 +334,7 @@ final class Kernel
             $this->app,
             $scope,
             $request->getMethod(),
-            $request->getUri()->getPath(),
+            self::path($request),
             $this->collectsCyclesAfterRequest,
         );
 
@@ -345,7 +346,7 @@ final class Kernel
         try {
             $telemetry = Telemetry::global();
             $method = $request->getMethod();
-            $path = $request->getUri()->getPath();
+            $path = self::path($request);
 
             if ($telemetry->enabled()) {
                 $matchToken = $telemetry->routeMatchStarted($method, $path);
@@ -389,6 +390,15 @@ final class Kernel
         } catch (MethodNotAllowedException $e) {
             return $this->error(405, $e->getMessage(), ['Allow' => implode(', ', $e->allowedMethods)]);
         }
+    }
+
+    /**
+     * $request's URI path, read from the runtime's parsed request when it
+     * holds one, see {@see PathRequestInterface}.
+     */
+    private static function path(ServerRequestInterface $request): string
+    {
+        return $request instanceof PathRequestInterface ? $request->uriPath() : $request->getUri()->getPath();
     }
 
     /**
@@ -463,7 +473,7 @@ final class Kernel
                     'Request scope disposal failed while handling {method} {path}, after {originalClass} was already the outcome: {message}',
                     [
                         'method' => $request->getMethod(),
-                        'path' => (string) $request->getUri()->getPath(),
+                        'path' => self::path($request),
                         'originalClass' => $primaryFailure::class,
                         'message' => $disposeFailure->getMessage(),
                         'exception' => $disposeFailure,

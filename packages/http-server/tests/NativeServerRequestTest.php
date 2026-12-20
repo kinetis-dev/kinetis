@@ -125,6 +125,78 @@ final class NativeServerRequestTest extends TestCase
         self::assertSame($holdable, $accepted);
     }
 
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function targets(): iterable
+    {
+        yield 'an origin-form path' => ["GET /a/b?c=d HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'the root' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'escapes' => ["GET /a%20b/%C3%A9 HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'sub-delims, colon and at' => ["GET /!\$&'()*+,;=:@~-._ HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'the asterisk form' => ["OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'a CONNECT authority' => ["CONNECT a:443 HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'the absolute form' => ["GET http://b:81/p/q?r HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'the absolute form without a path' => ["GET http://b?r HTTP/1.1\r\nHost: a\r\n\r\n", false];
+        yield 'no authority' => ["GET /p?q HTTP/1.0\r\n\r\n", false];
+        yield 'leading slashes' => ["GET //a//b HTTP/1.1\r\nHost: a\r\n\r\n", true];
+        yield 'leading slashes without an authority' => ["GET //a HTTP/1.0\r\n\r\n", true];
+        yield 'a fragment' => ["GET /a#b HTTP/1.1\r\nHost: a\r\n\r\n", true];
+        yield 'a stray percent' => ["GET /a%2/%zz HTTP/1.1\r\nHost: a\r\n\r\n", true];
+        yield 'bytes the URI escapes' => ["GET /a\"<>[]{}|\\^` HTTP/1.1\r\nHost: a\r\n\r\n", true];
+    }
+
+    /**
+     * uriPath() answers what getUri()->getPath() answers, from the parsed
+     * path where the URI would read it back unchanged and from the URI
+     * otherwise; getUri() still answers the same URI afterwards.
+     */
+    #[DataProvider('targets')]
+    public function test_the_uri_path_is_the_path_the_uri_reads_back(string $raw, bool $buildsUri): void
+    {
+        $built = $this->request($raw)->getUri();
+        $expected = $built->getPath();
+        $request = $this->request($raw);
+
+        self::assertSame($expected, $request->uriPath());
+        self::assertSame($buildsUri, self::property($request, 'uri') !== null);
+        self::assertSame((string) $built, (string) $request->getUri());
+        self::assertSame($expected, $request->getUri()->getPath());
+        self::assertSame($expected, $request->withHeader('X-A', '1')->uriPath());
+    }
+
+    /**
+     * Every path of up to six bytes drawn from what a request target may
+     * hold, read both ways.
+     */
+    public function test_the_uri_path_agrees_with_the_uri_for_every_target_byte(): void
+    {
+        $bytes = array_map(chr(...), range(0x21, 0x7E));
+        $this->request("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::assertNotNull($this->connection);
+        mt_srand(1);
+
+        for ($i = 0; $i < 3_000; $i++) {
+            $path = '/';
+
+            for ($n = mt_rand(0, 5); $n > 0; $n--) {
+                $path .= $bytes[mt_rand(0, \count($bytes) - 1)];
+            }
+
+            if (str_contains($path, '?')) {
+                continue;
+            }
+
+            $parsed = RequestParser::parse("GET {$path} HTTP/1.1\r\nHost: a\r\n\r\n", 0);
+            self::assertIsArray($parsed, $path);
+            self::assertInstanceOf(ParsedHead::class, $parsed[0]);
+            $built = new NativeServerRequest($parsed[0], '', $this->connection, 'http', 0.0);
+            $read = new NativeServerRequest($parsed[0], '', $this->connection, 'http', 0.0);
+
+            self::assertSame($built->getUri()->getPath(), $read->uriPath(), $path);
+        }
+    }
+
     public function test_a_parsed_body_that_is_neither_array_object_nor_null_is_refused(): void
     {
         $this->expectException(InvalidArgumentException::class);

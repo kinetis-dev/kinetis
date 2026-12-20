@@ -626,6 +626,13 @@ called on: no `Transfer-Encoding`, no `Content-Length` other than `0`,
 no `Content-Type`, and a seekable body of size 0. False is always
 correct and selects the generic check.
 
+An adapter whose request class already holds the path it parsed from the
+request target may implement `Kinetis\Runtime\PathRequestInterface`. The
+Kernel then routes on `uriPath()` without building the request's URI.
+`uriPath()` must return exactly what `getUri()->getPath()` returns on
+the same instance; for a path it cannot answer that way, it reads the
+URI.
+
 A response class may implement
 `Kinetis\Runtime\DefaultHeadersResponseInterface`.
 `SecurityHeadersMiddleware` then adds its headers through one

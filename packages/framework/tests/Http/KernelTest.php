@@ -58,6 +58,7 @@ use Kinetis\Tests\Cache\Fixtures\Http\GroupedAuthMiddleware;
 use Kinetis\Tests\Http\Fixtures\MiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\MiddlewareTestController;
 use Kinetis\Tests\Http\Fixtures\OpenApiScopedMiddleware;
+use Kinetis\Tests\Http\Fixtures\PathReportingRequest;
 use Kinetis\Tests\Http\Fixtures\PerRequestBindingController;
 use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
 use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
@@ -132,6 +133,20 @@ final class KernelTest extends TestCase
 
             self::assertSame($lines, $response->headerLines(), $path);
         }
+    }
+
+    /**
+     * A request that holds its parsed path is routed on it, and its URI
+     * is not built for routing.
+     */
+    public function test_a_request_holding_its_path_is_routed_on_it_without_its_uri(): void
+    {
+        $request = new PathReportingRequest('/users/7');
+
+        $response = $this->kernel()->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(0, $request->uriReads);
     }
 
     public function test_handles_a_registered_route_end_to_end(): void

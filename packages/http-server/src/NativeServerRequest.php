@@ -6,6 +6,7 @@ namespace Kinetis\HttpServer;
 
 use Kinetis\Http\StringStream;
 use Kinetis\Runtime\BodylessRequestInterface;
+use Kinetis\Runtime\PathRequestInterface;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Uri;
 use Psr\Http\Message\ServerRequestInterface;
@@ -27,8 +28,11 @@ use Psr\Http\Message\UriInterface;
  *
  * @internal
  */
-final class NativeServerRequest implements ServerRequestInterface, BodylessRequestInterface
+final class NativeServerRequest implements ServerRequestInterface, BodylessRequestInterface, PathRequestInterface
 {
+    /** The bytes a parsed path may hold for `Uri` to read it back unchanged: unreserved, sub-delims, `:`, `@`, `/` and `%`. */
+    private const string URI_PATH_BYTES = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~!$&\'()*+,;=:@/%';
+
     /** Set once a with*() call other than an attribute change was made. */
     private ?ServerRequestInterface $delegate = null;
 
@@ -230,6 +234,28 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     public function getUri(): UriInterface
     {
         return $this->delegate?->getUri() ?? ($this->uri ??= $this->buildUri());
+    }
+
+    /**
+     * The parsed path, while it is one `Uri` reads back unchanged: empty,
+     * or starting with exactly one `/`, holding only the bytes the URI
+     * keeps as they are, and every `%` starting an escape. Any other path
+     * is read from the URI itself, as it is once a with*() call built the
+     * Nyholm request.
+     */
+    #[\Override]
+    public function uriPath(): string
+    {
+        $path = $this->head->path;
+
+        if ($this->delegate !== null
+            || ($path !== '' && ($path[0] !== '/' || ($path[1] ?? '') === '/'))
+            || strspn($path, self::URI_PATH_BYTES) !== \strlen($path)
+            || (str_contains($path, '%') && preg_match('~%(?![A-Fa-f0-9]{2})~', $path) === 1)) {
+            return $this->getUri()->getPath();
+        }
+
+        return $path;
     }
 
     #[\Override]
