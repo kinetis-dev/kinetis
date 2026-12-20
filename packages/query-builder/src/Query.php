@@ -1345,8 +1345,15 @@ final class Query
     {
         $this->assertLockIsPortable();
 
-        $with = $this->compileWith();
         $query = $this->compileQueryExpression(true);
+
+        // Without a CTE or a lock the query expression is the whole
+        // statement, so it is returned rather than copied into another.
+        if ($this->ctes === []) {
+            return $this->lock === null ? $query : new CompiledQuery($query->sql . $this->lock, $query->params);
+        }
+
+        $with = $this->compileWith();
 
         return new CompiledQuery($with->sql . $query->sql . ($this->lock ?? ''), [...$with->params, ...$query->params]);
     }
@@ -1643,7 +1650,7 @@ final class Query
                 $inner->params,
             );
         } else {
-            $query = $this->compileBody(new CompiledQuery("{$expression} AS aggregate", []), false);
+            $query = $this->compileBody("{$expression} AS aggregate", [], false);
         }
 
         return new CompiledQuery($with->sql . $query->sql, [...$with->params, ...$query->params]);
@@ -1676,7 +1683,9 @@ final class Query
      */
     private function compileQueryExpression(bool $outer): CompiledQuery
     {
-        $body = $this->compileBody($this->compileSelectColumns(), $this->distinct);
+        $projectionParams = [];
+        $projection = $this->compileSelectColumns($projectionParams);
+        $body = $this->compileBody($projection, $projectionParams, $this->distinct);
         $sql = $body->sql;
         $params = $body->params;
 
@@ -1709,10 +1718,12 @@ final class Query
         return new CompiledQuery($sql . $this->dialect->limitOffset($this->limitValue, $this->offsetValue), $params);
     }
 
-    private function compileBody(CompiledQuery $projection, bool $distinct): CompiledQuery
+    /**
+     * @param list<mixed> $params the projection's own bindings
+     */
+    private function compileBody(string $projection, array $params, bool $distinct): CompiledQuery
     {
-        $sql = 'SELECT ' . ($distinct ? 'DISTINCT ' : '') . $projection->sql . ' FROM ';
-        $params = $projection->params;
+        $sql = 'SELECT ' . ($distinct ? 'DISTINCT ' : '') . $projection . ' FROM ';
 
         if ($this->fromSub !== null) {
             $sql .= $this->fromSub['sql'];
@@ -1726,9 +1737,12 @@ final class Query
             array_push($params, ...$join['params']);
         }
 
-        $where = $this->compileWhere();
-        $sql .= $where->sql;
-        array_push($params, ...$where->params);
+        // A query without a predicate has no WHERE clause to compile.
+        if (!$this->wheres->isEmpty() || $this->cursorPredicate !== null) {
+            $where = $this->compileWhere();
+            $sql .= $where->sql;
+            array_push($params, ...$where->params);
+        }
 
         if ($this->groups !== []) {
             $sql .= ' GROUP BY ' . implode(', ', array_column($this->groups, 'sql'));
@@ -1762,14 +1776,18 @@ final class Query
      * a caller reaching for selectRaw('COUNT(*) AS total') alone wants
      * exactly that, not also every column, while one who listed "*"
      * themselves keeps it in front of their expressions.
+     *
+     * Returns the SELECT list and appends its bindings to $params.
+     *
+     * @param list<mixed> $params
      */
-    private function compileSelectColumns(): CompiledQuery
+    private function compileSelectColumns(array &$params): string
     {
-        $expressions = array_map(
-            $this->compileSelectColumn(...),
-            $this->projectionIsUntouched() ? ['*'] : $this->selectColumns,
-        );
-        $params = [];
+        $expressions = [];
+
+        foreach ($this->projectionIsUntouched() ? ['*'] : $this->selectColumns as $column) {
+            $expressions[] = $this->compileSelectColumn($column);
+        }
 
         foreach ($this->selectExpressions as $expression) {
             $expressions[] = $expression['sql'];
@@ -1784,7 +1802,7 @@ final class Query
             $expressions[] = $this->cursorAliasExpression;
         }
 
-        return new CompiledQuery(implode(', ', $expressions), $params);
+        return implode(', ', $expressions);
     }
 
     /**
