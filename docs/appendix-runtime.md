@@ -617,6 +617,15 @@ and `RequestBodyMiddleware` applies `Kinetis\Http\Form` to them inside
 the Kernel, which is what keeps the accepted spellings, the nesting, and
 the point at which a client is refused identical under every runtime.
 
+An adapter whose parser already knows a request arrived with no body and
+no body headers may implement `Kinetis\Runtime\BodylessRequestInterface`
+on its request class. When `isBodyless()` answers true,
+`RequestBodyMiddleware` passes the request on without a header lookup or
+opening its body stream. The answer must hold for the instance it is
+called on: no `Transfer-Encoding`, no `Content-Length` other than `0`,
+no `Content-Type`, and a seekable body of size 0. False is always
+correct and selects the generic check.
+
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
 the status and headers from the response itself, then invokes the
 closure `getEmitter()` returns with a `Kinetis\Runtime\ResponseWriter`

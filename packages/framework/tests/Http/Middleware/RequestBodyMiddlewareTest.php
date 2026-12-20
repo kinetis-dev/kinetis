@@ -13,12 +13,14 @@ use Kinetis\Http\Kernel;
 use Kinetis\Http\Middleware\RequestBodyMiddleware;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Runtime\RuntimeAdapterInterface;
+use Kinetis\Tests\Http\Fixtures\BodylessReportingRequest;
 use Kinetis\Tests\Http\Form\FailingStream;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamInterface;
 
 /**
  * The one request-body contract every runtime delivers into: the byte
@@ -387,6 +389,85 @@ final class RequestBodyMiddlewareTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame($body, $seen);
+    }
+
+    /**
+     * An empty seekable body is staged all the same when a header
+     * declares a body, and an empty body of unknown size is staged
+     * whatever the headers say: the handler receives the staged stream,
+     * not the adapter's.
+     *
+     * @return iterable<string, array{array<string, string>, bool}>
+     */
+    public static function stagedEmptyBodies(): iterable
+    {
+        yield 'a transfer coding' => [['Transfer-Encoding' => 'chunked'], true];
+        yield 'a non-zero length' => [['Content-Length' => '5'], true];
+        yield 'an unknown size' => [[], false];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('stagedEmptyBodies')]
+    public function test_an_empty_body_is_staged_when_a_header_or_its_size_leaves_it_unknown(array $headers, bool $seekable): void
+    {
+        [$read, $write] = self::pipe();
+        fclose($write);
+        $body = $seekable ? Stream::create('') : Stream::create($read);
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $request) use (&$seen) {
+            $seen = $request->getBody();
+
+            return new Response(200);
+        });
+
+        $response = $this->middleware(1_000)->process(new ServerRequest('POST', '/', $headers, $body), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertInstanceOf(StreamInterface::class, $seen);
+        self::assertNotSame($body, $seen);
+        self::assertSame('', (string) $seen);
+    }
+
+    /**
+     * A request reporting itself bodyless is handed on as it is, without
+     * the middleware reading a header or its body.
+     */
+    public function test_a_request_reporting_itself_bodyless_is_handed_on_unread(): void
+    {
+        $request = new BodylessReportingRequest(true);
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $received) use (&$seen) {
+            $seen = $received;
+
+            return new Response(200);
+        });
+
+        $this->middleware(1_000)->process($request, $handler);
+
+        self::assertSame($request, $seen);
+        self::assertSame([], $request->reads);
+    }
+
+    /**
+     * A request that implements the interface but answers false gets the
+     * generic check, which stages a body a header declares.
+     */
+    public function test_a_request_not_reporting_itself_bodyless_gets_the_generic_check(): void
+    {
+        $request = new BodylessReportingRequest(false, ['Transfer-Encoding' => 'chunked']);
+        $seen = null;
+        $handler = new CallableRequestHandler(function (ServerRequestInterface $received) use (&$seen) {
+            $seen = $received->getBody();
+
+            return new Response(200);
+        });
+
+        $this->middleware(1_000)->process($request, $handler);
+
+        self::assertNotSame($request->getBody(), $seen);
+        self::assertContains('hasHeader', $request->reads);
     }
 
     public function test_an_empty_form_is_still_parsed_to_an_empty_one(): void
