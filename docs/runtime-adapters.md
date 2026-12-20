@@ -83,7 +83,7 @@ enable_post_data_reading=0
 ```{code-block} bash
 docker run --rm -p 8080:8080 -v "$PWD":/app -w /app \
     -v "$PWD/docker/kinetis.ini":/usr/local/etc/php/conf.d/zz-kinetis.ini:ro \
-    dunglas/frankenphp:1.14.1-php8.5.13 \
+    dunglas/frankenphp:1.14.2-php8.5.14 \
     frankenphp php-server --listen :8080 --root /app/public --worker /app/public/index.php
 ```
 
@@ -278,7 +278,7 @@ body between the two limits reaches PHP and is refused there.
 `docker-php-ext-install sockets` also needs `linux-headers`:
 
 ```{code-block} dockerfile
-FROM php:8.5.13-cli-alpine
+FROM php:8.5.14-cli-alpine
 RUN apk add --no-cache $PHPIZE_DEPS linux-headers \
  && docker-php-ext-install sockets
 ```
@@ -316,7 +316,7 @@ the web server in front of it needs a body limit at least as large as
 ```{code-block} dockerfile
 :caption: docker/Dockerfile
 
-FROM php:8.5.13-fpm-alpine
+FROM php:8.5.14-fpm-alpine
 WORKDIR /app
 COPY docker/kinetis.ini /usr/local/etc/php/conf.d/zz-kinetis.ini
 CMD ["php-fpm", "-F"]

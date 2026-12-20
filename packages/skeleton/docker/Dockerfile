@@ -1,4 +1,4 @@
-FROM php:8.5.13-fpm-alpine
+FROM php:8.5.14-fpm-alpine
 
 # unzip is needed by Composer to extract downloaded packages.
 RUN apk add --no-cache unzip

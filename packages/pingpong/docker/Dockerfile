@@ -1,4 +1,4 @@
-FROM dunglas/frankenphp:1.14.1-php8.5.13
+FROM dunglas/frankenphp:1.14.2-php8.5.14
 
 # curl/ext-curl (needed by pusher/pusher-php-server) is already built into
 # this base image; unzip is for Composer's package extraction. mysqli and

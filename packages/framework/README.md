@@ -196,10 +196,10 @@ never run on the host:
 
 ```sh
 # tests
-docker run --rm -v "$PWD":/app -w /app php:8.5.13-cli-alpine php vendor/bin/phpunit
+docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php vendor/bin/phpunit
 
 # static analysis (PHPStan level 8)
-docker run --rm -v "$PWD":/app -w /app php:8.5.13-cli-alpine php vendor/bin/phpstan analyse --no-progress
+docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php vendor/bin/phpstan analyse --no-progress
 ```
 
 ## License
