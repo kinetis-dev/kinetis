@@ -103,6 +103,13 @@ final class Kernel
 {
     private readonly OpenApiDocumentProvider $openApiDocuments;
 
+    /**
+     * Telemetry::global(), held once: the per-process facade a swapped-in
+     * backend reaches through. Whether it is enabled is still asked per
+     * hook pair.
+     */
+    private readonly Telemetry $telemetry;
+
     /** @var array<string, list<class-string>> */
     private readonly array $groups;
 
@@ -197,6 +204,7 @@ final class Kernel
         $globalMiddleware = array_map($this->app->get(...), $order);
         $this->globalMiddleware = $globalMiddleware;
         $this->core = $this->dispatchCore(...);
+        $this->telemetry = Telemetry::global();
     }
 
     /**
@@ -210,7 +218,7 @@ final class Kernel
         // Around the whole global pipeline, so the request's telemetry
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
-        $telemetry = Telemetry::global();
+        $telemetry = $this->telemetry;
         $traced = $telemetry->enabled();
         $requestToken = $traced ? $telemetry->requestStarted($request) : null;
 
@@ -345,7 +353,7 @@ final class Kernel
     private function matchAndDispatch(RequestScope $scope, ServerRequestInterface $request): ResponseInterface
     {
         try {
-            $telemetry = Telemetry::global();
+            $telemetry = $this->telemetry;
             $method = $request->getMethod();
             $path = self::path($request);
 
