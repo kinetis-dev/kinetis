@@ -183,15 +183,30 @@ final class Telemetry implements TelemetryInterface
         });
     }
 
+    /**
+     * The three per-query hooks return before building the guarded
+     * closure while no backend is installed: NullTelemetry, the only
+     * backend that leaves `$enabled` false, is final, does nothing and
+     * answers null, so skipping the call skips nothing. Any other
+     * backend is called exactly as before.
+     */
     #[\Override]
     public function queryDispatched(string $system, string $sql): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('queryDispatched', fn (): mixed => $this->backend->queryDispatched($system, $sql));
     }
 
     #[\Override]
     public function queryServerStarted(mixed $token): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('queryServerStarted', function () use ($token): void {
             $this->backend->queryServerStarted($token);
         });
@@ -200,6 +215,10 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function queryReaped(mixed $token, ?Throwable $failure): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('queryReaped', function () use ($token, $failure): void {
             $this->backend->queryReaped($token, $failure);
         });
