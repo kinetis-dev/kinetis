@@ -25,6 +25,7 @@ lists.
 | Runtime | Process model | Package | Choose it for |
 |---|---|---|---|
 | amphp | Forked PHP processes, each serving many requests at once on Revolt | `kinetis/amphp-adapter` | Production on a container or VM: the recommended runtime, with concurrent requests per process and no web server in front |
+| Native HTTP server | The amphp runtime's process model, on an HTTP/1.1 server built on Revolt without amphp | `kinetis/http-server` | The same deployments, with less work per request ({doc}`native-http-server`) |
 | FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | A persistent worker where the server itself must terminate TLS or speak HTTP/2 |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
 | PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
@@ -33,8 +34,9 @@ lists.
 Detection checks `frankenphp_handle_request()`, then `RR_MODE=http`, then
 `AWS_LAMBDA_RUNTIME_API`, and falls back to PHP-FPM. A RoadRunner or
 Lambda signal without its package installed fails at startup with a
-message naming the package to install. The amphp runtime is never
-detected: its own entrypoint selects it ({doc}`amphp-runtime`).
+message naming the package to install. The amphp runtime and the native
+HTTP server are never detected: each one's own entrypoint selects it
+({doc}`amphp-runtime`, {doc}`native-http-server`).
 
 The choice changes four things an application acts on:
 

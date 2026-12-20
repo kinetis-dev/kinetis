@@ -297,7 +297,11 @@ rather than which form it took.
   across them. kinetis/process-supervisor's own `SupervisorTest`, which
   runs the supervisor over scripted children for its restart backoff,
   its stop after repeated boot failures, and its exit status, runs in
-  `ci.yml`.
+  `ci.yml`. The same job then runs `kinetis/http-server`'s whole suite
+  with `MYSQL_HOST` set: its `RuntimeTest`, `StreamingTest` and
+  `DatabaseTest` hold `vendor/bin/kinetis-serve` to the same contracts,
+  and its `ConnectionTest` drives connections over socket pairs for
+  pipelining, framing refusals, the body ceiling and Fiber affinity.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.14-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
@@ -409,6 +413,7 @@ above the number here by design:
 | `core-testing` | 75% |
 | `core-validation` | 85% |
 | `database-bridge` | 60% |
+| `http-server` | 70% (provisional, not measured: set from the score its first Infection run reports) |
 | `mailer` | 90% |
 | `mcp` | 75% |
 | `mcp-docs` | 60% |
@@ -417,6 +422,7 @@ above the number here by design:
 | `orbitron` | 70% |
 | `orm` | 60% |
 | `persistence` | 75% |
+| `process-supervisor` | 70% (provisional, not measured: set from the score its first Infection run reports) |
 | `query-builder` | 80% |
 | `queue` | 60% |
 | `queue-failed-jobs` | 50% |

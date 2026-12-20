@@ -254,6 +254,7 @@ authorization
 :hidden:
 
 amphp-runtime
+native-http-server
 runtime-adapters
 event-loop-extension
 concurrency

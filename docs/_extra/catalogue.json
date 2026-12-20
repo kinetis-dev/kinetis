@@ -176,6 +176,12 @@
             "package": "kinetis/amphp-adapter"
         },
         {
+            "path": "native-http-server.md",
+            "title": "Native HTTP Server",
+            "description": "kinetis/http-server: an HTTP/1.1 server on Revolt without amphp, an alternative to the amphp runtime with less work per request, under the same supervisor",
+            "package": "kinetis/http-server"
+        },
+        {
             "path": "event-loop-extension.md",
             "title": "Native Event Loop",
             "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and amphp code on an event loop implemented in C, installed with PIE and selected through Composer",

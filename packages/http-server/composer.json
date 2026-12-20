@@ -31,6 +31,9 @@
         "phpunit/phpunit": "^13.5.4",
         "vimeo/psalm": "^7.45.1"
     },
+    "suggest": {
+        "ext-event": "Revolt's OS-native event-loop backend. Required on PHP 8.5, where without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes. On PHP 8.6, Revolt's built-in polling driver lifts that ceiling without an extension."
+    },
     "autoload": {
         "psr-4": {
             "Kinetis\\HttpServer\\": "src/"
