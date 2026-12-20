@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Kinetis\HttpServer;
 
+use Kinetis\Http\StringStream;
 use Nyholm\Psr7\ServerRequest;
-use Nyholm\Psr7\Stream;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;
@@ -148,7 +148,7 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function getBody(): StreamInterface
     {
-        return $this->delegate?->getBody() ?? ($this->bodyStream ??= Stream::create($this->body));
+        return $this->delegate?->getBody() ?? ($this->bodyStream ??= new StringStream($this->body));
     }
 
     #[\Override]
