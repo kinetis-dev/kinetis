@@ -24,11 +24,11 @@
         "vlucas/phpdotenv": "^5.8.1"
     },
     "require-dev": {
-        "infection/infection": "^0.35.15",
+        "infection/infection": "^0.35.16",
         "nikic/php-parser": "^5.10.0",
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.2",
-        "vimeo/psalm": "^7.38.0"
+        "phpunit/phpunit": "^13.5.4",
+        "vimeo/psalm": "^7.45.1"
     },
     "suggest": {
         "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."

@@ -13,8 +13,8 @@
     },
     "require-dev": {
         "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.2",
-        "vimeo/psalm": "^7.38.0"
+        "phpunit/phpunit": "^13.5.4",
+        "vimeo/psalm": "^7.45.1"
     },
     "autoload-dev": {
         "psr-4": {

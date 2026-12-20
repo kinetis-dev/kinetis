@@ -11,10 +11,10 @@
         "preferStable": true,
         "phpVersion": ">=8.5 <8.7",
         "requireDev": {
-            "infection/infection": "^0.35.15",
+            "infection/infection": "^0.35.16",
             "phpstan/phpstan": "^2.4.0",
-            "phpunit/phpunit": "^13.5.2",
-            "vimeo/psalm": "^7.38.0"
+            "phpunit/phpunit": "^13.5.4",
+            "vimeo/psalm": "^7.45.1"
         },
         "phpstanRules": [
             "Kinetis\\Linting\\NoStaticPropertiesRule",
@@ -239,7 +239,7 @@
             ],
             "require": {
                 "ext-openssl": "*",
-                "firebase/php-jwt": "^7.3.0",
+                "firebase/php-jwt": "^7.3.1",
                 "nyholm/psr7": "^1.8.3",
                 "psr/http-message": "^2.0",
                 "psr/http-server-middleware": "^1.0.2",
@@ -315,7 +315,7 @@
             ],
             "require": {
                 "composer-runtime-api": "^2.0",
-                "symfony/http-client": "^8.2.1",
+                "symfony/http-client": "^8.2.2",
                 "symfony/http-client-contracts": "^3.8.1"
             }
         },
@@ -430,7 +430,7 @@
                 "framework"
             ],
             "require": {
-                "symfony/http-client": "^8.2.1",
+                "symfony/http-client": "^8.2.2",
                 "symfony/http-client-contracts": "^3.8.1",
                 "amphp/http-client": "^5.3.8",
                 "revolt/event-loop": "^1.1.0",
@@ -558,7 +558,7 @@
                 "revolt-http-client"
             ],
             "require": {
-                "symfony/mailer": "^8.2.1"
+                "symfony/mailer": "^8.2.2"
             },
             "requireDevExtra": {
                 "symfony/sendgrid-mailer": "^8.2.0"
@@ -584,7 +584,7 @@
                 "symfony/http-client-contracts": "^3.8.1"
             },
             "requireDevExtra": {
-                "symfony/http-client": "^8.2.1"
+                "symfony/http-client": "^8.2.2"
             },
             "kinetis": []
         },
@@ -602,7 +602,7 @@
                 "revolt-http-client"
             ],
             "requireDevExtra": {
-                "neuron-core/neuron-ai": "^4.1.35"
+                "neuron-core/neuron-ai": "^4.1.39"
             },
             "require": {
                 "opensearch-project/opensearch-php": "^2.7.1",
@@ -626,7 +626,7 @@
                 "revolt-http-client"
             ],
             "requireDevExtra": {
-                "neuron-core/neuron-ai": "^4.1.35"
+                "neuron-core/neuron-ai": "^4.1.39"
             },
             "require": {
                 "elastic/transport": "^8.11 || ^9.0",
@@ -656,7 +656,7 @@
                 "nyholm/psr7": "^1.8.3",
                 "psr/http-client": "^1.0.3",
                 "psr/http-message": "^2.0",
-                "symfony/http-client": "^8.2.1",
+                "symfony/http-client": "^8.2.2",
                 "symfony/http-client-contracts": "^3.8.1"
             },
             "kinetis": []
@@ -678,7 +678,7 @@
                 "nikic/php-parser": "^5.10.0"
             },
             "require": {
-                "neuron-core/neuron-ai": "^4.1.35",
+                "neuron-core/neuron-ai": "^4.1.39",
                 "nyholm/psr7": "^1.8.3",
                 "psr/http-client": "^1.0.3",
                 "psr/http-message": "^2.0"
@@ -767,8 +767,8 @@
             "type": "project",
             "requireDevOverride": {
                 "phpstan/phpstan": "^2.4.0",
-                "phpunit/phpunit": "^13.5.2",
-                "vimeo/psalm": "^7.38.0"
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
             },
             "requires": [
                 "framework",
@@ -792,7 +792,7 @@
                 "query-builder"
             ],
             "require": {
-                "monolog/monolog": "^3.13.0",
+                "monolog/monolog": "^3.14.0",
                 "psr/http-message": "^2.0"
             }
         },
@@ -835,7 +835,7 @@
                 "open-telemetry/sdk": "^1.19.0",
                 "open-telemetry/exporter-otlp": "^1.7.0",
                 "revolt/event-loop": "^1.1.0",
-                "symfony/http-client": "^8.2.1",
+                "symfony/http-client": "^8.2.2",
                 "symfony/http-client-contracts": "^3.8.1",
                 "nyholm/psr7": "^1.8.3",
                 "psr/log": "^3.0.2"
@@ -894,11 +894,11 @@
                 "nyholm/psr7": "^1.8.3",
                 "psr/http-message": "^2.0",
                 "revolt/event-loop": "^1.1.0",
-                "roadrunner/http": "^4.2.2",
+                "roadrunner/http": "^4.2.3",
                 "roadrunner/worker": "^3.8.2"
             },
             "requireDevExtra": {
-                "roadrunner/cli": "^3.1.0"
+                "roadrunner/cli": "^3.1.1"
             },
             "kinetis": []
         },
@@ -933,7 +933,7 @@
                 "revolt-http-client"
             ],
             "require": {
-                "firebase/php-jwt": "^7.3.0",
+                "firebase/php-jwt": "^7.3.1",
                 "psr/http-message": "^2.0"
             },
             "kinetis": {
@@ -1027,8 +1027,8 @@
             ],
             "requireDevOverride": {
                 "phpstan/phpstan": "^2.4.0",
-                "phpunit/phpunit": "^13.5.2",
-                "vimeo/psalm": "^7.38.0"
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
             },
             "require": {
                 "ext-kinetis_eventloop": "*"
