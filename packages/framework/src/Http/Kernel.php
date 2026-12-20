@@ -16,6 +16,7 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Http\Routing\Exception\RouteNotFoundException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\Routing\Route;
+use Kinetis\Http\Routing\RouteMatch;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Logging\SafeLogger;
 use Kinetis\OpenApi\OpenApiDocumentProvider;
@@ -28,6 +29,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use ReflectionMethod;
 use Throwable;
 use WeakMap;
 
@@ -85,12 +87,15 @@ use WeakMap;
  * DocumentationController references like any other route middleware.
  *
  * `$httpCache` is the optional, production-only AOT cache (see
- * `Kinetis\Cache`), null by default, meaning every request behaves
- * exactly as it always has, with live reflection throughout.
+ * `Kinetis\Cache`), null by default. Without it, binding plans come
+ * from live reflection: each route's plan is derived on the route's
+ * first request and reused for the Kernel's lifetime.
  *
  * Nothing about a request is kept on this class between calls, so
  * `handle()` may be entered again, from another Fiber, before an earlier
  * call returns or its streamed response is emitted.
+ *
+ * @phpstan-import-type HttpBindingPlan from Dispatcher
  */
 final class Kernel
 {
@@ -112,6 +117,18 @@ final class Kernel
      * @var WeakMap<Route, list<class-string>>
      */
     private readonly WeakMap $routeMiddleware;
+
+    /**
+     * Each dispatched route's binding plan when there is no HttpCache,
+     * derived on the route's first request. The plan reads only the
+     * controller method's signature and the route's own placeholders,
+     * so no request reaches it; keyed by the Route itself, like
+     * `$routeMiddleware`, because two routes to one method can bind
+     * different path parameters.
+     *
+     * @var WeakMap<Route, list<HttpBindingPlan>>
+     */
+    private readonly WeakMap $derivedBindingPlans;
 
     public function __construct(
         private readonly AppScope $app,
@@ -139,6 +156,7 @@ final class Kernel
 
         $this->assertMiddlewareGroupsExist();
         $this->routeMiddleware = new WeakMap();
+        $this->derivedBindingPlans = new WeakMap();
 
         // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
@@ -338,14 +356,6 @@ final class Kernel
                 $match = $this->router->match($method, $path);
             }
 
-            // A known nullsafe.neverNull false positive: $this->httpCache
-            // is nullable here.
-            // @phpstan-ignore-next-line nullsafe.neverNull
-            $httpBindingPlans = $this->httpCache?->httpBindingPlans ?? [];
-            // @phpstan-ignore-next-line nullsafe.neverNull
-            $hydrationPlans = $this->httpCache?->hydrationPlans ?? [];
-            $dispatcher = new Dispatcher($scope, $httpBindingPlans, $hydrationPlans);
-
             // Resolved from $scope, not $this->app: unlike the global
             // pipeline's middleware, route-level #[Middleware] is exactly
             // the kind likely to need a per-request dependency (a resolved
@@ -356,14 +366,14 @@ final class Kernel
 
             // An empty pipeline would only call its core.
             if ($routeMiddlewareClasses === []) {
-                return $dispatcher->dispatch($match, $request);
+                return $this->dispatch($scope, $match, $request);
             }
 
             $routeMiddleware = array_map($scope->get(...), $routeMiddlewareClasses);
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
                 new CallableRequestHandler(
-                    static fn (ServerRequestInterface $request): ResponseInterface => $dispatcher->dispatch($match, $request),
+                    fn (ServerRequestInterface $request): ResponseInterface => $this->dispatch($scope, $match, $request),
                 ),
             );
 
@@ -373,6 +383,26 @@ final class Kernel
         } catch (MethodNotAllowedException $e) {
             return $this->error(405, $e->getMessage(), ['Allow' => implode(', ', $e->allowedMethods)]);
         }
+    }
+
+    /**
+     * Dispatches $match on $scope. Without an HttpCache, the route's
+     * binding plan is derived on its first request and reused; see
+     * `$derivedBindingPlans`.
+     */
+    private function dispatch(RequestScope $scope, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
+    {
+        if ($this->httpCache !== null) {
+            return new Dispatcher($scope, $this->httpCache->httpBindingPlans, $this->httpCache->hydrationPlans)
+                ->dispatch($match, $request);
+        }
+
+        $route = $match->route;
+        $plan = $this->derivedBindingPlans[$route]
+            ??= Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
+
+        return new Dispatcher($scope, ["{$route->controllerClass}::{$route->controllerMethod}" => $plan])
+            ->dispatch($match, $request);
     }
 
     /**

@@ -30,6 +30,7 @@ use Kinetis\Tests\Fixtures\InMemoryLogger;
 use Kinetis\Tests\Http\Fixtures\AppScopedConnectionWatcher;
 use Kinetis\Tests\Http\Fixtures\ClientConnectionController;
 use Kinetis\Tests\Http\Fixtures\GoneClientConnection;
+use Kinetis\Tests\Http\Fixtures\SharedMethodController;
 use Kinetis\Tests\Http\Fixtures\SuspendingMiddleware;
 use Kinetis\Tests\Fixtures\ThrowingLogger;
 use Kinetis\Tests\Http\Fixtures\ClassLevelMiddleware;
@@ -550,6 +551,31 @@ final class KernelTest extends TestCase
 
         $this->expectException(NotFoundException::class);
         $app->get(ClientConnectionInterface::class);
+    }
+
+    /**
+     * Without an HttpCache each route keeps its own derived binding plan,
+     * so two routes to one method bind their own parameters on every
+     * request, in either order.
+     */
+    public function test_two_routes_to_one_method_bind_their_own_parameters_on_every_request(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(SharedMethodController::class);
+        $requests = [['PUT', '/shared', 'none'], ['GET', '/shared/7', '7'], ['PUT', '/shared/', 'none'], ['GET', '/shared/8', '8']];
+
+        foreach ([$requests, array_reverse($requests)] as $order) {
+            $kernel = new Kernel($app, $router);
+
+            foreach ($order as [$method, $path, $id]) {
+                $response = $kernel->handle(new ServerRequest($method, $path));
+
+                self::assertSame(200, $response->getStatusCode(), "{$method} {$path}");
+                self::assertSame(['id' => $id], json_decode((string) $response->getBody(), true), "{$method} {$path}");
+            }
+        }
     }
 
     public function test_dispatch_uses_the_compiled_binding_plan_end_to_end(): void
