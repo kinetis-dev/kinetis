@@ -97,14 +97,23 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
 
     /**
      * In-flight queries, keyed by spl_object_id of the connection: the
-     * Suspension waiting on the result, the connection itself for
-     * mysqli_poll(), and the SQL, kept because reaping is where the
-     * server's answer arrives, and a failure there has to carry the
-     * statement it belongs to.
+     * Suspension waiting on the result, and the SQL, kept because
+     * reaping is where the server's answer arrives, and a failure there
+     * has to carry the statement it belongs to.
      *
-     * @var array<int, array{EventLoop\Suspension<SqlResult>, mysqli, string}>
+     * @var array<int, array{EventLoop\Suspension<SqlResult>, string}>
      */
     private array $pending = [];
+
+    /**
+     * The connection of each in-flight query, under the same key as its
+     * `$pending` entry and added and removed with it: the list every
+     * poll tick hands mysqli_poll(), kept here rather than rebuilt from
+     * `$pending` on every tick.
+     *
+     * @var array<int, mysqli>
+     */
+    private array $polled = [];
 
     /**
      * @var array<int, true> Connections whose in-flight query failed at
@@ -358,7 +367,9 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         }
 
         $suspension = EventLoop::getSuspension();
-        $this->pending[\spl_object_id($connection)] = [$suspension, $connection, $sql];
+        $id = \spl_object_id($connection);
+        $this->pending[$id] = [$suspension, $sql];
+        $this->polled[$id] = $connection;
         $this->enablePolling();
 
         /** @var SqlResult */
@@ -530,7 +541,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $this->idle = \array_values(\array_filter($this->idle, static fn (mysqli $pooled): bool => $pooled !== $connection));
 
         $pending = $this->pending[$id] ?? null;
-        unset($this->pending[$id]);
+        unset($this->pending[$id], $this->polled[$id]);
         $this->disablePollTimerIfIdle();
 
         try {
@@ -658,7 +669,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        $links = $this->pendingConnections();
+        $links = $this->polled;
         $read = $error = $reject = $links;
 
         try {
@@ -698,19 +709,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $this->disablePollTimerIfIdle();
     }
 
-    /** @return list<mysqli> */
-    private function pendingConnections(): array
-    {
-        $links = [];
-
-        foreach ($this->pending as [, $connection]) {
-            $links[] = $connection;
-        }
-
-        return $links;
-    }
-
-    /** @param list<mysqli> $links */
+    /** @param array<int, mysqli> $links */
     private function failAll(array $links, Throwable $exception): void
     {
         foreach ($links as $connection) {
@@ -734,8 +733,8 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        unset($this->pending[$id]);
-        [$suspension, , $sql] = $entry;
+        unset($this->pending[$id], $this->polled[$id]);
+        [$suspension, $sql] = $entry;
 
         try {
             /** @var \mysqli_result|bool $result reap_async_query() returns true for queries without result sets; some stubs type only mysqli_result|false. */
@@ -795,7 +794,7 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
             return;
         }
 
-        unset($this->pending[$id]);
+        unset($this->pending[$id], $this->polled[$id]);
         $this->broken[$id] = true;
         $entry[0]->throw($exception);
     }
