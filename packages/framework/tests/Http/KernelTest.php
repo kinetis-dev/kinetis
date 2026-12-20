@@ -46,6 +46,7 @@ use Kinetis\Tests\Http\Fixtures\EventLog;
 use Kinetis\Tests\Http\Fixtures\GenericThrowingControllerWithFailingDisposal;
 use Kinetis\Tests\Http\Fixtures\GlobalMiddleware;
 use Kinetis\Tests\Http\Fixtures\HttpStatusThrowingControllerWithFailingDisposal;
+use Kinetis\Tests\Http\Fixtures\InstanceRecordingController;
 use Kinetis\Tests\Http\Fixtures\InvalidUtf8ThrowingController;
 use Kinetis\Tests\Http\Fixtures\MalformedHttpStatusThrowingController;
 use Kinetis\Tests\Http\Fixtures\SucceedingControllerWithFailingDisposal;
@@ -147,6 +148,28 @@ final class KernelTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(0, $request->uriReads);
+    }
+
+    /**
+     * Every request builds its own controller, which its request scope
+     * holds for the rest of that request.
+     */
+    public function test_each_request_builds_its_own_controller_held_by_its_scope(): void
+    {
+        InstanceRecordingController::$calls = [];
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(InstanceRecordingController::class);
+        $kernel = new Kernel($app, $router);
+
+        $kernel->handle(new ServerRequest('GET', '/recorded-instance'));
+        $kernel->handle(new ServerRequest('GET', '/recorded-instance'));
+
+        [[$first, $firstHeld], [$second, $secondHeld]] = InstanceRecordingController::$calls;
+        self::assertNotSame($first, $second);
+        self::assertSame($first, $firstHeld);
+        self::assertSame($second, $secondHeld);
     }
 
     public function test_handles_a_registered_route_end_to_end(): void

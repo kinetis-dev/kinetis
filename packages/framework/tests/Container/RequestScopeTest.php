@@ -10,8 +10,10 @@ use Kinetis\Container\Exception\CircularDependencyException;
 use Kinetis\Container\Exception\ContainerException;
 use Kinetis\Container\Exception\NotFoundException;
 use Kinetis\Container\RequestScope;
+use Kinetis\Tests\Container\Fixtures\AbstractService;
 use Kinetis\Tests\Container\Fixtures\CircularA;
 use Kinetis\Tests\Container\Fixtures\Counter;
+use Kinetis\Tests\Container\Fixtures\InheritsConstructor;
 use Kinetis\Tests\Container\Fixtures\ThrowingDestructor;
 use Kinetis\Tests\Container\Fixtures\WithOptionalInterfaceDependency;
 use PHPUnit\Framework\TestCase;
@@ -99,6 +101,30 @@ final class RequestScopeTest extends TestCase
         $request = $app->createRequestScope();
 
         self::assertSame($request->get(Counter::class), $request->get(Counter::class));
+    }
+
+    /**
+     * A class that declares no constructor but inherits one is built
+     * through that constructor, its dependency resolved in this scope.
+     */
+    public function test_an_inherited_constructor_is_autowired(): void
+    {
+        $request = $this->bootedApp()->createRequestScope();
+
+        $service = $request->get(InheritsConstructor::class);
+
+        self::assertSame($request->get(Counter::class), $service->counter);
+        self::assertSame($service, $request->get(InheritsConstructor::class));
+    }
+
+    public function test_an_abstract_class_without_a_constructor_is_refused(): void
+    {
+        $request = $this->bootedApp()->createRequestScope();
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage('is not instantiable');
+
+        $request->get(AbstractService::class);
     }
 
     /**

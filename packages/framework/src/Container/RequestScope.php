@@ -217,6 +217,16 @@ final class RequestScope implements ContainerInterface
             throw NotFoundException::forId($id);
         }
 
+        // An autowired class whose build runs no code of its own cannot
+        // reach a cycle or suspend, so there is no construction to track:
+        // nothing can ask for it while it is being built.
+        if ($binding === null && Autowire::isConstructorless($id)) {
+            $instance = new $id();
+            $this->remember($id, $instance);
+
+            return $instance;
+        }
+
         // $binding is null for an autowired class, which is shared for
         // the rest of the request; the nullsafe is required.
         // @phpstan-ignore-next-line nullsafe.neverNull
