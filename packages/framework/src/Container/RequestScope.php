@@ -52,7 +52,12 @@ final class RequestScope implements ContainerInterface
      */
     private array $provided = [];
 
-    private readonly Constructions $constructions;
+    /**
+     * Created by the first resolution that builds through a factory or
+     * a constructor; a scope answering only from instances and AppScope
+     * creates none.
+     */
+    private ?Constructions $constructions = null;
 
     /** @var list<callable(): void> */
     private array $disposeCallbacks = [];
@@ -67,9 +72,7 @@ final class RequestScope implements ContainerInterface
     public function __construct(
         private readonly AppScope $parent,
         private readonly array $declared = [],
-    ) {
-        $this->constructions = new Constructions();
-    }
+    ) {}
 
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
     {
@@ -287,7 +290,7 @@ final class RequestScope implements ContainerInterface
         // @phpstan-ignore-next-line nullsafe.neverNull
         $shared = $binding?->shared ?? true;
 
-        return $this->constructions->build($id, $shared, function () use ($id, $binding, $shared): mixed {
+        return ($this->constructions ??= new Constructions())->build($id, $shared, function () use ($id, $binding, $shared): mixed {
             $instance = $binding !== null
                 ? ($binding->factory)($this)
                 : Autowire::instantiate($id, $this);
