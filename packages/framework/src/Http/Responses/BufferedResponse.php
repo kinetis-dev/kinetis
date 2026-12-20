@@ -57,7 +57,8 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
         array $headers = [],
         private string $body = '',
     ) {
-        $this->reason = self::defaultPhrase($status);
+        // The cache holds only statuses defaultPhrase() accepts.
+        $this->reason = self::$phrases[$status] ?? self::defaultPhrase($status);
 
         foreach ($headers as $name => $value) {
             $this->add((string) $name, $value);

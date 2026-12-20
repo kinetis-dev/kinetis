@@ -648,14 +648,28 @@ final class ConnectionTest extends TestCase
      */
     public function test_a_custom_reason_phrase_is_not_kept_in_the_status_line_cache(): void
     {
-        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], 'x', '1.1', $request->getUri()->getQuery() === '' ? null : $request->getUri()->getQuery()));
+        $client = $this->connect(static function (ServerRequestInterface $request): ResponseInterface {
+            $reason = $request->getUri()->getQuery();
 
-        foreach (['Fine', ''] as $reason) {
-            fwrite($client, "GET /?{$reason} HTTP/1.1\r\nHost: a\r\n\r\n");
-            self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\nx"));
+            return str_starts_with($request->getUri()->getPath(), '/native')
+                ? PlainTextResponse::create('x', 201)->withStatus(201, $reason)
+                : new Response(200, [], 'x', '1.1', $reason === '' ? null : $reason);
+        });
+        $lines = [];
+
+        foreach (['/?Fine', '/?', '/?Fine', '/native?Made', '/native?', '/native?Made'] as $target) {
+            fwrite($client, "GET {$target} HTTP/1.1\r\nHost: a\r\n\r\n");
+            $lines[] = strstr(self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\nx")), "\r\n", true);
         }
 
-        self::assertSame([200 => "HTTP/1.1 200 OK\r\n"], (new \ReflectionProperty(Server::class, 'statusLines'))->getValue($this->server));
+        self::assertSame(
+            ['HTTP/1.1 200 Fine', 'HTTP/1.1 200 OK', 'HTTP/1.1 200 Fine', 'HTTP/1.1 201 Made', 'HTTP/1.1 201 Created', 'HTTP/1.1 201 Made'],
+            $lines,
+        );
+        self::assertSame(
+            [200 => ['OK', "HTTP/1.1 200 OK\r\n"], 201 => ['Created', "HTTP/1.1 201 Created\r\n"]],
+            (new \ReflectionProperty(Server::class, 'statusLines'))->getValue($this->server),
+        );
     }
 
     /**

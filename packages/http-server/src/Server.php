@@ -41,7 +41,7 @@ final class Server
     /** @var array<int, Connection> */
     private array $connections = [];
 
-    /** @var array<int, string> status => its status line with the default reason phrase */
+    /** @var array<int, array{string, string}> status => its default reason phrase and the status line carrying it */
     private array $statusLines = [];
 
     /** @var Suspension<null>|null the accept loop, waiting for a connection to close */
@@ -106,17 +106,26 @@ final class Server
 
     /**
      * The status line for $status and $reason. Only a line carrying the
-     * status's default reason phrase is kept, so the cache holds at most
-     * one line per status and nothing a request or an application chose;
-     * a line with any other phrase is rendered each time.
+     * status's default reason phrase is kept, beside that phrase, so the
+     * cache holds at most one line per status and nothing a request or an
+     * application chose; a line with any other phrase is rendered each
+     * time. A cached status answers with one comparison.
      */
     public function statusLine(int $status, string $reason): string
     {
-        if ($reason !== BufferedResponse::defaultPhrase($status)) {
-            return "HTTP/1.1 {$status} {$reason}\r\n";
+        $cached = $this->statusLines[$status] ?? null;
+
+        if ($cached !== null && $cached[0] === $reason) {
+            return $cached[1];
         }
 
-        return $this->statusLines[$status] ??= "HTTP/1.1 {$status} {$reason}\r\n";
+        $line = "HTTP/1.1 {$status} {$reason}\r\n";
+
+        if ($cached === null && $reason === BufferedResponse::defaultPhrase($status)) {
+            $this->statusLines[$status] = [$reason, $line];
+        }
+
+        return $line;
     }
 
     public function forget(Connection $connection): void
