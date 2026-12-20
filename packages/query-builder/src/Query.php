@@ -135,7 +135,8 @@ final class Query
     /** @var list<array{sql: string, params: list<mixed>}> */
     private array $groups = [];
 
-    private Conditions $havings;
+    /** Created by the first having(), orHaving() or havingRaw(): most queries have none. */
+    private ?Conditions $havings = null;
 
     /** @var list<array{sql: string, params: list<mixed>, isLimited: bool}> */
     private array $setOperations = [];
@@ -177,7 +178,6 @@ final class Query
         // this class, so it may compile another Query's private state.
         $this->capture = static fn (Query $query, string $method): Snapshot => $query->snapshot($dialect, $method);
         $this->wheres = new Conditions($dialect, $this->capture);
-        $this->havings = new Conditions($dialect, $this->capture);
     }
 
     /**
@@ -187,7 +187,10 @@ final class Query
     public function __clone()
     {
         $this->wheres = clone $this->wheres;
-        $this->havings = clone $this->havings;
+
+        if ($this->havings !== null) {
+            $this->havings = clone $this->havings;
+        }
     }
 
     /**
@@ -275,7 +278,7 @@ final class Query
 
     private function containsRawQuestionMark(): bool
     {
-        return $this->hasRawQuestionMark || $this->wheres->hasRawQuestionMark() || $this->havings->hasRawQuestionMark();
+        return $this->hasRawQuestionMark || $this->wheres->hasRawQuestionMark() || $this->havings?->hasRawQuestionMark() === true;
     }
 
     /**
@@ -647,14 +650,14 @@ final class Query
      */
     public function having(string $column, string $operator, mixed $value, string $boolean = 'AND'): static
     {
-        $this->havings->where($column, $operator, $value, $boolean);
+        $this->havingConditions()->where($column, $operator, $value, $boolean);
 
         return $this;
     }
 
     public function orHaving(string $column, string $operator, mixed $value): static
     {
-        $this->havings->orWhere($column, $operator, $value);
+        $this->havingConditions()->orWhere($column, $operator, $value);
 
         return $this;
     }
@@ -669,9 +672,19 @@ final class Query
             throw new InvalidArgumentException('havingRaw() needs a SQL fragment: an empty one compiles to an invalid HAVING clause.');
         }
 
-        $this->havings->whereRaw($sql, $params, $boolean);
+        $this->havingConditions()->whereRaw($sql, $params, $boolean);
 
         return $this;
+    }
+
+    private function havingConditions(): Conditions
+    {
+        return $this->havings ??= new Conditions($this->dialect, $this->capture);
+    }
+
+    private function hasHavings(): bool
+    {
+        return $this->havings !== null && !$this->havings->isEmpty();
     }
 
     public function orderBy(string $column, string $direction = 'ASC'): static
@@ -1643,7 +1656,7 @@ final class Query
     {
         $with = $this->compileWith();
 
-        if ($this->distinct || $this->groups !== [] || !$this->havings->isEmpty() || $this->setOperations !== []) {
+        if ($this->distinct || $this->groups !== [] || $this->hasHavings() || $this->setOperations !== []) {
             $inner = $this->compileQueryExpression(false);
             $query = new CompiledQuery(
                 "SELECT {$expression} AS aggregate FROM ({$inner->sql}) AS aggregate_source",
@@ -1752,7 +1765,7 @@ final class Query
             }
         }
 
-        if (!$this->havings->isEmpty()) {
+        if ($this->havings !== null && !$this->havings->isEmpty()) {
             $having = $this->havings->compile();
             $sql .= ' HAVING ' . $having->sql;
             array_push($params, ...$having->params);
@@ -1896,7 +1909,7 @@ final class Query
             'select()/selectAs()/selectRaw()/selectSub()/selectExists()' => !$this->projectionIsUntouched(),
             'join()/leftJoin()/joinOn()/joinSub()/crossJoin()' => $this->joins !== [],
             'groupBy()/groupByRaw()' => $this->groups !== [],
-            'having()/orHaving()/havingRaw()' => !$this->havings->isEmpty(),
+            'having()/orHaving()/havingRaw()' => $this->hasHavings(),
             'union()/intersect()/except()' => $this->setOperations !== [],
             'orderBy()/orderByRaw()' => $this->orders !== [],
             'limit()' => $this->limitValue !== null,
@@ -1924,7 +1937,7 @@ final class Query
             'fromSub()' => $this->fromSub !== null,
             'distinct()' => $this->distinct,
             'groupBy()/groupByRaw()' => $this->groups !== [],
-            'having()/orHaving()/havingRaw()' => !$this->havings->isEmpty(),
+            'having()/orHaving()/havingRaw()' => $this->hasHavings(),
             'union()/intersect()/except()' => $this->setOperations !== [],
             'a LEFT or RIGHT join' => $this->hasJoin(static fn (array $join): bool => $join['type'] === 'LEFT' || $join['type'] === 'RIGHT'),
             'crossJoin()' => $this->hasJoin(static fn (array $join): bool => $join['type'] === 'CROSS'),
