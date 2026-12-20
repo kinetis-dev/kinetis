@@ -111,6 +111,9 @@ jobs:
           # kinetis/i18n (ext-intl); none is in the stock image or the
           # Composer one.
           - { name: amphp-adapter, dir: packages/amphp-adapter, phpunit: true, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets" }
+          # The supervisor's suite forks real processes (ext-pcntl) and
+          # sends them descriptors (ext-sockets).
+          - { name: process-supervisor, dir: packages/process-supervisor, phpunit: true, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-sockets" }
           - { name: query-builder, dir: packages/query-builder, phpunit: true }
           - { name: orm, dir: packages/orm, phpunit: true }
           - { name: views, dir: packages/views, phpunit: true }

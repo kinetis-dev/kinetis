@@ -971,14 +971,32 @@
                 "bootstrap": "Kinetis\\EventSourcing\\PackageBootstrap"
             }
         },
+        "process-supervisor": {
+            "name": "kinetis/process-supervisor",
+            "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",
+            "namespace": "Kinetis\\ProcessSupervisor\\",
+            "testNamespace": "Kinetis\\ProcessSupervisor\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework"
+            ],
+            "require": {
+                "ext-pcntl": "*",
+                "ext-posix": "*",
+                "ext-sockets": "*",
+                "revolt/event-loop": "^1.1.0"
+            },
+            "kinetis": []
+        },
         "amphp-adapter": {
             "name": "kinetis/amphp-adapter",
             "description": "amphp HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
             "namespace": "Kinetis\\AmphpAdapter\\",
             "testNamespace": "Kinetis\\AmphpAdapter\\Tests\\",
-            "version": "1.3.1",
+            "version": "1.4.0",
             "requires": [
-                "framework"
+                "framework",
+                "process-supervisor"
             ],
             "requiresDev": [
                 "auth",

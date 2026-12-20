@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * Psalm ships no ext-sockets stub and the images this package's static
+ * analysis runs in do not load the extension, so the class and constants
+ * the supervisor's connection dispatch uses are declared for Psalm.
+ */
+
+final class Socket
+{
+}
+
+const SOL_SOCKET = 1;
+const SCM_RIGHTS = 1;
+const MSG_DONTWAIT = 64;
+const SOCKET_EAGAIN = 11;
