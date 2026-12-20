@@ -9,7 +9,6 @@ use Kinetis\Async\RequestFiberPool;
 use Kinetis\Http\TrustedProxies;
 use Kinetis\ProcessSupervisor\DispatchChannel;
 use Kinetis\Runtime\ClientConnectionInterface;
-use Nyholm\Psr7\Uri;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Revolt\EventLoop;
@@ -170,16 +169,34 @@ final class Server
         $scheme = $proto === null
             ? 'http'
             : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], $head->headers[$proto][0]) ?? 'http');
-        $target = $head->path . ($head->query !== '' ? '?' . $head->query : '');
 
-        // The parser admits only an authority without userinfo and a
-        // target that starts with "/" (or is empty), so the composed URI
-        // reads back that host, port, path and query. A port past 65535
-        // is admitted there and refused here.
-        $uri = $head->authority !== null
-            ? new Uri($scheme . '://' . $head->authority . $target)
-            : (new Uri())->withScheme($scheme)->withPath($head->path)->withQuery($head->query);
+        if ($head->authority !== null) {
+            self::assertPort($head->authority);
+        }
 
-        return new NativeServerRequest($head, $body, $connection, $uri, microtime(true));
+        return new NativeServerRequest($head, $body, $connection, $scheme, microtime(true));
+    }
+
+    /**
+     * Refuses the one authority the parser admits that no URI can hold, a
+     * port past 65535, before the request is built rather than when its
+     * URI first is. `parse_url()` also refuses a port of more than five
+     * digits, leading zeros included, so that is refused too.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private static function assertPort(string $authority): void
+    {
+        $colon = strrpos($authority, ':');
+
+        if ($colon === false || $colon < (int) strrpos($authority, ']')) {
+            return;
+        }
+
+        $port = substr($authority, $colon + 1);
+
+        if (\strlen($port) > 5 || (int) $port > 0xFFFF) {
+            throw new \InvalidArgumentException("Invalid port: {$port}");
+        }
     }
 }

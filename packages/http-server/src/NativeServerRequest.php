@@ -5,25 +5,29 @@ declare(strict_types=1);
 namespace Kinetis\HttpServer;
 
 use Kinetis\Http\StringStream;
+use Kinetis\Runtime\BodylessRequestInterface;
 use Nyholm\Psr7\ServerRequest;
+use Nyholm\Psr7\Uri;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;
 
 /**
  * The PSR-7 view of one parsed request that {@see Server::request()}
- * builds. Method, URI, request target, headers and request time are
+ * builds. Method, scheme, request target, headers and request time are
  * settled when it is built, the headers as {@see RequestParser} folded
- * them; query, cookie and server parameters and the body stream are built
- * from the parsed request the first time they are asked for.
+ * them; the URI, the query, cookie and server parameters and the body
+ * stream are built from the parsed request the first time they are asked
+ * for.
  *
- * An attribute change clones this view. Any other with*() call builds
- * the equivalent Nyholm request once, applies the change to it, and
- * returns a clone that answers everything from that Nyholm request.
+ * A change of attribute, body, parsed body or uploaded files clones this
+ * view. Any other with*() call builds the equivalent Nyholm request once,
+ * applies the change to it, and returns a clone that answers everything
+ * from that Nyholm request.
  *
  * @internal
  */
-final class NativeServerRequest implements ServerRequestInterface
+final class NativeServerRequest implements ServerRequestInterface, BodylessRequestInterface
 {
     /** Set once a with*() call other than an attribute change was made. */
     private ?ServerRequestInterface $delegate = null;
@@ -48,6 +52,14 @@ final class NativeServerRequest implements ServerRequestInterface
 
     private ?StreamInterface $bodyStream = null;
 
+    /** @var array<array-key, mixed>|object|null */
+    private array|object|null $parsedBody = null;
+
+    /** @var array<array-key, mixed> */
+    private array $uploadedFiles = [];
+
+    private ?UriInterface $uri = null;
+
     private readonly string $method;
 
     private readonly string $requestTarget;
@@ -58,7 +70,7 @@ final class NativeServerRequest implements ServerRequestInterface
         private readonly ParsedHead $head,
         private readonly string $body,
         private readonly Connection $connection,
-        private readonly UriInterface $uri,
+        private readonly string $scheme,
         private readonly float $requestTime,
     ) {
         $this->method = $head->method;
@@ -153,7 +165,41 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function withBody(StreamInterface $body): static
     {
-        return $this->delegating($this->nyholm()->withBody($body));
+        if ($this->delegate !== null) {
+            return $this->delegating($this->delegate->withBody($body));
+        }
+
+        $new = clone $this;
+        $new->bodyStream = $body;
+
+        return $new;
+    }
+
+    /**
+     * Answered from the parsed request while no header has been changed:
+     * no `Transfer-Encoding`, no `Content-Length` other than `0`, no
+     * `Content-Type`, and a body that is empty, or a replacement stream
+     * that is seekable and of size 0. False once a with*() call built the
+     * Nyholm request.
+     */
+    #[\Override]
+    public function isBodyless(): bool
+    {
+        if ($this->delegate !== null
+            || isset($this->headerNames['transfer-encoding'])
+            || isset($this->headerNames['content-type'])) {
+            return false;
+        }
+
+        $length = $this->headerNames['content-length'] ?? null;
+
+        if ($length !== null && $this->headers[$length] !== ['0']) {
+            return false;
+        }
+
+        return $this->bodyStream === null
+            ? $this->body === ''
+            : $this->bodyStream->getSize() === 0 && $this->bodyStream->isSeekable();
     }
 
     #[\Override]
@@ -183,7 +229,7 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function getUri(): UriInterface
     {
-        return $this->delegate?->getUri() ?? $this->uri;
+        return $this->delegate?->getUri() ?? ($this->uri ??= $this->buildUri());
     }
 
     #[\Override]
@@ -253,7 +299,7 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function getUploadedFiles(): array
     {
-        return $this->delegate?->getUploadedFiles() ?? [];
+        return $this->delegate?->getUploadedFiles() ?? $this->uploadedFiles;
     }
 
     /**
@@ -262,7 +308,14 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function withUploadedFiles(array $uploadedFiles): static
     {
-        return $this->delegating($this->nyholm()->withUploadedFiles($uploadedFiles));
+        if ($this->delegate !== null) {
+            return $this->delegating($this->delegate->withUploadedFiles($uploadedFiles));
+        }
+
+        $new = clone $this;
+        $new->uploadedFiles = $uploadedFiles;
+
+        return $new;
     }
 
     /**
@@ -271,7 +324,7 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function getParsedBody()
     {
-        return $this->delegate?->getParsedBody();
+        return $this->delegate !== null ? $this->delegate->getParsedBody() : $this->parsedBody;
     }
 
     /**
@@ -280,7 +333,19 @@ final class NativeServerRequest implements ServerRequestInterface
     #[\Override]
     public function withParsedBody($data): static
     {
-        return $this->delegating($this->nyholm()->withParsedBody($data));
+        if ($this->delegate !== null) {
+            return $this->delegating($this->delegate->withParsedBody($data));
+        }
+
+        // What Nyholm's own withParsedBody() admits.
+        if (!\is_array($data) && !\is_object($data) && $data !== null) {
+            throw new \InvalidArgumentException('First parameter to withParsedBody MUST be object, array or null');
+        }
+
+        $new = clone $this;
+        $new->parsedBody = $data;
+
+        return $new;
     }
 
     /**
@@ -352,7 +417,7 @@ final class NativeServerRequest implements ServerRequestInterface
 
         $psr = new ServerRequest(
             $this->method,
-            $this->uri,
+            $this->getUri(),
             $this->getHeaders(),
             $this->getBody(),
             $this->getProtocolVersion(),
@@ -363,13 +428,31 @@ final class NativeServerRequest implements ServerRequestInterface
             $psr = $psr->withRequestTarget($this->requestTarget);
         }
 
-        $psr = $psr->withQueryParams($this->getQueryParams())->withCookieParams($this->getCookieParams());
+        $psr = $psr->withQueryParams($this->getQueryParams())
+            ->withCookieParams($this->getCookieParams())
+            ->withParsedBody($this->parsedBody)
+            ->withUploadedFiles($this->uploadedFiles);
 
         foreach ($this->attributes as $name => $value) {
             $psr = $psr->withAttribute($name, $value);
         }
 
         return $psr;
+    }
+
+    /**
+     * The URI the request names, composed the way {@see Server::request()}
+     * checked it can be: the parser admits only an authority without
+     * userinfo and a target that starts with "/" (or is empty), so the
+     * URI reads back that host, port, path and query.
+     */
+    private function buildUri(): UriInterface
+    {
+        $head = $this->head;
+
+        return $head->authority !== null
+            ? new Uri($this->scheme . '://' . $head->authority . $head->path . ($head->query !== '' ? '?' . $head->query : ''))
+            : (new Uri())->withScheme($this->scheme)->withPath($head->path)->withQuery($head->query);
     }
 
     /**

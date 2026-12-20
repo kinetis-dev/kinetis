@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\HttpServer\Tests;
+
+use InvalidArgumentException;
+use Kinetis\Http\MediaType;
+use Kinetis\Http\StringStream;
+use Kinetis\Http\TrustedProxies;
+use Kinetis\HttpServer\Connection;
+use Kinetis\HttpServer\NativeServerRequest;
+use Kinetis\HttpServer\ParsedHead;
+use Kinetis\HttpServer\RequestParser;
+use Kinetis\HttpServer\Server;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\Stream;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+final class NativeServerRequestTest extends TestCase
+{
+    /** @var list<resource> */
+    private array $streams = [];
+
+    private ?Connection $connection = null;
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        $this->connection?->close();
+
+        foreach ($this->streams as $stream) {
+            if (\is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+    }
+
+    public function test_the_uri_is_built_on_first_use_and_reads_back_the_request(): void
+    {
+        $origin = $this->request("GET /a/b?c=d HTTP/1.1\r\nHost: Example.com:8080\r\n\r\n");
+        self::assertNull(self::property($origin, 'uri'), 'no URI before one is asked for');
+
+        $origin->getMethod();
+        $origin->getHeaders();
+        $origin->withAttribute('a', 1)->getAttributes();
+        self::assertNull(self::property($origin, 'uri'), 'reading the request builds no URI');
+
+        self::assertSame('http://example.com:8080/a/b?c=d', (string) $origin->getUri());
+        self::assertSame($origin->getUri(), $origin->getUri());
+        self::assertSame('http://other.example:81/p', (string) $this->request("GET http://other.example:81/p HTTP/1.1\r\nHost: a\r\n\r\n")->getUri());
+        self::assertSame('http:/p?q', (string) $this->request("GET /p?q HTTP/1.0\r\n\r\n")->getUri());
+    }
+
+    /**
+     * What RequestBodyMiddleware and the form parser apply to a request
+     * with a body clones this view, and the Nyholm request a later header
+     * change builds carries every one of them.
+     */
+    public function test_body_parsed_body_and_files_change_this_view_and_reach_the_delegate(): void
+    {
+        $request = $this->request("POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc");
+        $staged = new StringStream('xyz');
+
+        $changed = $request->withBody($staged)->withParsedBody(['a' => '1'])->withUploadedFiles(['f' => 'file'])->withAttribute('k', 'v');
+
+        self::assertNull(self::property($changed, 'delegate'));
+        self::assertSame('abc', (string) $request->getBody());
+        self::assertNull($request->getParsedBody());
+        self::assertSame([], $request->getUploadedFiles());
+        self::assertSame($staged, $changed->getBody());
+        self::assertSame(['a' => '1'], $changed->getParsedBody());
+        self::assertSame(['f' => 'file'], $changed->getUploadedFiles());
+
+        $delegated = $changed->withHeader('X-A', '1');
+
+        self::assertNotNull(self::property($delegated, 'delegate'));
+        self::assertSame($staged, $delegated->getBody());
+        self::assertSame(['a' => '1'], $delegated->getParsedBody());
+        self::assertSame(['f' => 'file'], $delegated->getUploadedFiles());
+        self::assertSame('v', $delegated->getAttribute('k'));
+        self::assertSame(['1'], $delegated->getHeader('x-a'));
+        self::assertSame('/', $delegated->getRequestTarget());
+    }
+
+    public function test_a_parsed_body_that_is_neither_array_object_nor_null_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->request("GET / HTTP/1.1\r\nHost: a\r\n\r\n")->withParsedBody('text');
+    }
+
+    /**
+     * @return iterable<string, array{string, \Closure(ServerRequestInterface): ServerRequestInterface, bool}>
+     */
+    public static function bodies(): iterable
+    {
+        $same = static fn (ServerRequestInterface $request): ServerRequestInterface => $request;
+
+        yield 'a GET' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", $same, true];
+        yield 'a zero length' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\n\r\n", $same, true];
+        yield 'a zero length padded with zeros' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 00\r\n\r\n", $same, false];
+        yield 'a length' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc", $same, false];
+        yield 'a chunked body' => ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", $same, false];
+        yield 'a content type' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Type: text/plain\r\n\r\n", $same, false];
+        yield 'an empty form' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n", $same, false];
+        yield 'an attribute added' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withAttribute('a', 1), true];
+        yield 'an empty body staged' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withBody(new StringStream('')), true];
+        yield 'a body put on a GET' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withBody(new StringStream('x')), false];
+        yield 'a non-seekable empty body' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withBody(Stream::create(self::closedPipe())), false];
+        yield 'a header added' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withHeader('X-A', '1'), false];
+        yield 'a content type added' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\n", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withAddedHeader('Content-Type', 'application/x-www-form-urlencoded'), false];
+        yield 'a header removed' => ["POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc", static fn (ServerRequestInterface $r): ServerRequestInterface => $r->withoutHeader('Content-Length'), false];
+    }
+
+    /**
+     * isBodyless() answers true only where RequestBodyMiddleware's own
+     * generic check would find the request known empty, for this view
+     * and every clone a with*() call makes of it.
+     *
+     * @param \Closure(ServerRequestInterface): ServerRequestInterface $change
+     */
+    #[DataProvider('bodies')]
+    public function test_bodyless_holds_only_where_the_generic_check_finds_the_request_empty(string $raw, \Closure $change, bool $bodyless): void
+    {
+        $request = $change($this->request($raw));
+        self::assertInstanceOf(NativeServerRequest::class, $request);
+
+        self::assertSame($bodyless, $request->isBodyless());
+
+        if ($bodyless) {
+            $body = $request->getBody();
+            $declared = $request->getHeaderLine('Content-Length');
+
+            self::assertFalse($request->hasHeader('Transfer-Encoding'));
+            self::assertSame(0, ctype_digit($declared) ? (int) $declared : 0);
+            self::assertSame(0, $body->getSize());
+            self::assertTrue($body->isSeekable());
+            self::assertFalse(MediaType::isFormEncoded($request->getHeaderLine('Content-Type')));
+        }
+    }
+
+    private function request(string $raw): NativeServerRequest
+    {
+        $parsed = RequestParser::parse($raw, 1_024);
+        self::assertIsArray($parsed);
+        [$head, $body] = $parsed;
+        self::assertInstanceOf(ParsedHead::class, $head);
+
+        [$channel, $supervisor] = self::pair();
+        [$server, $client] = self::pair();
+        array_push($this->streams, $supervisor, $client);
+        $this->connection?->close();
+        $owner = new Server(static fn (): ResponseInterface => new Response(), 1_024, TrustedProxies::fromList([]), new DispatchChannel($channel), 1);
+        $this->connection = new Connection($owner, $server);
+
+        $request = $owner->request($this->connection, $head, $body);
+        self::assertInstanceOf(NativeServerRequest::class, $request);
+
+        return $request;
+    }
+
+    private static function property(object $object, string $name): mixed
+    {
+        return (new \ReflectionProperty($object, $name))->getValue($object);
+    }
+
+    /**
+     * @return resource
+     */
+    private static function closedPipe()
+    {
+        [$read, $write] = self::pair();
+        fclose($write);
+
+        return $read;
+    }
+
+    /**
+     * @return array{resource, resource}
+     */
+    private static function pair(): array
+    {
+        $pair = stream_socket_pair(\STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        self::assertIsArray($pair);
+
+        return $pair;
+    }
+}
