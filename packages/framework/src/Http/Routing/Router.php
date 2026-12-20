@@ -525,7 +525,9 @@ final class Router
      * The first route in matching order whose template matches $path and
      * whose method is $method.
      *
-     * A static route answers its own path without the scan. Matching
+     * A static route answers its own path without the scan, and without
+     * normalising a path that is already its template: a template is
+     * normalised, so it is its own normal form. Matching
      * order already ranks it ahead of every placeholder route that could
      * match the same path: a static route is fully literal in every
      * segment, so a placeholder route ranks ahead of it only with fully
@@ -538,6 +540,12 @@ final class Router
      */
     public function match(string $method, string $path): RouteMatch
     {
+        $static = $this->staticMatches[$path] ?? null;
+
+        if (isset($static[$method])) {
+            return $static[$method];
+        }
+
         $normalized = Route::normalizePath($path);
         $static = $this->staticMatches[$normalized] ?? null;
 

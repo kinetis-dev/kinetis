@@ -92,6 +92,40 @@ final class RouterTest extends TestCase
         $router->match('DELETE', '/users/42/');
     }
 
+    /**
+     * A static route answers its template and every path normalising to
+     * it with the one match it keeps; a method it lacks is a 405 and an
+     * unknown path a 404 whether or not the path is already normal.
+     */
+    public function test_a_static_route_answers_its_path_in_any_form_and_misses_alike(): void
+    {
+        $router = new Router();
+        $router->register(UserController::class);
+        $match = $router->match('GET', '/users');
+
+        foreach (['/users/', '//users', 'users', '/users//'] as $path) {
+            self::assertSame($match, $router->match('GET', $path), $path);
+        }
+
+        foreach (['/users', '/users/'] as $path) {
+            try {
+                $router->match('DELETE', $path);
+                self::fail("Expected a MethodNotAllowedException for {$path}.");
+            } catch (MethodNotAllowedException $e) {
+                self::assertSame(['GET', 'POST'], $e->allowedMethods, $path);
+            }
+        }
+
+        foreach (['/nothing', '/nothing/', ''] as $path) {
+            try {
+                $router->match('GET', $path);
+                self::fail("Expected a RouteNotFoundException for {$path}.");
+            } catch (RouteNotFoundException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_applies_the_configured_status_code(): void
     {
         $router = new Router();
