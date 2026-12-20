@@ -36,12 +36,6 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     /** Set once a with*() call other than an attribute change was made. */
     private ?ServerRequestInterface $delegate = null;
 
-    /** @var array<string, list<string>> */
-    private readonly array $headers;
-
-    /** @var array<string, string> lower-case name => name as stored */
-    private readonly array $headerNames;
-
     /** @var array<array-key, mixed>|null */
     private ?array $queryParams = null;
 
@@ -64,25 +58,13 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
     private ?UriInterface $uri = null;
 
-    private readonly string $method;
-
-    private readonly string $requestTarget;
-
-    private readonly string $query;
-
     public function __construct(
         private readonly ParsedHead $head,
         private readonly string $body,
         private readonly Connection $connection,
         private readonly string $scheme,
         private readonly float $requestTime,
-    ) {
-        $this->method = $head->method;
-        $this->requestTarget = $head->requestTarget;
-        $this->query = $head->query;
-        $this->headers = $head->headers;
-        $this->headerNames = $head->headerNames;
-    }
+    ) {}
 
     #[\Override]
     public function getProtocolVersion(): string
@@ -107,7 +89,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
             return $this->delegate->getHeaders();
         }
 
-        return $this->headers;
+        return $this->head->headers;
     }
 
     #[\Override]
@@ -117,7 +99,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
             return $this->delegate->hasHeader($name);
         }
 
-        return isset($this->headerNames[strtolower($name)]);
+        return isset($this->head->headerNames[strtolower($name)]);
     }
 
     /**
@@ -131,9 +113,9 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
             return $this->delegate->getHeader($name);
         }
 
-        $stored = $this->headerNames[strtolower($name)] ?? null;
+        $stored = $this->head->headerNames[strtolower($name)] ?? null;
 
-        return $stored === null ? [] : $this->headers[$stored];
+        return $stored === null ? [] : $this->head->headers[$stored];
     }
 
     #[\Override]
@@ -190,14 +172,14 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     public function isBodyless(): bool
     {
         if ($this->delegate !== null
-            || isset($this->headerNames['transfer-encoding'])
-            || isset($this->headerNames['content-type'])) {
+            || isset($this->head->headerNames['transfer-encoding'])
+            || isset($this->head->headerNames['content-type'])) {
             return false;
         }
 
-        $length = $this->headerNames['content-length'] ?? null;
+        $length = $this->head->headerNames['content-length'] ?? null;
 
-        if ($length !== null && $this->headers[$length] !== ['0']) {
+        if ($length !== null && $this->head->headers[$length] !== ['0']) {
             return false;
         }
 
@@ -209,7 +191,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     #[\Override]
     public function getRequestTarget(): string
     {
-        return $this->delegate?->getRequestTarget() ?? $this->requestTarget;
+        return $this->delegate?->getRequestTarget() ?? $this->head->requestTarget;
     }
 
     #[\Override]
@@ -221,7 +203,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     #[\Override]
     public function getMethod(): string
     {
-        return $this->delegate?->getMethod() ?? $this->method;
+        return $this->delegate?->getMethod() ?? $this->head->method;
     }
 
     #[\Override]
@@ -303,7 +285,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
         }
 
         if ($this->queryParams === null) {
-            parse_str($this->query, $queryParams);
+            parse_str($this->head->query, $queryParams);
             $this->queryParams = $queryParams;
         }
 
@@ -442,7 +424,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
         }
 
         $psr = new ServerRequest(
-            $this->method,
+            $this->head->method,
             $this->getUri(),
             $this->getHeaders(),
             $this->getBody(),
@@ -450,8 +432,8 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
             $this->getServerParams(),
         );
 
-        if ($psr->getRequestTarget() !== $this->requestTarget) {
-            $psr = $psr->withRequestTarget($this->requestTarget);
+        if ($psr->getRequestTarget() !== $this->head->requestTarget) {
+            $psr = $psr->withRequestTarget($this->head->requestTarget);
         }
 
         $psr = $psr->withQueryParams($this->getQueryParams())
@@ -489,9 +471,9 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
         [$remoteAddress, $remotePort, $localAddress, $localPort] = $this->connection->addresses();
 
         $serverParams = [
-            'REQUEST_METHOD' => $this->method,
-            'REQUEST_URI' => $this->requestTarget,
-            'QUERY_STRING' => $this->query,
+            'REQUEST_METHOD' => $this->head->method,
+            'REQUEST_URI' => $this->head->requestTarget,
+            'QUERY_STRING' => $this->head->query,
             'SERVER_PROTOCOL' => 'HTTP/' . $this->head->protocolVersion,
             'REQUEST_TIME' => (int) $this->requestTime,
             'REQUEST_TIME_FLOAT' => $this->requestTime,
