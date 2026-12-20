@@ -104,6 +104,14 @@ final class Kernel
     private readonly OpenApiDocumentProvider $openApiDocuments;
 
     /**
+     * The per-worker instances every request scope answers for, handed
+     * to each scope as this one array; see dispatchCore().
+     *
+     * @var array<string, object>
+     */
+    private readonly array $workerInstances;
+
+    /**
      * Telemetry::global(), held once: the per-process facade a swapped-in
      * backend reaches through. Whether it is enabled is still asked per
      * hook pair.
@@ -205,6 +213,10 @@ final class Kernel
         $this->globalMiddleware = $globalMiddleware;
         $this->core = $this->dispatchCore(...);
         $this->telemetry = Telemetry::global();
+        $this->workerInstances = [
+            Router::class => $this->router,
+            OpenApiDocumentProvider::class => $this->openApiDocuments,
+        ];
     }
 
     /**
@@ -282,10 +294,10 @@ final class Kernel
         // dispatched like any other controller, so what it needs has to
         // be resolvable, and neither can come from AppScope: the Router
         // is built after boot() has locked it, and the document provider
-        // is tied to that same Router. Registering them here keeps every
-        // entry point unchanged.
-        $scope->instance(Router::class, $this->router);
-        $scope->instance(OpenApiDocumentProvider::class, $this->openApiDocuments);
+        // is tied to that same Router. Providing them here keeps every
+        // entry point unchanged; both are this Kernel's, so every scope
+        // is handed the same array.
+        $scope->provide($this->workerInstances);
         // Per request rather than in AppScope: the answer is about the
         // request in flight, so an app-scoped service must not hold it.
         $scope->instance(ClientConnectionInterface::class, $connection);

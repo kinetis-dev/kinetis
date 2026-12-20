@@ -41,6 +41,15 @@ final class RequestScope implements ContainerInterface
      */
     private array $bindings = [];
 
+    /**
+     * What provide() handed this scope, answering each id the binding
+     * table does not hold. The array is the provider's own, shared
+     * between every scope it is handed to, never written here.
+     *
+     * @var array<string, object>
+     */
+    private array $provided = [];
+
     private readonly Constructions $constructions;
 
     /** @var list<callable(): void> */
@@ -66,10 +75,31 @@ final class RequestScope implements ContainerInterface
         $this->remember($id, $instance);
     }
 
+    /**
+     * Registers each of $instances under its id, as instance() would, for
+     * a caller that hands every scope the same worker-lifetime instances:
+     * the array is kept as it is rather than copied into this scope's
+     * binding table. Each replaces a binding this scope already has for
+     * its id, and a later bind() or instance() for its id replaces it.
+     *
+     * @internal Kernel's per-worker instances.
+     * @param array<string, object> $instances
+     */
+    public function provide(array $instances): void
+    {
+        $this->assertNotDisposed();
+
+        foreach ($instances as $id => $_) {
+            unset($this->bindings[$id]);
+        }
+
+        $this->provided = $instances;
+    }
+
     #[\Override]
     public function has(string $id): bool
     {
-        return isset($this->bindings[$id]) || $this->parent->has($id) || class_exists($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id) || class_exists($id);
     }
 
     /**
@@ -84,7 +114,7 @@ final class RequestScope implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        return isset($this->bindings[$id]) || $this->parent->has($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id);
     }
 
     #[\Override]
@@ -168,6 +198,13 @@ final class RequestScope implements ContainerInterface
         }
 
         try {
+            $this->provided = [];
+        // @phpstan-ignore-next-line catch.neverThrown
+        } catch (Throwable $e) {
+            $firstError ??= $e;
+        }
+
+        try {
             $this->disposeCallbacks = [];
         // @phpstan-ignore-next-line catch.neverThrown
         } catch (Throwable $e) {
@@ -207,6 +244,10 @@ final class RequestScope implements ContainerInterface
 
         if ($binding?->resolved() !== null) {
             return $binding->resolved();
+        }
+
+        if ($binding === null && isset($this->provided[$id])) {
+            return $this->provided[$id];
         }
 
         if ($binding === null && $this->parent->has($id)) {

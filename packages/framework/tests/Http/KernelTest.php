@@ -25,6 +25,7 @@ use Kinetis\Http\StreamedResponse;
 use Kinetis\Instrumentation\NullTelemetry;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\OpenApi\OpenApiAccess;
+use Kinetis\OpenApi\OpenApiDocumentProvider;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
@@ -66,6 +67,7 @@ use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\UserController;
+use Kinetis\Tests\Http\Fixtures\WorkerInstancesController;
 use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
@@ -170,6 +172,30 @@ final class KernelTest extends TestCase
         self::assertNotSame($first, $second);
         self::assertSame($first, $firstHeld);
         self::assertSame($second, $secondHeld);
+    }
+
+    /**
+     * Every request scope answers the Kernel's own Router and OpenAPI
+     * document provider, the same instances for every request, as
+     * registered ids.
+     */
+    public function test_every_request_scope_answers_the_kernels_router_and_document_provider(): void
+    {
+        WorkerInstancesController::$seen = [];
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(WorkerInstancesController::class);
+        $kernel = new Kernel($app, $router);
+
+        $kernel->handle(new ServerRequest('GET', '/worker-instances'));
+        $kernel->handle(new ServerRequest('GET', '/worker-instances'));
+
+        [$first, $second] = WorkerInstancesController::$seen;
+        self::assertSame($router, $first[0]);
+        self::assertInstanceOf(OpenApiDocumentProvider::class, $first[1]);
+        self::assertSame([true, true, true, true], array_slice($first, 2));
+        self::assertSame($first, $second);
     }
 
     public function test_handles_a_registered_route_end_to_end(): void

@@ -294,6 +294,35 @@ final class RequestScopeTest extends TestCase
         $request->get(Counter::class);
     }
 
+    /**
+     * A provided instance answers like one instance() registered: it
+     * replaces an earlier binding for its id, a later one replaces it,
+     * and disposal drops it.
+     */
+    public function test_a_provided_instance_answers_like_a_registered_one(): void
+    {
+        $app = $this->bootedApp();
+        $provided = new Counter();
+        $scope = $app->createRequestScope();
+        $scope->bind(Counter::class, static fn (): Counter => new Counter());
+
+        $scope->provide([Counter::class => $provided]);
+
+        self::assertSame($provided, $scope->get(Counter::class));
+        self::assertTrue($scope->has(Counter::class));
+        self::assertTrue($scope->isRegistered(Counter::class));
+        self::assertFalse($app->createRequestScope()->isRegistered(Counter::class));
+
+        $replacement = new Counter();
+        $scope->instance(Counter::class, $replacement);
+        self::assertSame($replacement, $scope->get(Counter::class));
+
+        $other = $app->createRequestScope();
+        $other->provide([Counter::class => $provided]);
+        $other->dispose();
+        self::assertFalse($other->isRegistered(Counter::class));
+    }
+
     public function test_cannot_register_a_dispose_callback_after_disposal(): void
     {
         $app = $this->bootedApp();
