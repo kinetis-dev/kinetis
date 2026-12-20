@@ -71,6 +71,27 @@ final class RouterTest extends TestCase
         self::assertSame(['id' => '42'], $match->pathParams);
     }
 
+    /**
+     * A request path with surplus slashes matches a placeholder route as
+     * its canonical form does, the path normalized once for every route
+     * tried.
+     */
+    public function test_a_path_with_surplus_slashes_matches_a_placeholder_route(): void
+    {
+        $router = new Router();
+        $router->register(UserController::class);
+
+        foreach (['/users/42/', '//users/42', '/users/42//'] as $path) {
+            $match = $router->match('GET', $path);
+
+            self::assertSame('show', $match->route->controllerMethod, $path);
+            self::assertSame(['id' => '42'], $match->pathParams, $path);
+        }
+
+        $this->expectException(MethodNotAllowedException::class);
+        $router->match('DELETE', '/users/42/');
+    }
+
     public function test_applies_the_configured_status_code(): void
     {
         $router = new Router();

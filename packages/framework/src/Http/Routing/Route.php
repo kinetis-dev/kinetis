@@ -424,7 +424,21 @@ final class Route
      */
     public function matchPath(string $path): ?array
     {
-        $result = preg_match($this->pattern, self::normalizePath($path), $matches);
+        return $this->matchNormalizedPath(self::normalizePath($path));
+    }
+
+    /**
+     * matchPath() for a path normalizePath() already returned, so a caller
+     * trying one request path against many routes normalizes it once.
+     *
+     * @internal Router's matching loop.
+     *
+     * @return array<string,string>|null the captures, or null on a route miss
+     * @throws RouteMatchingException PCRE failed rather than answering
+     */
+    public function matchNormalizedPath(string $path): ?array
+    {
+        $result = preg_match($this->pattern, $path, $matches);
 
         if ($result === false) {
             throw RouteMatchingException::forRoute($this->pathTemplate, preg_last_error_msg());

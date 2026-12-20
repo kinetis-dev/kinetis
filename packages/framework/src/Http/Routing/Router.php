@@ -538,7 +538,8 @@ final class Router
      */
     public function match(string $method, string $path): RouteMatch
     {
-        $static = $this->staticMatches[Route::normalizePath($path)] ?? null;
+        $normalized = Route::normalizePath($path);
+        $static = $this->staticMatches[$normalized] ?? null;
 
         if (isset($static[$method])) {
             return $static[$method];
@@ -547,7 +548,7 @@ final class Router
         $allowedMethods = [];
 
         foreach ($this->parameterizedRoutes as $route) {
-            $params = $route->matchPath($path);
+            $params = $route->matchNormalizedPath($normalized);
 
             if ($params === null) {
                 continue;
