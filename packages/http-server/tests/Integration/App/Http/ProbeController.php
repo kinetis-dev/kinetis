@@ -48,9 +48,6 @@ final class ProbeController
     }
 
     /**
-     * @return array{slept: float, pid: int}
-     */
-    /**
      * Sleeps `?seconds=`, then writes `done` to the file `?record=`
      * names, so a test sees whether the request ran to its end.
      *
@@ -66,6 +63,9 @@ final class ProbeController
         return ['slept' => $seconds];
     }
 
+    /**
+     * @return array{slept: float, pid: int}
+     */
     #[Get('/slow')]
     public function slow(ServerRequestInterface $request): array
     {
