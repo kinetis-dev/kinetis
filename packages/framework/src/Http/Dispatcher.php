@@ -126,6 +126,10 @@ final class Dispatcher
     private readonly Telemetry $telemetry;
 
     /**
+     * @param ContainerInterface $container what `dispatch()` and
+     *        `dispatchPlanned()` resolve the controller and its
+     *        class-typed parameters from; `dispatchIn()` is given the
+     *        request's own instead.
      * @param ?Telemetry $telemetry Telemetry::global() when null; the
      *        Kernel passes the one it holds.
      */
@@ -171,18 +175,35 @@ final class Dispatcher
      */
     public function dispatchPlanned(array $plan, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
     {
+        return $this->dispatchIn($this->container, $plan, $match, $request);
+    }
+
+    /**
+     * `dispatchPlanned()` on $scope, the request's own container, rather
+     * than the one this instance was built with. $scope is only ever an
+     * argument, never stored, so one instance serves every request a
+     * Kernel handles, concurrent ones included: what it keeps is the
+     * Kernel's compiled hydration plans and its Telemetry, neither of
+     * which a request reaches.
+     *
+     * @internal Kernel's entry, for the one instance it holds.
+     * @param list<HttpBindingPlan> $plan
+     * @throws ValidationException
+     */
+    public function dispatchIn(ContainerInterface $scope, array $plan, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
+    {
         $route = $match->route;
 
         try {
             // A method with no parameters reads nothing from the request.
-            $arguments = $plan === [] ? [] : $this->resolveFromPlan($plan, $match, $request);
+            $arguments = $plan === [] ? [] : $this->resolveFromPlan($scope, $plan, $match, $request);
         } catch (MalformedRequestBodyException $e) {
             return ErrorResponse::create(400, $e->getMessage());
         } catch (UnsupportedBodyMediaTypeException $e) {
             return ErrorResponse::create(415, $e->getMessage());
         }
 
-        $controller = $this->container->get($route->controllerClass);
+        $controller = $scope->get($route->controllerClass);
 
         // Router only ever registers public methods (getMethods(IS_PUBLIC)),
         // so a named-argument dynamic call is always legal here and,
@@ -455,7 +476,7 @@ final class Dispatcher
      * @throws MalformedRequestBodyException
      * @throws UnsupportedBodyMediaTypeException
      */
-    private function resolveFromPlan(array $plan, RouteMatch $match, ServerRequestInterface $request): array
+    private function resolveFromPlan(ContainerInterface $scope, array $plan, RouteMatch $match, ServerRequestInterface $request): array
     {
         $arguments = [];
         $violations = [];
@@ -475,7 +496,7 @@ final class Dispatcher
                     'body' => $this->resolveBodyFromPlan($param, $request, $uploads),
                     'query' => $this->resolveScalarFromPlan(self::rawQueryValue($request, $name, $param), $name, $param),
                     'path' => $this->resolveScalarFromPlan($match->pathParams[$name], $name, $param),
-                    'container' => $this->resolveFromContainer($param),
+                    'container' => self::resolveFromContainer($scope, $param),
                     default => $param['hasDefault'] ? $param['defaultValue'] : throw UnresolvableParameterException::forParameter($name),
                 };
             } catch (ValidationException $e) {
@@ -823,7 +844,7 @@ final class Dispatcher
     }
 
     /**
-     * A class-typed parameter, resolved from the request container.
+     * A class-typed parameter, resolved from $scope, the request container.
      *
      * A default value, or a nullable type, stands in for an absent
      * dependency and never for a broken one, the same rule constructor
@@ -837,7 +858,7 @@ final class Dispatcher
      *
      * @param HttpBindingPlan $param
      */
-    private function resolveFromContainer(array $param): mixed
+    private static function resolveFromContainer(ContainerInterface $scope, array $param): mixed
     {
         $class = $param['dtoClass'];
 
@@ -845,8 +866,8 @@ final class Dispatcher
             throw UnresolvableParameterException::forParameter($param['name']);
         }
 
-        if (Autowire::isAvailable($this->container, $class)) {
-            return $this->container->get($class);
+        if (Autowire::isAvailable($scope, $class)) {
+            return $scope->get($class);
         }
 
         if ($param['hasDefault']) {
@@ -858,7 +879,7 @@ final class Dispatcher
         }
 
         try {
-            return $this->container->get($class);
+            return $scope->get($class);
         } catch (ContainerExceptionInterface $e) {
             throw UnresolvableParameterException::forContainerParameter($param['name'], $class, $e);
         }

@@ -118,6 +118,13 @@ final class Kernel
      */
     private readonly Telemetry $telemetry;
 
+    /**
+     * The one Dispatcher every request is dispatched through, each on its
+     * own RequestScope passed as an argument; see Dispatcher::dispatchIn().
+     * It holds only this Kernel's compiled hydration plans and Telemetry.
+     */
+    private readonly Dispatcher $dispatcher;
+
     /** @var array<string, list<class-string>> */
     private readonly array $groups;
 
@@ -213,6 +220,9 @@ final class Kernel
         $this->globalMiddleware = $globalMiddleware;
         $this->core = $this->dispatchCore(...);
         $this->telemetry = Telemetry::global();
+        // Built with AppScope only because the constructor requires a
+        // container: dispatchIn() resolves from the scope it is given.
+        $this->dispatcher = new Dispatcher($this->app, hydrationPlans: $this->httpCache->hydrationPlans ?? [], telemetry: $this->telemetry);
         $this->workerInstances = [
             Router::class => $this->router,
             OpenApiDocumentProvider::class => $this->openApiDocuments,
@@ -431,7 +441,8 @@ final class Kernel
 
     /**
      * Dispatches $match on $scope with the route's binding plan, looked
-     * up or derived on its first request and reused; see `$bindingPlans`.
+     * up or derived on its first request and reused, see `$bindingPlans`,
+     * through this Kernel's one Dispatcher.
      */
     private function dispatch(RequestScope $scope, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
     {
@@ -439,8 +450,7 @@ final class Kernel
         $plan = $this->bindingPlans[$route] ??= $this->httpCache?->httpBindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
             ?? Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
 
-        return new Dispatcher($scope, hydrationPlans: $this->httpCache->hydrationPlans ?? [], telemetry: $this->telemetry)
-            ->dispatchPlanned($plan, $match, $request);
+        return $this->dispatcher->dispatchIn($scope, $plan, $match, $request);
     }
 
     /**
