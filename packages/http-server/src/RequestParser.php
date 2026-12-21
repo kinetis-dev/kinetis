@@ -194,8 +194,9 @@ final class RequestParser
      * grows has each chunk read once. Without one, decoding starts at the
      * body's first byte.
      *
-     * @return array{string, int}|int|null the body and the bytes it took
-     *     on the wire, a status, or null while it is incomplete
+     * @return array{string, int}|int|null the body and the bytes from the
+     *     head's end to the body's end in $buffer, a status, or null while
+     *     it is incomplete
      */
     public static function body(ParsedHead $head, string $buffer, int $maxBodyBytes, ?ChunkedBody $chunked = null): array|int|null
     {

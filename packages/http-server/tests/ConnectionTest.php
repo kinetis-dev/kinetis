@@ -170,6 +170,35 @@ final class ConnectionTest extends TestCase
         self::assertSame(0, $this->handled);
     }
 
+    /**
+     * A chunked body's framing is dropped as each chunk is decoded: a body
+     * of one-byte chunks, each carrying a chunk extension near the line
+     * limit, holds the buffer to about a read however long its framing.
+     */
+    public function test_a_chunked_bodys_framing_is_not_kept_while_the_body_is_read(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(200, [], (string) $request->getBody()));
+        $chunk = '1;' . str_repeat('e', 1_000) . "\r\nx\r\n";
+        $chunks = self::CEILING - 1;
+        $buffered = 0;
+
+        fwrite($client, "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n");
+
+        for ($sent = 0; $sent < $chunks;) {
+            $written = @fwrite($client, str_repeat($chunk, min(64, $chunks - $sent)));
+            $sent += $written === false ? 0 : intdiv($written, \strlen($chunk));
+            self::assertSame(0, $written === false ? 0 : $written % \strlen($chunk), 'a partial batch was written');
+            self::wait(0.0);
+            $buffered = max($buffered, \strlen((string) (new \ReflectionProperty(Connection::class, 'buffer'))->getValue($this->connection)));
+        }
+
+        fwrite($client, "0\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, str_repeat('x', $chunks)));
+
+        self::assertStringStartsWith("HTTP/1.1 200 OK\r\n", $wire);
+        self::assertLessThan(2 * Connection::READ_BYTES, $buffered, 'the framing of the decoded chunks stayed buffered');
+    }
+
     public function test_a_handler_that_throws_is_a_500_and_the_connection_serves_the_next_request(): void
     {
         $client = $this->connect(static function (ServerRequestInterface $request): ResponseInterface {

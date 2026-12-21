@@ -359,6 +359,14 @@ final class Connection implements ClientConnectionInterface
                 $body = RequestParser::body($head, $this->buffer, $this->server->maxBodyBytes, $this->chunked);
 
                 if ($body === null) {
+                    // The chunks decoded so far are held in $this->chunked,
+                    // so their bytes on the wire go: chunk framing, which
+                    // the body limit does not count, never accumulates.
+                    if ($this->chunked !== null && $this->chunked->position > $head->length) {
+                        $this->buffer = substr($this->buffer, 0, $head->length) . substr($this->buffer, $this->chunked->position);
+                        $this->chunked->position = $head->length;
+                    }
+
                     if ($head->expectsContinue && !$this->continued) {
                         $this->continued = true;
                         $this->write("HTTP/1.1 100 Continue\r\n\r\n");
