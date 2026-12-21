@@ -17,10 +17,10 @@ use Throwable;
  * Runs $statements as {@see SqlLink::execute()} would and returns their
  * results in statement order.
  *
- * On a link that {@see ExecutesBatches} (the native mysqli and pgsql
- * clients) the statements run at once on several pooled connections from
- * the calling Fiber. On any other link, a PDO client or a transaction,
- * they run one after another on its one connection.
+ * On a link that {@see ExecutesBatches} the link runs them: the native
+ * mysqli and pgsql clients at once on several pooled connections from the
+ * calling Fiber. On any other link, a PDO client or a transaction, they
+ * run one after another on its one connection.
  *
  * Either way every statement runs, whatever happens to the others, and
  * once all of them have finished the lowest-index failure is rethrown.

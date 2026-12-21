@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "540626834133e56daba386ecb5bd0be63fe4d687"
+                "reference": "ea6f0c783ba12be9c7cd5cea791791c05b4eafca"
             },
             "require": {
                 "php": ">=8.5 <8.7",
@@ -40,7 +40,10 @@
             "autoload": {
                 "psr-4": {
                     "Kinetis\\Persistence\\": "src/"
-                }
+                },
+                "files": [
+                    "src/functions.php"
+                ]
             },
             "autoload-dev": {
                 "psr-4": {

@@ -6,12 +6,15 @@ namespace Kinetis\Orm;
 
 use Fiber;
 use Kinetis\Orm\Exception\InvalidEntityStateException;
+use Kinetis\Persistence\Contract\ExecutesBatches;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\PostgresTransaction;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Contract\SqlTransaction;
 use Kinetis\Persistence\Exception\TransactionException;
+
+use function Kinetis\Persistence\executeAll;
 
 /**
  * The transaction of one OrmFactory::transaction() session, passed as the
@@ -28,7 +31,10 @@ use Kinetis\Persistence\Exception\TransactionException;
  * It carries no dialect marker (it is neither a MysqlLink nor a
  * PostgresLink), so kinetis/query-builder cannot target it.
  * EntityManager::builder() is the query builder on the session's
- * transaction.
+ * transaction. executeAll() hands the batch to
+ * \Kinetis\Persistence\executeAll() on the session's transaction, which
+ * has the marker, so one statement refused by the parameter check refuses
+ * the whole batch before any of it runs.
  *
  * afterCommit() registers on a list the session owns, not on its
  * transaction: the session runs it once COMMIT returned and the flushed
@@ -45,7 +51,7 @@ use Kinetis\Persistence\Exception\TransactionException;
  *
  * @implements SqlTransaction<never>
  */
-final class SessionTransaction implements SqlTransaction, ReportsDatabaseIdentity
+final class SessionTransaction implements SqlTransaction, ExecutesBatches, ReportsDatabaseIdentity
 {
     /** @var Fiber<mixed, mixed, mixed, mixed>|null */
     private readonly ?Fiber $owner;
@@ -77,6 +83,12 @@ final class SessionTransaction implements SqlTransaction, ReportsDatabaseIdentit
     public function execute(string $sql, array $params = []): SqlResult
     {
         return $this->transaction->execute($sql, $params);
+    }
+
+    #[\Override]
+    public function executeAll(array $statements): array
+    {
+        return executeAll($this->transaction, $statements);
     }
 
     #[\Override]
