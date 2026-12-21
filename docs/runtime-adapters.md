@@ -72,7 +72,8 @@ vendor/bin/kinetis-serve
 ```
 
 The entrypoint replaces `public/index.php`. {doc}`kinetis-http-server`
-covers its extensions, settings, process count and draining. It serves
+covers its extensions, PHP settings, example image, settings, process
+count, database budget and draining. It serves
 plain HTTP/1.1 only: terminate TLS and HTTP/2 at the proxy.
 
 ## Running under AMPHP
@@ -83,8 +84,8 @@ vendor/bin/kinetis-amphp
 ```
 
 The entrypoint replaces `public/index.php`. {doc}`amphp-runtime` covers
-its extensions, PHP settings, example image, process count, database
-budget and draining. It serves plain HTTP/1.1 only: terminate TLS in
+its example image, connection handling, streaming and draining, and
+refers to {doc}`kinetis-http-server` for what both runtimes share. It serves plain HTTP/1.1 only: terminate TLS in
 front of it.
 
 ## Running under FrankenPHP
