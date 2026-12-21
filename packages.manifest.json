@@ -63,6 +63,9 @@
             "namespace": "Kinetis\\Persistence\\",
             "testNamespace": "Kinetis\\Persistence\\Tests\\",
             "version": "1.10.0",
+            "autoloadFiles": [
+                "src/functions.php"
+            ],
             "requiresDev": [
                 "framework"
             ],

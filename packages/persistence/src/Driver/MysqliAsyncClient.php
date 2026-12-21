@@ -6,6 +6,7 @@ namespace Kinetis\Persistence\Driver;
 
 use Closure;
 use Kinetis\Persistence\ConnectionOptions;
+use Kinetis\Persistence\Contract\ExecutesBatches;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\MysqlTransaction;
 use Kinetis\Persistence\Contract\ReportsDatabaseIdentity;
@@ -75,7 +76,7 @@ use Throwable;
  * construction, against the connection's actual charset, which this
  * client always sets explicitly (utf8mb4 unless configured otherwise).
  */
-final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDatabaseIdentity
+final class MysqliAsyncClient implements MysqlLink, ExecutesBatches, ReportsJsonDepth, ReportsDatabaseIdentity
 {
     private const int POLL_BLOCK_MICROSECONDS = 1000;
 
@@ -243,6 +244,48 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         $query = $this->preflight->run($sql, $params);
 
         return $this->runPooled($sql, $query);
+    }
+
+    /**
+     * One Fiber keeps up to maxConnections statements in flight; see
+     * {@see StatementBatch} for how the pool is shared while it does.
+     */
+    #[\Override]
+    public function executeAll(array $statements): array
+    {
+        $this->transactions->assertNone();
+
+        $queries = [];
+
+        foreach ($statements as [$sql, $params]) {
+            $queries[] = $this->preflight->run($sql, $params);
+        }
+
+        if ($queries === []) {
+            return [];
+        }
+
+        /** @var StatementBatch<mysqli> $batch */
+        $batch = new StatementBatch(
+            $queries,
+            $this->instrumentation,
+            'mysql',
+            'MySQL',
+            $this->tryAcquire(...),
+            $this->acquire(...),
+            function (mysqli $connection, PreflightedQuery $query, Closure $settle): void {
+                $this->send($connection, $this->render($connection, $query), $settle);
+            },
+            fn (mysqli $connection): bool => !$this->closed
+                && !isset($this->broken[\spl_object_id($connection)])
+                && $this->waiters->isEmpty(),
+            function (mysqli $connection): void {
+                $this->release($connection);
+            },
+            $this->abort(...),
+        );
+
+        return $batch->run();
     }
 
     #[\Override]
@@ -478,6 +521,30 @@ final class MysqliAsyncClient implements MysqlLink, ReportsJsonDepth, ReportsDat
         }
 
         return $sql;
+    }
+
+    /**
+     * A connection without waiting for one: idle, or newly opened while
+     * the pool has room. Null while another Fiber is already waiting, so
+     * a batch never takes a connection ahead of it.
+     */
+    private function tryAcquire(): ?mysqli
+    {
+        if ($this->closed) {
+            throw new ConnectionException(self::CLOSED_MESSAGE);
+        }
+
+        if (!$this->waiters->isEmpty()) {
+            return null;
+        }
+
+        $connection = \array_pop($this->idle);
+
+        if ($connection !== null) {
+            return $connection;
+        }
+
+        return \count($this->connections) < $this->options->maxConnections ? $this->connect() : null;
     }
 
     private function acquire(): mysqli

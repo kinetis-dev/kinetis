@@ -33,7 +33,10 @@
     "autoload": {
         "psr-4": {
             "Kinetis\\Persistence\\": "src/"
-        }
+        },
+        "files": [
+            "src/functions.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
