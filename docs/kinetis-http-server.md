@@ -140,37 +140,13 @@ and never sends a request into one the server is closing.
 
 ## Database connections
 
-The entrypoint sets `KINETIS_RUNTIME=resident-event-loop`. With
-`DB_DRIVER=auto` that selects the native non-blocking driver, and
-`DB_WARM_CONNECTIONS` defaults to `DB_MAX_CONNECTIONS`, so every process
-opens its whole pool while it boots, before it accepts a request.
-Opening a MySQL connection has no non-blocking form; opened later, it
-would stall every request in the process for the handshake, and could
-get a descriptor numbered 1024 or above, which `mysqli_poll()` (built on
-`select()`) cannot watch. A MySQL connection discarded after a failure
-is reopened inside the request that finds the pool short, with that same
-stall and descriptor ceiling. PostgreSQL connects without blocking and
-has neither.
-
-Each process has its own pool, so the server holds
-`APP_CORES × DB_MAX_CONNECTIONS` connections from boot on. Keep that
-below the database's `max_connections`, with room for migrations,
-consoles and other deployments.
-
-The default connection and every connection an entity names open while
-the process boots. Another `DB_<NAME>_*` connection the application
-queries through `db.<name>` opens on its first `get()`, inside whichever
-request asks first, so its warm-up would stall the process then. Bind it
-in `bootstrap.php` with `eager: true`, as
-{ref}`database-reference-registration` shows for `db.default`, so it
-opens at boot too.
-
-A request waits for a pooled connection without a deadline while all of
-them are leased. `APP_MAX_CONNECTIONS` is what bounds how many requests
-can wait. A request that holds a transaction and then waits for a pooled
-connection from its own `concurrently()` task can wait forever when the
-pool is smaller than the work: size `DB_MAX_CONNECTIONS` above the
-connections one request uses at once.
+The entrypoint selects the native non-blocking database driver, and
+every process opens its whole pool while it boots, before it accepts a
+request ({doc}`persistence`'s "Driver selection"). Each process has its
+own pool, so the server holds `APP_CORES × DB_MAX_CONNECTIONS`
+connections from boot on: keep that below the database's
+`max_connections` ({doc}`persistence`'s "Sizing `maxConnections` under
+worker mode").
 
 ## HTTP behaviour
 

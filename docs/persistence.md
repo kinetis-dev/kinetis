@@ -265,11 +265,17 @@ that worker; the injected link is the one that waits without blocking.
 
 ```{important}
 - **Native MySQL.** mysqli has no asynchronous connect, so opening a
-  connection blocks the worker. Open the pool at boot with
+  connection blocks the worker, and a connection opened late can get a
+  descriptor numbered 1024 or above, which `mysqli_poll()` (built on
+  `select()`) cannot watch. Open the pool at boot with
   `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the Kinetis HTTP
   server and the AMPHP runtime default to that; an explicit value wins), and set
   `DB_CONNECT_TIMEOUT` so an unreachable server bounds the stall (see
-  {doc}`performance-tuning`).
+  {doc}`performance-tuning`). A connection discarded after a failure is
+  reopened inside the request that finds the pool short, with the same
+  stall and descriptor ceiling. A `DB_<NAME>_*` connection the
+  application queries opens on its first `get()` unless it is bound with
+  `eager: true` ({ref}`database-reference-registration`).
 - **Native PostgreSQL.** libpq resolves the host name synchronously.
   Point `DB_HOST` at an IP address, or at a name the platform answers from
   cache.
@@ -293,6 +299,17 @@ Kinetis HTTP server and the AMPHP runtime the worker count is
 whole pool at boot. PDO holds one connection per process. FrankenPHP starts
 roughly 2× the CPU cores worker threads by default
 ({ref}`runtime-frankenphp-worker-threads`).
+Leave room below `max_connections` for migrations, consoles and other
+deployments.
+
+A request waits for a pooled connection without a deadline while all of
+them are leased; under the Kinetis HTTP server and the AMPHP runtime,
+`APP_MAX_CONNECTIONS` bounds how many requests can wait. A request that
+holds a transaction and then waits for a pooled connection from its own
+`concurrently()` task can wait forever when the pool is smaller than the
+work: size `DB_MAX_CONNECTIONS` above the connections one request uses
+at once.
+
 {ref}`database-reference-pool-sizing` works through the arithmetic,
 {ref}`database-reference-connections-per-link` counts the connections a
 command-line process holds, and

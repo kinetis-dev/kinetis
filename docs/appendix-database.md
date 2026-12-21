@@ -64,7 +64,7 @@ register:
   `bootstrap.php` with `eager: true` (see
   {ref}`database-reference-registration`), which the warmed mysqli pool
   of the Kinetis HTTP server and the AMPHP runtime needs
-  ({doc}`kinetis-http-server`).
+  ({doc}`persistence`'s "Deployment checks").
 - **`bootstrap.php` bound the same id.** The replacement wins, the
   bridge's factory never runs, and no client of the bridge's is opened.
   The replacement is the application's to close; register its own
