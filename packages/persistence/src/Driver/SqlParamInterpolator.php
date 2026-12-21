@@ -153,6 +153,7 @@ final class SqlParamInterpolator
      * of any prepare, interpolation or dispatch.
      *
      * @param array<array-key, mixed> $params
+     * @phpstan-assert list<mixed> $params
      */
     public static function assertPositionalKeys(array $params, string $sql = ''): void
     {
@@ -231,7 +232,6 @@ final class SqlParamInterpolator
             $index++;
         }
 
-        /** @var list<null|bool|int|float|string> $params every member was checked above */
         return $params;
     }
 }
