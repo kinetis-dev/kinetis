@@ -45,10 +45,4 @@ final readonly class ParsedHead
         public bool $keepAlive,
         public bool $expectsContinue,
     ) {}
-
-    /** Whether a body follows the header section. */
-    public function declaresBody(): bool
-    {
-        return $this->chunked || ($this->contentLength ?? 0) > 0;
-    }
 }
