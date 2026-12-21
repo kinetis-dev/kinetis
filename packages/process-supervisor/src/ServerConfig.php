@@ -17,9 +17,9 @@ use Kinetis\Http\Form\FormLimits;
  * - `APP_CORES`: the number of server processes, 1 by default.
  * - `APP_MAX_CONNECTIONS`: client connections one process holds open at
  *   once, 1000 by default. A connection past it waits in the listen
- *   backlog. Each request runs on its own connection's Fiber, so this
- *   also bounds how many requests one process can have waiting for a
- *   pooled database connection.
+ *   backlog. A connection carries one request at a time, so this also
+ *   bounds how many requests one process can have waiting for a pooled
+ *   database connection.
  * - `APP_SHUTDOWN_TIMEOUT`: seconds a process waits for in-flight
  *   requests after `SIGTERM` before it closes its pools and exits,
  *   20 by default.

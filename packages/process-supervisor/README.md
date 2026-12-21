@@ -23,7 +23,8 @@ API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
 A runtime-neutral pre-fork supervisor with file-descriptor dispatch,
-used by Kinetis server adapters such as
+used by the Kinetis server runtimes
+[`kinetis/http-server`](https://github.com/kinetis-dev/http-server) and
 [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter).
 An application does not install it directly.
 
@@ -39,7 +40,7 @@ children to drain.
 | Class | Role |
 |---|---|
 | `Supervisor` | The parent: bind, fork, dispatch, restart, drain |
-| `DispatchChannel` | A child's end of its channel, on the Revolt event loop: asks for and receives connections, and reports readiness and closed connections |
+| `DispatchChannel` | A child's end of its channel, on the Revolt event loop: asks for and receives connections, and reports closed ones |
 | `ServerConfig` | `APP_HOST`, `APP_PORT`, `APP_CORES`, `APP_MAX_CONNECTIONS`, `APP_SHUTDOWN_TIMEOUT`, `APP_OPCACHE_WARMUP` and `APP_KEEPALIVE_TIMEOUT` (read by kinetis/http-server), validated before the fork |
 
 It runs on PHP `>=8.5 <8.7` and needs `ext-pcntl`, `ext-posix` and
