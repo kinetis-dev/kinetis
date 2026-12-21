@@ -20,16 +20,17 @@ Read {doc}`amphp-runtime`'s "Database connections" (under FrankenPHP,
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
-The amphp runtime runs as CLI PHP, where opcache and the JIT are off by
-default. Enable both: {ref}`PHP settings <php-settings>` in
-{doc}`amphp-runtime` lists the settings.
+The Kinetis HTTP server and the amphp runtime run as CLI PHP, where
+opcache and the JIT are off by default. Enable both:
+{ref}`PHP settings <php-settings>` in {doc}`amphp-runtime` lists the
+settings, which apply to both runtimes.
 
 ## The connection budget
 
-Under a persistent worker (the amphp runtime, FrankenPHP or
-RoadRunner), every worker builds its own connection pool (one per server
-process under amphp, a thread under FrankenPHP, a separate process under
-RoadRunner), so the deployment's ceiling is a product, not a single
+Under a persistent worker (the Kinetis HTTP server, the amphp runtime,
+FrankenPHP or RoadRunner), every worker builds its own connection pool
+(one per server process under the Kinetis HTTP server and amphp, a
+thread under FrankenPHP, a separate process under RoadRunner), so the deployment's ceiling is a product, not a single
 number:
 
 ```{code-block} text
@@ -39,8 +40,9 @@ workers × maxConnections  ≤  comfortably under the DB's max_connections
 Pool width comes from `DB_MAX_CONNECTIONS` (connection-scoped, like
 every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
-own worker setting (`APP_CORES` under the amphp runtime, which opens
-every connection at boot, see {doc}`amphp-runtime`; `worker.num` under
+own worker setting (`APP_CORES` under the Kinetis HTTP server and the
+amphp runtime, which open every connection at boot, see
+{doc}`native-http-server`; `worker.num` under
 FrankenPHP; `pool.num_workers` under RoadRunner).
 
 "Comfortably" is doing real work in that sentence: leave room for
@@ -91,6 +93,31 @@ Two subtler ceilings sit below `max_connections`:
 Under PHP-FPM the same budget exists with different names: one PDO
 connection per FPM worker, so `pm.max_children` *is* your connection
 count. An FPM pool of 128 static workers is 128 connections.
+
+## The server runtime
+
+The Kinetis HTTP server ({doc}`native-http-server`) is the runtime to
+start from on a container or VM. It does the least work per request of
+the Kinetis runtimes: a request on a kept-alive connection reaches the
+application with one read on its socket and leaves with one write, and
+the server builds the PSR-7 request lazily, from what it already
+parsed. The amphp runtime runs the same process model, with the same
+supervisor, settings and database pool, on amphp's HTTP server.
+
+Under either, the connection budget above applies, and so do a few
+settings of the server's own:
+
+- **`APP_CORES`**: one server process per CPU the container may use.
+  Each process runs one event loop on one core, so more processes than
+  CPUs only add pools and context switches.
+- **Keep-alive.** A new connection passes through the supervisor
+  before a process takes it; a kept-alive one does not. Put a proxy
+  that pools its upstream connections in front, and keep
+  `APP_KEEPALIVE_TIMEOUT` above its idle timeout, so connections are
+  reused rather than reopened.
+- **`APP_MAX_CONNECTIONS`**: bounds the requests one process holds in
+  flight, and so how many can wait for a pooled database connection at
+  once.
 
 ## Observe before you tune
 
@@ -179,6 +206,7 @@ writes" is noise.
 
 ## See also
 
+- {doc}`native-http-server`: the recommended runtime and its settings.
 - {doc}`runtime-adapters`: worker-thread sizing and the event-loop
   fd ceiling this page's budget interacts with.
 - {doc}`event-loop-extension`: the event loop in C, and what it gains
