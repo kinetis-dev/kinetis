@@ -14,6 +14,11 @@ use Throwable;
  * The ephemeral, per-request container. Created fresh for every incoming
  * request and discarded via dispose() when the request completes.
  *
+ * RequestScope::class resolves to this scope itself, so anything resolved
+ * through it (middleware, a controller) can constructor-inject the scope
+ * of its own request, unless a binding or instance this scope holds for
+ * that id replaces it.
+ *
  * Resolution order for an id with no local binding or provided instance:
  *   1. The binding AppScope::bindRequestScoped() declared for it, built
  *      on this scope as one of its own.
@@ -100,8 +105,11 @@ final class RequestScope implements ContainerInterface
     {
         $this->assertNotDisposed();
 
-        foreach ($instances as $id => $_) {
-            unset($this->bindings[$id]);
+        // A scope that holds no binding yet has none to replace.
+        if ($this->bindings !== []) {
+            foreach ($instances as $id => $_) {
+                unset($this->bindings[$id]);
+            }
         }
 
         $this->provided = $instances;
@@ -126,7 +134,8 @@ final class RequestScope implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id)
+            || ($id === self::class && !$this->disposed);
     }
 
     #[\Override]
@@ -260,6 +269,12 @@ final class RequestScope implements ContainerInterface
 
         if ($binding === null && isset($this->provided[$id])) {
             return $this->provided[$id];
+        }
+
+        // Answered here rather than registered on every scope, so a scope
+        // holds no reference to itself.
+        if ($binding === null && $id === self::class) {
+            return $this;
         }
 
         // A declared binding builds like a local one; its instance is

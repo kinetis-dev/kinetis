@@ -421,12 +421,7 @@ final class AppScope implements ContainerInterface
             throw new ContainerException('Cannot create a request scope before the application container is booted.');
         }
 
-        // Registers itself on itself so anything resolved through this
-        // scope (middleware, a controller) can constructor-inject
-        // RequestScope $scope and get this exact instance, not attempt to
-        // autowire a new, disconnected one.
         $scope = new RequestScope($this, $this->requestBindings);
-        $scope->instance(RequestScope::class, $scope);
 
         try {
             foreach ($this->requestScopeInitializers as $initialize) {

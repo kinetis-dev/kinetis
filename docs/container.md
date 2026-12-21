@@ -297,11 +297,10 @@ whether it arrives through a constructor or a method signature (see
 
 ### Resolving `RequestScope` itself, from the wrong scope
 
-`RequestScope` registers itself onto itself (`RequestScope::class` →
-the current instance) the moment `AppScope::createRequestScope()` mints
-one, so a class resolved *through* that scope can constructor-inject
-`RequestScope $scope` and reach the exact instance the current request is
-using.
+A `RequestScope` answers `RequestScope::class` with itself, so a class
+resolved *through* that scope can constructor-inject `RequestScope $scope`
+and reach the exact instance the current request is using. A binding or
+instance the scope holds for that id replaces the answer.
 
 `AppScope` never has such a registration: there is no single, "the"
 `RequestScope` at the worker-lifetime scope, since a fresh one exists per

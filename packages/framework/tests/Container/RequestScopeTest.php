@@ -16,6 +16,7 @@ use Kinetis\Tests\Container\Fixtures\Counter;
 use Kinetis\Tests\Container\Fixtures\InheritsConstructor;
 use Kinetis\Tests\Container\Fixtures\ThrowingDestructor;
 use Kinetis\Tests\Container\Fixtures\WithOptionalInterfaceDependency;
+use Kinetis\Tests\Container\Fixtures\WithRequestScopeDependency;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -34,6 +35,49 @@ final class RequestScopeTest extends TestCase
         $scope = $this->bootedApp()->createRequestScope();
 
         self::assertSame($scope, $scope->get(RequestScope::class));
+    }
+
+    /**
+     * RequestScope::class is this scope, for a dependency autowired
+     * through it too, and registered until the scope is disposed; a
+     * binding or instance the scope holds for the id replaces it.
+     */
+    public function test_a_scope_answers_for_itself_until_disposed_unless_replaced(): void
+    {
+        $app = $this->bootedApp();
+        $scope = $app->createRequestScope();
+
+        self::assertTrue($scope->has(RequestScope::class));
+        self::assertTrue($scope->isRegistered(RequestScope::class));
+        self::assertSame($scope, $scope->get(WithRequestScopeDependency::class)->scope);
+
+        $other = $app->createRequestScope();
+        $scope->instance(RequestScope::class, $other);
+        self::assertSame($other, $scope->get(RequestScope::class));
+
+        $bound = $app->createRequestScope();
+        $bound->bind(RequestScope::class, static fn (): RequestScope => $other);
+        self::assertSame($other, $bound->get(RequestScope::class));
+
+        $scope->dispose();
+        $other->dispose();
+        self::assertFalse($other->isRegistered(RequestScope::class));
+    }
+
+    /**
+     * A scope holds no reference to itself, so one its owner drops is
+     * freed at once, without waiting for a cycle collection.
+     */
+    public function test_a_dropped_scope_is_freed_without_a_cycle_collection(): void
+    {
+        $app = $this->bootedApp();
+        $scope = $app->createRequestScope();
+        $scope->get(Counter::class);
+        $released = \WeakReference::create($scope);
+
+        unset($scope);
+
+        self::assertNull($released->get());
     }
 
     public function test_delegates_to_an_explicit_app_binding(): void
