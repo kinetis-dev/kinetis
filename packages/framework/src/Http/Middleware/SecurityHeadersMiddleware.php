@@ -6,7 +6,7 @@ namespace Kinetis\Http\Middleware;
 
 use InvalidArgumentException;
 use Kinetis\Config\Config;
-use Kinetis\Runtime\DefaultHeadersResponseInterface;
+use Kinetis\Http\Responses\BufferedResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -157,9 +157,9 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         $response = $handler->handle($request);
 
         // Every name and value here was validated at construction, and a
-        // substituted nonce is base64, so the response may add them all in
-        // one clone without validating them again.
-        if ($response instanceof DefaultHeadersResponseInterface) {
+        // substituted nonce is base64, so the framework's own response
+        // adds them all in one clone without validating them again.
+        if ($response instanceof BufferedResponse) {
             return $response->withDefaultHeaders($headers);
         }
 

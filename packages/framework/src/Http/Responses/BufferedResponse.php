@@ -6,7 +6,6 @@ namespace Kinetis\Http\Responses;
 
 use InvalidArgumentException;
 use Kinetis\Http\StringStream;
-use Kinetis\Runtime\DefaultHeadersResponseInterface;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\StreamInterface;
 
@@ -30,7 +29,7 @@ use Psr\Http\Message\StreamInterface;
  *
  * @internal
  */
-final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Http\Message\ResponseInterface
+final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
 {
     private const string NAME = "@^[!#$%&'*+.^_`|~0-9A-Za-z-]+$@D";
 
@@ -151,10 +150,21 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     }
 
     /**
-     * Keeps $headers as they are when the response lacks all of them, so
-     * the caller's block is shared rather than copied.
+     * An instance carrying every header in $headers that this response
+     * does not already carry, compared case-insensitively, each under the
+     * name and with the single value given; a header it already carries
+     * keeps its own name and values. Returns this instance when it
+     * carries them all. Keeps $headers as they are when the response
+     * lacks all of them, so the caller's block is shared rather than
+     * copied.
+     *
+     * The caller validated every name as a field name and every value as
+     * a field value, so they are not validated again.
+     *
+     * @internal for {@see \Kinetis\Http\Middleware\SecurityHeadersMiddleware}
+     *
+     * @param array<string, array{string, string, string}> $headers keyed by lowercase name, each a [name, value, line] triple, the line as it goes on the wire
      */
-    #[\Override]
     public function withDefaultHeaders(array $headers): static
     {
         $missing = $headers;
