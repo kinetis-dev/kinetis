@@ -280,3 +280,5 @@ without a server. Every exit and restart is written to the error log.
   AMPHP's HTTP server.
 - {doc}`performance-tuning`: sizing processes and the database pool.
 - {doc}`concurrency`: what overlaps inside one request.
+- {doc}`event-loop-extension`: running the loop in C instead of
+  revolt/event-loop.
