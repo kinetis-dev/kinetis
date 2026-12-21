@@ -9,45 +9,8 @@ use Kinetis\Persistence\Contract\SqlResult;
 
 final class PostgresDialect implements Dialect
 {
-    private const int QUOTED_CAP = 1024;
-
-    private const int QUOTED_KEY_BYTES = 128;
-
-    /**
-     * Identifier => quoted identifier, shared by every Query in the
-     * worker: an entry is a pure function of its key and holds nothing
-     * else. An identifier can come from caller input (an orderBy()
-     * column), so the memo keeps at most QUOTED_CAP entries of at most
-     * QUOTED_KEY_BYTES each.
-     *
-     * @var array<string, string>
-     */
-    // @phpstan-ignore kinetis.noStaticProperties (a pure, bounded name-to-quoted-name memo; no request state reaches it)
-    private static array $quoted = [];
-
     #[\Override]
     public function quoteIdentifier(string $identifier): string
-    {
-        return self::$quoted[$identifier] ?? self::rememberQuoted($identifier);
-    }
-
-    /** Clears a full memo rather than growing it past QUOTED_CAP. */
-    private static function rememberQuoted(string $identifier): string
-    {
-        $quoted = self::quote($identifier);
-
-        if (strlen($identifier) > self::QUOTED_KEY_BYTES) {
-            return $quoted;
-        }
-
-        if (count(self::$quoted) >= self::QUOTED_CAP) {
-            self::$quoted = [];
-        }
-
-        return self::$quoted[$identifier] = $quoted;
-    }
-
-    private static function quote(string $identifier): string
     {
         // Fast path for the overwhelmingly common shape: a plain,
         // unqualified identifier with nothing to escape. Identifier
