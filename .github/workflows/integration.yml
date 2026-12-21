@@ -1241,7 +1241,8 @@ jobs:
   amphp-runtime:
     name: amphp and native runtimes against MySQL (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
-    # The whole amphp-adapter suite with MySQL reachable: the server
+    # The whole amphp-adapter and http-server suites with MySQL
+    # reachable: the server
     # processes it forks choose the native driver and warm their pools at
     # boot, and tests/Integration/DatabaseTest.php, skipped in ci.yml
     # without MYSQL_HOST, runs overlapping transactions against them.

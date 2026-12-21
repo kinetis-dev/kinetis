@@ -248,7 +248,7 @@ jobs:
       # Alpine ships no bash.
       # A needsSockets package compiles ext-sockets here too, as in the
       # ext-sockets leg above.
-      - name: PHPUnit (needs ext-pcntl and ext-intl, since amphp-adapter's suite forks server processes that boot kinetis/i18n)
+      - name: PHPUnit (needs ext-pcntl and ext-intl, since the server suites fork processes that boot kinetis/i18n)
         if: matrix.package.phpunit && matrix.package.needsPcntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "if [ -n '${{ matrix.package.needsSockets }}' ]; then apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null; fi && apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
 
