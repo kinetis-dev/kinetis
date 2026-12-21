@@ -83,9 +83,10 @@ pool on every request: {doc}`performance-tuning`'s "What not to tune"
 gives the cost.
 ```
 
-`concurrently()` overlaps one request's own work. Under the AMPHP
-runtime one process also takes other requests while a request waits, so
-requests overlap the way tasks do ({doc}`amphp-runtime`). A FrankenPHP
+`concurrently()` overlaps one request's own work. Under the Kinetis HTTP
+server and the AMPHP runtime one process also takes other requests while
+a request waits, so requests overlap the way tasks do
+({doc}`kinetis-http-server`'s "What runs differently"). A FrankenPHP
 thread or a RoadRunner process serves one request at a time, and
 cross-request capacity comes from the worker count (see
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads").

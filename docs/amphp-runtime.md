@@ -177,44 +177,10 @@ cycle collector reclaims it (see {doc}`container`).
 
 ## What runs differently
 
-Requests overlap in one process. Code that is correct under FrankenPHP
-because one request runs at a time per thread can break here:
-
-- **Request data in shared state.** A static, an application-scoped
-  service or a global middleware property that holds one request's data
-  is read and overwritten by every other request in flight. Request data
-  belongs in the request scope (see {doc}`container`).
-- **Output.** `header()`, `setcookie()`, `http_response_code()` and
-  `echo` never reach the client. Output goes to the process's standard
-  output, which is the container log.
-- **Output buffers.** The output-buffer stack is one per process.
-  `kinetis/views-php`, `kinetis/views-latte` and `kinetis/views-twig`
-  (with Twig's default `use_yield: false`) render inside `ob_start()`. A
-  template that suspends (a lazy relation, an HTTP call, a `Timer`) while
-  another request renders mixes or loses output, so pass templates data
-  that is already loaded. Twig with `use_yield: true` renders without a
-  buffer of its own, when every extension in use supports it.
-- **Blocking calls.** `sleep()`, a hand-built `PDO` or `mysqli` handle,
-  `curl_exec()` and blocking file reads stop every request in the
-  process, not one. {doc}`concurrency`'s "When the overlap is real" lists
-  what yields.
-- **Fatal errors.** A fatal error in one request, such as exhausting
-  `memory_limit`, `exit()` or a stack overflow, ends the process and
-  every request in flight on it, up to `APP_MAX_CONNECTIONS`. The
-  supervisor restarts the process. Under FrankenPHP the same fault costs
-  one request.
-- **Garbage collection.** Kinetis does not run a full cycle collection
-  after each request, which would pause every request in flight; PHP's
-  own collector runs when its buffer fills.
-- **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
-  route declared for `HEAD`. AMPHP sends such a route's headers without
-  its body. A `Content-Length` the route declares is sent as declared, so
-  a route can answer with the `GET` length over an empty body; without
-  one, the length of the body it returned is sent.
-
-Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
-request span starts from the request's own trace headers, never from
-whatever an earlier request left on a reused Fiber.
+Requests overlap in one process, so the rules in
+{doc}`kinetis-http-server`'s
+[What runs differently](kinetis-http-server.md#what-runs-differently)
+hold here unchanged, `HEAD` included.
 
 ## See also
 

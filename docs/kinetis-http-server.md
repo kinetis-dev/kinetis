@@ -161,8 +161,8 @@ worker mode").
   passes the ceiling.
 - Any method token; origin-form, absolute-form (whose authority wins
   over `Host`), `*` and `CONNECT` authority targets. A `HEAD` request
-  gets the route's headers and no body, with the `Content-Length` the
-  route declares or, without one, the length of the body it returned.
+  gets the route's headers and no body (see "What runs differently"
+  below).
 - Requests whose framing two parsers could read differently are refused
   with `400` and the connection closes: `Content-Length` with
   `Transfer-Encoding`, `Content-Length` values that differ, a coding
@@ -196,9 +196,52 @@ one, and the scheme is `http` unless that peer is listed in
 `TRUSTED_PROXIES` and sends `X-Forwarded-Proto` (see
 {doc}`runtime-adapters`'s "Forwarded headers: trust only your edge").
 
-Requests overlap in one process, so the rules in {doc}`amphp-runtime`'s
-"What runs differently" hold here too: no request data in shared state,
-no `header()` or `echo`, no blocking calls.
+(what-runs-differently)=
+
+## What runs differently
+
+Requests overlap in one process, under this server and the AMPHP
+runtime alike. Code that is correct under FrankenPHP because one
+request runs at a time per thread can break here:
+
+- **Request data in shared state.** A static, an application-scoped
+  service or a global middleware property that holds one request's data
+  is read and overwritten by every other request in flight. Request data
+  belongs in the request scope (see {doc}`container`).
+- **Output.** `header()`, `setcookie()`, `http_response_code()` and
+  `echo` never reach the client. Output goes to the process's standard
+  output, which is the container log.
+- **Output buffers.** The output-buffer stack is one per process.
+  `kinetis/views-php`, `kinetis/views-latte` and `kinetis/views-twig`
+  (with Twig's default `use_yield: false`) render inside `ob_start()`. A
+  template that suspends (a lazy relation, an HTTP call, a `Timer`) while
+  another request renders mixes or loses output, so pass templates data
+  that is already loaded. Twig with `use_yield: true` renders without a
+  buffer of its own, when every extension in use supports it.
+- **Blocking calls.** `sleep()`, a hand-built `PDO` or `mysqli` handle,
+  `curl_exec()` and blocking file reads stop every request in the
+  process, not one. {doc}`concurrency`'s "When the overlap is real" lists
+  what yields.
+- **Fatal errors.** An exception that escapes the handler is answered
+  `500` for its own request. A fatal error, such as exhausting
+  `memory_limit`, `exit()` or a stack overflow, ends the process and
+  every request in flight on it, up to `APP_MAX_CONNECTIONS`. The
+  supervisor restarts the process ({ref}`supervisor-restarts`). Under
+  FrankenPHP the same fault costs one request.
+- **Garbage collection.** Kinetis does not run a full cycle collection
+  after each request, which would pause every request in flight; PHP's
+  own collector runs when its buffer fills.
+- **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
+  route declared for `HEAD`. Both runtimes send that route's headers
+  without its body. A `Content-Length` the route declares on a buffered
+  response is sent as declared, so a route can answer with the `GET`
+  length over an empty body; without one, the length of the body it
+  returned is sent. A streamed response gets its head and no body, and
+  its emitter never runs.
+
+Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
+request span starts from the request's own trace headers, never from
+whatever an earlier request left on a reused Fiber.
 
 ## Readiness and health
 
