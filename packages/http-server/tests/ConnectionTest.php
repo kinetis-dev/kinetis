@@ -598,6 +598,19 @@ final class ConnectionTest extends TestCase
             static fn (): ResponseInterface => PlainTextResponse::create('x', 200, ['Connection' => 'close']),
             "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
         ];
+        yield 'connection close among other options' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x', 200, ['connection' => 'keep-alive, Close']),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
+        ];
+        yield 'connection close set after the defaults' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x'),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}DATE\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
+            static fn (ResponseInterface $secured): ResponseInterface => $secured->withHeader('CONNECTION', 'close'),
+        ];
+        yield 'a date of its own' => [
+            static fn (): ResponseInterface => PlainTextResponse::create('x', 200, ['date' => 'Thu, 01 Jan 1970 00:00:00 GMT']),
+            "HTTP/1.1 200 OK\r\ndate: Thu, 01 Jan 1970 00:00:00 GMT\r\nContent-Type: text/plain; charset=utf-8\r\n{$defaults}Content-Length: 1\r\nConnection: keep-alive\r\n\r\nx",
+        ];
     }
 
     /**

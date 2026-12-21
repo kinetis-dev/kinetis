@@ -105,6 +105,7 @@ final class BufferedResponseTest extends TestCase
 
             foreach (['X-Frame-Options', 'x-content-type-options', 'REFERRER-POLICY', 'Permissions-Policy', 'content-type', 'X-NEW', 'X-Absent'] as $name) {
                 self::assertSame($expected->hasHeader($name), $actual->hasHeader($name), $name);
+                self::assertSame($expected->hasHeader($name), $actual->carries(strtolower($name)), $name);
                 self::assertSame($expected->getHeader($name), $actual->getHeader($name), $name);
                 self::assertSame($expected->getHeaderLine($name), $actual->getHeaderLine($name), $name);
             }

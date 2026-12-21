@@ -560,6 +560,10 @@ final class Connection implements ClientConnectionInterface
             return true;
         }
 
+        if ($response instanceof BufferedResponse && !$response->carries('connection')) {
+            return false;
+        }
+
         foreach ($response->getHeader('Connection') as $value) {
             foreach (explode(',', $value) as $option) {
                 if (strcasecmp(trim($option), 'close') === 0) {
@@ -584,7 +588,7 @@ final class Connection implements ClientConnectionInterface
 
         if ($response instanceof BufferedResponse) {
             $wire .= $response->headerLines(self::FRAMING);
-            $dated = $response->hasHeader('Date');
+            $dated = $response->carries('date');
         } else {
             $dated = false;
 

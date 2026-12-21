@@ -220,6 +220,15 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     }
 
     /**
+     * hasHeader() for a name already in lower case, for the server writing
+     * the head, which asks about names it holds in that form.
+     */
+    public function carries(string $lower): bool
+    {
+        return isset($this->names[$lower]) || isset($this->defaults[$lower]);
+    }
+
+    /**
      * @return list<string>
      */
     #[\Override]
