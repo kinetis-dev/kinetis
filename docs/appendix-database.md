@@ -117,9 +117,9 @@ Request-scoped wiring a database package needs belongs in the bridge's
 request-scoped bindings, as the guard's does. Replacing the guard
 means registering an `onRequestScopeCreated()` initializer that binds
 the replacement on the scope and registers its own disposal callback
-there; a binding on the scope answers before the bridge's. A `TransactionGuard` bound on `AppScope` would be one
-worker-lifetime guard shared by every unit of work, never a safe
-override.
+there; a binding on the scope answers before the bridge's. A
+`TransactionGuard` bound on `AppScope` would be one worker-lifetime
+guard shared by every unit of work, never a safe override.
 
 (database-reference-registration)=
 ## Registering connections in `bootstrap.php`
