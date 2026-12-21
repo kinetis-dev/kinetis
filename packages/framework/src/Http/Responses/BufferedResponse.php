@@ -104,6 +104,23 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     }
 
     /**
+     * A clone of this response carrying $body, and no stream: how a
+     * factory turns the template it keeps into the response it returns.
+     * The template itself is never handed out, so nothing reads its
+     * body or builds a stream on it.
+     *
+     * @internal for the factories in this namespace
+     */
+    public function withContents(string $body): self
+    {
+        $new = clone $this;
+        $new->body = $body;
+        $new->stream = null;
+
+        return $new;
+    }
+
+    /**
      * The wire lines of every header, in the order getHeaders() lists
      * them, but those whose lower-case name is a key of $omit: the
      * headers a server writes itself.
