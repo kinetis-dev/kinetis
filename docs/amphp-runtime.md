@@ -4,6 +4,10 @@
 HTTP/1.1 server on the Revolt event loop. One PHP process serves many
 requests at once, each on its own Fiber, with no web server between the
 client and PHP. A small supervisor forks one such process per core.
+The recommended runtime is the Kinetis HTTP server
+({doc}`native-http-server`), which runs under the same supervisor; the
+PHP settings, the loading of classes before the fork and the database
+pool described here apply to both.
 
 The runtime is opt-in: its entrypoint selects it, and runtime detection
 never does. Application code does not change.
@@ -234,7 +238,10 @@ route, not the port.
 A server process signalled directly with `SIGTERM` or `SIGINT` drains
 the same way. Another `SIGTERM` or `SIGINT` while a process drains, such
 as the supervisor's after Ctrl-C signals the whole process group, does
-not cut the drain short.
+not cut the drain short. A server process whose supervisor goes away
+without stopping it, killed or ended by a signal it does not handle,
+finds its channel to the supervisor closed while it waits for a
+connection, and drains and exits the same way.
 
 Each server process reports to the supervisor once it serves, after its
 application has booted and its pool is open. A process that dies while

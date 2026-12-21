@@ -166,20 +166,20 @@
         {
             "path": "runtime-adapters.md",
             "title": "Runtime Adapters",
-            "description": "Run one application under the amphp runtime, Kinetis's recommended HTTP server, or under FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
+            "description": "Run one application under the Kinetis HTTP server, the recommended runtime, or under the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
             "package": "kinetis/framework"
+        },
+        {
+            "path": "native-http-server.md",
+            "title": "Kinetis HTTP Server",
+            "description": "kinetis/http-server: the recommended runtime, an HTTP/1.1 server on Revolt serving many concurrent requests per PHP process under a forking supervisor, with readiness, graceful draining and its APP_* settings",
+            "package": "kinetis/http-server"
         },
         {
             "path": "amphp-runtime.md",
             "title": "amphp Runtime",
-            "description": "kinetis/amphp-adapter: serve many concurrent requests per PHP process on amphp and Revolt, with a forking supervisor, readiness, draining and a warm database pool",
+            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on amphp's HTTP/1.1 server and Revolt, with the PHP settings, class loading and warm database pool both runtimes share",
             "package": "kinetis/amphp-adapter"
-        },
-        {
-            "path": "native-http-server.md",
-            "title": "Native HTTP Server",
-            "description": "kinetis/http-server: an HTTP/1.1 server on Revolt without amphp, an alternative to the amphp runtime with less work per request, under the same supervisor",
-            "package": "kinetis/http-server"
         },
         {
             "path": "event-loop-extension.md",

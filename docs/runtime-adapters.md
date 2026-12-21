@@ -1,9 +1,11 @@
 # Runtime Adapters
 
-The amphp runtime, Kinetis's own HTTP server, is the recommended way to
-run an application and starts from `vendor/bin/kinetis-amphp` (see
-{doc}`amphp-runtime`). Under FrankenPHP, RoadRunner, PHP-FPM and AWS
-Lambda, one `public/index.php` serves the application instead:
+The Kinetis HTTP server is the recommended way to run an application
+and starts from `vendor/bin/kinetis-serve` (see {doc}`native-http-server`).
+The amphp runtime runs the same process model on amphp's HTTP server
+and starts from `vendor/bin/kinetis-amphp` (see {doc}`amphp-runtime`).
+Under FrankenPHP, RoadRunner, PHP-FPM and AWS Lambda, one
+`public/index.php` serves the application instead:
 
 ```{code-block} php
 :caption: public/index.php
@@ -24,8 +26,8 @@ lists.
 
 | Runtime | Process model | Package | Choose it for |
 |---|---|---|---|
-| amphp | Forked PHP processes, each serving many requests at once on Revolt | `kinetis/amphp-adapter` | Production on a container or VM: the recommended runtime, with concurrent requests per process and no web server in front |
-| Native HTTP server | The amphp runtime's process model, on an HTTP/1.1 server built on Revolt without amphp | `kinetis/http-server` | The same deployments, with less work per request ({doc}`native-http-server`) |
+| Kinetis HTTP server | Forked PHP processes, each serving many requests at once on an HTTP/1.1 server built on Revolt | `kinetis/http-server` | Production on a container or VM: the recommended runtime, with concurrent requests per process and no web server in front; TLS and HTTP/2 end at the proxy ({doc}`native-http-server`) |
+| amphp | The same process model on amphp's HTTP/1.1 server | `kinetis/amphp-adapter` | The same deployments, on amphp ({doc}`amphp-runtime`) |
 | FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | A persistent worker where the server itself must terminate TLS or speak HTTP/2 |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
 | PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
@@ -34,9 +36,9 @@ lists.
 Detection checks `frankenphp_handle_request()`, then `RR_MODE=http`, then
 `AWS_LAMBDA_RUNTIME_API`, and falls back to PHP-FPM. A RoadRunner or
 Lambda signal without its package installed fails at startup with a
-message naming the package to install. The amphp runtime and the native
-HTTP server are never detected: each one's own entrypoint selects it
-({doc}`amphp-runtime`, {doc}`native-http-server`).
+message naming the package to install. The Kinetis HTTP server and the
+amphp runtime are never detected: each one's own entrypoint selects it
+({doc}`native-http-server`, {doc}`amphp-runtime`).
 
 The choice changes four things an application acts on:
 
@@ -979,7 +981,8 @@ hold it to the shared conformance suite (see
 
 ## See also
 
-- {doc}`amphp-runtime`: the recommended runtime in full.
+- {doc}`native-http-server`: the recommended runtime in full.
+- {doc}`amphp-runtime`: the same process model on amphp's HTTP server.
 - {doc}`core-concepts`: why application code never needs to know which
   adapter is running it.
 - {doc}`concurrency`: what `concurrently()` overlaps under each runtime.

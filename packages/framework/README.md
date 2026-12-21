@@ -52,19 +52,22 @@ request in production pays reflection's cost once rather than on every
 request it serves.
 
 Kinetis ships its own HTTP server,
-[`kinetis/amphp-adapter`](https://kinetis.dev/docs/amphp-runtime.html):
-pure PHP on amphp, with no web server in front, where each process boots
-once and serves many requests at once. [FrankenPHP](https://frankenphp.dev)
-worker mode and RoadRunner are supported alternatives, and the same
+[`kinetis/http-server`](https://kinetis.dev/docs/native-http-server.html):
+pure PHP on the Revolt event loop, with no web server in front, where
+each process boots once and serves many requests at once.
+[`kinetis/amphp-adapter`](https://kinetis.dev/docs/amphp-runtime.html),
+[FrankenPHP](https://frankenphp.dev) worker mode and RoadRunner are
+supported alternatives, and the same
 application code also runs correctly under classic PHP-FPM and AWS Lambda
 (via Bref): the runtime is an adapter Kinetis talks to, not an assumption
 baked into the framework itself.
 
 ## Highlights
 
-- **Runtime-adapter architecture**: `kinetis/amphp-adapter`'s
-  `vendor/bin/kinetis-amphp` serves the application on amphp's HTTP
-  server, many requests at once per process. The same `public/index.php`
+- **Runtime-adapter architecture**: `kinetis/http-server`'s
+  `vendor/bin/kinetis-serve` serves the application, many requests at
+  once per process, and `kinetis/amphp-adapter`'s
+  `vendor/bin/kinetis-amphp` does the same on amphp's HTTP server. The same `public/index.php`
   runs unmodified under FrankenPHP, RoadRunner, PHP-FPM, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
@@ -146,7 +149,8 @@ repository, and README:
 
 | Package | What it adds |
 |---|---|
-| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | amphp HTTP server runtime: one PHP process serves many requests concurrently on Revolt, under a forking supervisor |
+| [`kinetis/http-server`](https://github.com/kinetis-dev/http-server) | The Kinetis HTTP server, the recommended runtime: one PHP process serves many requests concurrently on Revolt, under a forking supervisor |
+| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | amphp HTTP server runtime: the same process model on amphp's HTTP/1.1 server |
 | [`kinetis/auth`](https://github.com/kinetis-dev/auth) | Opaque Bearer-token authentication middleware |
 | [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt) | Stateless JWT authentication (HS256/RS256), with optional per-token revocation |
 | [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization: `Gate` wraps any callable Policy check |
