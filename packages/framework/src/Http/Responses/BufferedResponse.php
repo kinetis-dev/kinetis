@@ -279,10 +279,6 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
     #[\Override]
     public function withAddedHeader(string $name, $value): static
     {
-        if ($name === '') {
-            throw new InvalidArgumentException('Header name must be an RFC 7230 compatible string');
-        }
-
         $new = clone $this;
         $new->fold();
         $new->add($name, $value);
