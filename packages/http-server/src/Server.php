@@ -47,7 +47,7 @@ final class Server
     /** @var Suspension<null>|null the accept loop, waiting for a connection to close */
     private ?Suspension $capacity = null;
 
-    /** @var Suspension<null>|null the drain, waiting for the last connection to close */
+    /** @var Suspension<bool>|null the drain, waiting for the last connection to close: true once it has, false at the timeout */
     private ?Suspension $drained = null;
 
     /**
@@ -142,7 +142,7 @@ final class Server
         if ($this->connections === [] && $this->drained !== null) {
             $drained = $this->drained;
             $this->drained = null;
-            $drained->resume();
+            $drained->resume(true);
         }
     }
 
@@ -169,14 +169,13 @@ final class Server
             return true;
         }
 
-        $this->drained = EventLoop::getSuspension();
-        $drained = $this->drained;
-        $timer = EventLoop::delay($timeout, static fn () => $drained->resume());
-        $drained->suspend();
+        /** @var Suspension<bool> $drained */
+        $drained = EventLoop::getSuspension();
+        $this->drained = $drained;
+        $timer = EventLoop::delay($timeout, static fn () => $drained->resume(false));
+        $finished = $drained->suspend();
         EventLoop::cancel($timer);
         $this->drained = null;
-
-        $finished = $this->connections === [];
 
         foreach ($this->connections as $connection) {
             $connection->close();

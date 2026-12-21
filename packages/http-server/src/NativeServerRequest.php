@@ -336,7 +336,8 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     }
 
     /**
-     * @param array<array-key, mixed>|object|null $data
+     * @param mixed $data refused unless an array, an object or null, as
+     *     PSR-7 leaves the parameter untyped
      */
     #[\Override]
     public function withParsedBody($data): static

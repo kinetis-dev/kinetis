@@ -426,7 +426,6 @@ final class RequestParser
             $settled = $member;
         }
 
-        /** @var string $settled explode() yields at least one member */
         return \strlen($settled) > 18 ? \PHP_INT_MAX : (int) $settled;
     }
 
