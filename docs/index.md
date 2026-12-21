@@ -113,7 +113,7 @@ when you need them, and the framework depends on none of them.
 
 Kinetis ships its own HTTP server: pure PHP on the Revolt event loop,
 with no web server in front, where each warm process serves many
-requests at once ({doc}`native-http-server`). The amphp runtime,
+requests at once ({doc}`kinetis-http-server`). The amphp runtime,
 FrankenPHP worker mode and RoadRunner are supported alternatives. **The same application code runs
 unchanged under classic nginx and PHP-FPM**, and on AWS Lambda via Bref,
 because the runtime is an adapter Kinetis talks to, not an assumption
@@ -253,7 +253,7 @@ authorization
 :caption: Runtime and performance
 :hidden:
 
-native-http-server
+kinetis-http-server
 amphp-runtime
 runtime-adapters
 event-loop-extension

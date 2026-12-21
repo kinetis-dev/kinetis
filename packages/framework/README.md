@@ -52,7 +52,7 @@ request in production pays reflection's cost once rather than on every
 request it serves.
 
 Kinetis ships its own HTTP server,
-[`kinetis/http-server`](https://kinetis.dev/docs/native-http-server.html):
+[`kinetis/http-server`](https://kinetis.dev/docs/kinetis-http-server.html):
 pure PHP on the Revolt event loop, with no web server in front, where
 each process boots once and serves many requests at once.
 [`kinetis/amphp-adapter`](https://kinetis.dev/docs/amphp-runtime.html),

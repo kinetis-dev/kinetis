@@ -340,7 +340,7 @@ slower one. The gain is inside one request: the event loop keeps
 running, `concurrently()` overlaps provider calls with each other and
 with other I/O, and timers fire on time. A Kinetis HTTP server or amphp server
 process also takes other requests while the first waits
-({doc}`native-http-server`, {doc}`amphp-runtime`). A
+({doc}`kinetis-http-server`, {doc}`amphp-runtime`). A
 FrankenPHP thread or a RoadRunner process serves one request at a time
 ({ref}`concurrency-overlap`), so there cross-request capacity still
 comes from the worker count.

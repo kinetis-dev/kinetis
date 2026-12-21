@@ -441,7 +441,7 @@ package.
 The shared `APP_*` server settings belong to `kinetis/process-supervisor`'s
 `ServerConfig`, which both the Kinetis HTTP server and the amphp runtime
 read. Only `kinetis/http-server` uses `APP_KEEPALIVE_TIMEOUT` and
-`APP_WRITE_TIMEOUT`. {doc}`native-http-server` owns the settings table
+`APP_WRITE_TIMEOUT`. {doc}`kinetis-http-server` owns the settings table
 and their defaults; {doc}`amphp-runtime` covers the amphp runtime.
 
 ### Telemetry (`kinetis/telemetry`)

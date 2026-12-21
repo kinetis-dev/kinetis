@@ -279,7 +279,7 @@ restart needed. A persistent-worker runtime (the Kinetis HTTP server,
 the amphp runtime, FrankenPHP or RoadRunner) can't offer that (once a class is loaded in a
 worker process, PHP has no way to redeclare it with new content), which
 is why local development here runs on PHP-FPM rather than a worker. In
-production, run the Kinetis HTTP server ({doc}`native-http-server`);
+production, run the Kinetis HTTP server ({doc}`kinetis-http-server`);
 {doc}`runtime-adapters` compares it with the alternatives.
 
 ```{code-block} bash

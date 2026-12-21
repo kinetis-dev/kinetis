@@ -5,7 +5,7 @@ HTTP/1.1 server on the Revolt event loop. One PHP process serves many
 requests at once, each on its own Fiber, with no web server between the
 client and PHP. A small supervisor forks one such process per core.
 The recommended runtime is the Kinetis HTTP server
-({doc}`native-http-server`). The AMPHP runtime uses the same supervisor,
+({doc}`kinetis-http-server`). The AMPHP runtime uses the same supervisor,
 so the requirements, PHP settings, loading of classes before the fork,
 database connections and restarts described there apply here unchanged.
 
@@ -28,7 +28,7 @@ Each process boots the application through `HttpStartup`, the same boot
 Its PHP versions, platforms, extensions and PHP settings are the
 Kinetis HTTP server's, listed with the supervisor's loading of classes
 before the fork and the native event loop extension in
-{doc}`native-http-server`'s "Install and run".
+{doc}`kinetis-http-server`'s "Install and run".
 
 ### The image
 
@@ -53,7 +53,7 @@ docker run -p 8080:8080 --env-file .env app
 
 ## Settings
 
-The supervisor settings in {doc}`native-http-server`'s "Settings" apply,
+The supervisor settings in {doc}`kinetis-http-server`'s "Settings" apply,
 except `APP_KEEPALIVE_TIMEOUT` and `APP_WRITE_TIMEOUT`, which this
 runtime does not read.
 
@@ -92,7 +92,7 @@ request's scheme is `http` unless that peer is listed in
 ## Database connections
 
 The database driver, pool warm-up and pool sizing are the Kinetis HTTP
-server's: see {doc}`native-http-server`'s "Database connections".
+server's: see {doc}`kinetis-http-server`'s "Database connections".
 
 ## Readiness and health
 
@@ -221,6 +221,6 @@ whatever an earlier request left on a reused Fiber.
 - {doc}`runtime-adapters`: the other runtimes and the settings every
   runtime shares.
 - {doc}`concurrency`: what overlaps inside one request.
-- {doc}`native-http-server`: the recommended runtime, and the supervisor
+- {doc}`kinetis-http-server`: the recommended runtime, and the supervisor
   both runtimes share.
 - {doc}`performance-tuning`: sizing the database pool.

@@ -14,7 +14,7 @@ but the specific tuning ratios (thread/process count relative to
 vCPUs, connections per worker) haven't been separately measured there
 and shouldn't be assumed to transfer unchanged.
 
-Read {doc}`native-http-server`'s "Database connections" (under FrankenPHP,
+Read {doc}`kinetis-http-server`'s "Database connections" (under FrankenPHP,
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads") and
 {doc}`persistence`'s "Sizing `maxConnections` under worker mode" first. This page builds on both. The fan-out figures assume the native
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
@@ -22,7 +22,7 @@ which runtimes and clients overlap at all.
 
 The Kinetis HTTP server and the amphp runtime run as CLI PHP, where
 opcache and the JIT are off by default. Enable both:
-{ref}`PHP settings <php-settings>` in {doc}`native-http-server` lists the
+{ref}`PHP settings <php-settings>` in {doc}`kinetis-http-server` lists the
 settings, which apply to both runtimes.
 
 ## The connection budget
@@ -42,7 +42,7 @@ every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
 own worker setting (`APP_CORES` under the Kinetis HTTP server and the
 amphp runtime, which open every connection at boot, see
-{doc}`native-http-server`; `worker.num` under
+{doc}`kinetis-http-server`; `worker.num` under
 FrankenPHP; `pool.num_workers` under RoadRunner).
 
 "Comfortably" is doing real work in that sentence: leave room for
@@ -96,7 +96,7 @@ count. An FPM pool of 128 static workers is 128 connections.
 
 ## The server runtime
 
-The Kinetis HTTP server ({doc}`native-http-server`) is the runtime to
+The Kinetis HTTP server ({doc}`kinetis-http-server`) is the runtime to
 start from on a container or VM. It does the least work per request of
 the Kinetis runtimes: a request on a kept-alive connection reaches the
 application with one read on its socket and leaves with one write, and
@@ -206,7 +206,7 @@ writes" is noise.
 
 ## See also
 
-- {doc}`native-http-server`: the recommended runtime and its settings.
+- {doc}`kinetis-http-server`: the recommended runtime and its settings.
 - {doc}`runtime-adapters`: worker-thread sizing and the event-loop
   fd ceiling this page's budget interacts with.
 - {doc}`event-loop-extension`: the event loop in C, and what it gains

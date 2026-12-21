@@ -236,7 +236,7 @@ native MySQL driver waits on, keeps its separate descriptor ceiling (see
 
 ## See also
 
-- {doc}`native-http-server` and {doc}`amphp-runtime`: the runtimes whose
+- {doc}`kinetis-http-server` and {doc}`amphp-runtime`: the runtimes whose
   loop carries every client connection.
 - {doc}`runtime-adapters`: the loop driver each runtime gets without the
   extension.

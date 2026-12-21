@@ -45,7 +45,7 @@ process can hold about 1000 file descriptors. It selects the native
 database drivers and warms each pool to `DB_MAX_CONNECTIONS` before the
 process accepts a request.
 
-The [Kinetis HTTP server guide](https://kinetis.dev/docs/native-http-server.html)
+The [Kinetis HTTP server guide](https://kinetis.dev/docs/kinetis-http-server.html)
 is the reference for its `APP_*` settings and their defaults, the
 HTTP/1.1 it speaks, the limits and timeouts it applies, readiness, and
 graceful shutdown.
