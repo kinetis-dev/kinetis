@@ -231,12 +231,15 @@ and to pace requests to a third-party host across processes.
 `DB_DRIVER=auto`, the default, picks the driver from the runtime, and
 application code is the same under either:
 
-- **The amphp runtime, FrankenPHP worker mode and RoadRunner** get the
-  native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
-  own Fiber, so the worker keeps serving other requests, and
-  `concurrently()` runs queries side by side on pooled connections. The
-  amphp runtime's entrypoint sets `KINETIS_RUNTIME=resident-event-loop`,
-  which selects native; applications do not set it by hand.
+- **The Kinetis HTTP server, the amphp runtime, FrankenPHP worker mode
+  and RoadRunner** get the native `ext-mysqli` or `ext-pgsql` client. A
+  query suspends only its own Fiber, so the worker keeps serving other
+  requests, and `concurrently()` runs queries side by side on pooled
+  connections. The entrypoints of the Kinetis HTTP server
+  (`vendor/bin/kinetis-serve`) and the amphp runtime
+  (`vendor/bin/kinetis-amphp`) both set
+  `KINETIS_RUNTIME=resident-event-loop`, which selects native;
+  applications do not set it by hand.
 - **PHP-FPM, CLI commands, queue workers, PHPUnit and AWS Lambda** get
   one blocking PDO connection per process. `concurrently()` returns the
   same results, with its queries run one after another.
@@ -263,8 +266,8 @@ that worker; the injected link is the one that waits without blocking.
 ```{important}
 - **Native MySQL.** mysqli has no asynchronous connect, so opening a
   connection blocks the worker. Open the pool at boot with
-  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the amphp runtime
-  defaults to that; an explicit value wins), and set
+  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the Kinetis HTTP
+  server and the amphp runtime default to that; an explicit value wins), and set
   `DB_CONNECT_TIMEOUT` so an unreachable server bounds the stall (see
   {doc}`performance-tuning`).
 - **Native PostgreSQL.** libpq resolves the host name synchronously.

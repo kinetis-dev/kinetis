@@ -114,8 +114,12 @@ dispatch to its CPU cost.
 - Each statement is a `[sql, params]` pair with `execute()`'s contract,
   and each result is the `SqlResult` that `execute()` would return.
   Results come back in statement order.
-- Every statement is checked against its parameters before any is sent.
-  One refusal refuses the batch, and nothing is sent.
+- On every client and transaction of `kinetis/persistence`, and on
+  `kinetis/orm`'s session transaction, every statement is checked
+  against its parameters before any is sent: one refusal refuses the
+  batch, and nothing is sent. A link from another package that is
+  neither a `MysqlLink` nor a `PostgresLink` checks each statement as
+  it runs it.
 - After that, every statement runs, whatever happens to the others. The
   lowest-index failure is rethrown once all of them have finished.
 - The native drivers run the batch on up to `DB_MAX_CONNECTIONS`

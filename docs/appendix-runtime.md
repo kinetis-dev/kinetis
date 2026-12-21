@@ -633,17 +633,11 @@ Kernel then routes on `uriPath()` without building the request's URI.
 the same instance; for a path it cannot answer that way, it reads the
 URI.
 
-A response class may implement
-`Kinetis\Runtime\DefaultHeadersResponseInterface`.
-`SecurityHeadersMiddleware` then adds its headers through one
-`withDefaultHeaders()` call instead of one `withHeader()` clone per
-missing header. The implementation adds each header the response does
-not already carry, compared case-insensitively, leaves the ones it
-carries as they are, and need not validate the names and values, which
-the middleware validated at construction. Each header arrives as a
-`[name, value, line]` triple, the line being the header as it goes on
-the wire (`Name: value` and CRLF), for an implementation that keeps
-one.
+`SecurityHeadersMiddleware` adds its headers to the framework's own
+`Kinetis\Http\Responses\BufferedResponse`, which the response factories
+build, in one clone, and to any other response with one `withHeader()`
+clone per header it lacks. An adapter's response class has nothing to
+implement for it.
 
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
 the status and headers from the response itself, then invokes the
