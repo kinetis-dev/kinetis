@@ -84,8 +84,8 @@ It reads the settings the amphp runtime reads, and `APP_KEEPALIVE_TIMEOUT`:
 
 Each of these answers closes the connection. A request's header section
 must arrive within 10 seconds of its first byte, a body may not go 30
-seconds without a byte, and a kept-alive connection closes after 30
-idle seconds. A response has no deadline.
+seconds without a byte, and a kept-alive connection closes after
+`APP_KEEPALIVE_TIMEOUT` idle seconds. A response has no deadline.
 
 The [native HTTP server guide](https://kinetis.dev/docs/native-http-server.html)
 covers running it beside the [amphp runtime guide](https://kinetis.dev/docs/amphp-runtime.html),
