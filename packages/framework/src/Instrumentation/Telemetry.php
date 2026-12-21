@@ -184,11 +184,11 @@ final class Telemetry implements TelemetryInterface
     }
 
     /**
-     * The three per-query hooks return before building the guarded
-     * closure while no backend is installed: NullTelemetry, the only
-     * backend that leaves `$enabled` false, is final, does nothing and
-     * answers null, so skipping the call skips nothing. Any other
-     * backend is called exactly as before.
+     * The three per-query hooks and the four task hooks return before
+     * building the guarded closure while no backend is installed:
+     * NullTelemetry, the only backend that leaves `$enabled` false, is
+     * final, does nothing and answers null, so skipping the call skips
+     * nothing. Any other backend is called exactly as before.
      */
     #[\Override]
     public function queryDispatched(string $system, string $sql): mixed
@@ -241,12 +241,20 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function taskBatchStarted(int $count): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('taskBatchStarted', fn (): mixed => $this->backend->taskBatchStarted($count));
     }
 
     #[\Override]
     public function taskBatchEnded(mixed $token): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('taskBatchEnded', function () use ($token): void {
             $this->backend->taskBatchEnded($token);
         });
@@ -255,12 +263,20 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function taskStarted(int $index, mixed $batchToken): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('taskStarted', fn (): mixed => $this->backend->taskStarted($index, $batchToken));
     }
 
     #[\Override]
     public function taskEnded(mixed $token, ?Throwable $failure): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('taskEnded', function () use ($token, $failure): void {
             $this->backend->taskEnded($token, $failure);
         });

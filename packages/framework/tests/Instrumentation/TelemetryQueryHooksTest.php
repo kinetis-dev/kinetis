@@ -10,9 +10,9 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * The per-query hooks skip their backend call only while no backend is
- * installed; any installed backend sees every call, in order, with its
- * arguments, from the hook after the swap on.
+ * The per-query and task hooks skip their backend call only while no
+ * backend is installed; any installed backend sees every call, in
+ * order, with its arguments, from the hook after the swap on.
  */
 final class TelemetryQueryHooksTest extends TestCase
 {
@@ -45,6 +45,39 @@ final class TelemetryQueryHooksTest extends TestCase
             ['queryDispatched', ['postgresql', 'SELECT 2']],
             ['queryServerStarted', [2]],
             ['queryReaped', [2, $failure]],
+        ], $recording->calls);
+    }
+
+    public function test_an_installed_backend_receives_every_task_hook_in_order(): void
+    {
+        $telemetry = new Telemetry();
+        self::assertNull($telemetry->taskBatchStarted(1));
+        self::assertNull($telemetry->taskStarted(0, null));
+        $telemetry->taskEnded(null, null);
+        $telemetry->taskBatchEnded(null);
+
+        $recording = new RecordingTelemetry();
+        $failure = new RuntimeException('task failed');
+        $telemetry->swap($recording);
+
+        $batch = $telemetry->taskBatchStarted(2);
+        $first = $telemetry->taskStarted(0, $batch);
+        $telemetry->taskEnded($first, null);
+        $second = $telemetry->taskStarted(1, $batch);
+        $telemetry->taskEnded($second, $failure);
+        $telemetry->taskBatchEnded($batch);
+
+        $telemetry->swap(new NullTelemetry());
+        self::assertNull($telemetry->taskBatchStarted(3));
+        $telemetry->taskBatchEnded(4);
+
+        self::assertSame([
+            ['taskBatchStarted', [2]],
+            ['taskStarted', [0, 1]],
+            ['taskEnded', [2, null]],
+            ['taskStarted', [1, 1]],
+            ['taskEnded', [3, $failure]],
+            ['taskBatchEnded', [1]],
         ], $recording->calls);
     }
 
