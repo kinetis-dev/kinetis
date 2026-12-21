@@ -80,6 +80,41 @@ final class RequestScopeTest extends TestCase
         self::assertNull($released->get());
     }
 
+    /**
+     * A class without a constructor that nothing registered is built once
+     * per request; once a scope has built it that way, each registration
+     * of it still decides its lifetime: a transient binding a scope makes
+     * itself builds on every resolution, and an application scope's shared
+     * binding is one instance across requests.
+     */
+    public function test_a_bare_class_keeps_each_registrations_lifetime_after_another_scope_built_it(): void
+    {
+        $transient = false;
+        $app = new AppScope();
+        $app->onRequestScopeCreated(static function (RequestScope $scope) use (&$transient): void {
+            if ($transient) {
+                $scope->bind(Counter::class, static fn (): Counter => new Counter(), shared: false);
+            }
+        });
+        $app->boot();
+        $first = $app->createRequestScope();
+        $second = $app->createRequestScope();
+
+        self::assertSame($first->get(Counter::class), $first->get(Counter::class));
+        self::assertNotSame($first->get(Counter::class), $second->get(Counter::class));
+
+        $transient = true;
+        $bound = $app->createRequestScope();
+        self::assertNotSame($bound->get(Counter::class), $bound->get(Counter::class));
+
+        $shared = new AppScope();
+        $shared->bind(Counter::class);
+        $shared->boot();
+        $counter = $shared->createRequestScope()->get(Counter::class);
+        self::assertSame($counter, $shared->createRequestScope()->get(Counter::class));
+        self::assertSame($counter, $shared->get(Counter::class));
+    }
+
     public function test_delegates_to_an_explicit_app_binding(): void
     {
         $app = new AppScope();

@@ -76,6 +76,15 @@ final class AppScope implements ContainerInterface
      */
     private array $requestBindings = [];
 
+    /**
+     * The ids buildsBare() answered true for once this scope was booted,
+     * when registration no longer changes the answer. Only true answers
+     * are kept, so it holds declared class names alone.
+     *
+     * @var array<string, true>
+     */
+    private array $bareClasses = [];
+
     /** @var list<callable(): void> */
     private array $disposeCallbacks = [];
 
@@ -411,6 +420,29 @@ final class AppScope implements ContainerInterface
     {
         $this->assertUsable($id);
         $this->requestBindings[$id] = new Binding($factory, $shared);
+    }
+
+    /**
+     * Whether a RequestScope that holds nothing of its own for `$id` builds
+     * it with a bare `new`: a class without a constructor that neither
+     * this scope nor bindRequestScoped() registered. Throws what autowiring
+     * `$id` throws for a class that cannot be instantiated.
+     *
+     * @internal for RequestScope's resolution.
+     */
+    public function buildsBare(string $id): bool
+    {
+        if (isset($this->bareClasses[$id])) {
+            return true;
+        }
+
+        $bare = !isset($this->bindings[$id]) && !isset($this->requestBindings[$id]) && class_exists($id) && Autowire::isConstructorless($id);
+
+        if ($bare && $this->booted) {
+            $this->bareClasses[$id] = true;
+        }
+
+        return $bare;
     }
 
     public function createRequestScope(): RequestScope

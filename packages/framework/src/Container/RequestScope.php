@@ -277,6 +277,16 @@ final class RequestScope implements ContainerInterface
             return $this;
         }
 
+        // An autowired class whose build runs no code of its own cannot
+        // reach a cycle or suspend, so there is no construction to track:
+        // nothing can ask for it while it is being built.
+        if ($binding === null && !isset($this->declared[$id]) && $this->parent->buildsBare($id)) {
+            $instance = new $id();
+            $this->remember($id, $instance);
+
+            return $instance;
+        }
+
         // A declared binding builds like a local one; its instance is
         // remembered in this scope's own table, never on the Binding,
         // which every scope shares.
@@ -288,16 +298,6 @@ final class RequestScope implements ContainerInterface
 
         if ($binding === null && !class_exists($id)) {
             throw NotFoundException::forId($id);
-        }
-
-        // An autowired class whose build runs no code of its own cannot
-        // reach a cycle or suspend, so there is no construction to track:
-        // nothing can ask for it while it is being built.
-        if ($binding === null && Autowire::isConstructorless($id)) {
-            $instance = new $id();
-            $this->remember($id, $instance);
-
-            return $instance;
         }
 
         // $binding is null for an autowired class, which is shared for
