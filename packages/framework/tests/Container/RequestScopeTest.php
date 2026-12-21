@@ -438,6 +438,7 @@ final class RequestScopeTest extends TestCase
         $untouched->dispose();
         $first->dispose();
         self::assertSame([$first, $second, 'disposed'], $built);
+        self::assertFalse($first->isRegistered(Counter::class));
     }
 
     /**

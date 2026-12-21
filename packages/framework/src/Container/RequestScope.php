@@ -124,7 +124,8 @@ final class RequestScope implements ContainerInterface
     /**
      * Whether something actually registered this id: a local binding,
      * a request-scoped one declared on AppScope, or an explicit one on
-     * AppScope.
+     * AppScope. A declared binding and the scope's own RequestScope::class
+     * stop counting once the scope is disposed, as its local bindings do.
      *
      * has() cannot answer that question: it also reports true for any
      * autowirable class, because get() would indeed return one. This
@@ -134,8 +135,8 @@ final class RequestScope implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id)
-            || ($id === self::class && !$this->disposed);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id)
+            || (!$this->disposed && (isset($this->declared[$id]) || $id === self::class));
     }
 
     #[\Override]
