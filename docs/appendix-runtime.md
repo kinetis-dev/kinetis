@@ -642,8 +642,8 @@ not already carry, compared case-insensitively, leaves the ones it
 carries as they are, and need not validate the names and values, which
 the middleware validated at construction. Each header arrives as a
 `[name, value, line]` triple, the line being the header as it goes on
-the wire (`Name: value` and CRLF), for an implementation that keeps
-one.
+the wire (`Name: value` and CRLF), and the second argument holds every
+line in the headers' order, for an implementation that keeps them.
 
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
 the status and headers from the response itself, then invokes the

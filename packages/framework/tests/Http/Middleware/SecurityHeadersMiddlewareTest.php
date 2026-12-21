@@ -402,6 +402,8 @@ final class SecurityHeadersMiddlewareTest extends TestCase
                 'content-security-policy' => ['Content-Security-Policy', "script-src 'nonce-{$nonce}'", "Content-Security-Policy: script-src 'nonce-{$nonce}'\r\n"],
                 'strict-transport-security' => ['Strict-Transport-Security', 'max-age=60; includeSubDomains', "Strict-Transport-Security: max-age=60; includeSubDomains\r\n"],
             ],
+            "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
+                . "Content-Security-Policy: script-src 'nonce-{$nonce}'\r\nStrict-Transport-Security: max-age=60; includeSubDomains\r\n",
         ]], $calls->getArrayCopy());
         self::assertSame([
             'x-frame-options' => ['SAMEORIGIN'],
