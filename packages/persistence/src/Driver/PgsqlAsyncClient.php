@@ -487,8 +487,9 @@ final class PgsqlAsyncClient implements PostgresLink, ExecutesBatches, ReportsJs
      * NOTIFY traffic reaches a client mid-dispatch), and a client
      * watching only for writability never drains it, so both socket
      * buffers fill and neither side can move.
+     *
+     * @param Closure(SqlResult|Throwable): void $settle
      */
-    /** @param Closure(SqlResult|Throwable): void $settle */
     private function arm(PgsqlAsyncConnection $connection, string $sql, bool $flushed, Closure $settle): void
     {
         $connection->protocolBusy = true;
