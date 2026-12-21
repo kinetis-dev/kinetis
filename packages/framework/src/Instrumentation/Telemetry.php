@@ -188,7 +188,7 @@ final class Telemetry implements TelemetryInterface
      * building the guarded closure while no backend is installed:
      * NullTelemetry, the only backend that leaves `$enabled` false, is
      * final, does nothing and answers null, so skipping the call skips
-     * nothing. Any other backend is called exactly as before.
+     * nothing. Any other backend receives every call.
      */
     #[\Override]
     public function queryDispatched(string $system, string $sql): mixed

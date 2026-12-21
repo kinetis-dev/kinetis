@@ -322,8 +322,8 @@ final class RequestScope implements ContainerInterface
      * Stores $instance as $id's resolution, at $id's existing position.
      * An instance that is itself a Binding is wrapped in a resolved one,
      * so an entry's own type always tells a registration from a
-     * resolution; anything but an object goes the same way, and is
-     * refused by Binding::remember() as before.
+     * resolution; anything but an object goes the same way, and
+     * Binding::remember() refuses it.
      */
     private function remember(string $id, mixed $instance): void
     {
