@@ -126,12 +126,9 @@ final class Dispatcher
     private readonly Telemetry $telemetry;
 
     /**
-     * @param ContainerInterface $container what `dispatch()` and
-     *        `dispatchPlanned()` resolve the controller and its
-     *        class-typed parameters from; `dispatchIn()` is given the
-     *        request's own instead.
-     * @param ?Telemetry $telemetry Telemetry::global() when null; the
-     *        Kernel passes the one it holds.
+     * @param ContainerInterface $container what `dispatch()` resolves the
+     *        controller and its class-typed parameters from;
+     *        `dispatchIn()` is given the request's own instead.
      */
     public function __construct(
         private readonly ContainerInterface $container,
@@ -139,9 +136,8 @@ final class Dispatcher
         private readonly array $bindingPlans = [],
         /** @var array<string, HydrationPlan> */
         private readonly array $hydrationPlans = [],
-        ?Telemetry $telemetry = null,
     ) {
-        $this->telemetry = $telemetry ?? Telemetry::global();
+        $this->telemetry = Telemetry::global();
     }
 
     /**
@@ -155,9 +151,10 @@ final class Dispatcher
         // instance is needed to derive it. That keeps container
         // resolution of the controller (and with it its constructor or
         // registered factory) behind the argument-binding step in
-        // dispatchPlanned(), so a request rejected as a 400/415, or
-        // refused by validation, never constructs the controller.
-        return $this->dispatchPlanned(
+        // dispatchIn(), so a request rejected as a 400/415, or refused by
+        // validation, never constructs the controller.
+        return $this->dispatchIn(
+            $this->container,
             $this->bindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
                 ?? self::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route),
             $match,
@@ -167,24 +164,12 @@ final class Dispatcher
 
     /**
      * Dispatches $match with $plan, the binding plan its route's method
-     * has; what `dispatch()` does once it has looked the plan up.
-     *
-     * @internal Kernel's entry, for the plan it keeps per route.
-     * @param list<HttpBindingPlan> $plan
-     * @throws ValidationException
-     */
-    public function dispatchPlanned(array $plan, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
-    {
-        return $this->dispatchIn($this->container, $plan, $match, $request);
-    }
-
-    /**
-     * `dispatchPlanned()` on $scope, the request's own container, rather
+     * has, resolving from $scope, the request's own container, rather
      * than the one this instance was built with. $scope is only ever an
      * argument, never stored, so one instance serves every request a
      * Kernel handles, concurrent ones included: what it keeps is the
-     * Kernel's compiled hydration plans and its Telemetry, neither of
-     * which a request reaches.
+     * Kernel's compiled hydration plans and Telemetry::global(), neither
+     * of which a request reaches.
      *
      * @internal Kernel's entry, for the one instance it holds.
      * @param list<HttpBindingPlan> $plan

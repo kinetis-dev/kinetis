@@ -222,7 +222,7 @@ final class Kernel
         $this->telemetry = Telemetry::global();
         // Built with AppScope only because the constructor requires a
         // container: dispatchIn() resolves from the scope it is given.
-        $this->dispatcher = new Dispatcher($this->app, hydrationPlans: $this->httpCache->hydrationPlans ?? [], telemetry: $this->telemetry);
+        $this->dispatcher = new Dispatcher($this->app, hydrationPlans: $this->httpCache->hydrationPlans ?? []);
         $this->workerInstances = [
             Router::class => $this->router,
             OpenApiDocumentProvider::class => $this->openApiDocuments,
