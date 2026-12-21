@@ -29,9 +29,9 @@ Fiber, with no web server in front.
 [`kinetis/process-supervisor`](https://github.com/kinetis-dev/process-supervisor)
 forks one process per core, hands each new connection to the process
 holding the fewest, restarts one that dies, and drains them on
-`SIGTERM` or `SIGINT`. Terminate TLS and HTTP/2 at the proxy; choose
+`SIGTERM` or `SIGINT`. Terminate TLS and HTTP/2 at the proxy.
 [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter)
-only when the process itself must serve TLS or HTTP/2.
+runs the same process model on amphp's HTTP server.
 
 ```sh
 composer require kinetis/http-server

@@ -9,9 +9,10 @@ web server between the client and PHP, and a supervisor
 request on a kept-alive connection costs one read and one write on its
 socket.
 
-Terminate TLS and HTTP/2 at the proxy; choose amphp only when the
-process itself must serve TLS or HTTP/2 ({doc}`amphp-runtime`). The
-other runtimes, and how one is chosen, are in {doc}`runtime-adapters`.
+Terminate TLS and HTTP/2 at the proxy. The amphp runtime
+({doc}`amphp-runtime`) runs the same process model on amphp's HTTP/1.1
+server under the same supervisor. The other runtimes, and how one is
+chosen, are in {doc}`runtime-adapters`.
 
 The server is opt-in: its entrypoint selects it, and runtime detection
 never does. Application code does not change.
@@ -171,8 +172,7 @@ restart delays).
 
 - {doc}`runtime-adapters`: the other runtimes and the settings every
   runtime shares.
-- {doc}`amphp-runtime`: the runtime for a process that must serve TLS
-  or HTTP/2 itself, and the PHP settings and database pool both
-  runtimes share.
+- {doc}`amphp-runtime`: the same process model on amphp's HTTP server,
+  and the PHP settings and database pool both runtimes share.
 - {doc}`performance-tuning`: sizing processes and the database pool.
 - {doc}`concurrency`: what overlaps inside one request.
