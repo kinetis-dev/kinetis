@@ -152,16 +152,20 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
 
     /**
      * Keeps $headers as they are when the response lacks all of them, so
-     * the caller's block is shared rather than copied.
+     * the caller's block is shared rather than copied; only a block that
+     * shares a name with the response is walked to drop those names.
      */
     #[\Override]
     public function withDefaultHeaders(array $headers): static
     {
         $missing = $headers;
 
-        foreach ($headers as $lower => $_) {
-            if (isset($this->names[$lower]) || isset($this->defaults[$lower])) {
-                unset($missing[$lower]);
+        if (array_intersect_key($headers, $this->names) !== []
+            || ($this->defaults !== [] && array_intersect_key($headers, $this->defaults) !== [])) {
+            foreach ($headers as $lower => $_) {
+                if (isset($this->names[$lower]) || isset($this->defaults[$lower])) {
+                    unset($missing[$lower]);
+                }
             }
         }
 
