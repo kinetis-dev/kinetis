@@ -1239,7 +1239,7 @@ jobs:
         run: php vendor/bin/phpunit tests/RoadRunnerConformanceTest.php
 
   amphp-runtime:
-    name: amphp and native runtimes against MySQL (PHP ${{ matrix.php-version }})
+    name: AMPHP and native runtimes against MySQL (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     # The whole amphp-adapter and http-server suites with MySQL
     # reachable: the server

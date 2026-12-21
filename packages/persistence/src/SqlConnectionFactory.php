@@ -23,7 +23,7 @@ use Kinetis\Persistence\Driver\PgsqlAsyncClient;
  * - `auto`: the native async driver when `frankenphp_handle_request()`
  *   exists (FrankenPHP worker mode), `RR_MODE=http` (RoadRunner), or
  *   `KINETIS_RUNTIME` is {@see RESIDENT_EVENT_LOOP_RUNTIME} (a resident
- *   event-loop server such as the amphp runtime), PDO
+ *   event-loop server: the Kinetis HTTP server or the AMPHP runtime), PDO
  *   everywhere else, PHP-FPM and AWS Lambda included (see
  *   {@link https://kinetis.dev/docs/persistence.html} for what Lambda needs
  *   before `native` is the right choice there). Native is the measured

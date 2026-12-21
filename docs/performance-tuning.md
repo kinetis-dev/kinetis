@@ -149,7 +149,7 @@ regularly contradicts.
 at 2 to 3× vCPUs and a pool wide enough that a typical request's fan-out
 doesn't queue inside it. A 20-query route keeps gaining from pool
 width all the way to 20 connections per thread; reads scale until one
-of the two CPUs is genuinely full. When the fan-out is plain statements
+of the two CPUs is full. When the fan-out is plain statements
 on one link, run it through `executeAll()`
 ({ref}`concurrency-execute-all`) rather than `concurrently()`: the
 statements stay in flight from the request's own Fiber, so a worker's
