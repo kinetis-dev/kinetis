@@ -14,7 +14,7 @@ but the specific tuning ratios (thread/process count relative to
 vCPUs, connections per worker) haven't been separately measured there
 and shouldn't be assumed to transfer unchanged.
 
-Read {doc}`amphp-runtime`'s "Database connections" (under FrankenPHP,
+Read {doc}`native-http-server`'s "Database connections" (under FrankenPHP,
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads") and
 {doc}`persistence`'s "Sizing `maxConnections` under worker mode" first. This page builds on both. The fan-out figures assume the native
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
@@ -22,7 +22,7 @@ which runtimes and clients overlap at all.
 
 The Kinetis HTTP server and the amphp runtime run as CLI PHP, where
 opcache and the JIT are off by default. Enable both:
-{ref}`PHP settings <php-settings>` in {doc}`amphp-runtime` lists the
+{ref}`PHP settings <php-settings>` in {doc}`native-http-server` lists the
 settings, which apply to both runtimes.
 
 ## The connection budget

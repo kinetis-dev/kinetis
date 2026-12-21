@@ -39,16 +39,78 @@ It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
   connection is a descriptor the process's loop watches,
   `APP_MAX_CONNECTIONS` defaults to 1000, and the database pool and
   other clients add their own. PHP 8.6 needs no extension for this (see
-  {doc}`runtime-adapters`'s "Install `ext-event`").
+  {doc}`runtime-adapters`'s "Install `ext-event`"), and neither does
+  the native event loop extension on either version (see
+  {doc}`event-loop-extension`).
 
-The supervisor is the one the amphp runtime uses, so its PHP settings,
-its loading of the classmap's classes before the fork and its database
-pool are described once, in {doc}`amphp-runtime`: "PHP settings",
-"Loading classes before the fork" and "Database connections" apply to
-this server unchanged. The entrypoint sets
-`KINETIS_RUNTIME=resident-event-loop`, so `DB_DRIVER=auto` selects the
-native non-blocking driver and every process opens its whole pool while
-it boots.
+The database extensions follow the database:
+
+- MySQL: `ext-mysqli` for the native driver the server selects, and
+  `ext-pdo_mysql` for the `migrate*` commands, which always use PDO
+  ({doc}`migrations`);
+- PostgreSQL: `ext-pgsql` (with the `ext-sockets` the supervisor
+  already needs) for the native driver, and `ext-pdo_pgsql` for the
+  `migrate*` commands.
+
+(php-settings)=
+
+### PHP settings
+
+The server runs as CLI PHP, whose defaults leave opcache and the JIT
+off, so every request compiles its scripts and runs without the JIT.
+The server processes inherit the supervisor's settings; there is no
+per-worker setting. Set these in `php.ini` or a `conf.d` file:
+
+```{code-block} ini
+opcache.enable=1
+opcache.enable_cli=1
+opcache.validate_timestamps=0
+opcache.memory_consumption=192
+opcache.interned_strings_buffer=16
+opcache.max_accelerated_files=20000
+opcache.jit=tracing
+opcache.jit_buffer_size=64M
+```
+
+Leave `opcache.save_comments` at its default: Kinetis reads attributes
+and docblocks. With `opcache.validate_timestamps=0` PHP never rechecks a
+script on disk, so restart the server after every deploy. The AMPHP
+runtime's example image ({doc}`amphp-runtime`'s "The image") sets all
+of the above.
+
+The tracing JIT (`opcache.jit=tracing`) is the fastest setting.
+
+The supervisor logs one warning at start, before it forks, when opcache
+is not running for the CLI (`opcache.enable_cli=1`) or when the JIT is
+off (`opcache.jit=tracing` with a non-zero `opcache.jit_buffer_size`).
+It never refuses to start.
+
+(opcache-warmup)=
+
+### Loading classes before the fork
+
+Before it forks, the supervisor autoloads every class in the Composer
+classmap. Their scripts are compiled into opcache's shared memory once,
+and every server process starts with them instead of compiling them
+itself. This is on by default (`APP_OPCACHE_WARMUP=true`) and skipped
+when opcache is not running. A class whose file lies under a `tests`,
+`Tests`, `testing` or `Testing` directory is skipped. A class that
+throws while it loads, such as one extending a class from a package
+that is not installed, counts as failed. The supervisor logs one line
+with the loaded and failed counts.
+
+The classmap lists every class only when the autoloader is optimized
+(`composer dump-autoload -o`, or `--classmap-authoritative` as the
+AMPHP runtime's example image installs). Without that, only the classes
+of `classmap` autoload rules load. Size `opcache.memory_consumption`,
+`opcache.interned_strings_buffer` and `opcache.max_accelerated_files`
+for the whole classmap, and install production dependencies with
+`--no-dev`.
+
+A compile-time fatal error in any classmap class, such as a vendor
+class the application never uses whose method signature is
+incompatible with its parent, cannot be caught and fails the boot. Set
+`APP_OPCACHE_WARMUP=false` to load classes on first use again.
 
 ## Settings
 
@@ -70,12 +132,45 @@ not a positive number of seconds stops it at start.
 
 `APP_CORES=1` still forks one server process, so a crashed process is
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
-container may use. Each process holds its own database pool, so the
-server holds `APP_CORES × DB_MAX_CONNECTIONS` connections from boot on.
+container may use.
 
 Keep `APP_KEEPALIVE_TIMEOUT` above the idle timeout of the load
 balancer in front, so the load balancer closes an idle connection first
 and never sends a request into one the server is closing.
+
+## Database connections
+
+The entrypoint sets `KINETIS_RUNTIME=resident-event-loop`. With
+`DB_DRIVER=auto` that selects the native non-blocking driver, and
+`DB_WARM_CONNECTIONS` defaults to `DB_MAX_CONNECTIONS`, so every process
+opens its whole pool while it boots, before it accepts a request.
+Opening a MySQL connection has no non-blocking form; opened later, it
+would stall every request in the process for the handshake, and could
+get a descriptor numbered 1024 or above, which `mysqli_poll()` (built on
+`select()`) cannot watch. A MySQL connection discarded after a failure
+is reopened inside the request that finds the pool short, with that same
+stall and descriptor ceiling. PostgreSQL connects without blocking and
+has neither.
+
+Each process has its own pool, so the server holds
+`APP_CORES × DB_MAX_CONNECTIONS` connections from boot on. Keep that
+below the database's `max_connections`, with room for migrations,
+consoles and other deployments.
+
+The default connection and every connection an entity names open while
+the process boots. Another `DB_<NAME>_*` connection the application
+queries through `db.<name>` opens on its first `get()`, inside whichever
+request asks first, so its warm-up would stall the process then. Bind it
+in `bootstrap.php` with `eager: true`, as
+{ref}`database-reference-registration` shows for `db.default`, so it
+opens at boot too.
+
+A request waits for a pooled connection without a deadline while all of
+them are leased. `APP_MAX_CONNECTIONS` is what bounds how many requests
+can wait. A request that holds a transaction and then waits for a pooled
+connection from its own `concurrently()` task can wait forever when the
+pool is smaller than the work: size `DB_MAX_CONNECTIONS` above the
+connections one request uses at once.
 
 ## HTTP behaviour
 
@@ -163,16 +258,25 @@ been sent `SIGTERM`. A process notices while it waits for a
 connection, which it does whenever it holds fewer than
 `APP_MAX_CONNECTIONS`.
 
-The supervisor replaces a server process that dies while it runs, and
-stops with status `1` when one fails to boot five times in a row
-({doc}`amphp-runtime`'s "Signals, draining and restarts" describes the
-restart delays).
+(supervisor-restarts)=
+
+### Restarts
+
+Each server process reports to the supervisor once it serves, after its
+application has booted and its pool is open. A process that dies while
+the supervisor runs is replaced: at once when it had served for five
+seconds or more, otherwise after a delay that doubles up to ten seconds.
+A process that exits before it reports is a boot failure, a database
+that refuses connections during warm-up for example. When one slot fails
+to boot five times in a row, the supervisor stops the other processes and
+exits with status `1`, so the container stops instead of staying up
+without a server. Every exit and restart is written to the error log.
 
 ## See also
 
 - {doc}`runtime-adapters`: the other runtimes and the settings every
   runtime shares.
-- {doc}`amphp-runtime`: the same process model on amphp's HTTP server,
-  and the PHP settings and database pool both runtimes share.
+- {doc}`amphp-runtime`: the same process model and supervisor on
+  AMPHP's HTTP server.
 - {doc}`performance-tuning`: sizing processes and the database pool.
 - {doc}`concurrency`: what overlaps inside one request.

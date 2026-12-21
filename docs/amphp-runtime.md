@@ -5,9 +5,9 @@ HTTP/1.1 server on the Revolt event loop. One PHP process serves many
 requests at once, each on its own Fiber, with no web server between the
 client and PHP. A small supervisor forks one such process per core.
 The recommended runtime is the Kinetis HTTP server
-({doc}`native-http-server`), which runs under the same supervisor; the
-PHP settings, the loading of classes before the fork and the database
-pool described here apply to both.
+({doc}`native-http-server`). The AMPHP runtime uses the same supervisor,
+so the requirements, PHP settings, loading of classes before the fork,
+database connections and restarts described there apply here unchanged.
 
 The runtime is opt-in: its entrypoint selects it, and runtime detection
 never does. Application code does not change.
@@ -25,94 +25,19 @@ environment, binds the listening socket, and forks the server processes.
 Each process boots the application through `HttpStartup`, the same boot
 `public/index.php` runs, and then serves.
 
-It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
-
-- `ext-pcntl`, `ext-posix` and `ext-sockets`, for the supervisor;
-- on PHP 8.5, `ext-event`, required once a process can hold about 1000
-  file descriptors, which the default settings allow: every client
-  connection is a descriptor the process's loop watches,
-  `APP_MAX_CONNECTIONS` defaults to 1000, and the database pool and
-  other clients add their own. PHP 8.6 needs no extension for this (see
-  {doc}`runtime-adapters`'s "Install `ext-event`"), and neither does
-  the native event loop extension on either version (see
-  {doc}`event-loop-extension`).
-
-The database extensions follow the database:
-
-- MySQL: `ext-mysqli` for the native driver the runtime selects, and
-  `ext-pdo_mysql` for the `migrate*` commands, which always use PDO
-  ({doc}`migrations`);
-- PostgreSQL: `ext-pgsql` (with the `ext-sockets` the supervisor
-  already needs) for the native driver, and `ext-pdo_pgsql` for the
-  `migrate*` commands.
-
-(php-settings)=
-
-### PHP settings
-
-The server runs as CLI PHP, whose defaults leave opcache and the JIT
-off, so every request compiles its scripts and runs without the JIT.
-The server processes inherit the supervisor's settings; there is no
-per-worker setting. Set these in `php.ini` or a `conf.d` file:
-
-```{code-block} ini
-opcache.enable=1
-opcache.enable_cli=1
-opcache.validate_timestamps=0
-opcache.memory_consumption=192
-opcache.interned_strings_buffer=16
-opcache.max_accelerated_files=20000
-opcache.jit=tracing
-opcache.jit_buffer_size=64M
-```
-
-Leave `opcache.save_comments` at its default: Kinetis reads attributes
-and docblocks. With `opcache.validate_timestamps=0` PHP never rechecks a
-script on disk, so restart the server after every deploy. The example
-image below sets all of the above.
-
-The tracing JIT (`opcache.jit=tracing`) is the fastest setting.
-
-The supervisor logs one warning at start, before it forks, when opcache
-is not running for the CLI (`opcache.enable_cli=1`) or when the JIT is
-off (`opcache.jit=tracing` with a non-zero `opcache.jit_buffer_size`).
-It never refuses to start.
-
-(opcache-warmup)=
-
-### Loading classes before the fork
-
-Before it forks, the supervisor autoloads every class in the Composer
-classmap. Their scripts are compiled into opcache's shared memory once,
-and every server process starts with them instead of compiling them
-itself. This is on by default (`APP_OPCACHE_WARMUP=true`) and skipped
-when opcache is not running. A class whose file lies under a `tests`,
-`Tests`, `testing` or `Testing` directory is skipped. A class that
-throws while it loads, such as one extending a class from a package
-that is not installed, counts as failed. The supervisor logs one line
-with the loaded and failed counts.
-
-The classmap lists every class only when the autoloader is optimized
-(`composer dump-autoload -o`, or `--classmap-authoritative` as the
-example image installs). Without that, only the classes of `classmap`
-autoload rules load. Size `opcache.memory_consumption`,
-`opcache.interned_strings_buffer` and `opcache.max_accelerated_files`
-for the whole classmap, and install production dependencies with
-`--no-dev`.
-
-A compile-time fatal error in any classmap class, such as a vendor
-class the application never uses whose method signature is
-incompatible with its parent, cannot be caught and fails the boot. Set
-`APP_OPCACHE_WARMUP=false` to load classes on first use again.
+Its PHP versions, platforms, extensions and PHP settings are the
+Kinetis HTTP server's, listed with the supervisor's loading of classes
+before the fork and the native event loop extension in
+{doc}`native-http-server`'s "Install and run".
 
 ### The image
 
 The package ships an example image,
 `vendor/kinetis/amphp-adapter/Dockerfile`
 ([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/amphp-adapter/Dockerfile)).
-On pinned PHP and Composer images, it installs the extensions above for
-both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), the
-PHP settings above and the application's dependencies, runs
+On pinned PHP and Composer images, it installs those extensions for
+both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), those
+PHP settings and the application's dependencies, runs
 `kinetis build`, and starts `vendor/bin/kinetis-amphp` with a health
 check on `/__kinetis/health`. Its comments name the extensions and
 system packages to drop for a database or `kinetis/i18n` the
@@ -128,18 +53,9 @@ docker run -p 8080:8080 --env-file .env app
 
 ## Settings
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `APP_HOST` | `0.0.0.0` | Address the listening socket binds |
-| `APP_PORT` | `8080` | Port the listening socket binds |
-| `APP_CORES` | `1` | Server processes to fork |
-| `APP_MAX_CONNECTIONS` | `1000` | Client connections one process holds open at once |
-| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process waits for in-flight requests after `SIGTERM` or `SIGINT` |
-| `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before the fork ({ref}`opcache-warmup`) |
-
-`APP_CORES=1` still forks one server process, so a crashed process is
-restarted the same way as with several. Set `APP_CORES` to the CPUs the
-container may use.
+The supervisor settings in {doc}`native-http-server`'s "Settings" apply,
+except `APP_KEEPALIVE_TIMEOUT` and `APP_WRITE_TIMEOUT`, which this
+runtime does not read.
 
 Only the supervisor accepts connections. A process that can take one
 more asks the supervisor for it, and the supervisor hands each
@@ -175,36 +91,8 @@ request's scheme is `http` unless that peer is listed in
 
 ## Database connections
 
-The entrypoint sets `KINETIS_RUNTIME=resident-event-loop`. With `DB_DRIVER=auto` that
-selects the native non-blocking driver, and `DB_WARM_CONNECTIONS`
-defaults to `DB_MAX_CONNECTIONS`, so every process opens its whole pool
-while it boots, before it accepts a request. Opening a MySQL connection
-has no non-blocking form; opened later, it would stall every request in
-the process for the handshake, and could get a descriptor numbered 1024
-or above, which `mysqli_poll()` (built on `select()`) cannot watch. A
-MySQL connection discarded after a failure is reopened inside the
-request that finds the pool short, with that same stall and descriptor
-ceiling. PostgreSQL connects without blocking and has neither.
-
-Each process has its own pool, so the server holds
-`APP_CORES × DB_MAX_CONNECTIONS` connections from boot on. Keep that
-below the database's `max_connections`, with room for migrations,
-consoles and other deployments.
-
-The default connection and every connection an entity names open while
-the process boots. Another `DB_<NAME>_*` connection the application
-queries through `db.<name>` opens on its first `get()`, inside whichever
-request asks first, so its warm-up would stall the process then. Bind it
-in `bootstrap.php` with `eager: true`, as
-{ref}`database-reference-registration` shows for `db.default`, so it
-opens at boot too.
-
-A request waits for a pooled connection without a deadline while all of
-them are leased. `APP_MAX_CONNECTIONS` is what bounds how many requests
-can wait. A request that holds a transaction and then waits for a pooled
-connection from its own `concurrently()` task can wait forever when the
-pool is smaller than the work: size `DB_MAX_CONNECTIONS` above the
-connections one request uses at once.
+The database driver, pool warm-up and pool sizing are the Kinetis HTTP
+server's: see {doc}`native-http-server`'s "Database connections".
 
 ## Readiness and health
 
@@ -243,15 +131,8 @@ without stopping it, killed or ended by a signal it does not handle,
 finds its channel to the supervisor closed while it waits for a
 connection, and drains and exits the same way.
 
-Each server process reports to the supervisor once it serves, after its
-application has booted and its pool is open. A process that dies while
-the supervisor runs is replaced: at once when it had served for five
-seconds or more, otherwise after a delay that doubles up to ten seconds.
-A process that exits before it reports is a boot failure, a database
-that refuses connections during warm-up for example. When one slot fails
-to boot five times in a row, the supervisor stops the other processes and
-exits with status `1`, so the container stops instead of staying up
-without a server. Every exit and restart is written to the error log.
+The supervisor restarts a server process as {ref}`supervisor-restarts`
+describes.
 
 ## Streaming
 
@@ -340,6 +221,6 @@ whatever an earlier request left on a reused Fiber.
 - {doc}`runtime-adapters`: the other runtimes and the settings every
   runtime shares.
 - {doc}`concurrency`: what overlaps inside one request.
-- {doc}`event-loop-extension`: running the loop in C instead of
-  revolt/event-loop.
+- {doc}`native-http-server`: the recommended runtime, and the supervisor
+  both runtimes share.
 - {doc}`performance-tuning`: sizing the database pool.

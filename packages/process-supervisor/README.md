@@ -51,5 +51,5 @@ It runs on PHP `>=8.5 <8.7` and needs `ext-pcntl`, `ext-posix` and
 connection or start telemetry before the fork; the supervisor refuses
 to fork once the loop exists.
 
-The [amphp runtime guide](https://kinetis.dev/docs/amphp-runtime.html)
+The [Kinetis HTTP server guide](https://kinetis.dev/docs/native-http-server.html)
 describes the supervision a deployment sees.

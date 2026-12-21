@@ -62,8 +62,9 @@ register:
   application code uses) opens on its first `get()`. One the application
   queries under a persistent worker is better opened at boot: bind it in
   `bootstrap.php` with `eager: true` (see
-  {ref}`database-reference-registration`), which the amphp runtime's
-  warmed mysqli pool needs ({doc}`amphp-runtime`).
+  {ref}`database-reference-registration`), which the warmed mysqli pool
+  of the Kinetis HTTP server and the amphp runtime needs
+  ({doc}`native-http-server`).
 - **`bootstrap.php` bound the same id.** The replacement wins, the
   bridge's factory never runs, and no client of the bridge's is opened.
   The replacement is the application's to close; register its own
@@ -492,7 +493,7 @@ worker count: 128 worker threads with
 comfortably below the database's own `max_connections`. A server process
 of the Kinetis HTTP server or the amphp runtime opens its whole pool at
 boot, so it holds its share of that ceiling from the start (see
-{doc}`amphp-runtime`). A request whose
+{doc}`native-http-server`). A request whose
 `concurrently()` fan-out exceeds its worker's pool queues inside the
 pool, which adds latency to that one request, a far softer failure than
 connections the database rejects. {doc}`runtime-adapters` covers sizing
