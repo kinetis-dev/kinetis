@@ -494,8 +494,9 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     }
 
     /**
-     * The `Cookie` header read the way PHP fills `$_COOKIE`: pairs split
-     * on `;`, values URL-decoded, and the first of a repeated name kept.
+     * The `Cookie` header as cookie parameters: pairs split on `;`, values
+     * URL-decoded, names kept as sent, and the first of a repeated name
+     * kept.
      *
      * @return array<string, string>
      */
