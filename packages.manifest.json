@@ -745,7 +745,7 @@
             "description": "Twig templates for kinetis/views.",
             "namespace": "Kinetis\\ViewsTwig\\",
             "testNamespace": "Kinetis\\ViewsTwig\\Tests\\",
-            "version": "1.1.1",
+            "version": "1.1.2",
             "requires": [
                 "views"
             ],
@@ -753,7 +753,7 @@
                 "framework"
             ],
             "require": {
-                "twig/twig": "^3.32.0"
+                "twig/twig": "^3.32.1"
             },
             "conflict": {
                 "kinetis/views-latte": "*",

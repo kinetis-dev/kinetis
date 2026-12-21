@@ -11,7 +11,7 @@
     "require": {
         "php": ">=8.5 <8.7",
         "kinetis/views": "dev-main",
-        "twig/twig": "^3.32.0"
+        "twig/twig": "^3.32.1"
     },
     "require-dev": {
         "infection/infection": "^0.35.16",
