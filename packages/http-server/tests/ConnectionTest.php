@@ -778,7 +778,7 @@ final class ConnectionTest extends TestCase
                 },
                 self::CEILING,
                 TrustedProxies::fromList([]),
-                new DispatchChannel($channel),
+                new DispatchChannel($channel, static function (): void {}),
                 100,
                 self::IDLE_TIMEOUT,
             );

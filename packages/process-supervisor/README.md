@@ -35,7 +35,10 @@ sends the accepted descriptor (`SCM_RIGHTS`) to the asking child that
 holds the fewest open connections. The parent restarts a child that
 dies, with a growing delay for one that fails to boot, and on `SIGTERM`
 or `SIGINT` closes the listener, forwards `SIGTERM` and waits for the
-children to drain.
+children to drain. A child whose parent goes away without stopping it
+(killed, or ended by a signal it does not handle) sees its channel
+close and drains the same way, within `APP_SHUTDOWN_TIMEOUT`, then
+exits.
 
 | Class | Role |
 |---|---|

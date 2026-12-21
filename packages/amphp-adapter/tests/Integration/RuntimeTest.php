@@ -411,6 +411,39 @@ final class RuntimeTest extends TestCase
     }
 
     /**
+     * A supervisor killed outright leaves its server processes without
+     * anyone to stop them: each sees its channel close, drains like on
+     * SIGTERM, so its in-flight request still completes, and exits
+     * within APP_SHUTDOWN_TIMEOUT.
+     */
+    public function test_server_processes_drain_and_exit_once_the_supervisor_is_killed(): void
+    {
+        $server = self::start(['APP_SHUTDOWN_TIMEOUT' => '3']);
+        $worker = 0;
+
+        try {
+            $worker = self::pidOf($server->hostPort);
+            $slow = self::send($server->hostPort, '/slow?seconds=1');
+            usleep(300_000);
+            $killed = microtime(true);
+            $server->signal(\SIGKILL);
+
+            $response = Wire::parse(self::readAll($slow));
+            $exited = self::waitForProcessExit($worker, 3.0 + 3.0);
+            $after = microtime(true) - $killed;
+        } finally {
+            if ($worker > 0 && self::isAlive($worker)) {
+                posix_kill($worker, \SIGKILL);
+            }
+
+            $server->stop();
+        }
+
+        self::assertSame(200, $response->status, 'the request in flight when the supervisor died completes');
+        self::assertTrue($exited, "server process {$worker} still runs {$after} s after its supervisor was killed");
+    }
+
+    /**
      * A server process signalled on its own, not through the supervisor,
      * drains its in-flight request before it exits, and the supervisor
      * replaces it.
@@ -529,6 +562,33 @@ final class RuntimeTest extends TestCase
     private static function server(): ServerProcess
     {
         return self::$server ?? throw new RuntimeException('The server is not running.');
+    }
+
+    /**
+     * Whether $pid ended within $seconds. A process whose parent died is
+     * reparented to this container's init, possibly this test process,
+     * which does not reap it, so a zombie counts as ended.
+     */
+    private static function waitForProcessExit(int $pid, float $seconds): bool
+    {
+        $deadline = microtime(true) + $seconds;
+
+        while (microtime(true) < $deadline) {
+            if (!self::isAlive($pid)) {
+                return true;
+            }
+
+            usleep(50_000);
+        }
+
+        return !self::isAlive($pid);
+    }
+
+    private static function isAlive(int $pid): bool
+    {
+        $status = @file_get_contents("/proc/{$pid}/status");
+
+        return $status !== false && preg_match('/^State:\s+Z/m', $status) !== 1;
     }
 
     private static function pidOf(string $hostPort): int

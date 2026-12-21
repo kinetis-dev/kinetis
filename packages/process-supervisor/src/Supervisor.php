@@ -48,6 +48,11 @@ use Throwable;
  * a row in one slot stop every child, and {@see run()} returns `1`, so
  * an orchestrator sees a process that cannot boot rather than a parent
  * that stays alive restarting it.
+ *
+ * A parent that dies without stopping its children closes their
+ * channels. A child finds its own closed while it waits for a connection,
+ * at once or the next time it waits, and sends itself `SIGTERM`, so its
+ * server drains and exits as on a stop the parent forwarded.
  */
 final class Supervisor
 {
@@ -381,7 +386,15 @@ final class Supervisor
         $code = 1;
 
         try {
-            $code = ($this->child)(new DispatchChannel($channel), $ready);
+            // A child whose supervisor is gone stops the way the
+            // supervisor would have stopped it: its own SIGTERM starts the
+            // server's drain, which a stop already under way ignores.
+            $code = ($this->child)(
+                new DispatchChannel($channel, static function (): void {
+                    posix_kill(posix_getpid(), \SIGTERM);
+                }),
+                $ready,
+            );
         } catch (Throwable $e) {
             error_log(sprintf('Server process failed: %s: %s', $e::class, $e->getMessage()));
         }

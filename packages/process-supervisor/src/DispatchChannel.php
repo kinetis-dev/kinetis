@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\ProcessSupervisor;
 
+use Closure;
 use LogicException;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
@@ -28,7 +29,9 @@ use Throwable;
  * {@see abortAccept()} after its want leaves the want standing, and the
  * connection that answers it is returned by the next {@see accept()}.
  * {@see close()}, or the supervisor closing its end, resolves a pending
- * accept with null and closes the channel.
+ * accept with null and closes the channel. The supervisor's end closing,
+ * which a pending accept sees, also calls `$peerGone`: the process has
+ * no supervisor left to stop it, so its owner stops it.
  *
  * Writes to the channel never block: a byte the channel cannot take yet
  * waits in a buffer until the channel is writable.
@@ -65,9 +68,13 @@ final class DispatchChannel
 
     /**
      * @param resource $channel this process's end of its channel
+     * @param Closure(): void $peerGone called once when the supervisor's
+     *     end of the channel is found closed
      */
-    public function __construct($channel)
-    {
+    public function __construct(
+        $channel,
+        private readonly Closure $peerGone,
+    ) {
         $socket = socket_import_stream($channel);
 
         if ($socket === false) {
@@ -191,7 +198,8 @@ final class DispatchChannel
 
     /**
      * The connection the supervisor sent, or null while none has arrived.
-     * The supervisor closing its end closes this channel.
+     * The supervisor closing its end closes this channel and calls
+     * `$peerGone`.
      *
      * @return resource|null
      */
@@ -212,6 +220,7 @@ final class DispatchChannel
 
         if (!$received) {
             $this->close();
+            ($this->peerGone)();
 
             return null;
         }

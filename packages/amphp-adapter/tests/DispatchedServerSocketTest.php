@@ -44,7 +44,7 @@ final class DispatchedServerSocketTest extends TestCase
         [$this->supervisor, $channel] = $pair;
         stream_set_timeout($this->supervisor, 2);
         $this->supervisorSocket = socket_import_stream($this->supervisor) ?: throw new \LogicException('not a socket');
-        $this->server = (new DispatchedServerSocketFactory(new DispatchChannel($channel)))->listen('127.0.0.1:8080');
+        $this->server = (new DispatchedServerSocketFactory(new DispatchChannel($channel, static function (): void {})))->listen('127.0.0.1:8080');
 
         $listener = stream_socket_server('tcp://127.0.0.1:0');
         self::assertIsResource($listener);

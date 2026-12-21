@@ -31,6 +31,9 @@ final class DispatchChannelTest extends TestCase
     /** @var resource */
     private $listener;
 
+    /** How often the channel reported the supervisor's end closed. */
+    private int $peerGone = 0;
+
     #[\Override]
     protected function setUp(): void
     {
@@ -39,7 +42,9 @@ final class DispatchChannelTest extends TestCase
         [$this->supervisor, $channel] = $pair;
         stream_set_timeout($this->supervisor, 2);
         $this->supervisorSocket = socket_import_stream($this->supervisor) ?: throw new LogicException('not a socket');
-        $this->channel = new DispatchChannel($channel);
+        $this->channel = new DispatchChannel($channel, function (): void {
+            $this->peerGone++;
+        });
 
         $listener = stream_socket_server('tcp://127.0.0.1:0');
         self::assertIsResource($listener);
@@ -104,6 +109,7 @@ final class DispatchChannelTest extends TestCase
         self::assertSame('', (string) fread($this->supervisor, 1));
         self::assertTrue(feof($this->supervisor), 'the supervisor sees the channel end');
         self::assertNull($this->channel->accept(), 'a closed channel accepts nothing');
+        self::assertSame(0, $this->peerGone, 'closing this end is not the supervisor leaving');
     }
 
     public function test_the_supervisor_closing_its_end_resolves_a_waiting_accept_with_null(): void
@@ -117,6 +123,7 @@ final class DispatchChannelTest extends TestCase
 
         self::assertNull($accepted());
         self::assertTrue($this->channel->isClosed());
+        self::assertSame(1, $this->peerGone, 'the owner is told once that the supervisor is gone');
     }
 
     public function test_an_aborted_accept_leaves_its_want_for_the_next_accept(): void
@@ -157,6 +164,7 @@ final class DispatchChannelTest extends TestCase
         $connection = $accepted();
         self::assertIsResource($connection);
         self::assertSame(stream_socket_get_name($client, false), stream_socket_get_name($connection, true));
+        self::assertSame(0, $this->peerGone, 'a connection not installed here leaves the supervisor in place');
     }
 
     /**
