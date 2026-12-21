@@ -53,7 +53,8 @@ from the `DB_*` keys ({doc}`persistence`), and `CacheInterface` is bound
 to Redis by `kinetis/cache-redis` from `REDIS_*` configuration
 ({doc}`redis`).
 
-Under the amphp runtime, FrankenPHP worker mode or RoadRunner, the two
+Under the Kinetis HTTP server, the amphp runtime, FrankenPHP worker mode
+or RoadRunner, the two
 queries and the Redis read overlap, and the call takes roughly as long
 as the slowest of them.
 
@@ -64,7 +65,7 @@ Tasks overlap only while each one waits through a client that yields to
 the event loop. A blocking call inside a task runs to completion before
 any other task continues.
 
-| A task waiting on | amphp, FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
+| A task waiting on | Kinetis HTTP server, amphp, FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
 |---|---|---|
 | An injected `SqlLink`, `MysqlLink` or `PostgresLink` with `DB_DRIVER=auto` | Native driver: queries overlap on pooled connections | One blocking PDO connection: queries run one after another |
 | `RedisSimpleCache` behind `CacheInterface` | Overlaps | Overlaps |

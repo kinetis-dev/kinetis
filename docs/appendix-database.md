@@ -475,21 +475,24 @@ native protocol cost.
 inside the pool for a free connection. It does not apply to PDO, which
 holds one connection per process.
 
-Each amphp server process, each FrankenPHP worker thread and each
-RoadRunner worker process runs the bootstrap chain and builds its own pool for
-every connection it opens, so the ceiling the database sees for one
+Each server process under the Kinetis HTTP server or the amphp runtime,
+each FrankenPHP worker thread and each RoadRunner worker process runs
+the bootstrap chain and builds its own pool for every connection it
+opens, so the ceiling the database sees for one
 connection is:
 
 ```{code-block} text
 worker count × DB_MAX_CONNECTIONS
 ```
 
-The amphp runtime's `APP_CORES`, FrankenPHP's `worker.num` or
-RoadRunner's `pool.num_workers` is the worker count: 128 worker threads with
+`APP_CORES` under the Kinetis HTTP server and the amphp runtime,
+FrankenPHP's `worker.num` or RoadRunner's `pool.num_workers` is the
+worker count: 128 worker threads with
 `DB_MAX_CONNECTIONS=256` can open 32,768 connections. Keep that product
-comfortably below the database's own `max_connections`. An amphp server
-process opens its whole pool at boot, so it holds its share of that
-ceiling from the start (see {doc}`amphp-runtime`). A request whose
+comfortably below the database's own `max_connections`. A server process
+of the Kinetis HTTP server or the amphp runtime opens its whole pool at
+boot, so it holds its share of that ceiling from the start (see
+{doc}`amphp-runtime`). A request whose
 `concurrently()` fan-out exceeds its worker's pool queues inside the
 pool, which adds latency to that one request, a far softer failure than
 connections the database rejects. {doc}`runtime-adapters` covers sizing
@@ -498,8 +501,8 @@ the workers.
 (database-reference-connections-per-link)=
 ### Connections per link in one process
 
-`DB_DRIVER=auto` selects the native driver only under the amphp runtime,
-FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
+`DB_DRIVER=auto` selects the native driver only under the Kinetis HTTP
+server, the amphp runtime, FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
 command-line process such as `queue:work` or `migrate` therefore runs
 PDO, which holds one blocking connection per link, and
 `DB_MAX_CONNECTIONS` does not apply. `DB_DRIVER=native` selects the

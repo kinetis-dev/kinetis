@@ -34,8 +34,8 @@ none is pending. Five seconds later the timer calls the processor's
 `forceFlush()` on the loop's callback Fiber, under the root context.
 FrankenPHP, RoadRunner and Lambda workers and PHP-FPM keep the SDK
 processor unwrapped: their loops do not run while the process waits for
-a request. An amphp server process waits for requests on its loop, so
-the idle flush applies there. {doc}`telemetry` lists where the idle
+a request. A Kinetis HTTP server or amphp server process waits for
+requests on its loop, so the idle flush applies there. {doc}`telemetry` lists where the idle
 flush applies.
 
 A full or overdue batch exports inside the `end()` call that triggers

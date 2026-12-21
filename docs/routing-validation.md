@@ -770,7 +770,8 @@ A worker that stops does not drain open streams. `maxDuration`, the
 heartbeat and the client-connection check are what bound a stream's
 lifetime.
 
-amphp, FrankenPHP and PHP-FPM stream the response; RoadRunner answers
+The Kinetis HTTP server, amphp, FrankenPHP and PHP-FPM stream the
+response; RoadRunner answers
 `501` and AWS Lambda fails the invocation, as for any streamed response
 ({doc}`runtime-adapters`). Exclude `text/event-stream` from response
 compression in front of the application: a compressor that waits for a

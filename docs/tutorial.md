@@ -1906,8 +1906,9 @@ Unlike this tutorial's own PHP-FPM setup above, `kinetis/pingpong`'s
 One side effect worth knowing: a FrankenPHP worker loads `public/index.php` (including all
 discovery) exactly once at boot, so a code change needs an `app`
 container restart to take effect; there's no PHP-FPM-style hot reload
-on every request; the amphp runtime's server processes and RoadRunner's
-worker processes have the identical limitation. See {doc}`runtime-adapters` for more on when to reach for a
+on every request; the server processes of the Kinetis HTTP server and
+the amphp runtime and RoadRunner's worker processes have the identical
+limitation. See {doc}`runtime-adapters` for more on when to reach for a
 persistent-worker runtime.
 
 ## See also

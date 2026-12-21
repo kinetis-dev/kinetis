@@ -819,7 +819,8 @@ TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12
 - `TRUSTED_PROXIES` is a comma-separated list of addresses and CIDR
   ranges. An entry that is neither is refused at startup.
 - Only a request whose connecting peer matches the list may set the
-  scheme, under the amphp runtime, FrankenPHP, RoadRunner and PHP-FPM.
+  scheme, under the Kinetis HTTP server, the amphp runtime, FrankenPHP,
+  RoadRunner and PHP-FPM.
   From any other peer the header is ignored.
 - A trusted proxy sending anything other than one `http` or `https` is
   answered with `400` before the handler.
@@ -900,19 +901,21 @@ SAPI on both sides of that exchange, so code that reaches them directly
 behaves differently under each runtime:
 
 - **`exit` and `die`** end the PHP process before the response is sent
-  or the request scope is disposed. Under amphp, FrankenPHP and
-  RoadRunner that is the worker, with every request in flight on its event
+  or the request scope is disposed. Under the Kinetis HTTP server, amphp,
+  FrankenPHP and RoadRunner that is the worker, with every request in flight on its event
   loop; under Lambda it fails the invocation in flight.
-- **Request superglobals** are not the request under amphp, RoadRunner
-  and Lambda, which never fill them. Under FrankenPHP and PHP-FPM the
+- **Request superglobals** are not the request under the Kinetis HTTP
+  server, amphp, RoadRunner and Lambda, which never fill them. Under FrankenPHP and PHP-FPM the
   required `enable_post_data_reading=0` leaves `$_POST` and `$_FILES`
   empty, and reading the scheme or client address from `$_SERVER` skips
   the `TRUSTED_PROXIES` policy above.
 - **SAPI header, cookie, and session functions** never reach the client
-  under amphp, RoadRunner and Lambda, whose CLI SAPI discards them.
+  under the Kinetis HTTP server, amphp, RoadRunner and Lambda, whose CLI
+  SAPI discards them.
   Under FrankenPHP and PHP-FPM they bypass the response Kinetis emits.
 - **SAPI connection-state functions** answer only where the SAPI tracks
-  the client: amphp, RoadRunner and Lambda never set the status,
+  the client: the Kinetis HTTP server, amphp, RoadRunner and Lambda never
+  set the status,
   FrankenPHP reports it per worker request, and PHP-FPM ends the script
   instead of reporting it. `ClientConnectionInterface`, above, answers under
   every runtime.

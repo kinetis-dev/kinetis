@@ -895,7 +895,8 @@ entry.
 
 ### Performance characteristics
 
-For a persistent worker (the amphp runtime, FrankenPHP or RoadRunner),
+For a persistent worker (the Kinetis HTTP server, the amphp runtime,
+FrankenPHP or RoadRunner),
 `Router::register()`
 only ever runs once regardless of caching, since boot happens once for
 the whole worker's lifetime. What still runs on every dispatch, cached or
