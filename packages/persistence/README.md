@@ -88,10 +88,12 @@ use function Kinetis\Persistence\executeAll;
 The native clients implement `Contract\ExecutesBatches`: the statements
 run at once, each on its own pooled connection, and the calling Fiber
 waits for all of them, with no Fiber per statement. On any other link, a
-PDO client or a transaction, they run one after another. Either way, one
-statement refused by the parameter check refuses the batch with nothing
-sent. Every other statement runs whatever happens to the rest, and the
-lowest-index failure is rethrown once all of them have finished. A
+PDO client or a transaction, they run one after another. On every client
+and transaction of this package, one statement refused by the parameter
+check refuses the batch with nothing sent; a link of another package
+that is neither a `MysqlLink` nor a `PostgresLink` checks each statement
+as it runs it. Every other statement runs whatever happens to the rest,
+and the lowest-index failure is rethrown once all of them have finished. A
 Fiber holding a transaction passes the transaction; the native client
 refuses the batch, as it refuses `execute()`.
 

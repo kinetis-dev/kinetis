@@ -22,11 +22,14 @@ use Throwable;
  * the calling Fiber. On any other link, a PDO client or a transaction,
  * they run one after another on its one connection.
  *
- * Either way the batch means the same thing: every statement is
- * pre-flighted first, and one refusal refuses the whole batch with nothing
- * sent; after that every statement runs, whatever happens to the others,
- * and once all of them have finished the lowest-index failure is
- * rethrown.
+ * Either way every statement runs, whatever happens to the others, and
+ * once all of them have finished the lowest-index failure is rethrown.
+ * On a {@see MysqlLink} or {@see PostgresLink}, which every client and
+ * transaction in this package is, every statement is pre-flighted first,
+ * and one refusal refuses the whole batch with nothing sent. A link that
+ * is neither pre-flights each statement in its own execute(), so a
+ * refusal there is that statement's failure, after the ones before it
+ * have run.
  *
  * @param list<array{string, list<mixed>}> $statements [sql, params] pairs
  * @return list<SqlResult>
