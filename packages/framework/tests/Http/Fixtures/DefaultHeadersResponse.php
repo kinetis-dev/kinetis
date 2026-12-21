@@ -32,9 +32,9 @@ final class DefaultHeadersResponse extends Response implements DefaultHeadersRes
     }
 
     #[\Override]
-    public function withDefaultHeaders(array $headers, string $lines): static
+    public function withDefaultHeaders(array $headers): static
     {
-        $this->calls[] = ['withDefaultHeaders', $headers, $lines];
+        $this->calls[] = ['withDefaultHeaders', $headers];
         $response = $this;
 
         foreach ($headers as [$name, $value]) {

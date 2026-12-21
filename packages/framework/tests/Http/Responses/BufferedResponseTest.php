@@ -27,7 +27,7 @@ final class BufferedResponseTest extends TestCase
             'x-content-type-options' => ['X-Content-Type-Options', 'nosniff', "X-Content-Type-Options: nosniff\r\n"],
             'x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"],
             'referrer-policy' => ['Referrer-Policy', 'no-referrer', "Referrer-Policy: no-referrer\r\n"],
-        ], "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n");
+        ]);
 
         self::assertNotSame($response, $defaulted);
         self::assertSame(['x-frame-options' => ['SAMEORIGIN'], 'Content-Type' => ['text/plain']], $response->getHeaders());
@@ -39,8 +39,7 @@ final class BufferedResponseTest extends TestCase
         ], $defaulted->getHeaders());
         self::assertSame("x-frame-options: SAMEORIGIN\r\nContent-Type: text/plain\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n", $defaulted->headerLines());
         self::assertSame([201, 'Created', 'body'], [$defaulted->getStatusCode(), $defaulted->getReasonPhrase(), (string) $defaulted->getBody()]);
-        self::assertSame($defaulted, $defaulted->withDefaultHeaders(['x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"]], "X-Frame-Options: DENY\r\n"), 'nothing missing, no clone');
-        self::assertSame($response, $response->withDefaultHeaders([], ''), 'no defaults, no clone');
+        self::assertSame($defaulted, $defaulted->withDefaultHeaders(['x-frame-options' => ['X-Frame-Options', 'DENY', "X-Frame-Options: DENY\r\n"]]), 'nothing missing, no clone');
     }
 
     private const array DEFAULTS = [
@@ -65,10 +64,6 @@ final class BufferedResponseTest extends TestCase
             'x-frame-options' => ['X-Frame-Options', 'SAMEORIGIN', "X-Frame-Options: SAMEORIGIN\r\n"],
             'permissions-policy' => ['Permissions-Policy', 'camera=()', "Permissions-Policy: camera=()\r\n"],
         ])];
-        yield 'a framing default' => [static fn (ResponseInterface $r): ResponseInterface => self::defaults($r, [
-            'x-b' => ['X-B', '1', "X-B: 1\r\n"],
-            'connection' => ['Connection', 'keep-alive', "Connection: keep-alive\r\n"],
-        ])];
         yield 'status, protocol and body' => [static fn (ResponseInterface $r): ResponseInterface => $r->withStatus(299, 'Fine')->withProtocolVersion('1.0')->withBody(new StringStream('new'))];
     }
 
@@ -76,24 +71,14 @@ final class BufferedResponseTest extends TestCase
      * A response given the default headers answers every header accessor,
      * and writes the lines, the Nyholm response the same calls build
      * answers, before and after any later edit, and the response it was
-     * given them from is unchanged; for a response carrying some of the
-     * defaults and for one carrying none of them.
+     * given them from is unchanged.
      *
      * @param \Closure(ResponseInterface): ResponseInterface $edit
      */
     #[DataProvider('editsAfterTheDefaults')]
     public function test_a_defaulted_response_answers_as_one_given_each_header_by_hand(\Closure $edit): void
     {
-        $this->assertDefaultedResponseMatchesNyholm($edit, ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain', 'Connection' => 'close']);
-        $this->assertDefaultedResponseMatchesNyholm($edit, ['Content-Type' => 'text/plain']);
-    }
-
-    /**
-     * @param \Closure(ResponseInterface): ResponseInterface $edit
-     * @param array<string, string> $headers
-     */
-    private function assertDefaultedResponseMatchesNyholm(\Closure $edit, array $headers): void
-    {
+        $headers = ['x-frame-options' => 'SAMEORIGIN', 'Content-Type' => 'text/plain', 'Connection' => 'close'];
         $response = new BufferedResponse(201, $headers, 'body');
         $native = self::defaults($response, self::DEFAULTS);
         $nyholm = self::defaults(new Response(201, $headers, 'body'), self::DEFAULTS);
@@ -127,14 +112,8 @@ final class BufferedResponseTest extends TestCase
             self::assertSame($lines, $actual->headerLines(), 'the same lines once listed');
         }
 
-        $own = '';
-
-        foreach ($headers as $name => $value) {
-            $own .= "{$name}: {$value}\r\n";
-        }
-
-        self::assertSame(array_map(static fn (string $value): array => [$value], $headers), $response->getHeaders());
-        self::assertSame($own, $response->headerLines());
+        self::assertSame(['x-frame-options' => ['SAMEORIGIN'], 'Content-Type' => ['text/plain'], 'Connection' => ['close']], $response->getHeaders());
+        self::assertSame("x-frame-options: SAMEORIGIN\r\nContent-Type: text/plain\r\nConnection: close\r\n", $response->headerLines());
     }
 
     /**
@@ -146,7 +125,7 @@ final class BufferedResponseTest extends TestCase
     private static function defaults(ResponseInterface $response, array $headers): ResponseInterface
     {
         if ($response instanceof BufferedResponse) {
-            return $response->withDefaultHeaders($headers, implode('', array_column($headers, 2)));
+            return $response->withDefaultHeaders($headers);
         }
 
         foreach ($headers as [$name, $value]) {

@@ -22,12 +22,11 @@ use Psr\Http\Message\StreamInterface;
  *
  * `withDefaultHeaders()` keeps the default headers it is given, those the
  * response lacks, as the caller's block rather than copying each into
- * the header tables, and their wire lines as one string, appended to
- * the response's own when the head is written: every accessor and the
- * wire lines answer as if each had been set after the response's own
- * headers, in the block's order, and the first call that edits the
- * headers or lists them all folds the block into the tables. The block
- * a caller hands over is read, never written.
+ * the header tables: every accessor and the wire lines answer as if each
+ * had been set after the response's own headers, in the block's order,
+ * and the first call that edits the headers or lists them all folds the
+ * block into the tables. The block a caller hands over is read, never
+ * written.
  *
  * @internal
  */
@@ -56,9 +55,6 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
      * @var array<string, array{string, string, string}> lower-case name => [name, value, line]
      */
     private array $defaults = [];
-
-    /** The lines of `$defaults`, concatenated in its order. */
-    private string $defaultLines = '';
 
     private ?StreamInterface $stream = null;
 
@@ -128,36 +124,22 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
 
         $wire = implode('', $lines);
 
-        if ($this->defaults === []) {
-            return $wire;
-        }
-
-        foreach ($omit as $lower => $_) {
-            if (isset($this->defaults[$lower])) {
-                return $wire . implode('', array_column(array_diff_key($this->defaults, $omit), 2));
+        foreach ($this->defaults as $lower => [, , $line]) {
+            if (!isset($omit[$lower])) {
+                $wire .= $line;
             }
         }
 
-        return $wire . $this->defaultLines;
+        return $wire;
     }
 
     /**
-     * Keeps $headers and $lines as they are when the response lacks all
-     * of them, so the caller's block is shared rather than copied.
+     * Keeps $headers as they are when the response lacks all of them, so
+     * the caller's block is shared rather than copied.
      */
     #[\Override]
-    public function withDefaultHeaders(array $headers, string $lines): static
+    public function withDefaultHeaders(array $headers): static
     {
-        // A response with neither defaults nor any of $headers takes the
-        // whole block, which one lookup over its own names settles.
-        if ($this->defaults === [] && $headers !== [] && array_intersect_key($headers, $this->names) === []) {
-            $new = clone $this;
-            $new->defaults = $headers;
-            $new->defaultLines = $lines;
-
-            return $new;
-        }
-
         $missing = $headers;
 
         foreach ($headers as $lower => $_) {
@@ -172,7 +154,6 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
 
         $new = clone $this;
         $new->defaults = $this->defaults === [] ? $missing : $this->defaults + $missing;
-        $new->defaultLines = $this->defaultLines . implode('', array_column($missing, 2));
 
         return $new;
     }
@@ -384,7 +365,6 @@ final class BufferedResponse implements DefaultHeadersResponseInterface, \Psr\Ht
         }
 
         $this->defaults = [];
-        $this->defaultLines = '';
     }
 
     /**

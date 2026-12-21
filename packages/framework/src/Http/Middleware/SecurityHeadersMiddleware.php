@@ -101,9 +101,6 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
      */
     private readonly array $headers;
 
-    /** The lines of `$headers`, concatenated in its order. */
-    private readonly string $lines;
-
     /** The configured policy, only when it contains NONCE_PLACEHOLDER. */
     private readonly ?string $nonceCsp;
 
@@ -141,7 +138,6 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         }
 
         $this->headers = $byName;
-        $this->lines = \implode('', \array_column($byName, 2));
         $csp = $headers[self::CSP] ?? '';
         $this->nonceCsp = \str_contains($csp, self::NONCE_PLACEHOLDER) ? $csp : null;
     }
@@ -150,13 +146,11 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $headers = $this->headers;
-        $lines = $this->lines;
 
         if ($this->nonceCsp !== null) {
             $nonce = \base64_encode(\random_bytes(16));
             $csp = \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp);
             $headers[self::CSP_KEY] = [self::CSP, $csp, self::CSP . ": {$csp}\r\n"];
-            $lines = \implode('', \array_column($headers, 2));
             $request = $request->withAttribute(self::NONCE_ATTRIBUTE, $nonce);
         }
 
@@ -166,7 +160,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         // substituted nonce is base64, so the response may add them all in
         // one clone without validating them again.
         if ($response instanceof DefaultHeadersResponseInterface) {
-            return $response->withDefaultHeaders($headers, $lines);
+            return $response->withDefaultHeaders($headers);
         }
 
         // One pass over the response's own names, lowercased, instead of a
