@@ -439,7 +439,7 @@ final class Kernel
         $plan = $this->bindingPlans[$route] ??= $this->httpCache?->httpBindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
             ?? Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
 
-        return new Dispatcher($scope, hydrationPlans: $this->httpCache->hydrationPlans ?? [])
+        return new Dispatcher($scope, hydrationPlans: $this->httpCache->hydrationPlans ?? [], telemetry: $this->telemetry)
             ->dispatchPlanned($plan, $match, $request);
     }
 

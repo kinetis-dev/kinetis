@@ -119,13 +119,26 @@ final class Dispatcher
         'name', 'source', 'dtoClass', 'bodyRoot', 'scalarType', 'enumClass', 'hasDefault', 'defaultValue', 'allowsNull', 'constraints',
     ];
 
+    /**
+     * Telemetry::global(), the per-process facade a backend installed
+     * later reaches through; whether it is enabled is asked per hook pair.
+     */
+    private readonly Telemetry $telemetry;
+
+    /**
+     * @param ?Telemetry $telemetry Telemetry::global() when null; the
+     *        Kernel passes the one it holds.
+     */
     public function __construct(
         private readonly ContainerInterface $container,
         /** @var array<string, list<HttpBindingPlan>> */
         private readonly array $bindingPlans = [],
         /** @var array<string, HydrationPlan> */
         private readonly array $hydrationPlans = [],
-    ) {}
+        ?Telemetry $telemetry = null,
+    ) {
+        $this->telemetry = $telemetry ?? Telemetry::global();
+    }
 
     /**
      * @throws ValidationException
@@ -176,7 +189,7 @@ final class Dispatcher
         // unlike ReflectionMethod::invokeArgs(), needs zero Reflection at
         // invocation time either, on top of the plan already avoiding it
         // for parameter derivation.
-        $telemetry = Telemetry::global();
+        $telemetry = $this->telemetry;
 
         if ($telemetry->enabled()) {
             $invokeToken = $telemetry->controllerInvoked($route->controllerClass, $route->controllerMethod);
@@ -536,7 +549,7 @@ final class Dispatcher
         $source = $formEncoded ? InputSource::Text : InputSource::Json;
         $plan = $this->hydrationPlans[$dtoClass] ?? null;
 
-        $telemetry = Telemetry::global();
+        $telemetry = $this->telemetry;
 
         if (!$telemetry->enabled()) {
             return self::hydrateBody($param['bodyRoot'], $dtoClass, $data, $plan, $source);

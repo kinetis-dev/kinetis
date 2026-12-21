@@ -875,6 +875,7 @@ final class KernelTest extends TestCase
             array_column($recording->calls, 0),
             static fn (string $hook): bool => $hook !== 'phase',
         )));
+        self::assertSame(['controllerInvoked', [UserController::class, 'show']], $recording->firstCall('controllerInvoked'));
 
         $telemetry->swap(new NullTelemetry());
         $calls = count($recording->calls);
