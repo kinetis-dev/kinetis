@@ -48,6 +48,9 @@ final class ConnectionTest extends TestCase
     /** Seconds the test server keeps a kept-alive connection idle; only a sweep enforces it. */
     private const float IDLE_TIMEOUT = 0.2;
 
+    /** Seconds the test server lets unsent output go without a byte written. */
+    private const float WRITE_TIMEOUT = 0.3;
+
     private ?Server $server = null;
 
     /** The connection {@see connect()} opened last. */
@@ -85,6 +88,65 @@ final class ConnectionTest extends TestCase
         self::assertSame(2, $this->handled);
         self::assertStringContainsString("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/one", $wire);
         self::assertStringEndsWith("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/two", $wire);
+    }
+
+    /**
+     * A client that stops reading its response holds output the socket
+     * cannot take; once none of it is written for the write timeout, the
+     * connection closes as if the client had left, and the process goes
+     * on serving other clients.
+     */
+    public function test_a_client_that_stops_reading_is_closed_after_the_write_timeout(): void
+    {
+        $body = str_repeat('a', 8 * 1024 * 1024);
+        $handler = static fn (ServerRequestInterface $request): ResponseInterface => new Response(
+            200,
+            [],
+            $request->getUri()->getPath() === '/large' ? $body : 'ok',
+        );
+        $stalled = $this->connect($handler);
+        $connection = $this->connection;
+
+        fwrite($stalled, "GET /large HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::wait(self::WRITE_TIMEOUT / 2);
+        self::assertFalse($connection?->isGone(), 'the connection closed before the write timeout');
+
+        self::wait(self::WRITE_TIMEOUT + 0.2);
+        self::assertTrue($connection?->isGone(), 'a client that stopped reading still holds its connection');
+
+        $other = $this->connect($handler);
+        fwrite($other, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::assertStringEndsWith('ok', self::readUntil($other, static fn (string $wire): bool => str_ends_with($wire, 'ok')));
+    }
+
+    /**
+     * A client that reads slowly, but never lets the write timeout pass
+     * without taking some of its response, receives all of it however
+     * long that takes.
+     */
+    public function test_a_slow_reader_that_keeps_reading_receives_the_whole_response(): void
+    {
+        $body = str_repeat('b', 2 * 1024 * 1024);
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200, [], $body));
+        $started = microtime(true);
+        $wire = '';
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+
+        while (!str_ends_with($wire, $body) && microtime(true) - $started < 20.0) {
+            self::wait(self::WRITE_TIMEOUT / 3);
+            // fread() returns at most one 8 KiB chunk per call, and the
+            // server's socket reports writable again only once a large
+            // part of its send buffer is free, so each pause takes
+            // enough for the server to write more within the timeout.
+            for ($read = 0; $read < 16; $read++) {
+                $wire .= (string) fread($client, 8_192);
+            }
+        }
+
+        self::assertStringEndsWith($body, $wire);
+        self::assertGreaterThan(self::WRITE_TIMEOUT * 2, microtime(true) - $started, 'the response arrived too fast to test a slow reader');
+        self::assertFalse($this->connection?->isGone());
     }
 
     public function test_a_kept_alive_connection_closes_once_idle_past_the_configured_timeout(): void
@@ -781,6 +843,7 @@ final class ConnectionTest extends TestCase
                 new DispatchChannel($channel, static function (): void {}),
                 100,
                 self::IDLE_TIMEOUT,
+                self::WRITE_TIMEOUT,
             );
         }
 

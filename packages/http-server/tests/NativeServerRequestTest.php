@@ -265,7 +265,7 @@ final class NativeServerRequestTest extends TestCase
         [$server, $client] = self::pair();
         array_push($this->streams, $supervisor, $client);
         $this->connection?->close();
-        $owner = new Server(static fn (): ResponseInterface => new Response(), 1_024, TrustedProxies::fromList([]), new DispatchChannel($channel, static function (): void {}), 1, 75.0);
+        $owner = new Server(static fn (): ResponseInterface => new Response(), 1_024, TrustedProxies::fromList([]), new DispatchChannel($channel, static function (): void {}), 1, 75.0, 30.0);
         $this->connection = new Connection($owner, $server);
 
         $request = $owner->request($this->connection, $head, $body);

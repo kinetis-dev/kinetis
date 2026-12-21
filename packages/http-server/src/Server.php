@@ -53,6 +53,8 @@ final class Server
     /**
      * @param Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface $handler
      * @param float $idleTimeout seconds a kept-alive connection may wait for its next request
+     * @param float $writeTimeout seconds a connection may hold unsent
+     *     output without writing any of it before it is closed
      */
     public function __construct(
         public readonly Closure $handler,
@@ -61,6 +63,7 @@ final class Server
         private readonly DispatchChannel $channel,
         private readonly int $maxConnections,
         public readonly float $idleTimeout,
+        public readonly float $writeTimeout,
     ) {
         $this->fibers = new RequestFiberPool();
         $this->bufferCap = RequestParser::MAX_HEAD_BYTES + $maxBodyBytes + Connection::READ_BYTES;

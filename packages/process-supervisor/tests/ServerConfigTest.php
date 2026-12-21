@@ -23,6 +23,7 @@ final class ServerConfigTest extends TestCase
         self::assertSame(2 * 2_097_152, $config->bodySizeLimit);
         self::assertTrue($config->opcacheWarmup);
         self::assertSame(75.0, $config->keepAliveTimeout);
+        self::assertSame(30.0, $config->writeTimeout);
     }
 
     public function test_the_keys_and_the_driver_body_limit_follow_the_environment(): void
@@ -36,6 +37,7 @@ final class ServerConfigTest extends TestCase
             'MAX_BODY_SIZE' => '1000',
             'APP_OPCACHE_WARMUP' => 'false',
             'APP_KEEPALIVE_TIMEOUT' => '350',
+            'APP_WRITE_TIMEOUT' => '4.5',
         ]));
 
         self::assertSame('tcp://[::1]:9000', $config->listenAddress());
@@ -45,6 +47,7 @@ final class ServerConfigTest extends TestCase
         self::assertSame(2000, $config->bodySizeLimit);
         self::assertFalse($config->opcacheWarmup);
         self::assertSame(350.0, $config->keepAliveTimeout);
+        self::assertSame(4.5, $config->writeTimeout);
     }
 
     /**
@@ -68,6 +71,7 @@ final class ServerConfigTest extends TestCase
         yield 'no connections' => [['APP_MAX_CONNECTIONS' => '0'], 'APP_MAX_CONNECTIONS'];
         yield 'no shutdown time' => [['APP_SHUTDOWN_TIMEOUT' => '0'], 'APP_SHUTDOWN_TIMEOUT'];
         yield 'no keep-alive time' => [['APP_KEEPALIVE_TIMEOUT' => '0'], 'APP_KEEPALIVE_TIMEOUT'];
+        yield 'no write time' => [['APP_WRITE_TIMEOUT' => '0'], 'APP_WRITE_TIMEOUT'];
         yield 'port out of range' => [['APP_PORT' => '70000'], 'APP_PORT'];
     }
 }

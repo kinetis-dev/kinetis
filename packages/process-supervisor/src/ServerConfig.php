@@ -27,6 +27,10 @@ use Kinetis\Http\Form\FormLimits;
  *   kept-alive connection open, 75 by default: longer than the 60
  *   seconds a load balancer commonly keeps its idle backend connections,
  *   so the load balancer, not the server, closes them.
+ * - `APP_WRITE_TIMEOUT`: seconds kinetis/http-server lets a response's
+ *   unsent bytes wait without the client taking any before it closes
+ *   the connection, 30 by default. A response the client keeps reading
+ *   has no deadline.
  * - `APP_OPCACHE_WARMUP`: whether the supervisor loads the classmap's
  *   classes into opcache before it forks ({@see OpcacheWarmup}), on by
  *   default.
@@ -48,6 +52,8 @@ final readonly class ServerConfig
 
     public const float DEFAULT_KEEPALIVE_TIMEOUT = 75.0;
 
+    public const float DEFAULT_WRITE_TIMEOUT = 30.0;
+
     public function __construct(
         public string $host = self::DEFAULT_HOST,
         public int $port = self::DEFAULT_PORT,
@@ -57,6 +63,7 @@ final readonly class ServerConfig
         public int $bodySizeLimit = 2 * FormLimits::DEFAULT_MAX_BODY_BYTES,
         public bool $opcacheWarmup = true,
         public float $keepAliveTimeout = self::DEFAULT_KEEPALIVE_TIMEOUT,
+        public float $writeTimeout = self::DEFAULT_WRITE_TIMEOUT,
     ) {
         if ($host === '') {
             throw new InvalidArgumentException('APP_HOST must not be empty.');
@@ -82,6 +89,10 @@ final readonly class ServerConfig
             throw new InvalidArgumentException("APP_KEEPALIVE_TIMEOUT must be a positive number of seconds, got {$keepAliveTimeout}.");
         }
 
+        if ($writeTimeout <= 0) {
+            throw new InvalidArgumentException("APP_WRITE_TIMEOUT must be a positive number of seconds, got {$writeTimeout}.");
+        }
+
         if ($bodySizeLimit < 1) {
             throw new InvalidArgumentException("The driver body limit must be positive, got {$bodySizeLimit}.");
         }
@@ -100,6 +111,7 @@ final readonly class ServerConfig
             bodySizeLimit: 2 * FormLimits::fromConfig($config)->maxBodyBytes,
             opcacheWarmup: $config->bool('APP_OPCACHE_WARMUP', true),
             keepAliveTimeout: $config->float('APP_KEEPALIVE_TIMEOUT', self::DEFAULT_KEEPALIVE_TIMEOUT),
+            writeTimeout: $config->float('APP_WRITE_TIMEOUT', self::DEFAULT_WRITE_TIMEOUT),
         );
     }
 

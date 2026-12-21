@@ -38,7 +38,11 @@ use Revolt\EventLoop;
  * {@see Connection::HEADER_TIMEOUT} from a request's first byte to its
  * header section's end, {@see Connection::BODY_TIMEOUT} without a body
  * byte, and {@see ServerConfig::$keepAliveTimeout} waiting for the
- * next request. A response, streamed or not, has no deadline.
+ * next request. A response, streamed or not, has no deadline; a
+ * connection whose unsent response bytes wait
+ * {@see ServerConfig::$writeTimeout} seconds without the client taking
+ * any is closed as if the client had left, by that connection's own
+ * timer, armed only while bytes are waiting.
  *
  * {@see HEALTH_PATH} answers `204` without reaching the Kernel. {@see run()}
  * calls `$ready` once it accepts connections, which is how the
@@ -78,6 +82,7 @@ final readonly class HttpServerAdapter implements RuntimeAdapterInterface
             $this->channel,
             $this->config->maxConnections,
             $this->config->keepAliveTimeout,
+            $this->config->writeTimeout,
         );
 
         $stop = EventLoop::getSuspension();

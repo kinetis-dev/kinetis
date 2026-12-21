@@ -77,6 +77,16 @@ final class Connection implements ClientConnectionInterface
 
     private ?string $writable = null;
 
+    /**
+     * The timer that closes a connection whose unsent output went
+     * {@see Server::$writeTimeout} seconds without a byte written: armed
+     * when a write leaves output queued, cancelled when it drains.
+     */
+    private ?string $stall = null;
+
+    /** When the queued output last made progress, for {@see $stall}. */
+    private float $wroteAt = 0.0;
+
     private string $buffer = '';
 
     private string $outbox = '';
@@ -189,6 +199,11 @@ final class Connection implements ClientConnectionInterface
         if ($this->writable !== null) {
             EventLoop::cancel($this->writable);
             $this->writable = null;
+        }
+
+        if ($this->stall !== null) {
+            EventLoop::cancel($this->stall);
+            $this->stall = null;
         }
 
         @fclose($this->stream);
@@ -681,12 +696,23 @@ final class Connection implements ClientConnectionInterface
         if ($this->outbox !== '') {
             $this->writable ??= EventLoop::onWritable($this->stream, $this->onWritable(...));
 
+            if ($written > 0 || $this->stall === null) {
+                $this->wroteAt = microtime(true);
+            }
+
+            $this->stall ??= EventLoop::unreference(EventLoop::delay($this->server->writeTimeout, $this->stalled(...)));
+
             return;
         }
 
         if ($this->writable !== null) {
             EventLoop::cancel($this->writable);
             $this->writable = null;
+        }
+
+        if ($this->stall !== null) {
+            EventLoop::cancel($this->stall);
+            $this->stall = null;
         }
 
         if ($this->lingering && $this->state !== self::LINGER) {
@@ -696,6 +722,26 @@ final class Connection implements ClientConnectionInterface
         } elseif ($this->closing && !$this->busy) {
             $this->close();
         }
+    }
+
+    /**
+     * The stall timer's callback: closes the connection, as a client
+     * leaving does, once its queued output has gone the write timeout
+     * without progress; otherwise waits out the rest of it from the last
+     * progress.
+     */
+    private function stalled(): void
+    {
+        $this->stall = null;
+        $idle = microtime(true) - $this->wroteAt;
+
+        if ($idle < $this->server->writeTimeout) {
+            $this->stall = EventLoop::unreference(EventLoop::delay($this->server->writeTimeout - $idle, $this->stalled(...)));
+
+            return;
+        }
+
+        $this->close();
     }
 
     /**
