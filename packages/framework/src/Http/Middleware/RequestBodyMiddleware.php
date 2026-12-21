@@ -12,6 +12,7 @@ use Kinetis\Http\Form\FormLimits;
 use Kinetis\Http\Form\StagedRequestBody;
 use Kinetis\Http\Middleware\Exception\BodyTooLargeException;
 use Kinetis\Http\Responses\ErrorResponse;
+use Kinetis\Runtime\BodylessRequestInterface;
 use Kinetis\Runtime\RuntimeAdapterInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -113,16 +114,32 @@ final class RequestBodyMiddleware implements MiddlewareInterface
      * chunked request's `Transfer-Encoding`, or an event that carries a
      * body without a length, hands over a stream of non-zero or unknown
      * size, which is staged and bounded as usual.
+     *
+     * A {@see BodylessRequestInterface} that reports itself bodyless meets
+     * every one of those conditions by that interface's contract, so the
+     * check stops there. Otherwise the headers come first: one lookup
+     * settles a request that declares a body, before its stream is
+     * touched.
      */
     private static function isKnownEmpty(ServerRequestInterface $request): bool
     {
+        if ($request instanceof BodylessRequestInterface && $request->isBodyless()) {
+            return true;
+        }
+
+        if ($request->hasHeader('Transfer-Encoding') || (self::declaredContentLength($request) ?? 0) !== 0) {
+            return false;
+        }
+
         $body = $request->getBody();
 
-        return $body->getSize() === 0
-            && $body->isSeekable()
-            && !$request->hasHeader('Transfer-Encoding')
-            && (self::declaredContentLength($request) ?? 0) === 0
-            && !MediaType::isFormEncoded($request->getHeaderLine('Content-Type'));
+        if ($body->getSize() !== 0 || !$body->isSeekable()) {
+            return false;
+        }
+
+        $contentType = $request->getHeaderLine('Content-Type');
+
+        return $contentType === '' || !MediaType::isFormEncoded($contentType);
     }
 
     /**

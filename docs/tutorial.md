@@ -275,11 +275,11 @@ FastCGI. This split matters beyond just "how do I serve HTTP": PHP-FPM
 reboots the whole `public/index.php` script on every single request, and
 under `APP_ENV=development` that reboot re-runs discovery from source, so
 an edit to a controller takes effect on your very next request, no
-restart needed. A persistent-worker runtime (the amphp runtime,
-FrankenPHP or RoadRunner) can't offer that (once a class is loaded in a
+restart needed. A persistent-worker runtime (the Kinetis HTTP server,
+the AMPHP runtime, FrankenPHP or RoadRunner) can't offer that (once a class is loaded in a
 worker process, PHP has no way to redeclare it with new content), which
 is why local development here runs on PHP-FPM rather than a worker. In
-production, run the amphp runtime ({doc}`amphp-runtime`);
+production, run the Kinetis HTTP server ({doc}`kinetis-http-server`);
 {doc}`runtime-adapters` compares it with the alternatives.
 
 ```{code-block} bash
@@ -1906,8 +1906,9 @@ Unlike this tutorial's own PHP-FPM setup above, `kinetis/pingpong`'s
 One side effect worth knowing: a FrankenPHP worker loads `public/index.php` (including all
 discovery) exactly once at boot, so a code change needs an `app`
 container restart to take effect; there's no PHP-FPM-style hot reload
-on every request; the amphp runtime's server processes and RoadRunner's
-worker processes have the identical limitation. See {doc}`runtime-adapters` for more on when to reach for a
+on every request; the server processes of the Kinetis HTTP server and
+the AMPHP runtime and RoadRunner's worker processes have the identical
+limitation. See {doc}`runtime-adapters` for more on when to reach for a
 persistent-worker runtime.
 
 ## See also

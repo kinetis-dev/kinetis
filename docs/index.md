@@ -111,10 +111,10 @@ when you need them, and the framework depends on none of them.
 
 ## Long-running or classic, same code
 
-Kinetis ships its own HTTP server, built on amphp: pure PHP, with no web
-server in front, where each warm process serves many requests at once
-on the event loop ({doc}`amphp-runtime`). FrankenPHP worker mode and
-RoadRunner are supported alternatives. **The same application code runs
+Kinetis ships its own HTTP server: pure PHP on the Revolt event loop,
+with no web server in front, where each warm process serves many
+requests at once ({doc}`kinetis-http-server`). The AMPHP runtime,
+FrankenPHP worker mode and RoadRunner are supported alternatives. **The same application code runs
 unchanged under classic nginx and PHP-FPM**, and on AWS Lambda via Bref,
 because the runtime is an adapter Kinetis talks to, not an assumption
 baked into the framework. Deploy the way you deploy today, and move to a
@@ -253,6 +253,7 @@ authorization
 :caption: Runtime and performance
 :hidden:
 
+kinetis-http-server
 amphp-runtime
 runtime-adapters
 event-loop-extension

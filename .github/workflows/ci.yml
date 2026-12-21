@@ -111,6 +111,13 @@ jobs:
           # kinetis/i18n (ext-intl); none is in the stock image or the
           # Composer one.
           - { name: amphp-adapter, dir: packages/amphp-adapter, phpunit: true, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets" }
+          # The supervisor's suite forks real processes (ext-pcntl) and
+          # sends them descriptors (ext-sockets).
+          - { name: process-supervisor, dir: packages/process-supervisor, phpunit: true, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-sockets" }
+          # The server's suite forks real server processes (ext-pcntl), the
+          # supervisor hands them connections (ext-sockets), and its
+          # integration application boots kinetis/i18n (ext-intl).
+          - { name: http-server, dir: packages/http-server, phpunit: true, needsPcntl: true, needsSockets: true, composerFlags: "--ignore-platform-req=ext-pcntl --ignore-platform-req=ext-intl --ignore-platform-req=ext-sockets" }
           - { name: query-builder, dir: packages/query-builder, phpunit: true }
           - { name: orm, dir: packages/orm, phpunit: true }
           - { name: views, dir: packages/views, phpunit: true }
@@ -241,7 +248,7 @@ jobs:
       # Alpine ships no bash.
       # A needsSockets package compiles ext-sockets here too, as in the
       # ext-sockets leg above.
-      - name: PHPUnit (needs ext-pcntl and ext-intl, since amphp-adapter's suite forks server processes that boot kinetis/i18n)
+      - name: PHPUnit (needs ext-pcntl and ext-intl, since the server suites fork processes that boot kinetis/i18n)
         if: matrix.package.phpunit && matrix.package.needsPcntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "if [ -n '${{ matrix.package.needsSockets }}' ]; then apk add --no-cache --virtual .build \$PHPIZE_DEPS linux-headers >/dev/null && docker-php-ext-install sockets >/dev/null; fi && apk add --no-cache icu-dev icu-data-full >/dev/null && docker-php-ext-install intl pcntl >/dev/null && php vendor/bin/phpunit"
 

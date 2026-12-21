@@ -8,6 +8,9 @@ use Closure;
 use Kinetis\Config\Config;
 use Kinetis\Config\EnvFile;
 use Kinetis\Http\TrustedProxies;
+use Kinetis\ProcessSupervisor\DispatchChannel;
+use Kinetis\ProcessSupervisor\ServerConfig;
+use Kinetis\ProcessSupervisor\Supervisor;
 use Kinetis\Runtime\HttpStartup;
 
 /**
@@ -29,9 +32,9 @@ final class AmphpServer
     /**
      * Returns the process exit code once the supervisor has stopped, as
      * {@see Supervisor::run()} describes it.
-     * `KINETIS_RUNTIME=amphp` must already be in the environment, so the
-     * database layer chooses the native driver and warms the whole pool
-     * when each child boots.
+     * `KINETIS_RUNTIME=resident-event-loop` must already be in the
+     * environment, so the database layer chooses the native driver and
+     * warms the whole pool when each child boots.
      */
     public static function run(string $projectRoot): int
     {
@@ -44,12 +47,12 @@ final class AmphpServer
         $supervisor = new Supervisor(
             $config->cores,
             $config->shutdownTimeout,
-            static function (DispatchedServerSocketFactory $sockets, Closure $ready) use ($projectRoot, $config, $address): int {
+            static function (DispatchChannel $channel, Closure $ready) use ($projectRoot, $config, $address): int {
                 HttpStartup::assemble(
                     $projectRoot,
                     static fn (TrustedProxies $trustedProxies): AmphpAdapter => new AmphpAdapter(
                         $trustedProxies,
-                        $sockets,
+                        new DispatchedServerSocketFactory($channel),
                         $address,
                         $config,
                         $ready,

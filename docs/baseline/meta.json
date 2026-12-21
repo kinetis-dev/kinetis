@@ -436,7 +436,7 @@
   },
   "runtime-adapters.html": {
    "canonical": "https://kinetis.dev/docs/runtime-adapters.html",
-   "description": "The amphp runtime, Kinetis’s own HTTP server, is the recommended way to run an application and starts from vendor/bin/kinetis-amphp (see amphp Runtime). Under FrankenPHP, RoadRunner, PHP-FPM and AW...",
+   "description": "The Kinetis HTTP server is the recommended way to run an application and starts from vendor/bin/kinetis-serve (see Kinetis HTTP Server). The AMPHP runtime runs the same process model on AMPHP’s HTT...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/runtime-adapters.html",
    "title": "Runtime Adapters - Kinetis"

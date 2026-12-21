@@ -13,8 +13,8 @@ re-runs, and the container is constructed from scratch. OPcache keeps
 those files' compiled bytecode between requests; what executing them
 builds does not survive.
 
-A persistent worker (a server process of the amphp runtime,
-FrankenPHP's worker mode, RoadRunner) boots the application once and feeds that
+A persistent worker (a server process of the Kinetis HTTP server or the
+AMPHP runtime, FrankenPHP's worker mode, RoadRunner) boots the application once and feeds that
 one execution request after request. Bootstrap runs once per worker and
 everything it built stays in memory. That makes one class of bug
 possible that boot-and-die cannot express: **state leaking from one
@@ -158,9 +158,9 @@ Every call to `Kernel::handle()` follows the same shape:
    into it ({ref}`runtime-client-connection`).
 3. Creating the scope runs every initializer registered by installed
    packages through `AppScope::onRequestScopeCreated()` (see
-   {doc}`container`). With `kinetis/database-bridge` installed, one of
-   them binds a lazy `TransactionGuard`: the first resolution in the
-   scope builds the guard and registers `rollbackDangling()` on the
+   {doc}`container`). With `kinetis/database-bridge` installed, the
+   scope resolves a lazy `TransactionGuard` the bridge declares on
+   `AppScope`: the first resolution in the scope builds the guard and registers `rollbackDangling()` on the
    scope's disposal. If a request opens a transaction through the guard
    and something goes wrong before it's explicitly committed or rolled
    back, this is the safety net that closes it anyway; a request that
@@ -238,7 +238,8 @@ catches.
   through this lifecycle, and the built-in `ExceptionHandlerMiddleware`
   that guarantees an uncaught exception still becomes a response.
 - {doc}`runtime-adapters`: exactly how `Kernel` gets driven by the
-  amphp runtime, FrankenPHP, RoadRunner, PHP-FPM, and AWS Lambda, and
+  Kinetis HTTP server, the AMPHP runtime, FrankenPHP, RoadRunner,
+  PHP-FPM, and AWS Lambda, and
   what each one is actually responsible for.
 - {doc}`caching`: what the production AOT artifact holds, and what it
   changes about this lifecycle.

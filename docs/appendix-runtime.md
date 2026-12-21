@@ -202,8 +202,8 @@ What is logged for a `400` is a fixed category (`no-boundary`,
 a parser's own message. Three refusals outside the middleware log fixed
 categories the same way: `invalid-base64` for a Lambda body that is not
 strict base64, `unreadable-forwarded-header` for a trusted edge's
-unreadable scheme, and `unreadable-host` under the amphp runtime for a
-`Host` port past 65535, which amphp admits and no URI can hold. A parser message is assembled from the input that
+unreadable scheme, and `unreadable-host` under the AMPHP runtime for a
+`Host` port past 65535, which AMPHP admits and no URI can hold. A parser message is assembled from the input that
 failed, so it quotes header names, part names, charset labels and body
 fragments a client chose; a log is read, searched, shipped and rendered
 somewhere. What is lost is which byte offset upset which parser, which
@@ -617,6 +617,28 @@ and `RequestBodyMiddleware` applies `Kinetis\Http\Form` to them inside
 the Kernel, which is what keeps the accepted spellings, the nesting, and
 the point at which a client is refused identical under every runtime.
 
+An adapter whose parser already knows a request arrived with no body and
+no body headers may implement `Kinetis\Runtime\BodylessRequestInterface`
+on its request class. When `isBodyless()` answers true,
+`RequestBodyMiddleware` passes the request on without a header lookup or
+opening its body stream. The answer must hold for the instance it is
+called on: no `Transfer-Encoding`, no `Content-Length` other than `0`,
+no `Content-Type`, and a seekable body of size 0. False is always
+correct and selects the generic check.
+
+An adapter whose request class already holds the path it parsed from the
+request target may implement `Kinetis\Runtime\PathRequestInterface`. The
+Kernel then routes on `uriPath()` without building the request's URI.
+`uriPath()` must return exactly what `getUri()->getPath()` returns on
+the same instance; for a path it cannot answer that way, it reads the
+URI.
+
+`SecurityHeadersMiddleware` adds its headers to the framework's own
+`Kinetis\Http\Responses\BufferedResponse`, which the response factories
+build, in one clone, and to any other response with one `withHeader()`
+clone per header it lacks. An adapter's response class has nothing to
+implement for it.
+
 An adapter handed a `Kinetis\Runtime\StreamableResponseInterface` sends
 the status and headers from the response itself, then invokes the
 closure `getEmitter()` returns with a `Kinetis\Runtime\ResponseWriter`
@@ -873,7 +895,8 @@ entry.
 
 ### Performance characteristics
 
-For a persistent worker (the amphp runtime, FrankenPHP or RoadRunner),
+For a persistent worker (the Kinetis HTTP server, the AMPHP runtime,
+FrankenPHP or RoadRunner),
 `Router::register()`
 only ever runs once regardless of caching, since boot happens once for
 the whole worker's lifetime. What still runs on every dispatch, cached or

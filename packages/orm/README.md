@@ -2037,7 +2037,9 @@ that needs only the manager declares one parameter.
   `InvalidEntityStateException` without reaching the transaction: the
   session alone ends it. It carries no dialect marker, so
   `kinetis/query-builder` does not take it; `builder()` is the query
-  builder on the transaction. After the session ends, the transaction
+  builder on the transaction. `Kinetis\Persistence\executeAll()` on it
+  checks every statement's parameters before any of them runs, as it
+  does on the transaction itself. After the session ends, the transaction
   refuses its statements. A persisted entity's row exists on the
   transaction only after `flush()`, however its identifier is assigned,
   so a statement whose foreign key names a pending entity finds no

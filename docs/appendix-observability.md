@@ -23,19 +23,19 @@ batch when:
 - the tracer provider shuts down, which the package registers as a
   shutdown function: request end under PHP-FPM, worker exit under a
   persistent worker;
-- in a console process or an amphp server process, the idle flush timer
+- in a console process or an AMPHP server process, the idle flush timer
   fires.
 
 The SDK processor has no timer of its own. In a process on the CLI SAPI
-outside a RoadRunner or Lambda worker (a console process, or an amphp
+outside a RoadRunner or Lambda worker (a console process, or an AMPHP
 server process), `TracerFactory` wraps it in `IdleFlushSpanProcessor`,
 which arms one unreferenced Revolt timer when a sampled span ends and
 none is pending. Five seconds later the timer calls the processor's
 `forceFlush()` on the loop's callback Fiber, under the root context.
 FrankenPHP, RoadRunner and Lambda workers and PHP-FPM keep the SDK
 processor unwrapped: their loops do not run while the process waits for
-a request. An amphp server process waits for requests on its loop, so
-the idle flush applies there. {doc}`telemetry` lists where the idle
+a request. A Kinetis HTTP server or AMPHP server process waits for
+requests on its loop, so the idle flush applies there. {doc}`telemetry` lists where the idle
 flush applies.
 
 A full or overdue batch exports inside the `end()` call that triggers

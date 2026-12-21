@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b7c5f82c8d8883d0416358a71c3b455a",
+    "content-hash": "e1919c7ec57a69452ffcea476684ccd7",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -75,7 +75,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "9b39e3d67ec652cd15f3b74b74bb8a4003c459b3"
+                "reference": "09211d457d481b21fc66a08c89fb051dac2d1887"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -100,7 +100,7 @@
                 "vimeo/psalm": "^7.45.1"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the Kinetis HTTP server and the AMPHP runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
             },
             "bin": [
                 "bin/kinetis"
@@ -1239,16 +1239,16 @@
         },
         {
             "name": "twig/twig",
-            "version": "v3.32.0",
+            "version": "v3.32.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/twigphp/Twig.git",
-                "reference": "2b7fbfe19db684d368a8543aa6c36cca915a1c65"
+                "reference": "8e37d923b298a6a82023b741ec49db46bf443689"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/twigphp/Twig/zipball/2b7fbfe19db684d368a8543aa6c36cca915a1c65",
-                "reference": "2b7fbfe19db684d368a8543aa6c36cca915a1c65",
+                "url": "https://api.github.com/repos/twigphp/Twig/zipball/8e37d923b298a6a82023b741ec49db46bf443689",
+                "reference": "8e37d923b298a6a82023b741ec49db46bf443689",
                 "shasum": ""
             },
             "require": {
@@ -1303,7 +1303,7 @@
             ],
             "support": {
                 "issues": "https://github.com/twigphp/Twig/issues",
-                "source": "https://github.com/twigphp/Twig/tree/v3.32.0"
+                "source": "https://github.com/twigphp/Twig/tree/v3.32.1"
             },
             "funding": [
                 {
@@ -1315,8 +1315,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-19T18:43:43+00:00",
-            "published-time": "2026-12-19T18:43:57+00:00"
+            "time": "2026-12-21T07:59:46+00:00",
+            "published-time": "2026-12-21T08:00:16+00:00"
         },
         {
             "name": "vlucas/phpdotenv",

@@ -45,7 +45,8 @@ generated `composer.json` carries no version field:
   a container that compiles `ext-sockets` first: the native Postgres
   driver refuses to construct without it, and each suite constructs one.
   `kinetis/amphp-adapter` compiles it with `ext-pcntl` and `ext-intl`,
-  since its supervisor hands connections to the processes it forks.
+  and `kinetis/process-supervisor` with `ext-pcntl`, since the
+  supervisor hands connections to the processes it forks.
   Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
 - PHPStan, level 8.
@@ -286,15 +287,21 @@ rather than which form it took.
   (identity, locale and trace context per request, `HEAD`, the `413`,
   draining and the closed listener on `SIGTERM`, the restart of a killed
   process), `StreamingTest` streams responses to real clients (head
-  before body, heartbeats past amphp's default stream timeout, a client
+  before body, heartbeats past AMPHP's default stream timeout, a client
   that does not read, one that leaves, an emitter that fails), and
   `DatabaseTest`,
   skipped in `ci.yml` without MySQL, checks the pool every process opens
-  at boot and overlapping transactions on two processes. `SupervisorTest`
+  at boot and overlapping transactions on two processes.
+  `SupervisorDispatchTest` runs the supervisor over real AMPHP server
+  processes and keep-alive connections for the spread of connections
+  across them. kinetis/process-supervisor's own `SupervisorTest`, which
   runs the supervisor over scripted children for its restart backoff,
-  its stop after repeated boot failures, and its exit status;
-  `SupervisorDispatchTest` runs it over real server processes and
-  keep-alive connections for the spread of connections across them.
+  its stop after repeated boot failures, and its exit status, runs in
+  `ci.yml`. The same job then runs `kinetis/http-server`'s whole suite
+  with `MYSQL_HOST` set: its `RuntimeTest`, `StreamingTest` and
+  `DatabaseTest` hold `vendor/bin/kinetis-serve` to the same contracts,
+  and its `ConnectionTest` drives connections over socket pairs for
+  pipelining, framing refusals, the body ceiling and Fiber affinity.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.14-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
@@ -406,6 +413,7 @@ above the number here by design:
 | `core-testing` | 75% |
 | `core-validation` | 85% |
 | `database-bridge` | 60% |
+| `http-server` | 70% (provisional, not measured: set from the score its first Infection run reports) |
 | `mailer` | 90% |
 | `mcp` | 75% |
 | `mcp-docs` | 60% |
@@ -414,6 +422,7 @@ above the number here by design:
 | `orbitron` | 70% |
 | `orm` | 60% |
 | `persistence` | 75% |
+| `process-supervisor` | 70% (provisional, not measured: set from the score its first Infection run reports) |
 | `query-builder` | 80% |
 | `queue` | 60% |
 | `queue-failed-jobs` | 50% |

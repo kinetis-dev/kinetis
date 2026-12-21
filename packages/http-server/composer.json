@@ -1,0 +1,103 @@
+{
+    "name": "kinetis/http-server",
+    "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Alon Noy"
+        }
+    ],
+    "require": {
+        "php": ">=8.5 <8.7",
+        "kinetis/framework": "dev-main",
+        "kinetis/process-supervisor": "dev-main",
+        "ext-pcntl": "*",
+        "nyholm/psr7": "^1.8.3",
+        "psr/http-message": "^2.0",
+        "revolt/event-loop": "^1.1.0"
+    },
+    "require-dev": {
+        "infection/infection": "^0.35.16",
+        "kinetis/auth": "dev-main",
+        "kinetis/database-bridge": "dev-main",
+        "kinetis/i18n": "dev-main",
+        "kinetis/orm": "dev-main",
+        "kinetis/persistence": "dev-main",
+        "kinetis/query-builder": "dev-main",
+        "kinetis/revolt-http-client": "dev-main",
+        "kinetis/telemetry": "dev-main",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.4",
+        "vimeo/psalm": "^7.45.1"
+    },
+    "suggest": {
+        "ext-event": "Revolt's OS-native event-loop backend. Required on PHP 8.5, where without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes. On PHP 8.6, Revolt's built-in polling driver lifts that ceiling without an extension."
+    },
+    "autoload": {
+        "psr-4": {
+            "Kinetis\\HttpServer\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kinetis\\HttpServer\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/kinetis-serve"
+    ],
+    "extra": {
+        "kinetis": {}
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../auth"
+        },
+        {
+            "type": "path",
+            "url": "../i18n"
+        },
+        {
+            "type": "path",
+            "url": "../persistence"
+        },
+        {
+            "type": "path",
+            "url": "../database-bridge"
+        },
+        {
+            "type": "path",
+            "url": "../orm"
+        },
+        {
+            "type": "path",
+            "url": "../query-builder"
+        },
+        {
+            "type": "path",
+            "url": "../revolt-http-client"
+        },
+        {
+            "type": "path",
+            "url": "../telemetry"
+        },
+        {
+            "type": "path",
+            "url": "../framework"
+        },
+        {
+            "type": "path",
+            "url": "../process-supervisor"
+        }
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

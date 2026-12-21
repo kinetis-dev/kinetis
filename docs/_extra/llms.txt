@@ -1,8 +1,8 @@
 # Kinetis
 
-> A PHP framework for persistent workers, served by its own amphp-based
-> HTTP server or by FrankenPHP and RoadRunner, that also runs unchanged
-> under PHP-FPM and AWS Lambda.
+> A PHP framework for persistent workers, served by its own HTTP server
+> on the Revolt event loop, by AMPHP, or by FrankenPHP and RoadRunner,
+> that also runs unchanged under PHP-FPM and AWS Lambda.
 > Attribute-driven routing, validation and OpenAPI; a two-tier
 > request-scoped container; Fiber-based concurrency over Revolt; a native
 > Model Context Protocol server. AI native: Orbitron gives a coding agent
@@ -62,9 +62,10 @@ tutorial, then read whichever section you have reached.
 
 ## Runtime and performance
 
-- [amphp Runtime](https://kinetis.dev/docs/amphp-runtime.html): kinetis/amphp-adapter: many concurrent requests per PHP process on amphp's HTTP/1.1 server and Revolt, with a forking supervisor, readiness, draining and a warm database pool.
-- [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html): the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM, and AWS Lambda adapters, and how RuntimeDetector picks one.
-- [Native Event Loop](https://kinetis.dev/docs/event-loop-extension.html): kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: Revolt's event loop implemented in C, and the bridge that runs Revolt and amphp code, Kinetis included, on it unchanged.
+- [Kinetis HTTP Server](https://kinetis.dev/docs/kinetis-http-server.html): kinetis/http-server: the recommended runtime, an HTTP/1.1 server on Revolt serving many concurrent requests per PHP process under a forking supervisor, with readiness, graceful draining and a warm database pool.
+- [AMPHP Runtime](https://kinetis.dev/docs/amphp-runtime.html): kinetis/amphp-adapter: the same process model on AMPHP's HTTP/1.1 server and Revolt, under the same supervisor.
+- [Runtime Adapters](https://kinetis.dev/docs/runtime-adapters.html): the Kinetis HTTP server, the AMPHP runtime, FrankenPHP, RoadRunner, PHP-FPM, and AWS Lambda adapters, and how RuntimeDetector picks one.
+- [Native Event Loop](https://kinetis.dev/docs/event-loop-extension.html): kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: Revolt's event loop implemented in C, and the bridge that runs Revolt and AMPHP code, Kinetis included, on it unchanged.
 - [Concurrency](https://kinetis.dev/docs/concurrency.html): Fiber-based concurrency over Revolt: concurrently(), Async\Socket, and Async\Timer.
 - [Caching & AOT Compilation](https://kinetis.dev/docs/caching.html): Production-only AOT caching of routes, commands, event listeners, and validation plans, plus APP_ENV.
 - [Performance tuning](https://kinetis.dev/docs/performance-tuning.html): Capacity tuning: the worker-threads x maxConnections budget, what to observe under load, and tuning by workload shape.

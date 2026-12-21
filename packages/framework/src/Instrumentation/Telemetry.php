@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Instrumentation;
 
+use Closure;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
@@ -27,7 +28,7 @@ use Throwable;
  * This class is also the one place a backend's own failure is contained.
  * Instrumentation is observational (it must never become application
  * behavior), but every call site throughout the framework (`Kernel`,
- * `Dispatcher`, `MiddlewarePipeline`, `ConcurrentBatch`/`concurrently()`,
+ * `Dispatcher`, `GlobalPipeline`, `MiddlewarePipeline`, `ConcurrentBatch`/`concurrently()`,
  * every queue producer, the persistence drivers, events, MCP) calls a
  * hook either inside a `try`/`catch`/`finally` around real work, or
  * right before deciding what to do next. A throwing backend, unguarded,
@@ -182,15 +183,30 @@ final class Telemetry implements TelemetryInterface
         });
     }
 
+    /**
+     * The three per-query hooks and the four task hooks return before
+     * building the guarded closure while no backend is installed:
+     * NullTelemetry, the only backend that leaves `$enabled` false, is
+     * final, does nothing and answers null, so skipping the call skips
+     * nothing. Any other backend receives every call.
+     */
     #[\Override]
     public function queryDispatched(string $system, string $sql): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('queryDispatched', fn (): mixed => $this->backend->queryDispatched($system, $sql));
     }
 
     #[\Override]
     public function queryServerStarted(mixed $token): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('queryServerStarted', function () use ($token): void {
             $this->backend->queryServerStarted($token);
         });
@@ -199,6 +215,10 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function queryReaped(mixed $token, ?Throwable $failure): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('queryReaped', function () use ($token, $failure): void {
             $this->backend->queryReaped($token, $failure);
         });
@@ -221,12 +241,20 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function taskBatchStarted(int $count): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('taskBatchStarted', fn (): mixed => $this->backend->taskBatchStarted($count));
     }
 
     #[\Override]
     public function taskBatchEnded(mixed $token): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('taskBatchEnded', function () use ($token): void {
             $this->backend->taskBatchEnded($token);
         });
@@ -235,12 +263,20 @@ final class Telemetry implements TelemetryInterface
     #[\Override]
     public function taskStarted(int $index, mixed $batchToken): mixed
     {
+        if (!$this->enabled) {
+            return null;
+        }
+
         return $this->guarded('taskStarted', fn (): mixed => $this->backend->taskStarted($index, $batchToken));
     }
 
     #[\Override]
     public function taskEnded(mixed $token, ?Throwable $failure): void
     {
+        if (!$this->enabled) {
+            return;
+        }
+
         $this->guarded('taskEnded', function () use ($token, $failure): void {
             $this->backend->taskEnded($token, $failure);
         });
@@ -365,12 +401,15 @@ final class Telemetry implements TelemetryInterface
      * `jobPushMetadata()` passes `[]` instead, matching its own real
      * return type.
      *
+     * A Closure rather than a callable: a `callable` parameter checks its
+     * argument's callability on every hook call.
+     *
      * @template T
-     * @param callable(): T $call
+     * @param Closure(): T $call
      * @param T $fallback
      * @return T
      */
-    private function guarded(string $hook, callable $call, mixed $fallback = null): mixed
+    private function guarded(string $hook, Closure $call, mixed $fallback = null): mixed
     {
         try {
             return $call();

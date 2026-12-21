@@ -14,10 +14,13 @@ use Kinetis\Orm\Tests\Fixtures\Counted;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlLink;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlTransaction;
 use Kinetis\Persistence\Driver\BufferedSqlResult;
+use Kinetis\Persistence\Exception\QueryException;
 use Kinetis\Persistence\Exception\TransactionException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
+
+use function Kinetis\Persistence\executeAll;
 
 /**
  * The SessionTransaction an OrmFactory::transaction() callback receives: its
@@ -70,6 +73,26 @@ final class SessionTransactionTest extends TestCase
         self::assertInstanceOf(SessionTransaction::class, $seen);
         self::assertFalse($seen->isActive());
         self::assertTrue($seen->isClosed());
+    }
+
+    public function test_a_batch_with_one_refused_statement_runs_none_of_it(): void
+    {
+        $refusal = null;
+
+        $this->factory->transaction(function (EntityManager $entities, SessionTransaction $tx) use (&$refusal): void {
+            try {
+                executeAll($tx, [
+                    ['INSERT INTO jobs (payload) VALUES (?)', ['receipt']],
+                    ['UPDATE jobs SET payload = ? WHERE id = ?', ['only one']],
+                ]);
+            } catch (QueryException $e) {
+                $refusal = $e;
+            }
+        });
+
+        self::assertInstanceOf(QueryException::class, $refusal);
+        self::assertStringContainsString('2 "?" placeholders but 1 parameter was given', $refusal->getMessage());
+        self::assertSame([], $this->transaction->calls);
     }
 
     public function test_a_session_over_a_transaction_without_an_identity_names_no_database(): void

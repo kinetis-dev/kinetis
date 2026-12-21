@@ -9,6 +9,8 @@ use Kinetis\Http\Routing\Exception\ConflictingRegistrationContextException;
 use Kinetis\Http\Routing\Exception\DuplicateRouteException;
 use Kinetis\Http\Routing\Exception\MethodNotAllowedException;
 use Kinetis\Http\Routing\Exception\RouteNotFoundException;
+use Kinetis\Http\Routing\Route;
+use Kinetis\Http\Routing\RouteMatch;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Tests\Http\Fixtures\AtomicConstraintFailureController;
 use Kinetis\Tests\Http\Fixtures\AtomicRegistrationFailureController;
@@ -67,6 +69,61 @@ final class RouterTest extends TestCase
 
         self::assertSame('show', $match->route->controllerMethod);
         self::assertSame(['id' => '42'], $match->pathParams);
+    }
+
+    /**
+     * A request path with surplus slashes matches a placeholder route as
+     * its canonical form does, the path normalized once for every route
+     * tried.
+     */
+    public function test_a_path_with_surplus_slashes_matches_a_placeholder_route(): void
+    {
+        $router = new Router();
+        $router->register(UserController::class);
+
+        foreach (['/users/42/', '//users/42', '/users/42//'] as $path) {
+            $match = $router->match('GET', $path);
+
+            self::assertSame('show', $match->route->controllerMethod, $path);
+            self::assertSame(['id' => '42'], $match->pathParams, $path);
+        }
+
+        $this->expectException(MethodNotAllowedException::class);
+        $router->match('DELETE', '/users/42/');
+    }
+
+    /**
+     * A static route answers its template and every path normalising to
+     * it with the one match it keeps; a method it lacks is a 405 and an
+     * unknown path a 404 whether or not the path is already normal.
+     */
+    public function test_a_static_route_answers_its_path_in_any_form_and_misses_alike(): void
+    {
+        $router = new Router();
+        $router->register(UserController::class);
+        $match = $router->match('GET', '/users');
+
+        foreach (['/users/', '//users', 'users', '/users//'] as $path) {
+            self::assertSame($match, $router->match('GET', $path), $path);
+        }
+
+        foreach (['/users', '/users/'] as $path) {
+            try {
+                $router->match('DELETE', $path);
+                self::fail("Expected a MethodNotAllowedException for {$path}.");
+            } catch (MethodNotAllowedException $e) {
+                self::assertSame(['GET', 'POST'], $e->allowedMethods, $path);
+            }
+        }
+
+        foreach (['/nothing', '/nothing/', ''] as $path) {
+            try {
+                $router->match('GET', $path);
+                self::fail("Expected a RouteNotFoundException for {$path}.");
+            } catch (RouteNotFoundException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function test_applies_the_configured_status_code(): void
@@ -834,5 +891,179 @@ final class RouterTest extends TestCase
         $router->register(UserController::class);
 
         self::assertSame($router->routes(), $router->withoutController(DuplicateRouteControllerA::class)->routes());
+    }
+
+    /**
+     * A table where static and placeholder routes share paths: a catch-all
+     * and a deeper placeholder route that both rank against `/a` and
+     * `/items/new`, and methods split across both kinds.
+     *
+     * @return list<array{httpMethod:string,pathTemplate:string,controllerClass:class-string,controllerMethod:string,status:int,middleware:list<string>,where:array<string,string>}>
+     */
+    private function mixedRouteTable(): array
+    {
+        $entry = $this->validRouteEntry();
+
+        return [
+            [...$entry, 'pathTemplate' => '/', 'controllerMethod' => 'root'],
+            [...$entry, 'pathTemplate' => '/a', 'controllerMethod' => 'a'],
+            [...$entry, 'pathTemplate' => '/a/{rest}', 'controllerMethod' => 'rest', 'where' => ['rest' => '.*']],
+            [...$entry, 'pathTemplate' => '/items/new', 'controllerMethod' => 'create'],
+            [...$entry, 'httpMethod' => 'PUT', 'pathTemplate' => '/items/new', 'controllerMethod' => 'replace'],
+            [...$entry, 'pathTemplate' => '/items/{id}', 'controllerMethod' => 'show'],
+            [...$entry, 'httpMethod' => 'POST', 'pathTemplate' => '/items/{id}', 'controllerMethod' => 'update'],
+            [...$entry, 'httpMethod' => 'DELETE', 'pathTemplate' => '/{section}/{id}', 'controllerMethod' => 'purge'],
+            [...$entry, 'pathTemplate' => '/items/{id}/parts', 'controllerMethod' => 'parts'],
+            [...$entry, 'httpMethod' => 'POST', 'pathTemplate' => '/files/{path}', 'controllerMethod' => 'upload', 'where' => ['path' => '.+']],
+            [...$entry, 'pathTemplate' => '/files/readme', 'controllerMethod' => 'readme'],
+        ];
+    }
+
+    /**
+     * What match() answers, computed by testing every route in matching
+     * order: the first route whose template and method match, the
+     * methods of every route whose template matches as the 405 reports
+     * them, or null for none.
+     *
+     * @return RouteMatch|list<string>|null
+     */
+    private static function scan(Router $router, string $method, string $path): RouteMatch|array|null
+    {
+        $allowed = [];
+
+        foreach ($router->routes() as $route) {
+            $params = $route->matchPath($path);
+
+            if ($params === null) {
+                continue;
+            }
+
+            if ($route->httpMethod === $method) {
+                return new RouteMatch($route, $params);
+            }
+
+            $allowed[] = $route->httpMethod;
+        }
+
+        return $allowed === [] ? null : MethodNotAllowedException::forPath($path, $allowed)->allowedMethods;
+    }
+
+    /**
+     * @return RouteMatch|list<string>|null
+     */
+    private static function answer(Router $router, string $method, string $path): RouteMatch|array|null
+    {
+        try {
+            return $router->match($method, $path);
+        } catch (MethodNotAllowedException $e) {
+            return $e->allowedMethods;
+        } catch (RouteNotFoundException) {
+            return null;
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string|list<string>|null, array<string, string>}>
+     */
+    public static function mixedTableRequests(): iterable
+    {
+        yield 'the root' => ['GET', '/', 'root', []];
+        yield 'an empty path is the root' => ['GET', '', 'root', []];
+        yield 'a static route beats a deeper catch-all for its own path' => ['GET', '/a', 'a', []];
+        yield 'a trailing slash reaches the static route' => ['GET', '/a/', 'a', []];
+        yield 'surrounding slashes reach the static route' => ['GET', '//items/new//', 'create', []];
+        yield 'the catch-all below the static route' => ['GET', '/a/b/c', 'rest', ['rest' => 'b/c']];
+        yield 'a static route beats a placeholder route for its own path' => ['GET', '/items/new', 'create', []];
+        yield 'a second static method on the same path' => ['PUT', '/items/new', 'replace', []];
+        yield 'a placeholder route takes a method the static path lacks' => ['POST', '/items/new', 'update', ['id' => 'new']];
+        yield 'a less specific placeholder route takes a method neither more specific one has' => ['DELETE', '/items/new', 'purge', ['section' => 'items', 'id' => 'new']];
+        yield 'a placeholder route' => ['GET', '/items/7', 'show', ['id' => '7']];
+        yield 'a deeper placeholder route' => ['GET', '/items/7/parts', 'parts', ['id' => '7']];
+        yield 'a catch-all takes a static path for a method the static route lacks' => ['POST', '/files/readme', 'upload', ['path' => 'readme']];
+        yield 'a static path shared with a catch-all of another method' => ['GET', '/files/readme/', 'readme', []];
+        yield 'a static path lists its static methods first, in matching order' => ['PATCH', '/items/new', ['GET', 'PUT', 'POST', 'DELETE'], []];
+        yield 'HEAD is not answered by a GET route' => ['HEAD', '/a', ['GET'], []];
+        yield 'a 405 on a static path shared with placeholder routes' => ['PUT', '/files/readme', ['GET', 'POST', 'DELETE'], []];
+        yield 'a 405 with only placeholder routes' => ['PUT', '/items/7', ['GET', 'POST', 'DELETE'], []];
+        yield 'a 404' => ['GET', '/missing/path/here', null, []];
+        yield 'a 404 under a static prefix' => ['GET', '/items', null, []];
+    }
+
+    /**
+     * @param string|list<string>|null $expected the matched controller method, the 405 methods, or null for a 404
+     * @param array<string, string> $params
+     */
+    #[DataProvider('mixedTableRequests')]
+    public function test_static_and_placeholder_routes_answer_as_a_scan_in_matching_order(string $method, string $path, string|array|null $expected, array $params): void
+    {
+        $router = Router::fromArray($this->mixedRouteTable());
+        $answer = self::answer($router, $method, $path);
+        $scanned = self::scan($router, $method, $path);
+
+        if (!is_string($expected)) {
+            self::assertSame($expected, $answer);
+            self::assertSame($scanned, $answer);
+
+            return;
+        }
+
+        self::assertInstanceOf(RouteMatch::class, $answer);
+        self::assertInstanceOf(RouteMatch::class, $scanned);
+        self::assertSame($expected, $answer->route->controllerMethod);
+        self::assertSame($scanned->route, $answer->route);
+        self::assertSame($params, $answer->pathParams);
+    }
+
+    public function test_live_and_reconstructed_routers_answer_every_request_as_a_scan_does(): void
+    {
+        $live = new Router();
+
+        foreach ([ConstrainedRouteController::class, UserController::class, PlaceholderBeforeStaticController::class, MixedAndExactSegmentController::class, MultiVerbController::class] as $controller) {
+            $live->register($controller);
+        }
+
+        $reconstructed = Router::fromArray($live->toArray());
+        $paths = ['/', ''];
+
+        foreach ($live->routes() as $route) {
+            $paths[] = $route->pathTemplate;
+            $paths[] = $route->pathTemplate . '/';
+            $paths[] = (string) preg_replace('/\{[^}]+\}/', 'x', $route->pathTemplate);
+            $paths[] = (string) preg_replace('/\{[^}]+\}/', 'a/b', $route->pathTemplate);
+        }
+
+        foreach (array_unique($paths) as $path) {
+            foreach (['GET', 'POST', 'PUT', 'DELETE', 'HEAD'] as $method) {
+                $expected = self::scan($live, $method, $path);
+
+                foreach ([$live, $reconstructed] as $router) {
+                    $answer = self::answer($router, $method, $path);
+                    $label = "{$method} {$path}";
+
+                    if (!$expected instanceof RouteMatch) {
+                        self::assertSame($expected, $answer, $label);
+
+                        continue;
+                    }
+
+                    self::assertInstanceOf(RouteMatch::class, $answer, $label);
+                    self::assertSame(0, Route::compareForMatching($expected->route, $answer->route), $label);
+                    self::assertSame($expected->pathParams, $answer->pathParams, $label);
+                }
+            }
+        }
+    }
+
+    public function test_a_copy_without_a_controller_no_longer_answers_its_static_paths(): void
+    {
+        $router = Router::fromArray([
+            ...$this->mixedRouteTable(),
+            [...$this->validRouteEntry(), 'pathTemplate' => '/users/self/profile', 'controllerClass' => DuplicateRouteControllerA::class, 'controllerMethod' => 'self'],
+        ]);
+
+        self::assertSame('self', $router->match('GET', '/users/self/profile')->route->controllerMethod);
+
+        $this->expectException(RouteNotFoundException::class);
+        $router->withoutController(DuplicateRouteControllerA::class)->match('GET', '/users/self/profile');
     }
 }

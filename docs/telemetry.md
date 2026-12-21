@@ -47,8 +47,8 @@ the configured endpoint: a redirect is never followed.
 
 ### Boot status line
 
-A process that boots once (a console command, each amphp server
-process, a FrankenPHP worker thread, a RoadRunner worker, a Lambda
+A process that boots once (a console command, each Kinetis HTTP server
+or AMPHP server process, a FrankenPHP worker thread, a RoadRunner worker, a Lambda
 execution environment) logs one line through `error_log()` saying which
 provider it bound:
 
@@ -70,7 +70,7 @@ or overdue batch exports inside the request that ends the triggering
 span, through `kinetis/revolt-http-client`'s Fiber-suspending transport.
 
 A worker that goes quiet ends no further span, so in a console process
-and an amphp server process an idle flush also exports the batch about
+and an AMPHP server process an idle flush also exports the batch about
 five seconds after its first span ended. A timer on the Revolt event
 loop triggers it, so it fires only while the loop runs:
 
@@ -78,7 +78,7 @@ loop triggers it, so it fires only while the loop runs:
 |---|---|---|
 | `queue:work`, `schedule:work` | Yes: they wait for work on the event loop | Within about five seconds, or at exit |
 | Other console commands | Only while the command yields to the event loop | Within about five seconds while it yields, otherwise at exit |
-| amphp runtime | Yes: each server process waits for connections on the event loop | Within about five seconds, or at process exit |
+| Kinetis HTTP server, AMPHP runtime | Yes: each server process waits for connections on the event loop | Within about five seconds, or at process exit |
 | FrankenPHP worker mode | No: the worker waits in `frankenphp_handle_request()` outside the loop | When a later request ends a span past the delay, or at worker exit |
 | RoadRunner | No: the worker waits on RoadRunner's pipe outside the loop | When a later request ends a span past the delay, or at worker exit |
 | AWS Lambda | No: the environment is frozen between invocations | When a later invocation ends a span past the delay, or at shutdown |

@@ -14,7 +14,7 @@ Two packages move a Kinetis application's event loop from PHP into C:
 - **`kinetis/eventloop-revolt-bridge`**
   ([source](https://github.com/kinetis-dev/eventloop-revolt-bridge)),
   a Composer package that makes the extension's classes available under
-  the `Revolt\` names and replaces revolt/event-loop. Kinetis, amphp v3
+  the `Revolt\` names and replaces revolt/event-loop. Kinetis, AMPHP v3
   and every other library written against Revolt then run on the
   extension unchanged.
 
@@ -27,7 +27,7 @@ name only `Revolt\` classes.
 
 **Throughput.** The extension's own comparison
 ([Performance](https://github.com/kinetis-dev/ext-eventloop/blob/main/docs/technical.md#performance))
-ran two builds of one Kinetis application on the amphp runtime that
+ran two builds of one Kinetis application on the AMPHP runtime that
 differed only in the loop: userland revolt/event-loop with `ext-event`'s
 driver against the extension with the bridge. On PHP 8.6, over
 TechEmpower-style json, plaintext, db, fortunes, queries and updates
@@ -52,7 +52,7 @@ extension, `ext-event`, `ext-ev` and `ext-uv` are not needed and not
 used.
 
 **Fewer Fibers created.** When a callback suspends its Fiber, for
-example amphp's `async()` awaiting, the extension keeps that Fiber for
+example AMPHP's `async()` awaiting, the extension keeps that Fiber for
 the next callback instead of creating a new one, whenever nothing can
 observe it. PHP code cannot tell a reused Fiber from a new one.
 
@@ -100,8 +100,8 @@ The extension has no ini settings of its own.
 
 ### In a Docker image
 
-For the amphp runtime's example image (see {doc}`amphp-runtime`'s "The
-image"), remove `ext-event`: the `pecl install … event` and
+For the example image of the Kinetis HTTP server or the AMPHP runtime
+(see {ref}`kinetis-http-server-image`), remove `ext-event`: the `pecl install … event` and
 `docker-php-ext-enable event` commands and the `libevent` and
 `libevent-dev` packages. Install the extension in their place, before
 `composer install`, which checks the bridge's `ext-kinetis_eventloop`
@@ -126,7 +126,7 @@ composer require kinetis/eventloop-revolt-bridge
 
 The bridge declares `replace: revolt/event-loop ~1.1.0`. Composer
 removes an installed revolt/event-loop and resolves every package whose
-requirement accepts 1.1.x, such as amphp's `^1` and
+requirement accepts 1.1.x, such as AMPHP's `^1` and
 `kinetis/amphp-adapter`'s `^1.1.0`, to the bridge instead. A requirement that excludes 1.1.x
 cannot be installed beside it.
 
@@ -136,9 +136,10 @@ class, interface and enum to its `Kinetis\` counterpart with
 type declarations, final classes and enum cases all see one class.
 
 Nothing else is configured. A Kinetis application picks the loop up
-through Composer alone: the amphp runtime, `concurrently()`, the native
+through Composer alone: the Kinetis HTTP server, the AMPHP runtime,
+`concurrently()`, the native
 database drivers, the Redis and HTTP clients and every other package
-that calls `Revolt\EventLoop` run on the extension. The amphp runtime's
+that calls `Revolt\EventLoop` run on the extension. The AMPHP runtime's
 supervisor forks its server processes before any loop exists, as it
 does with Revolt, and each process then starts its own.
 
@@ -213,7 +214,7 @@ extension. The differences that code can observe:
   Revolt marks all of them `@internal`.
 - **Buffered stream data.** `NativeDriver` polls file descriptors, as
   Revolt's ev, event and uv drivers do: data already buffered inside a
-  PHP stream does not make it readable. amphp disables stream read
+  PHP stream does not make it readable. AMPHP disables stream read
   buffers; `StreamSelectDriver` keeps `stream_select()`'s behavior.
 - **`NAN` delays and intervals** are rejected with Revolt's "must be
   greater than or equal to zero" error. Revolt accepts them.
@@ -236,8 +237,8 @@ native MySQL driver waits on, keeps its separate descriptor ceiling (see
 
 ## See also
 
-- {doc}`amphp-runtime`: the runtime whose loop carries every client
-  connection.
+- {doc}`kinetis-http-server` and {doc}`amphp-runtime`: the runtimes whose
+  loop carries every client connection.
 - {doc}`runtime-adapters`: the loop driver each runtime gets without the
   extension.
 - {doc}`concurrency`: what runs on the loop inside one request.

@@ -14,22 +14,23 @@ but the specific tuning ratios (thread/process count relative to
 vCPUs, connections per worker) haven't been separately measured there
 and shouldn't be assumed to transfer unchanged.
 
-Read {doc}`amphp-runtime`'s "Database connections" (under FrankenPHP,
+Read {doc}`kinetis-http-server`'s "Database connections" (under FrankenPHP,
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads") and
 {doc}`persistence`'s "Sizing `maxConnections` under worker mode" first. This page builds on both. The fan-out figures assume the native
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
-The amphp runtime runs as CLI PHP, where opcache and the JIT are off by
-default. Enable both: {ref}`PHP settings <php-settings>` in
-{doc}`amphp-runtime` lists the settings.
+The Kinetis HTTP server and the AMPHP runtime run as CLI PHP, where
+opcache and the JIT are off by default. Enable both:
+{ref}`PHP settings <php-settings>` in {doc}`kinetis-http-server` lists the
+settings, which apply to both runtimes.
 
 ## The connection budget
 
-Under a persistent worker (the amphp runtime, FrankenPHP or
-RoadRunner), every worker builds its own connection pool (one per server
-process under amphp, a thread under FrankenPHP, a separate process under
-RoadRunner), so the deployment's ceiling is a product, not a single
+Under a persistent worker (the Kinetis HTTP server, the AMPHP runtime,
+FrankenPHP or RoadRunner), every worker builds its own connection pool
+(one per server process under the Kinetis HTTP server and AMPHP, a
+thread under FrankenPHP, a separate process under RoadRunner), so the deployment's ceiling is a product, not a single
 number:
 
 ```{code-block} text
@@ -39,8 +40,9 @@ workers × maxConnections  ≤  comfortably under the DB's max_connections
 Pool width comes from `DB_MAX_CONNECTIONS` (connection-scoped, like
 every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
-own worker setting (`APP_CORES` under the amphp runtime, which opens
-every connection at boot, see {doc}`amphp-runtime`; `worker.num` under
+own worker setting (`APP_CORES` under the Kinetis HTTP server and the
+AMPHP runtime, which open every connection at boot, see
+{doc}`kinetis-http-server`; `worker.num` under
 FrankenPHP; `pool.num_workers` under RoadRunner).
 
 "Comfortably" is doing real work in that sentence: leave room for
@@ -61,7 +63,7 @@ Two subtler ceilings sit below `max_connections`:
   This is separate from, and not fixed by, the Revolt event-loop driver
   extensions described in {doc}`runtime-adapters`; it binds on the
   process-wide fd table, which under FrankenPHP also holds the Go
-  server's own client sockets, and under the amphp runtime the process's
+  server's own client sockets, and under the AMPHP runtime the process's
   own client sockets, up to `APP_MAX_CONNECTIONS`. What decides whether
   a connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
@@ -76,7 +78,7 @@ Two subtler ceilings sit below `max_connections`:
   fits below the ceiling at all: `worker threads × maxConnections` under
   FrankenPHP, where several threads share one process's fd table; just
   `maxConnections` under RoadRunner, where each worker is its own
-  process with its own fd table. An amphp server process warms its whole
+  process with its own fd table. An AMPHP server process warms its whole
   pool at boot, before it accepts a client, so its connections take the
   low numbers; a process's `maxConnections` plus `APP_MAX_CONNECTIONS`
   is what its fd table holds under load.
@@ -91,6 +93,31 @@ Two subtler ceilings sit below `max_connections`:
 Under PHP-FPM the same budget exists with different names: one PDO
 connection per FPM worker, so `pm.max_children` *is* your connection
 count. An FPM pool of 128 static workers is 128 connections.
+
+## The server runtime
+
+The Kinetis HTTP server ({doc}`kinetis-http-server`) is the runtime to
+start from on a container or VM. It does the least work per request of
+the Kinetis runtimes: a request on a kept-alive connection reaches the
+application with one read on its socket and leaves with one write, and
+the server builds the PSR-7 request lazily, from what it already
+parsed. The AMPHP runtime runs the same process model, with the same
+supervisor, settings and database pool, on AMPHP's HTTP server.
+
+Under either, the connection budget above applies, and so do a few
+settings of the server's own:
+
+- **`APP_CORES`**: one server process per CPU the container may use.
+  Each process runs one event loop on one core, so more processes than
+  CPUs only add pools and context switches.
+- **Keep-alive.** A new connection passes through the supervisor
+  before a process takes it; a kept-alive one does not. Put a proxy
+  that pools its upstream connections in front, and keep
+  `APP_KEEPALIVE_TIMEOUT` above its idle timeout, so connections are
+  reused rather than reopened.
+- **`APP_MAX_CONNECTIONS`**: bounds the requests one process holds in
+  flight, and so how many can wait for a pooled database connection at
+  once.
 
 ## Observe before you tune
 
@@ -122,7 +149,12 @@ regularly contradicts.
 at 2 to 3× vCPUs and a pool wide enough that a typical request's fan-out
 doesn't queue inside it. A 20-query route keeps gaining from pool
 width all the way to 20 connections per thread; reads scale until one
-of the two CPUs is genuinely full.
+of the two CPUs is full. When the fan-out is plain statements
+on one link, run it through `executeAll()`
+({ref}`concurrency-execute-all`) rather than `concurrently()`: the
+statements stay in flight from the request's own Fiber, so a worker's
+memory no longer peaks with a Fiber per query. Pool width governs the
+overlap either way.
 
 **Write-heavy** (per-row `UPDATE`/`INSERT` fan-outs): the opposite.
 The database's write path (row locks, index maintenance, the redo
@@ -174,6 +206,7 @@ writes" is noise.
 
 ## See also
 
+- {doc}`kinetis-http-server`: the recommended runtime and its settings.
 - {doc}`runtime-adapters`: worker-thread sizing and the event-loop
   fd ceiling this page's budget interacts with.
 - {doc}`event-loop-extension`: the event loop in C, and what it gains

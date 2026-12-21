@@ -1239,9 +1239,10 @@ jobs:
         run: php vendor/bin/phpunit tests/RoadRunnerConformanceTest.php
 
   amphp-runtime:
-    name: amphp runtime against MySQL (PHP ${{ matrix.php-version }})
+    name: AMPHP and native runtimes against MySQL (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
-    # The whole amphp-adapter suite with MySQL reachable: the server
+    # The whole amphp-adapter and http-server suites with MySQL
+    # reachable: the server
     # processes it forks choose the native driver and warm their pools at
     # boot, and tests/Integration/DatabaseTest.php, skipped in ci.yml
     # without MYSQL_HOST, runs overlapping transactions against them.
@@ -1283,6 +1284,19 @@ jobs:
 
       - name: PHPUnit with MySQL
         working-directory: packages/amphp-adapter
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+
+      # kinetis/http-server's suite against the same server: its own
+      # DatabaseTest checks the whole pool every native server process
+      # warms at boot.
+      - name: Install kinetis/http-server dependencies
+        working-directory: packages/http-server
+        run: composer install --no-interaction --prefer-dist
+
+      - name: kinetis/http-server PHPUnit with MySQL
+        working-directory: packages/http-server
         run: vendor/bin/phpunit
         env:
           MYSQL_HOST: 127.0.0.1

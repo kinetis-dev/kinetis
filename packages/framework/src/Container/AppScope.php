@@ -68,6 +68,23 @@ final class AppScope implements ContainerInterface
     /** @var list<callable(RequestScope): void> */
     private array $requestScopeInitializers = [];
 
+    /**
+     * What bindRequestScoped() registered, handed as this one array to
+     * every RequestScope this scope creates.
+     *
+     * @var array<string, Binding>
+     */
+    private array $requestBindings = [];
+
+    /**
+     * The ids buildsBare() answered true for once this scope was booted,
+     * when registration no longer changes the answer. Only true answers
+     * are kept, so it holds declared class names alone.
+     *
+     * @var array<string, true>
+     */
+    private array $bareClasses = [];
+
     /** @var list<callable(): void> */
     private array $disposeCallbacks = [];
 
@@ -276,7 +293,8 @@ final class AppScope implements ContainerInterface
         // AppScope::class, so resolve() autowires a disconnected,
         // unbooted AppScope rather than raising and, since it never
         // remembers an unregistered id, another one on every later
-        // resolve. RequestScope self-registers for the identical reason.
+        // resolve. A RequestScope answers RequestScope::class with itself
+        // for the same reason.
         if (!$this->has(self::class)) {
             $this->instance(self::class, $this);
         }
@@ -383,6 +401,51 @@ final class AppScope implements ContainerInterface
         $this->requestScopeInitializers[] = $initializer;
     }
 
+    /**
+     * Registers how every RequestScope this scope creates builds `$id`,
+     * as a binding that scope had made itself, without registering it
+     * on each scope: the factory runs on a scope's first resolution of
+     * `$id`, given that scope, and a shared instance stays that scope's
+     * until it is disposed. A unit of work that never resolves `$id`
+     * constructs nothing and registers nothing. A binding, instance or
+     * provided instance the scope holds for `$id` itself takes precedence,
+     * whichever initializer or caller made it. A later registration of
+     * `$id` here replaces the earlier one. Locked after boot() like every
+     * other registration.
+     *
+     * @internal for Kinetis packages' request-scoped services; an
+     *           application registers them with onRequestScopeCreated().
+     * @param Closure(RequestScope): mixed $factory
+     */
+    public function bindRequestScoped(string $id, Closure $factory, bool $shared = true): void
+    {
+        $this->assertUsable($id);
+        $this->requestBindings[$id] = new Binding($factory, $shared);
+    }
+
+    /**
+     * Whether a RequestScope that holds nothing of its own for `$id` builds
+     * it with a bare `new`: a class without a constructor that neither
+     * this scope nor bindRequestScoped() registered. Throws what autowiring
+     * `$id` throws for a class that cannot be instantiated.
+     *
+     * @internal for RequestScope's resolution.
+     */
+    public function buildsBare(string $id): bool
+    {
+        if (isset($this->bareClasses[$id])) {
+            return true;
+        }
+
+        $bare = !isset($this->bindings[$id]) && !isset($this->requestBindings[$id]) && class_exists($id) && Autowire::isConstructorless($id);
+
+        if ($bare && $this->booted) {
+            $this->bareClasses[$id] = true;
+        }
+
+        return $bare;
+    }
+
     public function createRequestScope(): RequestScope
     {
         $this->assertNotDisposed('create a request scope');
@@ -391,12 +454,7 @@ final class AppScope implements ContainerInterface
             throw new ContainerException('Cannot create a request scope before the application container is booted.');
         }
 
-        // Registers itself on itself so anything resolved through this
-        // scope (middleware, a controller) can constructor-inject
-        // RequestScope $scope and get this exact instance, not attempt to
-        // autowire a new, disconnected one.
-        $scope = new RequestScope($this);
-        $scope->instance(RequestScope::class, $scope);
+        $scope = new RequestScope($this, $this->requestBindings);
 
         try {
             foreach ($this->requestScopeInitializers as $initialize) {
@@ -508,6 +566,13 @@ final class AppScope implements ContainerInterface
 
         try {
             $this->requestScopeInitializers = [];
+        // @phpstan-ignore-next-line catch.neverThrown
+        } catch (Throwable $e) {
+            $firstError ??= $e;
+        }
+
+        try {
+            $this->requestBindings = [];
         // @phpstan-ignore-next-line catch.neverThrown
         } catch (Throwable $e) {
             $firstError ??= $e;

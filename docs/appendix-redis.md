@@ -7,7 +7,7 @@ cache sends. {doc}`appendix-packages` lists both packages' classes, and
 the [`kinetis/redis` README](https://github.com/kinetis-dev/redis#readme)
 covers standalone use outside Kinetis.
 
-## Why the transport replaces amphp's
+## Why the transport replaces AMPHP's
 
 `amphp/redis`'s own `ReconnectingRedisLink` re-sends every queued command
 after a connection loss. That turns one lost reply into a second `INCR`,

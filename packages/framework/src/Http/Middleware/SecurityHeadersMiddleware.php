@@ -6,6 +6,7 @@ namespace Kinetis\Http\Middleware;
 
 use InvalidArgumentException;
 use Kinetis\Config\Config;
+use Kinetis\Http\Responses\BufferedResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -80,6 +81,9 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     private const string CSP = 'Content-Security-Policy';
 
+    /** CSP's key in `$headers`. */
+    private const string CSP_KEY = 'content-security-policy';
+
     /**
      * Any of the configurable values set to this, in any case, since
      * the valid values of these headers are conventionally uppercase
@@ -90,9 +94,10 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     /**
      * The headers to send, keyed by lowercase name, each with the name
-     * it is sent under.
+     * it is sent under, its value and its line as it goes on the wire,
+     * rendered once here rather than per response.
      *
-     * @var array<string, array{string, string}>
+     * @var array<string, array{string, string, string}>
      */
     private readonly array $headers;
 
@@ -129,7 +134,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
                 throw new InvalidArgumentException("The configured {$name} value carries a character a header value cannot hold.");
             }
 
-            $byName[\strtolower($name)] = [$name, $value];
+            $byName[\strtolower($name)] = [$name, $value, "{$name}: {$value}\r\n"];
         }
 
         $this->headers = $byName;
@@ -144,11 +149,19 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
         if ($this->nonceCsp !== null) {
             $nonce = \base64_encode(\random_bytes(16));
-            $headers[\strtolower(self::CSP)] = [self::CSP, \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp)];
+            $csp = \str_replace(self::NONCE_PLACEHOLDER, $nonce, $this->nonceCsp);
+            $headers[self::CSP_KEY] = [self::CSP, $csp, self::CSP . ": {$csp}\r\n"];
             $request = $request->withAttribute(self::NONCE_ATTRIBUTE, $nonce);
         }
 
         $response = $handler->handle($request);
+
+        // Every name and value here was validated at construction, and a
+        // substituted nonce is base64, so the framework's own response
+        // adds them all in one clone without validating them again.
+        if ($response instanceof BufferedResponse) {
+            return $response->withDefaultHeaders($headers);
+        }
 
         // One pass over the response's own names, lowercased, instead of a
         // case-insensitive lookup per configured header.

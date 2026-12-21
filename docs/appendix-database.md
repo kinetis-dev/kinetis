@@ -62,8 +62,9 @@ register:
   application code uses) opens on its first `get()`. One the application
   queries under a persistent worker is better opened at boot: bind it in
   `bootstrap.php` with `eager: true` (see
-  {ref}`database-reference-registration`), which the amphp runtime's
-  warmed mysqli pool needs ({doc}`amphp-runtime`).
+  {ref}`database-reference-registration`), which the warmed mysqli pool
+  of the Kinetis HTTP server and the AMPHP runtime needs
+  ({doc}`persistence`'s "Deployment checks").
 - **`bootstrap.php` bound the same id.** The replacement wins, the
   bridge's factory never runs, and no client of the bridge's is opened.
   The replacement is the application's to close; register its own
@@ -93,9 +94,9 @@ not at application disposal.
 
 ### The request-scoped `TransactionGuard`
 
-The bridge's package bootstrap registers an
-`AppScope::onRequestScopeCreated()` initializer (see {doc}`container`)
-that binds `TransactionGuard` on every `RequestScope`. The first
+The bridge's package bootstrap declares `TransactionGuard` once on
+`AppScope` as a request-scoped binding (see {doc}`container`), which
+every `RequestScope` resolves as one of its own. The first
 resolution in a scope builds the guard and registers its
 `rollbackDangling()` on that scope's disposal; a scope that never
 resolves it builds none. Every entry point takes its scopes from
@@ -114,12 +115,12 @@ resolves it builds none. Every entry point takes its scopes from
   whatever job the same connection serves next.
 
 Request-scoped wiring a database package needs belongs in the bridge's
-request-scope initializer, as the guard's does. Replacing the guard
-means registering a later `onRequestScopeCreated()` initializer that
-binds the replacement on the scope and registers its own disposal
-callback there. A `TransactionGuard` bound on `AppScope` would be one
-worker-lifetime guard shared by every unit of work, never a safe
-override.
+request-scoped bindings, as the guard's does. Replacing the guard
+means registering an `onRequestScopeCreated()` initializer that binds
+the replacement on the scope and registers its own disposal callback
+there; a binding on the scope answers before the bridge's. A
+`TransactionGuard` bound on `AppScope` would be one worker-lifetime
+guard shared by every unit of work, never a safe override.
 
 (database-reference-registration)=
 ## Registering connections in `bootstrap.php`
@@ -475,21 +476,24 @@ native protocol cost.
 inside the pool for a free connection. It does not apply to PDO, which
 holds one connection per process.
 
-Each amphp server process, each FrankenPHP worker thread and each
-RoadRunner worker process runs the bootstrap chain and builds its own pool for
-every connection it opens, so the ceiling the database sees for one
+Each server process under the Kinetis HTTP server or the AMPHP runtime,
+each FrankenPHP worker thread and each RoadRunner worker process runs
+the bootstrap chain and builds its own pool for every connection it
+opens, so the ceiling the database sees for one
 connection is:
 
 ```{code-block} text
 worker count × DB_MAX_CONNECTIONS
 ```
 
-The amphp runtime's `APP_CORES`, FrankenPHP's `worker.num` or
-RoadRunner's `pool.num_workers` is the worker count: 128 worker threads with
+`APP_CORES` under the Kinetis HTTP server and the AMPHP runtime,
+FrankenPHP's `worker.num` or RoadRunner's `pool.num_workers` is the
+worker count: 128 worker threads with
 `DB_MAX_CONNECTIONS=256` can open 32,768 connections. Keep that product
-comfortably below the database's own `max_connections`. An amphp server
-process opens its whole pool at boot, so it holds its share of that
-ceiling from the start (see {doc}`amphp-runtime`). A request whose
+comfortably below the database's own `max_connections`. A server process
+of the Kinetis HTTP server or the AMPHP runtime opens its whole pool at
+boot, so it holds its share of that ceiling from the start (see
+{doc}`kinetis-http-server`). A request whose
 `concurrently()` fan-out exceeds its worker's pool queues inside the
 pool, which adds latency to that one request, a far softer failure than
 connections the database rejects. {doc}`runtime-adapters` covers sizing
@@ -498,8 +502,8 @@ the workers.
 (database-reference-connections-per-link)=
 ### Connections per link in one process
 
-`DB_DRIVER=auto` selects the native driver only under the amphp runtime,
-FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
+`DB_DRIVER=auto` selects the native driver only under the Kinetis HTTP
+server, the AMPHP runtime, FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
 command-line process such as `queue:work` or `migrate` therefore runs
 PDO, which holds one blocking connection per link, and
 `DB_MAX_CONNECTIONS` does not apply. `DB_DRIVER=native` selects the
@@ -637,6 +641,12 @@ configuration never means something different on another runtime:
 | `DB_CONNECT_TIMEOUT` | `MYSQLI_OPT_CONNECT_TIMEOUT` | `PDO::ATTR_TIMEOUT` | `connect_timeout` | `connect_timeout` |
 | `DB_APP_NAME` | Rejected | Rejected | `application_name` | `application_name` |
 | `DB_COMPRESSION` | `MYSQLI_CLIENT_COMPRESS` | `Pdo\Mysql::ATTR_COMPRESS` | Rejected | Rejected |
+
+`DB_CONNECT_TIMEOUT` bounds only establishing a connection. Kinetis sets
+no client-side statement or read timeout: a query runs until the server
+answers or the connection fails. Bound long statements on the server,
+for example with `max_execution_time` on MySQL or `statement_timeout` on
+Postgres.
 
 A TLS connection that verifies the server, with a client certificate for
 servers that authenticate the client too:

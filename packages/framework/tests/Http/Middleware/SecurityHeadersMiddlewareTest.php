@@ -7,6 +7,7 @@ namespace Kinetis\Tests\Http\Middleware;
 use Kinetis\Config\Config;
 use Kinetis\Http\CallableRequestHandler;
 use Kinetis\Http\Middleware\SecurityHeadersMiddleware;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\StringStream;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
@@ -23,6 +24,34 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
         self::assertSame('DENY', $response->getHeaderLine('X-Frame-Options'));
         self::assertSame('strict-origin-when-cross-origin', $response->getHeaderLine('Referrer-Policy'));
+    }
+
+    /**
+     * A BufferedResponse gets the default headers after its own, in the
+     * configured order and case, and its wire lines say the same.
+     */
+    public function test_a_buffered_response_gets_the_default_headers_in_order_with_their_lines(): void
+    {
+        $response = self::process(
+            ['SECURITY_CSP' => "script-src 'nonce-{nonce}'"],
+            handler: static fn (): ResponseInterface => new BufferedResponse(200, ['Content-Type' => 'text/plain']),
+        );
+
+        self::assertInstanceOf(BufferedResponse::class, $response);
+        $csp = $response->getHeaderLine('Content-Security-Policy');
+        self::assertMatchesRegularExpression("~^script-src 'nonce-[A-Za-z0-9+/]{22}=='$~D", $csp);
+        self::assertSame([
+            'Content-Type' => ['text/plain'],
+            'X-Content-Type-Options' => ['nosniff'],
+            'X-Frame-Options' => ['DENY'],
+            'Referrer-Policy' => ['strict-origin-when-cross-origin'],
+            'Content-Security-Policy' => [$csp],
+        ], $response->getHeaders());
+        self::assertSame(
+            "Content-Type: text/plain\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
+            . "Referrer-Policy: strict-origin-when-cross-origin\r\nContent-Security-Policy: {$csp}\r\n",
+            $response->headerLines(),
+        );
     }
 
     public function test_the_breaking_headers_are_not_sent_unless_configured(): void

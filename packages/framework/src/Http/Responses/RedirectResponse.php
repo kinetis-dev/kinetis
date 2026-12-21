@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kinetis\Http\Responses;
 
-use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
 final class RedirectResponse
@@ -14,9 +13,16 @@ final class RedirectResponse
      */
     public static function to(string $url, int $status = 302, array $headers = []): ResponseInterface
     {
-        return (new Response(
-            status: $status,
-            headers: $headers,
-        ))->withHeader('Location', $url);
+        foreach ($headers as $name => $_) {
+            if (strcasecmp((string) $name, 'Location') === 0) {
+                // The caller's own Location is validated and then
+                // replaced, as on a Nyholm response built with it.
+                return (new BufferedResponse($status, $headers))->withHeader('Location', $url);
+            }
+        }
+
+        $headers['Location'] = $url;
+
+        return new BufferedResponse($status, $headers);
     }
 }

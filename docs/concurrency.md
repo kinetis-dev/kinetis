@@ -53,7 +53,8 @@ from the `DB_*` keys ({doc}`persistence`), and `CacheInterface` is bound
 to Redis by `kinetis/cache-redis` from `REDIS_*` configuration
 ({doc}`redis`).
 
-Under the amphp runtime, FrankenPHP worker mode or RoadRunner, the two
+Under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode
+or RoadRunner, the two
 queries and the Redis read overlap, and the call takes roughly as long
 as the slowest of them.
 
@@ -64,7 +65,7 @@ Tasks overlap only while each one waits through a client that yields to
 the event loop. A blocking call inside a task runs to completion before
 any other task continues.
 
-| A task waiting on | amphp, FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
+| A task waiting on | Kinetis HTTP server, AMPHP, FrankenPHP worker, RoadRunner | PHP-FPM, AWS Lambda, CLI, queue workers, PHPUnit |
 |---|---|---|
 | An injected `SqlLink`, `MysqlLink` or `PostgresLink` with `DB_DRIVER=auto` | Native driver: queries overlap on pooled connections | One blocking PDO connection: queries run one after another |
 | `RedisSimpleCache` behind `CacheInterface` | Overlaps | Overlaps |
@@ -82,12 +83,58 @@ pool on every request: {doc}`performance-tuning`'s "What not to tune"
 gives the cost.
 ```
 
-`concurrently()` overlaps one request's own work. Under the amphp
-runtime one process also takes other requests while a request waits, so
-requests overlap the way tasks do ({doc}`amphp-runtime`). A FrankenPHP
+`concurrently()` overlaps one request's own work. Under the Kinetis HTTP
+server and the AMPHP runtime one process also takes other requests while
+a request waits, so requests overlap the way tasks do
+({doc}`kinetis-http-server`'s "What runs differently"). A FrankenPHP
 thread or a RoadRunner process serves one request at a time, and
 cross-request capacity comes from the worker count (see
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads").
+
+(concurrency-execute-all)=
+## Several statements on one link
+
+When every task is a SQL statement on the same link, prefer
+`Kinetis\Persistence\executeAll()` to `concurrently()`. It sends each
+statement on its own pooled connection and waits for all of them on the
+calling Fiber:
+
+```{code-block} php
+use function Kinetis\Persistence\executeAll;
+
+[$order, $items] = executeAll($this->db, [
+    ['SELECT * FROM orders WHERE id = ?', [$id]],
+    ['SELECT COUNT(*) AS n FROM order_items WHERE order_id = ?', [$id]],
+]);
+```
+
+`concurrently()` runs each task in a Fiber of its own. `executeAll()`
+keeps the statements in flight from one Fiber, so a wide fan-out does not
+add a Fiber per statement to the request's peak memory or a task
+dispatch to its CPU cost.
+
+- Each statement is a `[sql, params]` pair with `execute()`'s contract,
+  and each result is the `SqlResult` that `execute()` would return.
+  Results come back in statement order.
+- On every client and transaction of `kinetis/persistence`, and on
+  `kinetis/orm`'s session transaction, every statement is checked
+  against its parameters before any is sent: one refusal refuses the
+  batch, and nothing is sent. A link from another package that is
+  neither a `MysqlLink` nor a `PostgresLink` checks each statement as
+  it runs it.
+- After that, every statement runs, whatever happens to the others. The
+  lowest-index failure is rethrown once all of them have finished.
+- The native drivers run the batch on up to `DB_MAX_CONNECTIONS`
+  connections at once. A batch wider than the pool queues for
+  connections like any other caller, and a caller already waiting is
+  served first.
+- On any other link, a PDO client or a transaction, the statements run
+  one after another, with the same results and the same failure rule. A
+  Fiber holding a transaction passes the transaction: the root link
+  refuses the batch, as it refuses `execute()`.
+
+Keep `concurrently()` for tasks that are not plain statements on one
+link: a `Query`, an ORM call, a cache read or an HTTP request.
 
 ## When a task fails
 

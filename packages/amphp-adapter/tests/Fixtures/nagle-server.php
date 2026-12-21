@@ -9,7 +9,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Kinetis\AmphpAdapter\AmphpAdapter;
-use Kinetis\AmphpAdapter\ServerConfig;
+use Kinetis\ProcessSupervisor\ServerConfig;
 use Kinetis\AmphpAdapter\Tests\Support\InheritedServerSocketFactory;
 use Kinetis\Config\Config;
 use Kinetis\Http\TrustedProxies;

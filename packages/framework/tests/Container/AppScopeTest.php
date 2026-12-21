@@ -515,6 +515,17 @@ final class AppScopeTest extends TestCase
         $app->onRequestScopeCreated(static function (RequestScope $scope): void {});
     }
 
+    public function test_a_request_scoped_binding_cannot_be_registered_after_boot(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage('Cannot register "' . Counter::class . '": the application container is booted and its bindings are locked.');
+
+        $app->bindRequestScoped(Counter::class, static fn (): Counter => new Counter());
+    }
+
     /**
      * The scope is never returned, so its disposal is the only way the
      * cleanup an earlier initializer registered gets to run, and a
@@ -784,6 +795,7 @@ final class AppScopeTest extends TestCase
         yield 'boot' => [static fn (AppScope $app) => $app->boot()];
         yield 'get' => [static fn (AppScope $app) => $app->get(Counter::class)];
         yield 'createRequestScope' => [static fn (AppScope $app) => $app->createRequestScope()];
+        yield 'bindRequestScoped' => [static fn (AppScope $app) => $app->bindRequestScoped(Counter::class, static fn (): Counter => new Counter())];
         yield 'onRequestScopeCreated' => [static fn (AppScope $app) => $app->onRequestScopeCreated(static function (RequestScope $scope): void {})];
         yield 'onDispose' => [static fn (AppScope $app) => $app->onDispose(static function (): void {})];
     }

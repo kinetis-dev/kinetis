@@ -27,7 +27,7 @@ $app->boot();
 
 Everything registered on `AppScope` is built once and lives for as long
 as the execution context that booted it: a server process under the
-amphp runtime, a worker thread under FrankenPHP, a worker process under
+Kinetis HTTP server or the AMPHP runtime, a worker thread under FrankenPHP, a worker process under
 RoadRunner, a single request under PHP-FPM, since `bootstrap.php` runs once per context (see
 {doc}`runtime-adapters`). A classic singleton's state belongs here,
 reached through the container instead of a static accessor (more on that
@@ -297,11 +297,10 @@ whether it arrives through a constructor or a method signature (see
 
 ### Resolving `RequestScope` itself, from the wrong scope
 
-`RequestScope` registers itself onto itself (`RequestScope::class` →
-the current instance) the moment `AppScope::createRequestScope()` mints
-one, so a class resolved *through* that scope can constructor-inject
-`RequestScope $scope` and reach the exact instance the current request is
-using.
+A `RequestScope` answers `RequestScope::class` with itself, so a class
+resolved *through* that scope can constructor-inject `RequestScope $scope`
+and reach the exact instance the current request is using. A binding or
+instance the scope holds for that id replaces the answer.
 
 `AppScope` never has such a registration: there is no single, "the"
 `RequestScope` at the worker-lifetime scope, since a fresh one exists per
@@ -326,7 +325,7 @@ $app->onRequestScopeCreated(static function (RequestScope $scope): void {
 `callable(RequestScope): void` that `createRequestScope()` runs on every
 scope it creates, in registration order, before returning it. Like every
 other registration it is allowed only before `boot()`, and throws
-`Kinetis\Container\Exception\ContainerException` after. It is how a
+`Kinetis\Container\Exception\ContainerException` after. It is one way a
 package bootstrap installs request-scoped bindings and dispose hooks
 without any entry point knowing about them: `Kernel`, `bin/kinetis`, `kinetis/queue`'s
 `QueueWorker`/`SyncQueue`, and `kinetis/mcp`'s `ScopedMessageHandler` all take
@@ -335,9 +334,15 @@ each. A `#[Command(bootstrap: false)]` command runs no package bootstrap
 and gets no package initializer.
 
 Bind lazily inside an initializer, so a unit of work that never
-resolves the binding constructs nothing. If an initializer throws, the scope is
-disposed (running whatever earlier initializers registered on it) and
-that failure propagates from `createRequestScope()`.
+resolves the binding constructs nothing. If an initializer throws, the
+scope is disposed (running whatever earlier initializers registered on
+it) and that failure propagates from `createRequestScope()`.
+
+A Kinetis package may instead declare a request-scoped binding once on
+`AppScope` (`kinetis/database-bridge` does), so creating a scope
+registers nothing for it. Each scope builds such a binding on its first
+resolution, as one of its own, and a binding, instance or provided
+instance the scope holds for the same id answers first.
 
 ### Dispose hooks
 
@@ -351,10 +356,10 @@ $scope->onDispose(function (): void {
 hangs off of: `AppScope` has its own counterpart for what a worker
 owns ([Ending the application's
 lifetime](#ending-the-applications-lifetime)).
-`kinetis/database-bridge`'s request-scope initializer uses it: the first
-time a scope resolves `TransactionGuard`, the guard's
-`rollbackDangling()` (see {doc}`persistence`) is registered on that
-scope's disposal, so a transaction opened through the guard and never
+`kinetis/database-bridge`'s `TransactionGuard` uses it: the guard's
+factory runs the first time a scope resolves it and registers the
+guard's `rollbackDangling()` (see {doc}`persistence`) through
+`onDispose()` on that scope, so a transaction opened through the guard and never
 explicitly closed is still closed before the scope disappears.
 `RequestScope` itself has no idea `TransactionGuard` or database
 transactions exist; it just runs whatever callbacks were registered, in
@@ -545,7 +550,7 @@ blanket exemption.
 
 | | `AppScope` | `RequestScope` |
 |---|---|---|
-| Lifetime | One execution context: an amphp server process, a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
+| Lifetime | One execution context: a Kinetis HTTP server or AMPHP server process, a FrankenPHP worker thread, a RoadRunner worker process, one PHP-FPM request | One request |
 | Registration | Only before `boot()` (`onDispose()` excepted, which is allowed until disposal) | Any time before `dispose()` |
 | Disposed by | The entry point that built it, when its execution context ends | The owner of the unit of work, at its end |
 | Falls back to autowiring? | Yes, for an instantiable class whose constructor resolves | Same, for anything not explicitly on `AppScope` |

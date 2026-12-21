@@ -18,6 +18,7 @@ use Kinetis\Persistence\Driver\PdoMysqlClient;
 use Kinetis\Persistence\Driver\PdoPgsqlClient;
 use Kinetis\Persistence\Driver\PgsqlAsyncClient;
 use Kinetis\Persistence\Exception\ConnectionException;
+use Kinetis\Persistence\SqlConnectionFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -584,26 +585,39 @@ final class ConnectionFactoryTest extends TestCase
     }
 
     #[RequiresPhpExtension('mysqli')]
-    public function test_the_amphp_runtime_warms_the_whole_pool_by_default(): void
+    public function test_a_resident_event_loop_server_warms_the_whole_pool_by_default(): void
     {
         // Port 1 refuses: reaching the network proves warming fired.
         $this->expectException(ConnectionException::class);
 
-        self::withRuntime('amphp', static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()));
+        self::withRuntime(
+            SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME,
+            static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()),
+        );
     }
 
-    public function test_another_runtime_value_does_not_warm_by_default(): void
+    #[DataProvider('otherRuntimeValues')]
+    public function test_another_runtime_value_does_not_warm_by_default(string $runtime): void
     {
-        $client = self::withRuntime('other', static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()));
+        $client = self::withRuntime($runtime, static fn() => ConnectionFactory::fromConfig(self::unreachableConfig()));
 
         self::assertInstanceOf(MysqliAsyncClient::class, $client);
     }
 
-    public function test_an_explicit_warm_value_wins_over_the_amphp_default(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function otherRuntimeValues(): iterable
+    {
+        yield 'an unknown value' => ['other'];
+        yield 'a server vendor name' => ['amphp'];
+    }
+
+    public function test_an_explicit_warm_value_wins_over_the_resident_server_default(): void
     {
         $config = self::unreachableConfig(['DB_WARM_CONNECTIONS' => '0']);
 
-        $client = self::withRuntime('amphp', static fn() => ConnectionFactory::fromConfig($config));
+        $client = self::withRuntime(SqlConnectionFactory::RESIDENT_EVENT_LOOP_RUNTIME, static fn() => ConnectionFactory::fromConfig($config));
 
         self::assertInstanceOf(MysqliAsyncClient::class, $client);
     }

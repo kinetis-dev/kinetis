@@ -53,6 +53,39 @@ final class RouteTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, array<string, string>, string, array<string, string>|null}>
+     */
+    public static function literalPrefixes(): iterable
+    {
+        yield 'a prefix ending inside a segment' => ['/a{b}', [], '/abc', ['b' => 'bc']];
+        yield 'a path that leaves the prefix' => ['/a{b}', [], '/xbc', null];
+        yield 'a template opening with a placeholder' => ['/{slug}', [], '/anything', ['slug' => 'anything']];
+        yield 'a constrained first placeholder' => ['/{v}/x', ['v' => '\d+'], '/12/x', ['v' => '12']];
+        yield 'a longer literal run' => ['/users/{id}/posts/{post}', [], '/users/7/posts/9', ['id' => '7', 'post' => '9']];
+        yield 'a path sharing the prefix but not the rest' => ['/users/{id}/posts', [], '/users/7/comments', null];
+        yield 'a path shorter than the prefix' => ['/users/{id}', [], '/use', null];
+        yield 'a fully literal route' => ['/health', [], '/health', []];
+        yield 'a case that differs' => ['/users/{id}', [], '/Users/7', null];
+    }
+
+    /**
+     * A route is tried against its pattern only when the path starts with
+     * the template's leading literal text, and that never changes which
+     * paths it matches or what it captures.
+     *
+     * @param array<string, string> $where
+     * @param array<string, string>|null $expected
+     */
+    #[DataProvider('literalPrefixes')]
+    public function test_the_leading_literal_check_keeps_every_match(string $template, array $where, string $path, ?array $expected): void
+    {
+        $route = new Route('GET', $template, 'C', 'm', 200, [], $where);
+
+        self::assertSame($expected, $route->matchPath($path));
+        self::assertSame($expected, $route->matchNormalizedPath(Route::normalizePath($path)));
+    }
+
+    /**
      * The request path goes through the same rule as the declared one, so
      * one route answers one set of requests however either was written.
      */

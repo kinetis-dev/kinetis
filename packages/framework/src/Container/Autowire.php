@@ -20,7 +20,8 @@ use ReflectionException;
  * attempt at all. See {@link https://kinetis.dev/docs/container.html} for that rule.
  *
  * The constructor is reflected once per class, on its first build, into
- * a list of {@see ParameterPlan}s that every later build replays. A plan
+ * a list of {@see ParameterPlan}s that every later build replays, or the
+ * note that the class has no constructor at all. A plan
  * holds class-level metadata only (parameter names, the type id to ask
  * the container for, nullability, where a default comes from), never an
  * instance or a resolved binding, so every build still asks the
@@ -33,9 +34,10 @@ final class Autowire
 {
     /**
      * Each instantiable class's constructor parameters, in order; empty
-     * when it declares no constructor or one without parameters.
+     * for a constructor without parameters, and false when no class in
+     * its hierarchy declares a constructor.
      *
-     * @var array<class-string, list<ParameterPlan>>
+     * @var array<class-string, list<ParameterPlan>|false>
      */
     private static array $plans = [];
 
@@ -47,6 +49,11 @@ final class Autowire
     public static function instantiate(string $class, ContainerInterface $container): object
     {
         $plan = self::$plans[$class] ??= self::plan($class);
+
+        if ($plan === false) {
+            return new $class();
+        }
+
         $arguments = [];
 
         foreach ($plan as $parameter) {
@@ -54,6 +61,21 @@ final class Autowire
         }
 
         return new $class(...$arguments);
+    }
+
+    /**
+     * Whether building $class runs none of its own code: no class in its
+     * hierarchy declares a constructor, so `new` only initialises
+     * properties to their constant defaults. Such a build cannot resolve
+     * anything or suspend. A class that cannot be instantiated throws
+     * here as it does from instantiate().
+     *
+     * @internal RequestScope's check before it tracks a construction.
+     * @param class-string $class
+     */
+    public static function isConstructorless(string $class): bool
+    {
+        return (self::$plans[$class] ??= self::plan($class)) === false;
     }
 
     /**
@@ -84,9 +106,9 @@ final class Autowire
      * throws here and leaves no plan, so every attempt fails the same way.
      *
      * @param class-string $class
-     * @return list<ParameterPlan>
+     * @return list<ParameterPlan>|false false when no constructor is declared
      */
-    private static function plan(string $class): array
+    private static function plan(string $class): array|false
     {
         try {
             $reflection = new ReflectionClass($class);
@@ -105,10 +127,11 @@ final class Autowire
             );
         }
 
-        return array_map(
-            ParameterPlan::fromReflection(...),
-            $reflection->getConstructor()?->getParameters() ?? [],
-        );
+        $constructor = $reflection->getConstructor();
+
+        return $constructor === null
+            ? false
+            : array_map(ParameterPlan::fromReflection(...), $constructor->getParameters());
     }
 
     /**

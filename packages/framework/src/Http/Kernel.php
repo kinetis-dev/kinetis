@@ -16,11 +16,13 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Http\Routing\Exception\RouteNotFoundException;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\Routing\Route;
+use Kinetis\Http\Routing\RouteMatch;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Logging\SafeLogger;
 use Kinetis\OpenApi\OpenApiDocumentProvider;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
+use Kinetis\Runtime\PathRequestInterface;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
 use Psr\Http\Message\ResponseInterface;
@@ -28,6 +30,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use ReflectionMethod;
 use Throwable;
 use WeakMap;
 
@@ -85,22 +88,56 @@ use WeakMap;
  * DocumentationController references like any other route middleware.
  *
  * `$httpCache` is the optional, production-only AOT cache (see
- * `Kinetis\Cache`), null by default, meaning every request behaves
- * exactly as it always has, with live reflection throughout.
+ * `Kinetis\Cache`), null by default. A route's binding plan is taken
+ * from it, or, for a route it lacks or without it, derived from live
+ * reflection; either way on the route's first request, then reused for
+ * the Kernel's lifetime.
  *
  * Nothing about a request is kept on this class between calls, so
  * `handle()` may be entered again, from another Fiber, before an earlier
  * call returns or its streamed response is emitted.
+ *
+ * @phpstan-import-type HttpBindingPlan from Dispatcher
  */
 final class Kernel
 {
     private readonly OpenApiDocumentProvider $openApiDocuments;
+
+    /**
+     * The per-worker instances every request scope answers for, handed
+     * to each scope as this one array; see dispatchCore().
+     *
+     * @var array<string, object>
+     */
+    private readonly array $workerInstances;
+
+    /**
+     * Telemetry::global(), held once: the per-process facade a swapped-in
+     * backend reaches through. Whether it is enabled is still asked per
+     * hook pair.
+     */
+    private readonly Telemetry $telemetry;
+
+    /**
+     * The one Dispatcher every request is dispatched through, each on its
+     * own RequestScope passed as an argument; see Dispatcher::dispatchIn().
+     * It holds only this Kernel's compiled hydration plans and Telemetry.
+     */
+    private readonly Dispatcher $dispatcher;
 
     /** @var array<string, list<class-string>> */
     private readonly array $groups;
 
     /** @var list<MiddlewareInterface> */
     private readonly array $globalMiddleware;
+
+    /**
+     * `dispatchCore()`, the global pipeline's terminal, as a closure
+     * built once rather than per request.
+     *
+     * @var \Closure(ServerRequestInterface, ClientConnectionInterface): ResponseInterface
+     */
+    private readonly \Closure $core;
 
     /**
      * Each dispatched route's middleware references with its groups
@@ -112,6 +149,18 @@ final class Kernel
      * @var WeakMap<Route, list<class-string>>
      */
     private readonly WeakMap $routeMiddleware;
+
+    /**
+     * Each dispatched route's binding plan, taken from the HttpCache or
+     * derived on the route's first request. The plan reads only the
+     * controller method's signature and the route's own placeholders,
+     * so no request reaches it; keyed by the Route itself, like
+     * `$routeMiddleware`, because two routes to one method can bind
+     * different path parameters.
+     *
+     * @var WeakMap<Route, list<HttpBindingPlan>>
+     */
+    private readonly WeakMap $bindingPlans;
 
     public function __construct(
         private readonly AppScope $app,
@@ -139,6 +188,7 @@ final class Kernel
 
         $this->assertMiddlewareGroupsExist();
         $this->routeMiddleware = new WeakMap();
+        $this->bindingPlans = new WeakMap();
 
         // Resolved from AppScope, not RequestScope: global middleware
         // wraps the entire request, including before any RequestScope
@@ -168,6 +218,15 @@ final class Kernel
         /** @var list<MiddlewareInterface> $globalMiddleware */
         $globalMiddleware = array_map($this->app->get(...), $order);
         $this->globalMiddleware = $globalMiddleware;
+        $this->core = $this->dispatchCore(...);
+        $this->telemetry = Telemetry::global();
+        // Built with AppScope only because the constructor requires a
+        // container: dispatchIn() resolves from the scope it is given.
+        $this->dispatcher = new Dispatcher($this->app, hydrationPlans: $this->httpCache->hydrationPlans ?? []);
+        $this->workerInstances = [
+            Router::class => $this->router,
+            OpenApiDocumentProvider::class => $this->openApiDocuments,
+        ];
     }
 
     /**
@@ -181,18 +240,15 @@ final class Kernel
         // Around the whole global pipeline, so the request's telemetry
         // encloses the fixed global middleware too. The facade contains a
         // backend failure, so neither call can change the outcome.
-        $telemetry = Telemetry::global();
+        $telemetry = $this->telemetry;
         $traced = $telemetry->enabled();
         $requestToken = $traced ? $telemetry->requestStarted($request) : null;
 
-        // Built per request around this request's own connection, so
-        // nothing about one request is held where another can reach it.
-        $pipeline = new MiddlewarePipeline(
-            $this->globalMiddleware,
-            new CallableRequestHandler(
-                fn (ServerRequestInterface $request): ResponseInterface => $this->dispatchCore($request, $connection),
-            ),
-        );
+        // The middleware list and the core are this Kernel's; only the
+        // pipeline object, which carries this request's own connection,
+        // is per request, so nothing about one request is held where
+        // another can reach it.
+        $pipeline = new GlobalPipeline($this->globalMiddleware, $this->core, $connection, $telemetry);
 
         try {
             $response = $pipeline->handle($request);
@@ -248,10 +304,10 @@ final class Kernel
         // dispatched like any other controller, so what it needs has to
         // be resolvable, and neither can come from AppScope: the Router
         // is built after boot() has locked it, and the document provider
-        // is tied to that same Router. Registering them here keeps every
-        // entry point unchanged.
-        $scope->instance(Router::class, $this->router);
-        $scope->instance(OpenApiDocumentProvider::class, $this->openApiDocuments);
+        // is tied to that same Router. Providing them here keeps every
+        // entry point unchanged; both are this Kernel's, so every scope
+        // is handed the same array.
+        $scope->provide($this->workerInstances);
         // Per request rather than in AppScope: the answer is about the
         // request in flight, so an app-scoped service must not hold it.
         $scope->instance(ClientConnectionInterface::class, $connection);
@@ -309,7 +365,7 @@ final class Kernel
             $this->app,
             $scope,
             $request->getMethod(),
-            $request->getUri()->getPath(),
+            self::path($request),
             $this->collectsCyclesAfterRequest,
         );
 
@@ -319,9 +375,9 @@ final class Kernel
     private function matchAndDispatch(RequestScope $scope, ServerRequestInterface $request): ResponseInterface
     {
         try {
-            $telemetry = Telemetry::global();
+            $telemetry = $this->telemetry;
             $method = $request->getMethod();
-            $path = $request->getUri()->getPath();
+            $path = self::path($request);
 
             if ($telemetry->enabled()) {
                 $matchToken = $telemetry->routeMatchStarted($method, $path);
@@ -338,27 +394,31 @@ final class Kernel
                 $match = $this->router->match($method, $path);
             }
 
-            // A known nullsafe.neverNull false positive: $this->httpCache
-            // is nullable here.
-            // @phpstan-ignore-next-line nullsafe.neverNull
-            $httpBindingPlans = $this->httpCache?->httpBindingPlans ?? [];
-            // @phpstan-ignore-next-line nullsafe.neverNull
-            $hydrationPlans = $this->httpCache?->hydrationPlans ?? [];
-            $dispatcher = new Dispatcher($scope, $httpBindingPlans, $hydrationPlans);
-
             // Resolved from $scope, not $this->app: unlike the global
             // pipeline's middleware, route-level #[Middleware] is exactly
             // the kind likely to need a per-request dependency (a resolved
             // "current user", TransactionGuard, ...), so it gets the same
             // fresh-per-request container a controller would.
-            $routeMiddleware = array_map(
-                $scope->get(...),
-                $this->routeMiddleware[$match->route] ??= Middleware::expandGroups($match->route->middleware, $this->groups),
-            );
+            $routeMiddlewareClasses = $this->routeMiddleware[$match->route]
+                ??= Middleware::expandGroups($match->route->middleware, $this->groups);
+
+            // An empty pipeline would only call its core.
+            if ($routeMiddlewareClasses === []) {
+                return $this->dispatch($scope, $match, $request);
+            }
+
+            // A loop rather than array_map($scope->get(...)): no closure
+            // and no callable check per request.
+            $routeMiddleware = [];
+
+            foreach ($routeMiddlewareClasses as $class) {
+                $routeMiddleware[] = $scope->get($class);
+            }
+
             $routePipeline = new MiddlewarePipeline(
                 $routeMiddleware,
                 new CallableRequestHandler(
-                    static fn (ServerRequestInterface $request): ResponseInterface => $dispatcher->dispatch($match, $request),
+                    fn (ServerRequestInterface $request): ResponseInterface => $this->dispatch($scope, $match, $request),
                 ),
             );
 
@@ -368,6 +428,29 @@ final class Kernel
         } catch (MethodNotAllowedException $e) {
             return $this->error(405, $e->getMessage(), ['Allow' => implode(', ', $e->allowedMethods)]);
         }
+    }
+
+    /**
+     * $request's URI path, read from the runtime's parsed request when it
+     * holds one, see {@see PathRequestInterface}.
+     */
+    private static function path(ServerRequestInterface $request): string
+    {
+        return $request instanceof PathRequestInterface ? $request->uriPath() : $request->getUri()->getPath();
+    }
+
+    /**
+     * Dispatches $match on $scope with the route's binding plan, looked
+     * up or derived on its first request and reused, see `$bindingPlans`,
+     * through this Kernel's one Dispatcher.
+     */
+    private function dispatch(RequestScope $scope, RouteMatch $match, ServerRequestInterface $request): ResponseInterface
+    {
+        $route = $match->route;
+        $plan = $this->bindingPlans[$route] ??= $this->httpCache?->httpBindingPlans["{$route->controllerClass}::{$route->controllerMethod}"]
+            ?? Dispatcher::derivePlan(new ReflectionMethod($route->controllerClass, $route->controllerMethod), $route);
+
+        return $this->dispatcher->dispatchIn($scope, $plan, $match, $request);
     }
 
     /**
@@ -422,7 +505,7 @@ final class Kernel
                     'Request scope disposal failed while handling {method} {path}, after {originalClass} was already the outcome: {message}',
                     [
                         'method' => $request->getMethod(),
-                        'path' => (string) $request->getUri()->getPath(),
+                        'path' => self::path($request),
                         'originalClass' => $primaryFailure::class,
                         'message' => $disposeFailure->getMessage(),
                         'exception' => $disposeFailure,

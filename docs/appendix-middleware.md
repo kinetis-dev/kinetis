@@ -116,8 +116,8 @@ final readonly class RequireVerifiedEmailMiddleware implements MiddlewareInterfa
 }
 ```
 
-`RequestScope` registers itself on itself, so the scope a route
-middleware injects is the exact one the current request uses.
+A `RequestScope` resolves `RequestScope::class` to itself, so the scope
+a route middleware injects is the exact one the current request uses.
 
 A middleware referenced through `#[Middleware]`, or discovered as global,
 can also carry a `#[RoutePrefix]` that composes into the route's path;

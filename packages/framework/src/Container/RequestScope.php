@@ -14,10 +14,17 @@ use Throwable;
  * The ephemeral, per-request container. Created fresh for every incoming
  * request and discarded via dispose() when the request completes.
  *
- * Resolution order for an id with no local binding:
- *   1. Delegate to AppScope, but only if AppScope has an *explicit*
+ * RequestScope::class resolves to this scope itself, so anything resolved
+ * through it (middleware, a controller) can constructor-inject the scope
+ * of its own request, unless a binding or instance this scope holds for
+ * that id replaces it.
+ *
+ * Resolution order for an id with no local binding or provided instance:
+ *   1. The binding AppScope::bindRequestScoped() declared for it, built
+ *      on this scope as one of its own.
+ *   2. Delegate to AppScope, but only if AppScope has an *explicit*
  *      registration for it, never an implicit one.
- *   2. Otherwise, autowire it locally. The instance is cached only for the
+ *   3. Otherwise, autowire it locally. The instance is cached only for the
  *      remainder of this request (in this container's own binding table,
  *      which is wiped on dispose()); it is never promoted to AppScope.
  *
@@ -30,21 +37,47 @@ use Throwable;
  */
 final class RequestScope implements ContainerInterface
 {
-    /** @var array<string, Binding> */
+    /**
+     * Each id's registration, in registration order: the Binding while it
+     * has no instance, then the instance itself once instance() stored
+     * it or a shared resolution built it, at the same key. Keeping the
+     * object rather than a resolved Binding avoids building a Binding and
+     * an unused factory closure for every instance this scope holds.
+     *
+     * @var array<string, Binding|object>
+     */
     private array $bindings = [];
 
-    private readonly Constructions $constructions;
+    /**
+     * What provide() handed this scope, answering each id the binding
+     * table does not hold. The array is the provider's own, shared
+     * between every scope it is handed to, never written here.
+     *
+     * @var array<string, object>
+     */
+    private array $provided = [];
+
+    /**
+     * Created by the first resolution that builds through a factory or
+     * a constructor; a scope answering only from instances and AppScope
+     * creates none.
+     */
+    private ?Constructions $constructions = null;
 
     /** @var list<callable(): void> */
     private array $disposeCallbacks = [];
 
     private bool $disposed = false;
 
+    /**
+     * @param array<string, Binding> $declared AppScope's request-scoped
+     *        bindings, shared between every scope it creates and never
+     *        written here; see AppScope::bindRequestScoped().
+     */
     public function __construct(
         private readonly AppScope $parent,
-    ) {
-        $this->constructions = new Constructions();
-    }
+        private readonly array $declared = [],
+    ) {}
 
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
     {
@@ -55,20 +88,44 @@ final class RequestScope implements ContainerInterface
     public function instance(string $id, object $instance): void
     {
         $this->assertNotDisposed();
-        $binding = new Binding(static fn (): object => $instance);
-        $binding->remember($instance);
-        $this->bindings[$id] = $binding;
+        $this->remember($id, $instance);
+    }
+
+    /**
+     * Registers each of $instances under its id, as instance() would, for
+     * a caller that hands every scope the same worker-lifetime instances:
+     * the array is kept as it is rather than copied into this scope's
+     * binding table. Each replaces a binding this scope already has for
+     * its id, and a later bind() or instance() for its id replaces it.
+     *
+     * @internal Kernel's per-worker instances.
+     * @param array<string, object> $instances
+     */
+    public function provide(array $instances): void
+    {
+        $this->assertNotDisposed();
+
+        // A scope that holds no binding yet has none to replace.
+        if ($this->bindings !== []) {
+            foreach ($instances as $id => $_) {
+                unset($this->bindings[$id]);
+            }
+        }
+
+        $this->provided = $instances;
     }
 
     #[\Override]
     public function has(string $id): bool
     {
-        return isset($this->bindings[$id]) || $this->parent->has($id) || class_exists($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || isset($this->declared[$id]) || $this->parent->has($id) || class_exists($id);
     }
 
     /**
      * Whether something actually registered this id: a local binding,
-     * or an explicit one on AppScope.
+     * a request-scoped one declared on AppScope, or an explicit one on
+     * AppScope. A declared binding and the scope's own RequestScope::class
+     * stop counting once the scope is disposed, as its local bindings do.
      *
      * has() cannot answer that question: it also reports true for any
      * autowirable class, because get() would indeed return one. This
@@ -78,7 +135,8 @@ final class RequestScope implements ContainerInterface
      */
     public function isRegistered(string $id): bool
     {
-        return isset($this->bindings[$id]) || $this->parent->has($id);
+        return isset($this->bindings[$id]) || isset($this->provided[$id]) || $this->parent->has($id)
+            || (!$this->disposed && (isset($this->declared[$id]) || $id === self::class));
     }
 
     #[\Override]
@@ -162,6 +220,13 @@ final class RequestScope implements ContainerInterface
         }
 
         try {
+            $this->provided = [];
+        // @phpstan-ignore-next-line catch.neverThrown
+        } catch (Throwable $e) {
+            $firstError ??= $e;
+        }
+
+        try {
             $this->disposeCallbacks = [];
         // @phpstan-ignore-next-line catch.neverThrown
         } catch (Throwable $e) {
@@ -195,9 +260,38 @@ final class RequestScope implements ContainerInterface
     {
         $binding = $this->bindings[$id] ?? null;
 
+        if ($binding !== null && !$binding instanceof Binding) {
+            return $binding;
+        }
+
         if ($binding?->resolved() !== null) {
             return $binding->resolved();
         }
+
+        if ($binding === null && isset($this->provided[$id])) {
+            return $this->provided[$id];
+        }
+
+        // Answered here rather than registered on every scope, so a scope
+        // holds no reference to itself.
+        if ($binding === null && $id === self::class) {
+            return $this;
+        }
+
+        // An autowired class whose build runs no code of its own cannot
+        // reach a cycle or suspend, so there is no construction to track:
+        // nothing can ask for it while it is being built.
+        if ($binding === null && !isset($this->declared[$id]) && $this->parent->buildsBare($id)) {
+            $instance = new $id();
+            $this->remember($id, $instance);
+
+            return $instance;
+        }
+
+        // A declared binding builds like a local one; its instance is
+        // remembered in this scope's own table, never on the Binding,
+        // which every scope shares.
+        $binding ??= $this->declared[$id] ?? null;
 
         if ($binding === null && $this->parent->has($id)) {
             return $this->parent->get($id);
@@ -212,19 +306,37 @@ final class RequestScope implements ContainerInterface
         // @phpstan-ignore-next-line nullsafe.neverNull
         $shared = $binding?->shared ?? true;
 
-        return $this->constructions->build($id, $shared, function () use ($id, $binding, $shared): mixed {
+        return ($this->constructions ??= new Constructions())->build($id, $shared, function () use ($id, $binding, $shared): mixed {
             $instance = $binding !== null
                 ? ($binding->factory)($this)
                 : Autowire::instantiate($id, $this);
 
             if ($shared) {
-                $binding ??= new Binding(static fn (): object => $instance);
-                $binding->remember($instance);
-                $this->bindings[$id] = $binding;
+                $this->remember($id, $instance);
             }
 
             return $instance;
         });
+    }
+
+    /**
+     * Stores $instance as $id's resolution, at $id's existing position.
+     * An instance that is itself a Binding is wrapped in a resolved one,
+     * so an entry's own type always tells a registration from a
+     * resolution; anything but an object goes the same way, and
+     * Binding::remember() refuses it.
+     */
+    private function remember(string $id, mixed $instance): void
+    {
+        if (\is_object($instance) && !$instance instanceof Binding) {
+            $this->bindings[$id] = $instance;
+
+            return;
+        }
+
+        $binding = new Binding(static fn (): object => $instance);
+        $binding->remember($instance);
+        $this->bindings[$id] = $binding;
     }
 
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure

@@ -117,6 +117,31 @@ final class DispatcherTest extends TestCase
         self::fail('Expected the dispatch to fail validation.');
     }
 
+    /**
+     * A method without parameters binds nothing, so its request's
+     * uploaded files are never read.
+     */
+    public function test_a_method_without_parameters_reads_no_uploaded_files(): void
+    {
+        $match = $this->router()->match('GET', '/users/dashboard');
+        $request = new class ('GET', '/users/dashboard') extends ServerRequest {
+            public int $uploadReads = 0;
+
+            #[\Override]
+            public function getUploadedFiles(): array
+            {
+                $this->uploadReads++;
+
+                return parent::getUploadedFiles();
+            }
+        };
+
+        $response = $this->dispatcher()->dispatch($match, $request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(0, $request->uploadReads);
+    }
+
     public function test_dispatches_a_body_bound_dto_and_returns_json(): void
     {
         $router = $this->router();

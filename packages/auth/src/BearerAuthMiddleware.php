@@ -27,8 +27,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Kinetis\Http\Attributes\Middleware), so, unlike
  * Kinetis\Http\Middleware\RateLimitMiddleware, which must stay safe as a
  * worker-lifetime singleton, this class has no such constraint.
- * Constructor-injecting RequestScope directly is exactly the pattern
- * AppScope::createRequestScope()'s self-injection exists for.
+ * Constructor-injecting RequestScope directly is exactly what a
+ * RequestScope answering `RequestScope::class` with itself exists for.
  *
  * On success, registers the resolved user on the current RequestScope as
  * CurrentUserInterface. A controller (or any other package) depends on

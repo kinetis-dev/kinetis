@@ -12,6 +12,8 @@ use Kinetis\Cache\EventCache;
 use Kinetis\Cache\HttpCache;
 use Kinetis\Cache\OpenApiCache;
 use Kinetis\Config\Config;
+use Kinetis\Http\Middleware\CorsMiddleware;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Container\AppScope;
 use Kinetis\Container\Exception\NotFoundException;
 use Kinetis\Container\RequestScope;
@@ -23,6 +25,7 @@ use Kinetis\Http\StreamedResponse;
 use Kinetis\Instrumentation\NullTelemetry;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\OpenApi\OpenApiAccess;
+use Kinetis\OpenApi\OpenApiDocumentProvider;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\UnobservableClientConnection;
@@ -30,6 +33,8 @@ use Kinetis\Tests\Fixtures\InMemoryLogger;
 use Kinetis\Tests\Http\Fixtures\AppScopedConnectionWatcher;
 use Kinetis\Tests\Http\Fixtures\ClientConnectionController;
 use Kinetis\Tests\Http\Fixtures\GoneClientConnection;
+use Kinetis\Tests\Http\Fixtures\SharedMethodController;
+use Kinetis\Tests\Http\Fixtures\SuspendingMiddleware;
 use Kinetis\Tests\Fixtures\ThrowingLogger;
 use Kinetis\Tests\Http\Fixtures\ClassLevelMiddleware;
 use Kinetis\Tests\Http\Fixtures\ConstrainedRouteController;
@@ -42,6 +47,7 @@ use Kinetis\Tests\Http\Fixtures\EventLog;
 use Kinetis\Tests\Http\Fixtures\GenericThrowingControllerWithFailingDisposal;
 use Kinetis\Tests\Http\Fixtures\GlobalMiddleware;
 use Kinetis\Tests\Http\Fixtures\HttpStatusThrowingControllerWithFailingDisposal;
+use Kinetis\Tests\Http\Fixtures\InstanceRecordingController;
 use Kinetis\Tests\Http\Fixtures\InvalidUtf8ThrowingController;
 use Kinetis\Tests\Http\Fixtures\MalformedHttpStatusThrowingController;
 use Kinetis\Tests\Http\Fixtures\SucceedingControllerWithFailingDisposal;
@@ -54,16 +60,21 @@ use Kinetis\Tests\Cache\Fixtures\Http\GroupedAuthMiddleware;
 use Kinetis\Tests\Http\Fixtures\MiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\MiddlewareTestController;
 use Kinetis\Tests\Http\Fixtures\OpenApiScopedMiddleware;
+use Kinetis\Tests\Http\Fixtures\PathReportingRequest;
+use Kinetis\Tests\Http\Fixtures\PerRequestBindingController;
 use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
 use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
 use Kinetis\Tests\Http\Fixtures\UserController;
+use Kinetis\Tests\Http\Fixtures\WorkerInstancesController;
 use Kinetis\Tests\Instrumentation\RecordingTelemetry;
 use Kinetis\Tests\Instrumentation\ThrowingTelemetry;
 use Kinetis\Tests\Mcp\Fixtures\ProgressReportingController;
 use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -88,6 +99,103 @@ final class KernelTest extends TestCase
         $router->register(DocumentationController::class);
 
         return new Kernel($app, ($access ?? OpenApiAccess::disabled())->routes($router));
+    }
+
+    /**
+     * A controller's data return, a factory's response and a 404 leave
+     * the Kernel, through the default global middleware and a registered
+     * CorsMiddleware, still a BufferedResponse whose rendered lines are
+     * its headers, security and CORS headers included.
+     */
+    public function test_a_kernel_response_keeps_its_rendered_header_lines_through_the_global_middleware(): void
+    {
+        $app = new AppScope();
+        $app->instance(Config::class, new Config(['SECURITY_CSP' => "script-src 'nonce-{nonce}'"]));
+        $app->middleware(CorsMiddleware::class);
+        $app->bind(CorsMiddleware::class, static fn () => new CorsMiddleware(allowedOrigins: ['https://example.com']));
+        $app->boot();
+        $router = new Router();
+        $router->register(UserController::class);
+        $kernel = new Kernel($app, $router);
+
+        foreach (['/users/7', '/users/7/maybe', '/users/999/maybe', '/missing'] as $path) {
+            $response = $kernel->handle(new ServerRequest('GET', $path, ['Origin' => 'https://example.com']));
+
+            self::assertInstanceOf(BufferedResponse::class, $response, $path);
+            self::assertTrue($response->hasHeader('X-Content-Type-Options'), $path);
+            self::assertStringContainsString("'nonce-", $response->getHeaderLine('Content-Security-Policy'), $path);
+            self::assertSame('https://example.com', $response->getHeaderLine('Access-Control-Allow-Origin'), $path);
+
+            $lines = '';
+
+            foreach ($response->getHeaders() as $name => $values) {
+                foreach ($values as $value) {
+                    $lines .= "{$name}: {$value}\r\n";
+                }
+            }
+
+            self::assertSame($lines, $response->headerLines(), $path);
+        }
+    }
+
+    /**
+     * A request that holds its parsed path is routed on it, and its URI
+     * is not built for routing.
+     */
+    public function test_a_request_holding_its_path_is_routed_on_it_without_its_uri(): void
+    {
+        $request = new PathReportingRequest('/users/7');
+
+        $response = $this->kernel()->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(0, $request->uriReads);
+    }
+
+    /**
+     * Every request builds its own controller, which its request scope
+     * holds for the rest of that request.
+     */
+    public function test_each_request_builds_its_own_controller_held_by_its_scope(): void
+    {
+        InstanceRecordingController::$calls = [];
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(InstanceRecordingController::class);
+        $kernel = new Kernel($app, $router);
+
+        $kernel->handle(new ServerRequest('GET', '/recorded-instance'));
+        $kernel->handle(new ServerRequest('GET', '/recorded-instance'));
+
+        [[$first, $firstHeld], [$second, $secondHeld]] = InstanceRecordingController::$calls;
+        self::assertNotSame($first, $second);
+        self::assertSame($first, $firstHeld);
+        self::assertSame($second, $secondHeld);
+    }
+
+    /**
+     * Every request scope answers the Kernel's own Router and OpenAPI
+     * document provider, the same instances for every request, as
+     * registered ids.
+     */
+    public function test_every_request_scope_answers_the_kernels_router_and_document_provider(): void
+    {
+        WorkerInstancesController::$seen = [];
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(WorkerInstancesController::class);
+        $kernel = new Kernel($app, $router);
+
+        $kernel->handle(new ServerRequest('GET', '/worker-instances'));
+        $kernel->handle(new ServerRequest('GET', '/worker-instances'));
+
+        [$first, $second] = WorkerInstancesController::$seen;
+        self::assertSame($router, $first[0]);
+        self::assertInstanceOf(OpenApiDocumentProvider::class, $first[1]);
+        self::assertSame([true, true, true, true], array_slice($first, 2));
+        self::assertSame($first, $second);
     }
 
     public function test_handles_a_registered_route_end_to_end(): void
@@ -477,6 +585,78 @@ final class KernelTest extends TestCase
         self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $goneAgain->getBody(), true));
     }
 
+    /**
+     * A request suspended inside global middleware resumes with its own
+     * request and connection after another request has run to completion
+     * on the same Kernel.
+     */
+    public function test_a_request_suspended_in_middleware_keeps_its_own_request_and_connection(): void
+    {
+        $app = new AppScope();
+        $app->middleware(SuspendingMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+
+        $suspended = new \Fiber(static fn (): ResponseInterface => $kernel->handle(
+            new ServerRequest('GET', '/client-connection', ['X-Suspend' => '1', 'X-Request-Id' => 'first']),
+            new GoneClientConnection(),
+        ));
+        $suspended->start();
+        self::assertTrue($suspended->isSuspended());
+
+        $second = $kernel->handle(
+            new ServerRequest('GET', '/client-connection', ['X-Request-Id' => 'second']),
+            new UnobservableClientConnection(),
+        );
+        $suspended->resume();
+        $first = $suspended->getReturn();
+        self::assertInstanceOf(ResponseInterface::class, $first);
+
+        self::assertSame('second', $second->getHeaderLine('X-Request-Id'));
+        self::assertSame(['constructor' => false, 'parameter' => false], json_decode((string) $second->getBody(), true));
+        self::assertSame('first', $first->getHeaderLine('X-Request-Id'));
+        self::assertSame(['constructor' => true, 'parameter' => true], json_decode((string) $first->getBody(), true));
+    }
+
+    /**
+     * Two requests both suspended inside the shared global pipeline, and
+     * resumed in the opposite order to the one they entered in, each
+     * reach the controller with their own connection.
+     */
+    public function test_two_requests_interleaved_in_fibers_each_reach_dispatch_with_their_own_connection(): void
+    {
+        $app = new AppScope();
+        $app->middleware(SuspendingMiddleware::class);
+        $app->boot();
+        $router = new Router();
+        $router->register(ClientConnectionController::class);
+        $kernel = new Kernel($app, $router);
+        $handle = static fn (string $id, ClientConnectionInterface $connection): \Fiber => new \Fiber(
+            static fn (): ResponseInterface => $kernel->handle(
+                new ServerRequest('GET', '/client-connection', ['X-Suspend' => '1', 'X-Request-Id' => $id]),
+                $connection,
+            ),
+        );
+
+        $gone = $handle('gone', new GoneClientConnection());
+        $connected = $handle('connected', new UnobservableClientConnection());
+        $gone->start();
+        $connected->start();
+        self::assertTrue($gone->isSuspended() && $connected->isSuspended());
+
+        $connected->resume();
+        $gone->resume();
+
+        foreach ([[$gone, 'gone', true], [$connected, 'connected', false]] as [$fiber, $id, $isGone]) {
+            $response = $fiber->getReturn();
+            self::assertInstanceOf(ResponseInterface::class, $response);
+            self::assertSame($id, $response->getHeaderLine('X-Request-Id'));
+            self::assertSame(['constructor' => $isGone, 'parameter' => $isGone], json_decode((string) $response->getBody(), true));
+        }
+    }
+
     public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void
     {
         $app = new AppScope();
@@ -513,6 +693,76 @@ final class KernelTest extends TestCase
 
         $this->expectException(NotFoundException::class);
         $app->get(ClientConnectionInterface::class);
+    }
+
+    /**
+     * Without an HttpCache each route keeps its own derived binding plan,
+     * so two routes to one method bind their own parameters on every
+     * request, in either order.
+     */
+    public function test_two_routes_to_one_method_bind_their_own_parameters_on_every_request(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(SharedMethodController::class);
+        $requests = [['PUT', '/shared', 'none'], ['GET', '/shared/7', '7'], ['PUT', '/shared/', 'none'], ['GET', '/shared/8', '8']];
+
+        foreach ([$requests, array_reverse($requests)] as $order) {
+            $kernel = new Kernel($app, $router);
+
+            foreach ($order as [$method, $path, $id]) {
+                $response = $kernel->handle(new ServerRequest($method, $path));
+
+                self::assertSame(200, $response->getStatusCode(), "{$method} {$path}");
+                self::assertSame(['id' => $id], json_decode((string) $response->getBody(), true), "{$method} {$path}");
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function planSources(): iterable
+    {
+        yield 'live plans' => [false];
+        yield 'compiled plans' => [true];
+    }
+
+    /**
+     * Requests to one route, and to another method of the same controller,
+     * each bind their own path parameter, query value, body and
+     * request-scoped service, through the controller's constructor and a
+     * method parameter alike, however often the route was served before.
+     */
+    #[DataProvider('planSources')]
+    public function test_every_request_binds_its_own_arguments_and_request_scoped_services(bool $compiled): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(PerRequestBindingController::class);
+        $kernel = new Kernel($app, $router, httpCache: $compiled ? (new Compiler())->compile($router)->http : null);
+        $update = static fn (int $id, string $tag, string $title, ?string $subtitle, string $user): ResponseInterface => $kernel->handle(new ServerRequest(
+            'PATCH',
+            "/per-request/{$id}?tag={$tag}",
+            [...self::JSON_HEADERS, 'X-User' => $user],
+            json_encode(['title' => $title, 'subtitle' => $subtitle], JSON_THROW_ON_ERROR),
+        ));
+
+        $responses = [
+            $update(1, 'first', 'One', 'sub', 'alice'),
+            $update(2, 'second', 'Two', null, 'bob'),
+            $kernel->handle(new ServerRequest('GET', '/per-request/abc/other', ['X-User' => 'carol'])),
+            $update(3, 'third', 'Three', 'again', 'dave'),
+        ];
+
+        self::assertSame([
+            ['id' => 1, 'tag' => 'first', 'title' => 'One', 'subtitle' => 'sub', 'constructedUser' => 'alice', 'user' => 'alice'],
+            ['id' => 2, 'tag' => 'second', 'title' => 'Two', 'subtitle' => null, 'constructedUser' => 'bob', 'user' => 'bob'],
+            ['method' => 'other', 'id' => 'abc', 'tag' => null, 'user' => 'carol'],
+            ['id' => 3, 'tag' => 'third', 'title' => 'Three', 'subtitle' => 'again', 'constructedUser' => 'dave', 'user' => 'dave'],
+        ], array_map(static fn (ResponseInterface $response): mixed => json_decode((string) $response->getBody(), true), $responses));
     }
 
     public function test_dispatch_uses_the_compiled_binding_plan_end_to_end(): void
@@ -625,6 +875,7 @@ final class KernelTest extends TestCase
             array_column($recording->calls, 0),
             static fn (string $hook): bool => $hook !== 'phase',
         )));
+        self::assertSame(['controllerInvoked', [UserController::class, 'show']], $recording->firstCall('controllerInvoked'));
 
         $telemetry->swap(new NullTelemetry());
         $calls = count($recording->calls);

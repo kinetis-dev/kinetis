@@ -19,7 +19,9 @@ The bridge brings in `kinetis/persistence`, which holds the drivers.
 Each driver needs its PHP extension, which Composer suggests rather than
 requires: `ext-pdo_mysql` or `ext-pdo_pgsql` wherever `DB_DRIVER=auto`
 selects PDO, and `ext-mysqli`, or `ext-pgsql` with `ext-sockets`, under a
-persistent worker (see [Driver selection](#driver-selection)).
+persistent worker (see [Driver selection](#driver-selection)). The
+`migrate*` commands always use PDO, so a persistent worker needs the PDO
+extension as well ({doc}`migrations`).
 
 Configure the default connection:
 
@@ -95,6 +97,7 @@ argument contract.
 | You need | Use |
 |---|---|
 | A statement you write yourself | `execute()` on the injected link |
+| Several independent statements at once | `executeAll($db, [[$sql, $params], ...])`: see {ref}`concurrency-execute-all` |
 | Composed filters, joins, pagination, row DTOs, upserts or row locks | {doc}`query-builder`: `new Query($db)` per statement |
 | Entities with an identity map, change tracking and a transactional flush | {doc}`orm`: inject `EntityManager` |
 | Versioned schema changes | {doc}`migrations` |
@@ -230,12 +233,15 @@ and to pace requests to a third-party host across processes.
 `DB_DRIVER=auto`, the default, picks the driver from the runtime, and
 application code is the same under either:
 
-- **The amphp runtime, FrankenPHP worker mode and RoadRunner** get the
-  native `ext-mysqli` or `ext-pgsql` client. A query suspends only its
-  own Fiber, so the worker keeps serving other requests, and
-  `concurrently()` runs queries side by side on pooled connections. The
-  amphp runtime's entrypoint sets `KINETIS_RUNTIME=amphp`, which selects
-  native; applications do not set it by hand.
+- **The Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode
+  and RoadRunner** get the native `ext-mysqli` or `ext-pgsql` client. A
+  query suspends only its own Fiber, so the worker keeps serving other
+  requests, and `concurrently()` runs queries side by side on pooled
+  connections. The entrypoints of the Kinetis HTTP server
+  (`vendor/bin/kinetis-serve`) and the AMPHP runtime
+  (`vendor/bin/kinetis-amphp`) both set
+  `KINETIS_RUNTIME=resident-event-loop`, which selects native;
+  applications do not set it by hand.
 - **PHP-FPM, CLI commands, queue workers, PHPUnit and AWS Lambda** get
   one blocking PDO connection per process. `concurrently()` returns the
   same results, with its queries run one after another.
@@ -261,11 +267,17 @@ that worker; the injected link is the one that waits without blocking.
 
 ```{important}
 - **Native MySQL.** mysqli has no asynchronous connect, so opening a
-  connection blocks the worker. Open the pool at boot with
-  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the amphp runtime
-  defaults to that; an explicit value wins), and set
+  connection blocks the worker, and a connection opened late can get a
+  descriptor numbered 1024 or above, which `mysqli_poll()` (built on
+  `select()`) cannot watch. Open the pool at boot with
+  `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the Kinetis HTTP
+  server and the AMPHP runtime default to that; an explicit value wins), and set
   `DB_CONNECT_TIMEOUT` so an unreachable server bounds the stall (see
-  {doc}`performance-tuning`).
+  {doc}`performance-tuning`). A connection discarded after a failure is
+  reopened inside the request that finds the pool short, with the same
+  stall and descriptor ceiling. A `DB_<NAME>_*` connection the
+  application queries opens on its first `get()` unless it is bound with
+  `eager: true` ({ref}`database-reference-registration`).
 - **Native PostgreSQL.** libpq resolves the host name synchronously.
   Point `DB_HOST` at an IP address, or at a name the platform answers from
   cache.
@@ -280,14 +292,26 @@ waits on.
 
 ## Sizing `maxConnections` under worker mode
 
-Each amphp server process, each FrankenPHP worker thread and each
-RoadRunner worker process builds its own pool of up to `DB_MAX_CONNECTIONS`
-connections (default 8), so keep the worker count times
+Each server process under the Kinetis HTTP server or the AMPHP runtime,
+each FrankenPHP worker thread and each RoadRunner worker process builds
+its own pool of up to `DB_MAX_CONNECTIONS` connections (default 8), so keep the worker count times
 `DB_MAX_CONNECTIONS` below the database's `max_connections`. Under the
-amphp runtime the worker count is `APP_CORES`, and each process opens its
+Kinetis HTTP server and the AMPHP runtime the worker count is
+`APP_CORES`, and each process opens its
 whole pool at boot. PDO holds one connection per process. FrankenPHP starts
 roughly 2× the CPU cores worker threads by default
 ({ref}`runtime-frankenphp-worker-threads`).
+Leave room below `max_connections` for migrations, consoles and other
+deployments.
+
+A request waits for a pooled connection without a deadline while all of
+them are leased; under the Kinetis HTTP server and the AMPHP runtime,
+`APP_MAX_CONNECTIONS` bounds how many requests can wait. A request that
+holds a transaction and then waits for a pooled connection from its own
+`concurrently()` task can wait forever when the pool is smaller than the
+work: size `DB_MAX_CONNECTIONS` above the connections one request uses
+at once.
+
 {ref}`database-reference-pool-sizing` works through the arithmetic,
 {ref}`database-reference-connections-per-link` counts the connections a
 command-line process holds, and

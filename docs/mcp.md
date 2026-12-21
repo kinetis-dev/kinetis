@@ -209,9 +209,9 @@ membership" there).
 
 Both transports handle every message on a fresh request scope. The tool
 class and its dependencies resolve from it, every request-scope
-initializer runs on it (so `kinetis/database-bridge`'s
-`TransactionGuard` covers a tool as it covers a controller), and it is
-disposed once the response is written. The caller's identity and
+initializer runs on it, and `kinetis/database-bridge`'s lazy
+`TransactionGuard` (see {doc}`container`) covers a tool as it covers a
+controller; the scope is disposed once the response is written. The caller's identity and
 anything else a middleware or tool registers on the scope never reach
 the next message, over stdio as over HTTP. A disposal failure is logged
 and never replaces a response already written; see

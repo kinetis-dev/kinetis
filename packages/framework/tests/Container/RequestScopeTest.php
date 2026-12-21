@@ -10,10 +10,13 @@ use Kinetis\Container\Exception\CircularDependencyException;
 use Kinetis\Container\Exception\ContainerException;
 use Kinetis\Container\Exception\NotFoundException;
 use Kinetis\Container\RequestScope;
+use Kinetis\Tests\Container\Fixtures\AbstractService;
 use Kinetis\Tests\Container\Fixtures\CircularA;
 use Kinetis\Tests\Container\Fixtures\Counter;
+use Kinetis\Tests\Container\Fixtures\InheritsConstructor;
 use Kinetis\Tests\Container\Fixtures\ThrowingDestructor;
 use Kinetis\Tests\Container\Fixtures\WithOptionalInterfaceDependency;
+use Kinetis\Tests\Container\Fixtures\WithRequestScopeDependency;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -32,6 +35,84 @@ final class RequestScopeTest extends TestCase
         $scope = $this->bootedApp()->createRequestScope();
 
         self::assertSame($scope, $scope->get(RequestScope::class));
+    }
+
+    /**
+     * RequestScope::class is this scope, for a dependency autowired
+     * through it too, and registered until the scope is disposed; a
+     * binding or instance the scope holds for the id replaces it.
+     */
+    public function test_a_scope_answers_for_itself_until_disposed_unless_replaced(): void
+    {
+        $app = $this->bootedApp();
+        $scope = $app->createRequestScope();
+
+        self::assertTrue($scope->has(RequestScope::class));
+        self::assertTrue($scope->isRegistered(RequestScope::class));
+        self::assertSame($scope, $scope->get(WithRequestScopeDependency::class)->scope);
+
+        $other = $app->createRequestScope();
+        $scope->instance(RequestScope::class, $other);
+        self::assertSame($other, $scope->get(RequestScope::class));
+
+        $bound = $app->createRequestScope();
+        $bound->bind(RequestScope::class, static fn (): RequestScope => $other);
+        self::assertSame($other, $bound->get(RequestScope::class));
+
+        $scope->dispose();
+        $other->dispose();
+        self::assertFalse($other->isRegistered(RequestScope::class));
+    }
+
+    /**
+     * A scope holds no reference to itself, so one its owner drops is
+     * freed at once, without waiting for a cycle collection.
+     */
+    public function test_a_dropped_scope_is_freed_without_a_cycle_collection(): void
+    {
+        $app = $this->bootedApp();
+        $scope = $app->createRequestScope();
+        $scope->get(Counter::class);
+        $released = \WeakReference::create($scope);
+
+        unset($scope);
+
+        self::assertNull($released->get());
+    }
+
+    /**
+     * A class without a constructor that nothing registered is built once
+     * per request; once a scope has built it that way, each registration
+     * of it still decides its lifetime: a transient binding a scope makes
+     * itself builds on every resolution, and an application scope's shared
+     * binding is one instance across requests.
+     */
+    public function test_a_bare_class_keeps_each_registrations_lifetime_after_another_scope_built_it(): void
+    {
+        $transient = false;
+        $app = new AppScope();
+        $app->onRequestScopeCreated(static function (RequestScope $scope) use (&$transient): void {
+            if ($transient) {
+                $scope->bind(Counter::class, static fn (): Counter => new Counter(), shared: false);
+            }
+        });
+        $app->boot();
+        $first = $app->createRequestScope();
+        $second = $app->createRequestScope();
+
+        self::assertSame($first->get(Counter::class), $first->get(Counter::class));
+        self::assertNotSame($first->get(Counter::class), $second->get(Counter::class));
+
+        $transient = true;
+        $bound = $app->createRequestScope();
+        self::assertNotSame($bound->get(Counter::class), $bound->get(Counter::class));
+
+        $shared = new AppScope();
+        $shared->bind(Counter::class);
+        $shared->boot();
+        $counter = $shared->createRequestScope()->get(Counter::class);
+        self::assertSame($counter, $shared->createRequestScope()->get(Counter::class));
+        self::assertSame($counter, $shared->get(Counter::class));
     }
 
     public function test_delegates_to_an_explicit_app_binding(): void
@@ -99,6 +180,30 @@ final class RequestScopeTest extends TestCase
         $request = $app->createRequestScope();
 
         self::assertSame($request->get(Counter::class), $request->get(Counter::class));
+    }
+
+    /**
+     * A class that declares no constructor but inherits one is built
+     * through that constructor, its dependency resolved in this scope.
+     */
+    public function test_an_inherited_constructor_is_autowired(): void
+    {
+        $request = $this->bootedApp()->createRequestScope();
+
+        $service = $request->get(InheritsConstructor::class);
+
+        self::assertSame($request->get(Counter::class), $service->counter);
+        self::assertSame($service, $request->get(InheritsConstructor::class));
+    }
+
+    public function test_an_abstract_class_without_a_constructor_is_refused(): void
+    {
+        $request = $this->bootedApp()->createRequestScope();
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage('is not instantiable');
+
+        $request->get(AbstractService::class);
     }
 
     /**
@@ -266,6 +371,95 @@ final class RequestScopeTest extends TestCase
 
         $this->expectException(ContainerException::class);
         $request->get(Counter::class);
+    }
+
+    /**
+     * A provided instance answers like one instance() registered: it
+     * replaces an earlier binding for its id, a later one replaces it,
+     * and disposal drops it.
+     */
+    public function test_a_provided_instance_answers_like_a_registered_one(): void
+    {
+        $app = $this->bootedApp();
+        $provided = new Counter();
+        $scope = $app->createRequestScope();
+        $scope->bind(Counter::class, static fn (): Counter => new Counter());
+
+        $scope->provide([Counter::class => $provided]);
+
+        self::assertSame($provided, $scope->get(Counter::class));
+        self::assertTrue($scope->has(Counter::class));
+        self::assertTrue($scope->isRegistered(Counter::class));
+        self::assertFalse($app->createRequestScope()->isRegistered(Counter::class));
+
+        $replacement = new Counter();
+        $scope->instance(Counter::class, $replacement);
+        self::assertSame($replacement, $scope->get(Counter::class));
+
+        $other = $app->createRequestScope();
+        $other->provide([Counter::class => $provided]);
+        $other->dispose();
+        self::assertFalse($other->isRegistered(Counter::class));
+    }
+
+    /**
+     * A binding declared on AppScope is built by each scope that resolves
+     * it, given that scope, kept by that scope alone, and registered on
+     * nothing else: AppScope neither has nor builds it.
+     */
+    public function test_a_declared_binding_is_built_on_each_scope_that_resolves_it(): void
+    {
+        $built = [];
+        $app = new AppScope();
+        $app->bindRequestScoped(Counter::class, static function (RequestScope $scope) use (&$built): Counter {
+            $built[] = $scope;
+            $scope->onDispose(static function () use (&$built): void {
+                $built[] = 'disposed';
+            });
+
+            return new Counter();
+        });
+        $app->bindRequestScoped('counter.each', static fn (): Counter => new Counter(), shared: false);
+        $app->boot();
+        $first = $app->createRequestScope();
+        $second = $app->createRequestScope();
+        $untouched = $app->createRequestScope();
+
+        $counter = $first->get(Counter::class);
+
+        self::assertSame($counter, $first->get(Counter::class));
+        self::assertNotSame($counter, $second->get(Counter::class));
+        self::assertSame([$first, $second], $built);
+        self::assertNotSame($first->get('counter.each'), $first->get('counter.each'));
+        self::assertTrue($untouched->has(Counter::class));
+        self::assertTrue($untouched->isRegistered('counter.each'));
+        self::assertFalse($app->has(Counter::class));
+
+        $untouched->dispose();
+        $first->dispose();
+        self::assertSame([$first, $second, 'disposed'], $built);
+        self::assertFalse($first->isRegistered(Counter::class));
+    }
+
+    /**
+     * Whatever the scope holds for the id itself, a binding, an instance
+     * or a provided instance, answers instead of the declared binding.
+     */
+    public function test_a_scopes_own_registration_answers_before_a_declared_binding(): void
+    {
+        $app = new AppScope();
+        $app->bindRequestScoped(Counter::class, static fn (): never => throw new RuntimeException('The declared binding must not run.'));
+        $app->boot();
+        $own = new Counter();
+
+        $bound = $app->createRequestScope();
+        $bound->bind(Counter::class, static fn (): Counter => $own);
+        $instance = $app->createRequestScope();
+        $instance->instance(Counter::class, $own);
+        $provided = $app->createRequestScope();
+        $provided->provide([Counter::class => $own]);
+
+        self::assertSame([$own, $own, $own], [$bound->get(Counter::class), $instance->get(Counter::class), $provided->get(Counter::class)]);
     }
 
     public function test_cannot_register_a_dispose_callback_after_disposal(): void

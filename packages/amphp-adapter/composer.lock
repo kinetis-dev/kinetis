@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a56a5d5588b3b7addf1192de8b428671",
+    "content-hash": "47764a7e4d726ac222cae0610affcf66",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1216,6 +1216,55 @@
                 }
             ],
             "description": "The Runtime-Aware PHP Framework",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/process-supervisor",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../process-supervisor",
+                "reference": "536722d194823ef6b1b7b09ee80e8faa42c96b01"
+            },
+            "require": {
+                "ext-pcntl": "*",
+                "ext-posix": "*",
+                "ext-sockets": "*",
+                "kinetis/framework": "dev-main",
+                "php": ">=8.5 <8.7",
+                "revolt/event-loop": "^1.1.0"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": []
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\ProcessSupervisor\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\ProcessSupervisor\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",
             "transport-options": {
                 "relative": true
             }
@@ -9930,6 +9979,7 @@
         "kinetis/i18n": 20,
         "kinetis/orm": 20,
         "kinetis/persistence": 20,
+        "kinetis/process-supervisor": 20,
         "kinetis/query-builder": 20,
         "kinetis/revolt-http-client": 20,
         "kinetis/telemetry": 20

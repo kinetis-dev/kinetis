@@ -15,8 +15,8 @@ every built-in transaction also carries its link's dialect marker; a
 instead of guessing a dialect.
 
 The read terminals that add a limit, order or projection (`first()`,
-`value()`, `paginate()` and `cursorPaginate()`) apply it to a copy, so
-the builder you hold is unchanged afterwards. `toSelectSql()`,
+`value()`, `paginate()` and `cursorPaginate()`) leave the builder you
+hold unchanged afterwards. `toSelectSql()`,
 `toUpdateSql($values)` and `toDeleteSql()` return the SQL and bindings
 without running them.
 

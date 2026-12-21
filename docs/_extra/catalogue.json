@@ -166,19 +166,25 @@
         {
             "path": "runtime-adapters.md",
             "title": "Runtime Adapters",
-            "description": "Run one application under the amphp runtime, Kinetis's recommended HTTP server, or under FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
+            "description": "Run one application under the Kinetis HTTP server, the recommended runtime, or under the AMPHP runtime, FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
             "package": "kinetis/framework"
         },
         {
+            "path": "kinetis-http-server.md",
+            "title": "Kinetis HTTP Server",
+            "description": "kinetis/http-server: the recommended runtime, an HTTP/1.1 server on Revolt serving many concurrent requests per PHP process under a forking supervisor, with its example image, PHP settings, class loading before the fork, warm database pool, what runs differently when requests overlap, readiness, graceful draining and APP_* settings",
+            "package": "kinetis/http-server"
+        },
+        {
             "path": "amphp-runtime.md",
-            "title": "amphp Runtime",
-            "description": "kinetis/amphp-adapter: serve many concurrent requests per PHP process on amphp and Revolt, with a forking supervisor, readiness, draining and a warm database pool",
+            "title": "AMPHP Runtime",
+            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on AMPHP's HTTP/1.1 server and Revolt, under the same supervisor",
             "package": "kinetis/amphp-adapter"
         },
         {
             "path": "event-loop-extension.md",
             "title": "Native Event Loop",
-            "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and amphp code on an event loop implemented in C, installed with PIE and selected through Composer",
+            "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and AMPHP code on an event loop implemented in C, installed with PIE and selected through Composer",
             "package": "kinetis/eventloop-revolt-bridge"
         },
         {

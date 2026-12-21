@@ -18,8 +18,9 @@ use Psr\Log\LoggerInterface;
  * Reads APP_LOCALE and APP_LOCALES once and binds the
  * {@see LocaleNegotiator} and a lazy {@see Translator} on the application
  * scope; the Translator warns about missing keys only in development.
- * Every request scope gets a lazy {@see CurrentLocale} on APP_LOCALE,
- * which {@see Middleware\LocaleMiddleware} replaces. {@see MessageCatalogues}
+ * Every request scope resolves a lazy {@see CurrentLocale} on APP_LOCALE,
+ * declared once through AppScope::bindRequestScoped(), which
+ * {@see Middleware\LocaleMiddleware} replaces on its scope. {@see MessageCatalogues}
  * is bound by the framework from this package's discovery section.
  */
 final class PackageBootstrap implements PackageBootstrapInterface
@@ -37,14 +38,12 @@ final class PackageBootstrap implements PackageBootstrapInterface
             $app->get(AppEnvironment::class) === AppEnvironment::Development,
         ));
 
-        $app->onRequestScopeCreated(static function (RequestScope $scope) use ($negotiator): void {
-            $scope->bind(
-                CurrentLocale::class,
-                static fn (RequestScope $scope): CurrentLocale => new CurrentLocale(
-                    $negotiator->default,
-                    $scope->get(Translator::class),
-                ),
-            );
-        });
+        $app->bindRequestScoped(
+            CurrentLocale::class,
+            static fn (RequestScope $scope): CurrentLocale => new CurrentLocale(
+                $negotiator->default,
+                $scope->get(Translator::class),
+            ),
+        );
     }
 }
