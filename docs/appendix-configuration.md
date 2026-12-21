@@ -436,15 +436,13 @@ package.
 | `APP_LOCALE` | `en` | The default locale and the last fallback for a missing message. A BCP 47 language with an optional script and region, such as `pt-BR` or `zh-Hans`. |
 | `APP_LOCALES` | `APP_LOCALE` | Comma-separated locales `Accept-Language` negotiation may select. It must include `APP_LOCALE`, or startup fails. See {doc}`i18n`. |
 
-### Native HTTP server (`kinetis/http-server`)
+### Kinetis HTTP server (`kinetis/http-server`)
 
-The server reads the amphp runtime's `APP_*` settings and
-`APP_KEEPALIVE_TIMEOUT`; see {doc}`native-http-server` and
-{doc}`amphp-runtime`.
-
-| Key | Default | Purpose |
-|---|---|---|
-| `APP_WRITE_TIMEOUT` | `30` | Seconds a response's unsent bytes may wait without the client taking any before the connection is closed as if the client had left. A client that keeps reading is never cut off. Must be positive. |
+The shared `APP_*` server settings belong to `kinetis/process-supervisor`'s
+`ServerConfig`, which both the Kinetis HTTP server and the amphp runtime
+read. Only `kinetis/http-server` uses `APP_KEEPALIVE_TIMEOUT` and
+`APP_WRITE_TIMEOUT`. {doc}`native-http-server` owns the settings table
+and their defaults; {doc}`amphp-runtime` covers the amphp runtime.
 
 ### Telemetry (`kinetis/telemetry`)
 
