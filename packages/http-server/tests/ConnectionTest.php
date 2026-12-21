@@ -336,6 +336,125 @@ final class ConnectionTest extends TestCase
         self::assertStringEndsWith('slept', self::readUntil($slow, static fn (string $wire): bool => str_ends_with($wire, 'slept')));
     }
 
+    public function test_a_suspended_request_asking_to_close_closes_after_its_response(): void
+    {
+        $client = $this->connect(self::suspending(...));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire, bool $closed): bool => $closed);
+
+        self::assertStringEndsWith("Connection: close\r\n\r\n/", $wire);
+        self::assertTrue($this->connection?->isGone());
+    }
+
+    /**
+     * The server stopping while a streamed response's emitter waits, after
+     * its head went out kept-alive: the body is finished, and the
+     * connection closes after it, though only the server, not this
+     * connection, was told to stop.
+     */
+    public function test_a_stream_finishing_after_the_server_stopped_closes_after_its_body(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new StreamedResponse(new Response(200), static function (ResponseWriter $writer): void {
+            $writer->write('first');
+            Timer::delay(0.05);
+            $writer->write('last');
+        }));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_contains($wire, 'first'));
+        self::assertTrue($this->server?->stop(0.0));
+        $wire = self::readUntil($client, static fn (string $wire, bool $closed): bool => $closed);
+
+        self::assertStringEndsWith("4\r\nlast\r\n0\r\n\r\n", $wire);
+        self::assertTrue($this->connection?->isGone());
+    }
+
+    public function test_a_connection_stopped_while_its_request_waits_closes_after_the_response(): void
+    {
+        $client = $this->connect(self::suspending(...));
+
+        fwrite($client, "GET /drained HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::wait(0.01);
+        $this->connection?->stop();
+        self::assertFalse($this->connection?->isGone(), 'a connection with a request in flight closed before its response');
+        $wire = self::readUntil($client, static fn (string $wire, bool $closed): bool => $closed);
+
+        self::assertStringEndsWith("Connection: close\r\n\r\n/drained", $wire);
+    }
+
+    public function test_a_request_pipelined_behind_a_suspended_one_is_answered_after_it(): void
+    {
+        $client = $this->connect(self::suspending(...));
+
+        fwrite($client, "GET /one HTTP/1.1\r\nHost: a\r\n\r\nGET /two HTTP/1.1\r\nHost: a\r\n\r\n");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '/two'));
+
+        self::assertSame(2, $this->handled);
+        self::assertStringContainsString("keep-alive\r\n\r\n/oneHTTP/1.1 200 OK\r\n", $wire);
+    }
+
+    public function test_a_connection_idle_after_a_suspended_request_closes_once_past_the_timeout(): void
+    {
+        $client = $this->connect(self::suspending(...));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, "\r\n\r\n/"));
+        $this->connection?->expire(microtime(true));
+        self::assertFalse($this->connection?->isGone(), 'the connection expired before its idle timeout');
+
+        self::wait(self::IDLE_TIMEOUT + 0.05);
+        $this->connection?->expire(microtime(true));
+        self::readUntil($client, static fn (string $wire, bool $closed): bool => $wire === '' && $closed);
+    }
+
+    public function test_a_request_arriving_after_a_suspended_one_finished_is_answered(): void
+    {
+        $client = $this->connect(self::suspending(...));
+
+        fwrite($client, "GET /first HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '/first'));
+        self::wait(0.02);
+        fwrite($client, "GET /later HTTP/1.1\r\nHost: a\r\n\r\n");
+
+        self::assertStringEndsWith("keep-alive\r\n\r\n/later", self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '/later')));
+        self::assertSame(2, $this->handled);
+    }
+
+    /**
+     * A suspended request whose response the socket cannot take at once:
+     * the idle timeout does not apply while the rest waits, the rest
+     * drains as the client reads, and the connection then serves the
+     * client's next request.
+     */
+    public function test_a_suspended_requests_unsent_output_drains_before_the_next_request(): void
+    {
+        $body = str_repeat('c', 4 * 1024 * 1024);
+        $client = $this->connect(static function (ServerRequestInterface $request) use ($body): ResponseInterface {
+            Timer::delay(0.01);
+
+            return new Response(200, [], $request->getUri()->getPath() === '/big' ? $body : 'small');
+        });
+
+        // So one read takes what the socket holds, not one 8 KiB chunk.
+        stream_set_chunk_size($client, 1_048_576);
+        fwrite($client, "GET /big HTTP/1.1\r\nHost: a\r\n\r\n");
+        // Take what the socket holds halfway, so the server writes more and
+        // the write timeout counts from there, then wait past the idle
+        // timeout: the response is still being written, so the connection
+        // is not idle.
+        self::wait(self::IDLE_TIMEOUT / 2);
+        $wire = (string) fread($client, 1_048_576);
+        self::wait(self::IDLE_TIMEOUT / 2 + 0.05);
+        $this->connection?->expire(microtime(true));
+        self::assertFalse($this->connection?->isGone(), 'the idle timeout closed a connection still writing its response');
+        $wire .= self::readUntil($client, static fn (string $rest): bool => str_ends_with($wire . $rest, $body), 10.0);
+        self::assertStringContainsString("Content-Length: 4194304\r\nConnection: keep-alive\r\n\r\n", $wire);
+
+        fwrite($client, "GET /small HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::assertStringEndsWith("\r\n\r\nsmall", self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'small')));
+    }
+
     /**
      * The emitter runs on the Fiber the request was dispatched on, so
      * what dispatch opened serves the emitter; any other Fiber is
@@ -855,6 +974,14 @@ final class ConnectionTest extends TestCase
         $this->clients[] = $client;
 
         return $client;
+    }
+
+    /** A handler that waits on the loop, so its request finishes off the read callback, then answers with its path. */
+    private static function suspending(ServerRequestInterface $request): ResponseInterface
+    {
+        Timer::delay(0.02);
+
+        return new Response(200, [], $request->getUri()->getPath());
     }
 
     /**
