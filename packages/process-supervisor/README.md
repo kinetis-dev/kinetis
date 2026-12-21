@@ -40,7 +40,7 @@ children to drain.
 |---|---|
 | `Supervisor` | The parent: bind, fork, dispatch, restart, drain |
 | `DispatchChannel` | A child's end of its channel, on the Revolt event loop: asks for and receives connections, and reports readiness and closed connections |
-| `ServerConfig` | `APP_HOST`, `APP_PORT`, `APP_CORES`, `APP_MAX_CONNECTIONS`, `APP_SHUTDOWN_TIMEOUT` and `APP_OPCACHE_WARMUP`, validated before the fork |
+| `ServerConfig` | `APP_HOST`, `APP_PORT`, `APP_CORES`, `APP_MAX_CONNECTIONS`, `APP_SHUTDOWN_TIMEOUT`, `APP_OPCACHE_WARMUP` and `APP_KEEPALIVE_TIMEOUT` (read by kinetis/http-server), validated before the fork |
 
 It runs on PHP `>=8.5 <8.7` and needs `ext-pcntl`, `ext-posix` and
 `ext-sockets`. Nothing may start the Revolt event loop, open a database

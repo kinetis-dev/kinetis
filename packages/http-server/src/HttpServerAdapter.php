@@ -37,8 +37,8 @@ use Revolt\EventLoop;
  * header and closes a connection past its deadline:
  * {@see Connection::HEADER_TIMEOUT} from a request's first byte to its
  * header section's end, {@see Connection::BODY_TIMEOUT} without a body
- * byte, and {@see Connection::IDLE_TIMEOUT} waiting for the next
- * request. A response, streamed or not, has no deadline.
+ * byte, and {@see ServerConfig::$keepAliveTimeout} waiting for the
+ * next request. A response, streamed or not, has no deadline.
  *
  * {@see HEALTH_PATH} answers `204` without reaching the Kernel. {@see run()}
  * calls `$ready` once it accepts connections, which is how the
@@ -77,6 +77,7 @@ final readonly class HttpServerAdapter implements RuntimeAdapterInterface
             $this->trustedProxies,
             $this->channel,
             $this->config->maxConnections,
+            $this->config->keepAliveTimeout,
         );
 
         $stop = EventLoop::getSuspension();

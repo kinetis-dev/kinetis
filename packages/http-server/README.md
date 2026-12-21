@@ -44,7 +44,7 @@ process can hold about 1000 file descriptors. It selects the native
 database drivers and warms each pool to `DB_MAX_CONNECTIONS` before the
 process accepts a request.
 
-It reads the settings the amphp runtime reads:
+It reads the settings the amphp runtime reads, and `APP_KEEPALIVE_TIMEOUT`:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -53,6 +53,7 @@ It reads the settings the amphp runtime reads:
 | `APP_CORES` | `1` | Server processes |
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections per process |
 | `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` or `SIGINT` |
+| `APP_KEEPALIVE_TIMEOUT` | `75` | Seconds an idle kept-alive connection stays open; keep it above the load balancer's idle timeout |
 | `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before forking |
 | `MAX_BODY_SIZE` | `2097152` | Bytes of request body, read whole before the application runs |
 

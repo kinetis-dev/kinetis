@@ -57,9 +57,6 @@ final class Connection implements ClientConnectionInterface
     /** Seconds a request body may go without a byte arriving. */
     public const float BODY_TIMEOUT = 30.0;
 
-    /** Seconds a kept-alive connection may wait for its next request. */
-    public const float IDLE_TIMEOUT = 30.0;
-
     /** Seconds a refused request's connection keeps reading, and dropping, what its client still sends. */
     private const float LINGER_TIMEOUT = 2.0;
 
@@ -155,7 +152,7 @@ final class Connection implements ClientConnectionInterface
         $timeout = match ($this->state) {
             self::HEAD => self::HEADER_TIMEOUT,
             self::BODY => self::BODY_TIMEOUT,
-            self::IDLE => self::IDLE_TIMEOUT,
+            self::IDLE => $this->server->idleTimeout,
             self::LINGER => self::LINGER_TIMEOUT,
             default => null,
         };

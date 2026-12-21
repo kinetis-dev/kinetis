@@ -43,7 +43,10 @@ not both.
   section past 32 KiB or 100 fields is `431`.
 - A request's header section must arrive within 10 seconds of its first
   byte, its body may not go 30 seconds without a byte, and a kept-alive
-  connection closes after 30 idle seconds. A response, streamed or
+  connection closes after `APP_KEEPALIVE_TIMEOUT` idle seconds, 75 by
+  default. Keep it above the idle timeout of the load balancer in
+  front, so the load balancer closes an idle connection first and never
+  sends a request into one the server is closing. A response, streamed or
   buffered, has no deadline, so an event stream may stay silent past
   any heartbeat interval.
 - Pipelined requests are answered in order, one at a time per

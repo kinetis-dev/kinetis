@@ -45,7 +45,13 @@ final class ConnectionTest extends TestCase
 {
     private const int CEILING = 1_024;
 
+    /** Seconds the test server keeps a kept-alive connection idle; only a sweep enforces it. */
+    private const float IDLE_TIMEOUT = 0.2;
+
     private ?Server $server = null;
+
+    /** The connection {@see connect()} opened last. */
+    private ?Connection $connection = null;
 
     /** @var resource|null the supervisor's end of the dispatch channel */
     private $supervisor = null;
@@ -79,6 +85,23 @@ final class ConnectionTest extends TestCase
         self::assertSame(2, $this->handled);
         self::assertStringContainsString("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/one", $wire);
         self::assertStringEndsWith("Content-Length: 4\r\nConnection: keep-alive\r\n\r\n/two", $wire);
+    }
+
+    public function test_a_kept_alive_connection_closes_once_idle_past_the_configured_timeout(): void
+    {
+        $client = $this->connect(static fn (): ResponseInterface => new Response(200, [], 'ok'));
+
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'ok'));
+
+        $this->connection?->expire(microtime(true));
+        self::wait(0.01);
+        fwrite($client, "GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, 'ok'));
+
+        self::wait(self::IDLE_TIMEOUT + 0.05);
+        $this->connection?->expire(microtime(true));
+        self::readUntil($client, static fn (string $wire, bool $closed): bool => $wire === '' && $closed);
     }
 
     /**
@@ -705,13 +728,14 @@ final class ConnectionTest extends TestCase
                 TrustedProxies::fromList([]),
                 new DispatchChannel($channel),
                 100,
+                self::IDLE_TIMEOUT,
             );
         }
 
         [$server, $client] = self::pair();
         stream_set_blocking($server, false);
         stream_set_read_buffer($server, 0);
-        new Connection($this->server, $server);
+        $this->connection = new Connection($this->server, $server);
         stream_set_blocking($client, false);
         $this->clients[] = $client;
 
