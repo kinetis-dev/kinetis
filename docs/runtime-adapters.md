@@ -2,7 +2,7 @@
 
 The Kinetis HTTP server is the recommended way to run an application
 and starts from `vendor/bin/kinetis-serve` (see {doc}`kinetis-http-server`).
-The amphp runtime runs the same process model on amphp's HTTP server
+The AMPHP runtime runs the same process model on AMPHP's HTTP server
 and starts from `vendor/bin/kinetis-amphp` (see {doc}`amphp-runtime`).
 Under FrankenPHP, RoadRunner, PHP-FPM and AWS Lambda, one
 `public/index.php` serves the application instead:
@@ -27,7 +27,7 @@ lists.
 | Runtime | Process model | Package | Choose it for |
 |---|---|---|---|
 | Kinetis HTTP server | Forked PHP processes, each serving many requests at once on an HTTP/1.1 server built on Revolt | `kinetis/http-server` | Production on a container or VM: the recommended runtime, with concurrent requests per process and no web server in front; TLS and HTTP/2 end at the proxy ({doc}`kinetis-http-server`) |
-| amphp | The same process model on amphp's HTTP/1.1 server | `kinetis/amphp-adapter` | The same deployments, on amphp ({doc}`amphp-runtime`) |
+| AMPHP | The same process model on AMPHP's HTTP/1.1 server | `kinetis/amphp-adapter` | The same deployments, on AMPHP ({doc}`amphp-runtime`) |
 | FrankenPHP worker mode | Each worker thread boots once and serves request after request | core | A persistent worker where the server itself must terminate TLS or speak HTTP/2 |
 | RoadRunner | Persistent PHP worker processes behind RoadRunner's Go server | `kinetis/roadrunner-adapter` | A persistent worker on a RoadRunner platform |
 | PHP-FPM | Every request runs `public/index.php` from the start | core | Development with edit-and-reload, or an existing FPM platform |
@@ -37,27 +37,27 @@ Detection checks `frankenphp_handle_request()`, then `RR_MODE=http`, then
 `AWS_LAMBDA_RUNTIME_API`, and falls back to PHP-FPM. A RoadRunner or
 Lambda signal without its package installed fails at startup with a
 message naming the package to install. The Kinetis HTTP server and the
-amphp runtime are never detected: each one's own entrypoint selects it
+AMPHP runtime are never detected: each one's own entrypoint selects it
 ({doc}`kinetis-http-server`, {doc}`amphp-runtime`).
 
 The choice changes four things an application acts on:
 
-- **Code changes.** A persistent worker (the Kinetis HTTP server, amphp,
+- **Code changes.** A persistent worker (the Kinetis HTTP server, AMPHP,
   FrankenPHP, RoadRunner) keeps loaded classes in memory, so an edited controller takes effect
   after a restart. PHP-FPM under `APP_ENV=development` picks it up on the next
   request.
 - **Request isolation.** Under a persistent worker, application-scoped
   services outlive the request, and under the Kinetis HTTP server and
-  amphp requests overlap in one process. Request data belongs in the request scope, never in a static
+  AMPHP requests overlap in one process. Request data belongs in the request scope, never in a static
   or a shared service (see {doc}`container`).
 - **Database I/O.** `DB_DRIVER=auto` selects the native non-blocking
   drivers under the Kinetis HTTP server (`kinetis-serve` sets
-  `KINETIS_RUNTIME=resident-event-loop`), amphp, FrankenPHP and
+  `KINETIS_RUNTIME=resident-event-loop`), AMPHP, FrankenPHP and
   RoadRunner, and one blocking PDO connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
-- **Streaming.** The Kinetis HTTP server, amphp, FrankenPHP and PHP-FPM
+- **Streaming.** The Kinetis HTTP server, AMPHP, FrankenPHP and PHP-FPM
   stream a `StreamedResponse`. RoadRunner answers one with `501`, and
-  Lambda fails the invocation. The Kinetis HTTP server, amphp and
+  Lambda fails the invocation. The Kinetis HTTP server, AMPHP and
   FrankenPHP report a client that leaves mid-stream; see
   {ref}`runtime-client-connection`.
 
@@ -75,7 +75,7 @@ The entrypoint replaces `public/index.php`. {doc}`kinetis-http-server`
 covers its extensions, settings, process count and draining. It serves
 plain HTTP/1.1 only: terminate TLS and HTTP/2 at the proxy.
 
-## Running under amphp
+## Running under AMPHP
 
 ```{code-block} bash
 composer require kinetis/amphp-adapter
@@ -225,7 +225,7 @@ and the HTTP client register socket watchers, and under FrankenPHP the
 Go server's client sockets share the process's descriptor table, so
 descriptor numbers pass 1024 under load. Install `ext-event`
 (`pecl install event`) in any PHP 8.5 image that uses those clients;
-Revolt selects it automatically. Under the amphp runtime every client
+Revolt selects it automatically. Under the AMPHP runtime every client
 connection is a descriptor the process's own loop watches, up to
 `APP_MAX_CONNECTIONS` (1000 by default), so a PHP 8.5 process needs
 `ext-event` whatever clients the application uses; the runtime's example
@@ -479,9 +479,9 @@ to PSR-7.
 
 ## Docker Compose on one EC2 instance
 
-One instance runs the application under the amphp runtime, a queue
+One instance runs the application under the AMPHP runtime, a queue
 worker, PostgreSQL and Redis under Compose. The image is built from the
-amphp adapter's example `Dockerfile` (see {doc}`amphp-runtime`'s "The
+AMPHP adapter's example `Dockerfile` (see {doc}`amphp-runtime`'s "The
 image"), which installs the PostgreSQL extensions beside the MySQL
 ones: `pgsql` and `sockets` for the server's native driver, and
 `pdo_pgsql` for `migrate`, which holds a PDO session whatever
@@ -678,7 +678,7 @@ so a rotated parameter takes effect after `systemctl restart app`, which
 fetches the files again and recreates the containers.
 
 **Logs in CloudWatch.** The `awslogs` driver ships each container's
-stdout and stderr to the log group. The amphp server and console
+stdout and stderr to the log group. The AMPHP server and console
 commands run CLI PHP, whose default logger writes to stderr unless PHP's
 `error_log` names a file ({doc}`logging`), so the app, the worker and
 `migrate` reach CloudWatch without a logger of their own. The Docker
@@ -695,7 +695,7 @@ extension, a library's own cache, or allocator fragmentation left by one
 large request. Recycling replaces such a worker between requests, before
 `memory_limit` fails a request with a fatal error.
 
-- **amphp.** No setting recycles a server process. The supervisor
+- **AMPHP.** No setting recycles a server process. The supervisor
   replaces only a process that died; one that passes `memory_limit` dies
   with every request it has in flight. Nothing replaces a process whose
   memory grows below that limit: restart the container from the
@@ -762,7 +762,7 @@ server in front of PHP may read and bound the body first:
 
 | Runtime | Limit before PHP | Action |
 |---|---|---|
-| amphp | twice `MAX_BODY_SIZE`, set by the adapter | Nothing to set |
+| AMPHP | twice `MAX_BODY_SIZE`, set by the adapter | Nothing to set |
 | FrankenPHP | none set by Kinetis | `MAX_BODY_SIZE` stops the read once the body passes it |
 | RoadRunner | `http.max_request_size`, default 1000 MB | Set it explicitly and match `MAX_BODY_SIZE` |
 | PHP-FPM behind nginx | `client_max_body_size`, default 1 MiB | Set it to at least `MAX_BODY_SIZE` |
@@ -819,7 +819,7 @@ TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12
 - `TRUSTED_PROXIES` is a comma-separated list of addresses and CIDR
   ranges. An entry that is neither is refused at startup.
 - Only a request whose connecting peer matches the list may set the
-  scheme, under the Kinetis HTTP server, the amphp runtime, FrankenPHP,
+  scheme, under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP,
   RoadRunner and PHP-FPM.
   From any other peer the header is ignored.
 - A trusted proxy sending anything other than one `http` or `https` is
@@ -883,7 +883,7 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 | Runtime | `isGone()` | When it turns true |
 |---|---|---|
 | Kinetis HTTP server | observed | As soon as the server sees the connection close, while the request runs and before the response is written; the next write throws `ClientGoneException`. |
-| amphp | observed | Once amphp has closed the connection, which a write that fails on it does. amphp reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
+| AMPHP | observed | Once AMPHP has closed the connection, which a write that fails on it does. AMPHP reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
 | FrankenPHP worker mode | observed | At the first write after the client left, which throws `ClientGoneException`. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
@@ -901,20 +901,20 @@ SAPI on both sides of that exchange, so code that reaches them directly
 behaves differently under each runtime:
 
 - **`exit` and `die`** end the PHP process before the response is sent
-  or the request scope is disposed. Under the Kinetis HTTP server, amphp,
+  or the request scope is disposed. Under the Kinetis HTTP server, AMPHP,
   FrankenPHP and RoadRunner that is the worker, with every request in flight on its event
   loop; under Lambda it fails the invocation in flight.
 - **Request superglobals** are not the request under the Kinetis HTTP
-  server, amphp, RoadRunner and Lambda, which never fill them. Under FrankenPHP and PHP-FPM the
+  server, AMPHP, RoadRunner and Lambda, which never fill them. Under FrankenPHP and PHP-FPM the
   required `enable_post_data_reading=0` leaves `$_POST` and `$_FILES`
   empty, and reading the scheme or client address from `$_SERVER` skips
   the `TRUSTED_PROXIES` policy above.
 - **SAPI header, cookie, and session functions** never reach the client
-  under the Kinetis HTTP server, amphp, RoadRunner and Lambda, whose CLI
+  under the Kinetis HTTP server, AMPHP, RoadRunner and Lambda, whose CLI
   SAPI discards them.
   Under FrankenPHP and PHP-FPM they bypass the response Kinetis emits.
 - **SAPI connection-state functions** answer only where the SAPI tracks
-  the client: the Kinetis HTTP server, amphp, RoadRunner and Lambda never
+  the client: the Kinetis HTTP server, AMPHP, RoadRunner and Lambda never
   set the status,
   FrankenPHP reports it per worker request, and PHP-FPM ends the script
   instead of reporting it. `ClientConnectionInterface`, above, answers under
@@ -997,7 +997,7 @@ hold it to the shared conformance suite (see
 ## See also
 
 - {doc}`kinetis-http-server`: the recommended runtime in full.
-- {doc}`amphp-runtime`: the same process model on amphp's HTTP server.
+- {doc}`amphp-runtime`: the same process model on AMPHP's HTTP server.
 - {doc}`core-concepts`: why application code never needs to know which
   adapter is running it.
 - {doc}`concurrency`: what `concurrently()` overlaps under each runtime.

@@ -31,7 +31,7 @@ forks one process per core, hands each new connection to the process
 holding the fewest, restarts one that dies, and drains them on
 `SIGTERM` or `SIGINT`. Terminate TLS and HTTP/2 at the proxy.
 [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter)
-runs the same process model on amphp's HTTP server.
+runs the same process model on AMPHP's HTTP server.
 
 ```sh
 composer require kinetis/http-server

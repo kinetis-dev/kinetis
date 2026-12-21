@@ -1,6 +1,6 @@
-# amphp Runtime
+# AMPHP Runtime
 
-`kinetis/amphp-adapter` serves a Kinetis application from amphp's
+`kinetis/amphp-adapter` serves a Kinetis application from AMPHP's
 HTTP/1.1 server on the Revolt event loop. One PHP process serves many
 requests at once, each on its own Fiber, with no web server between the
 client and PHP. A small supervisor forks one such process per core.
@@ -77,7 +77,7 @@ connection.
 
 `MAX_BODY_SIZE` bounds request bodies as under every runtime (see
 {doc}`runtime-adapters`'s "Request bodies: one contract under every
-runtime"). amphp's own body limit is set to twice that value as an outer
+runtime"). AMPHP's own body limit is set to twice that value as an outer
 defence; `RequestBodyMiddleware` refuses an oversized body first, and a
 response sent before the body was read closes the connection.
 
@@ -155,13 +155,13 @@ that, a write waits until the client has taken more, so a client that
 reads slowly holds its own emitter, not the process's memory. Writes
 reach the client in the order they were made.
 
-amphp closes a connection whose streamed body stays silent for 30
+AMPHP closes a connection whose streamed body stays silent for 30
 seconds; the same timeout closes a kept-alive connection idle between
 requests. An event stream's heartbeat (every 15 seconds by default)
 keeps a waiting stream open. An emitter of your own that can wait longer
 than that writes something meanwhile.
 
-A client that leaves is seen once amphp has closed its connection, which
+A client that leaves is seen once AMPHP has closed its connection, which
 a write that fails on it does: the emitter's next write throws
 `ClientGoneException`, which the adapter records at `info`. An emitter
 that fails closes the connection before the body is complete, so the
@@ -207,7 +207,7 @@ because one request runs at a time per thread can break here:
   after each request, which would pause every request in flight; PHP's
   own collector runs when its buffer fills.
 - **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
-  route declared for `HEAD`. amphp sends such a route's headers without
+  route declared for `HEAD`. AMPHP sends such a route's headers without
   its body. A `Content-Length` the route declares is sent as declared, so
   a route can answer with the `GET` length over an empty body; without
   one, the length of the body it returned is sent.

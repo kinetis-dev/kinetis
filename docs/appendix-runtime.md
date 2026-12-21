@@ -202,8 +202,8 @@ What is logged for a `400` is a fixed category (`no-boundary`,
 a parser's own message. Three refusals outside the middleware log fixed
 categories the same way: `invalid-base64` for a Lambda body that is not
 strict base64, `unreadable-forwarded-header` for a trusted edge's
-unreadable scheme, and `unreadable-host` under the amphp runtime for a
-`Host` port past 65535, which amphp admits and no URI can hold. A parser message is assembled from the input that
+unreadable scheme, and `unreadable-host` under the AMPHP runtime for a
+`Host` port past 65535, which AMPHP admits and no URI can hold. A parser message is assembled from the input that
 failed, so it quotes header names, part names, charset labels and body
 fragments a client chose; a log is read, searched, shipped and rendered
 somewhere. What is lost is which byte offset upset which parser, which
@@ -895,7 +895,7 @@ entry.
 
 ### Performance characteristics
 
-For a persistent worker (the Kinetis HTTP server, the amphp runtime,
+For a persistent worker (the Kinetis HTTP server, the AMPHP runtime,
 FrankenPHP or RoadRunner),
 `Router::register()`
 only ever runs once regardless of caching, since boot happens once for

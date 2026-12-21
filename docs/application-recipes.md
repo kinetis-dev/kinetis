@@ -283,7 +283,7 @@ directly: {doc}`routing-validation`, {doc}`session`,
   {doc}`appendix-testing` ("What each run proves").
 - **Lifecycle/I-O**: `RequestScope` resolves fresh on every invocation
   under every adapter, persistent ones (the Kinetis HTTP server, the
-  amphp runtime, FrankenPHP worker mode, RoadRunner, Lambda) included; request identity, request data and
+  AMPHP runtime, FrankenPHP worker mode, RoadRunner, Lambda) included; request identity, request data and
   callbacks belong there and nowhere else. `AppScope` bindings, and any
   other state a process keeps outside `RequestScope` (a static, a
   global, a resident Fiber), can outlive one request on a persistent

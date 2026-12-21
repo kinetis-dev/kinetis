@@ -166,7 +166,7 @@
         {
             "path": "runtime-adapters.md",
             "title": "Runtime Adapters",
-            "description": "Run one application under the Kinetis HTTP server, the recommended runtime, or under the amphp runtime, FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
+            "description": "Run one application under the Kinetis HTTP server, the recommended runtime, or under the AMPHP runtime, FrankenPHP, RoadRunner, PHP-FPM or AWS Lambda",
             "package": "kinetis/framework"
         },
         {
@@ -177,14 +177,14 @@
         },
         {
             "path": "amphp-runtime.md",
-            "title": "amphp Runtime",
-            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on amphp's HTTP/1.1 server and Revolt, with the PHP settings, class loading and warm database pool both runtimes share",
+            "title": "AMPHP Runtime",
+            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on AMPHP's HTTP/1.1 server and Revolt, with the PHP settings, class loading and warm database pool both runtimes share",
             "package": "kinetis/amphp-adapter"
         },
         {
             "path": "event-loop-extension.md",
             "title": "Native Event Loop",
-            "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and amphp code on an event loop implemented in C, installed with PIE and selected through Composer",
+            "description": "kinetis/ext-eventloop and kinetis/eventloop-revolt-bridge: run Revolt and AMPHP code on an event loop implemented in C, installed with PIE and selected through Composer",
             "package": "kinetis/eventloop-revolt-bridge"
         },
         {

@@ -287,12 +287,12 @@ rather than which form it took.
   (identity, locale and trace context per request, `HEAD`, the `413`,
   draining and the closed listener on `SIGTERM`, the restart of a killed
   process), `StreamingTest` streams responses to real clients (head
-  before body, heartbeats past amphp's default stream timeout, a client
+  before body, heartbeats past AMPHP's default stream timeout, a client
   that does not read, one that leaves, an emitter that fails), and
   `DatabaseTest`,
   skipped in `ci.yml` without MySQL, checks the pool every process opens
   at boot and overlapping transactions on two processes.
-  `SupervisorDispatchTest` runs the supervisor over real amphp server
+  `SupervisorDispatchTest` runs the supervisor over real AMPHP server
   processes and keep-alive connections for the spread of connections
   across them. kinetis/process-supervisor's own `SupervisorTest`, which
   runs the supervisor over scripted children for its restart backoff,

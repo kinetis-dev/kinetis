@@ -254,7 +254,7 @@ production deployment must warm the new cache and restart workers; a CLI cache
 operation cannot unload classes from a separate serving process.
 
 All three engines render into an output buffer, and the output-buffer stack
-belongs to the process. Under the amphp runtime, where requests overlap in one
+belongs to the process. Under the AMPHP runtime, where requests overlap in one
 process, a template must not suspend while it renders: pass it data that is
 already loaded (see {doc}`amphp-runtime`'s
 [What runs differently](amphp-runtime.md#what-runs-differently)).

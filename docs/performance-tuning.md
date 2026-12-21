@@ -20,16 +20,16 @@ Read {doc}`kinetis-http-server`'s "Database connections" (under FrankenPHP,
 drivers a persistent worker selects; {ref}`concurrency-overlap` shows
 which runtimes and clients overlap at all.
 
-The Kinetis HTTP server and the amphp runtime run as CLI PHP, where
+The Kinetis HTTP server and the AMPHP runtime run as CLI PHP, where
 opcache and the JIT are off by default. Enable both:
 {ref}`PHP settings <php-settings>` in {doc}`kinetis-http-server` lists the
 settings, which apply to both runtimes.
 
 ## The connection budget
 
-Under a persistent worker (the Kinetis HTTP server, the amphp runtime,
+Under a persistent worker (the Kinetis HTTP server, the AMPHP runtime,
 FrankenPHP or RoadRunner), every worker builds its own connection pool
-(one per server process under the Kinetis HTTP server and amphp, a
+(one per server process under the Kinetis HTTP server and AMPHP, a
 thread under FrankenPHP, a separate process under RoadRunner), so the deployment's ceiling is a product, not a single
 number:
 
@@ -41,7 +41,7 @@ Pool width comes from `DB_MAX_CONNECTIONS` (connection-scoped, like
 every `DB_*` key) or the `$poolOptions` argument to
 `kinetis/database-bridge`'s `ConnectionFactory::fromConfig()`; worker count from your runtime's
 own worker setting (`APP_CORES` under the Kinetis HTTP server and the
-amphp runtime, which open every connection at boot, see
+AMPHP runtime, which open every connection at boot, see
 {doc}`kinetis-http-server`; `worker.num` under
 FrankenPHP; `pool.num_workers` under RoadRunner).
 
@@ -63,7 +63,7 @@ Two subtler ceilings sit below `max_connections`:
   This is separate from, and not fixed by, the Revolt event-loop driver
   extensions described in {doc}`runtime-adapters`; it binds on the
   process-wide fd table, which under FrankenPHP also holds the Go
-  server's own client sockets, and under the amphp runtime the process's
+  server's own client sockets, and under the AMPHP runtime the process's
   own client sockets, up to `APP_MAX_CONNECTIONS`. What decides whether
   a connection is pollable is its descriptor *number at connect time*: a
   pool connecting lazily under load opens sockets numbered after every
@@ -78,7 +78,7 @@ Two subtler ceilings sit below `max_connections`:
   fits below the ceiling at all: `worker threads × maxConnections` under
   FrankenPHP, where several threads share one process's fd table; just
   `maxConnections` under RoadRunner, where each worker is its own
-  process with its own fd table. An amphp server process warms its whole
+  process with its own fd table. An AMPHP server process warms its whole
   pool at boot, before it accepts a client, so its connections take the
   low numbers; a process's `maxConnections` plus `APP_MAX_CONNECTIONS`
   is what its fd table holds under load.
@@ -101,8 +101,8 @@ start from on a container or VM. It does the least work per request of
 the Kinetis runtimes: a request on a kept-alive connection reaches the
 application with one read on its socket and leaves with one write, and
 the server builds the PSR-7 request lazily, from what it already
-parsed. The amphp runtime runs the same process model, with the same
-supervisor, settings and database pool, on amphp's HTTP server.
+parsed. The AMPHP runtime runs the same process model, with the same
+supervisor, settings and database pool, on AMPHP's HTTP server.
 
 Under either, the connection budget above applies, and so do a few
 settings of the server's own:

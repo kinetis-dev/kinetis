@@ -9,8 +9,8 @@ web server between the client and PHP, and a supervisor
 request on a kept-alive connection costs one read and one write on its
 socket.
 
-Terminate TLS and HTTP/2 at the proxy. The amphp runtime
-({doc}`amphp-runtime`) runs the same process model on amphp's HTTP/1.1
+Terminate TLS and HTTP/2 at the proxy. The AMPHP runtime
+({doc}`amphp-runtime`) runs the same process model on AMPHP's HTTP/1.1
 server under the same supervisor. The other runtimes, and how one is
 chosen, are in {doc}`runtime-adapters`.
 

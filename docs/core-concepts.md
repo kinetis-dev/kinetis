@@ -14,7 +14,7 @@ those files' compiled bytecode between requests; what executing them
 builds does not survive.
 
 A persistent worker (a server process of the Kinetis HTTP server or the
-amphp runtime, FrankenPHP's worker mode, RoadRunner) boots the application once and feeds that
+AMPHP runtime, FrankenPHP's worker mode, RoadRunner) boots the application once and feeds that
 one execution request after request. Bootstrap runs once per worker and
 everything it built stays in memory. That makes one class of bug
 possible that boot-and-die cannot express: **state leaking from one
@@ -238,7 +238,7 @@ catches.
   through this lifecycle, and the built-in `ExceptionHandlerMiddleware`
   that guarantees an uncaught exception still becomes a response.
 - {doc}`runtime-adapters`: exactly how `Kernel` gets driven by the
-  Kinetis HTTP server, the amphp runtime, FrankenPHP, RoadRunner,
+  Kinetis HTTP server, the AMPHP runtime, FrankenPHP, RoadRunner,
   PHP-FPM, and AWS Lambda, and
   what each one is actually responsible for.
 - {doc}`caching`: what the production AOT artifact holds, and what it

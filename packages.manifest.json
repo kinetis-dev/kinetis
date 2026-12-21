@@ -1075,7 +1075,7 @@
             "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and amphp code works unchanged.",
             "namespace": "Kinetis\\EventLoopRevoltBridge\\",
             "testNamespace": "Kinetis\\EventLoopRevoltBridge\\Tests\\",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "php": ">=8.4",
             "requiresDev": [
                 "framework"

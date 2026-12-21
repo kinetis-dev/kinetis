@@ -67,7 +67,7 @@ baked into the framework itself.
 - **Runtime-adapter architecture**: `kinetis/http-server`'s
   `vendor/bin/kinetis-serve` serves the application, many requests at
   once per process, and `kinetis/amphp-adapter`'s
-  `vendor/bin/kinetis-amphp` does the same on amphp's HTTP server. The same `public/index.php`
+  `vendor/bin/kinetis-amphp` does the same on AMPHP's HTTP server. The same `public/index.php`
   runs unmodified under FrankenPHP, RoadRunner, PHP-FPM, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
@@ -150,7 +150,7 @@ repository, and README:
 | Package | What it adds |
 |---|---|
 | [`kinetis/http-server`](https://github.com/kinetis-dev/http-server) | The Kinetis HTTP server, the recommended runtime: one PHP process serves many requests concurrently on Revolt, under a forking supervisor |
-| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | amphp HTTP server runtime: the same process model on amphp's HTTP/1.1 server |
+| [`kinetis/amphp-adapter`](https://github.com/kinetis-dev/amphp-adapter) | AMPHP HTTP server runtime: the same process model on AMPHP's HTTP/1.1 server |
 | [`kinetis/auth`](https://github.com/kinetis-dev/auth) | Opaque Bearer-token authentication middleware |
 | [`kinetis/auth-jwt`](https://github.com/kinetis-dev/auth-jwt) | Stateless JWT authentication (HS256/RS256), with optional per-token revocation |
 | [`kinetis/authorization`](https://github.com/kinetis-dev/authorization) | Unopinionated ability-based authorization: `Gate` wraps any callable Policy check |

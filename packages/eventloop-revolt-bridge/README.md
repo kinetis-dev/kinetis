@@ -5,7 +5,7 @@
 <p align="center">
   <strong>kinetis/eventloop-revolt-bridge</strong>
   <br>
-  <strong>Runs revolt/event-loop and amphp code on the kinetis_eventloop extension</strong>
+  <strong>Runs revolt/event-loop and AMPHP code on the kinetis_eventloop extension</strong>
 </p>
 
 <p align="center">
@@ -22,14 +22,14 @@ Part of [Kinetis](https://kinetis.dev/), a non-blocking PHP framework for
 API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 It does not depend on Kinetis: any application or library built on
-revolt/event-loop or amphp can use it.
+revolt/event-loop or AMPHP can use it.
 
 The [kinetis_eventloop](https://github.com/kinetis-dev/ext-eventloop)
 extension implements the event loop of
 [revolt/event-loop](https://github.com/revoltphp/event-loop) 1.1.0 in C,
 under the `Kinetis\` namespace. This package makes it available under the
 `Revolt\` names, so code written against Revolt, including
-[amphp](https://amphp.org) v3, runs on the extension unchanged.
+[AMPHP](https://amphp.org) v3, runs on the extension unchanged.
 
 ## What it does
 

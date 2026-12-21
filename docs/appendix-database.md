@@ -63,7 +63,7 @@ register:
   queries under a persistent worker is better opened at boot: bind it in
   `bootstrap.php` with `eager: true` (see
   {ref}`database-reference-registration`), which the warmed mysqli pool
-  of the Kinetis HTTP server and the amphp runtime needs
+  of the Kinetis HTTP server and the AMPHP runtime needs
   ({doc}`kinetis-http-server`).
 - **`bootstrap.php` bound the same id.** The replacement wins, the
   bridge's factory never runs, and no client of the bridge's is opened.
@@ -476,7 +476,7 @@ native protocol cost.
 inside the pool for a free connection. It does not apply to PDO, which
 holds one connection per process.
 
-Each server process under the Kinetis HTTP server or the amphp runtime,
+Each server process under the Kinetis HTTP server or the AMPHP runtime,
 each FrankenPHP worker thread and each RoadRunner worker process runs
 the bootstrap chain and builds its own pool for every connection it
 opens, so the ceiling the database sees for one
@@ -486,12 +486,12 @@ connection is:
 worker count × DB_MAX_CONNECTIONS
 ```
 
-`APP_CORES` under the Kinetis HTTP server and the amphp runtime,
+`APP_CORES` under the Kinetis HTTP server and the AMPHP runtime,
 FrankenPHP's `worker.num` or RoadRunner's `pool.num_workers` is the
 worker count: 128 worker threads with
 `DB_MAX_CONNECTIONS=256` can open 32,768 connections. Keep that product
 comfortably below the database's own `max_connections`. A server process
-of the Kinetis HTTP server or the amphp runtime opens its whole pool at
+of the Kinetis HTTP server or the AMPHP runtime opens its whole pool at
 boot, so it holds its share of that ceiling from the start (see
 {doc}`kinetis-http-server`). A request whose
 `concurrently()` fan-out exceeds its worker's pool queues inside the
@@ -503,7 +503,7 @@ the workers.
 ### Connections per link in one process
 
 `DB_DRIVER=auto` selects the native driver only under the Kinetis HTTP
-server, the amphp runtime, FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
+server, the AMPHP runtime, FrankenPHP or RoadRunner's HTTP mode, and PDO everywhere else. A
 command-line process such as `queue:work` or `migrate` therefore runs
 PDO, which holds one blocking connection per link, and
 `DB_MAX_CONNECTIONS` does not apply. `DB_DRIVER=native` selects the

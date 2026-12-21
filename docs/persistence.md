@@ -231,12 +231,12 @@ and to pace requests to a third-party host across processes.
 `DB_DRIVER=auto`, the default, picks the driver from the runtime, and
 application code is the same under either:
 
-- **The Kinetis HTTP server, the amphp runtime, FrankenPHP worker mode
+- **The Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode
   and RoadRunner** get the native `ext-mysqli` or `ext-pgsql` client. A
   query suspends only its own Fiber, so the worker keeps serving other
   requests, and `concurrently()` runs queries side by side on pooled
   connections. The entrypoints of the Kinetis HTTP server
-  (`vendor/bin/kinetis-serve`) and the amphp runtime
+  (`vendor/bin/kinetis-serve`) and the AMPHP runtime
   (`vendor/bin/kinetis-amphp`) both set
   `KINETIS_RUNTIME=resident-event-loop`, which selects native;
   applications do not set it by hand.
@@ -267,7 +267,7 @@ that worker; the injected link is the one that waits without blocking.
 - **Native MySQL.** mysqli has no asynchronous connect, so opening a
   connection blocks the worker. Open the pool at boot with
   `DB_WARM_CONNECTIONS` equal to `DB_MAX_CONNECTIONS` (the Kinetis HTTP
-  server and the amphp runtime default to that; an explicit value wins), and set
+  server and the AMPHP runtime default to that; an explicit value wins), and set
   `DB_CONNECT_TIMEOUT` so an unreachable server bounds the stall (see
   {doc}`performance-tuning`).
 - **Native PostgreSQL.** libpq resolves the host name synchronously.
@@ -284,11 +284,11 @@ waits on.
 
 ## Sizing `maxConnections` under worker mode
 
-Each server process under the Kinetis HTTP server or the amphp runtime,
+Each server process under the Kinetis HTTP server or the AMPHP runtime,
 each FrankenPHP worker thread and each RoadRunner worker process builds
 its own pool of up to `DB_MAX_CONNECTIONS` connections (default 8), so keep the worker count times
 `DB_MAX_CONNECTIONS` below the database's `max_connections`. Under the
-Kinetis HTTP server and the amphp runtime the worker count is
+Kinetis HTTP server and the AMPHP runtime the worker count is
 `APP_CORES`, and each process opens its
 whole pool at boot. PDO holds one connection per process. FrankenPHP starts
 roughly 2× the CPU cores worker threads by default
