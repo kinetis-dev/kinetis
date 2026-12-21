@@ -43,15 +43,6 @@ It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
   the native event loop extension on either version (see
   {doc}`event-loop-extension`).
 
-The database extensions follow the database:
-
-- MySQL: `ext-mysqli` for the native driver the server selects, and
-  `ext-pdo_mysql` for the `migrate*` commands, which always use PDO
-  ({doc}`migrations`);
-- PostgreSQL: `ext-pgsql` (with the `ext-sockets` the supervisor
-  already needs) for the native driver, and `ext-pdo_pgsql` for the
-  `migrate*` commands.
-
 (php-settings)=
 
 ### PHP settings

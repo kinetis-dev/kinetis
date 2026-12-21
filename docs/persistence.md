@@ -19,7 +19,9 @@ The bridge brings in `kinetis/persistence`, which holds the drivers.
 Each driver needs its PHP extension, which Composer suggests rather than
 requires: `ext-pdo_mysql` or `ext-pdo_pgsql` wherever `DB_DRIVER=auto`
 selects PDO, and `ext-mysqli`, or `ext-pgsql` with `ext-sockets`, under a
-persistent worker (see [Driver selection](#driver-selection)).
+persistent worker (see [Driver selection](#driver-selection)). The
+`migrate*` commands always use PDO, so a persistent worker needs the PDO
+extension as well ({doc}`migrations`).
 
 Configure the default connection:
 
