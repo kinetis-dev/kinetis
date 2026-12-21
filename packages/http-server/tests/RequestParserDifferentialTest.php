@@ -55,25 +55,14 @@ final class RequestParserDifferentialTest extends TestCase
     }
 
     /**
-     * A head as a comparable array, every field included, its headers in
-     * the frozen shape: one list per name. Null and a status as they are.
+     * A head as a comparable array, every field included; null and a
+     * status as they are.
      *
      * @return array<string, mixed>|int|null
      */
     private static function view(FrozenParsedHead|ParsedHead|int|null $head): array|int|null
     {
-        if ($head instanceof FrozenParsedHead) {
-            return get_object_vars($head);
-        }
-
-        if ($head instanceof ParsedHead) {
-            $fields = get_object_vars($head);
-            $fields['headers'] = array_map(static fn (string $value): array => [$value], $head->headers);
-
-            return $fields;
-        }
-
-        return $head;
+        return \is_object($head) ? get_object_vars($head) : $head;
     }
 
     /**

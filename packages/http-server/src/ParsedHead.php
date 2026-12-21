@@ -18,9 +18,9 @@ final readonly class ParsedHead
      * @param ?string $authority the absolute-form target's authority, or
      *     else the `Host` header; null when neither names one
      * @param '1.0'|'1.1' $protocolVersion
-     * @param array<string, string> $headers one value per field name,
-     *     under the case the client sent first, repeated fields folded:
-     *     `, ` between values, `; ` for `Cookie`
+     * @param array<string, list<string>> $headers one value per field
+     *     name, under the case the client sent first, repeated fields
+     *     folded: `, ` between values, `; ` for `Cookie`
      * @param array<string, string> $headerNames each lower-case name =>
      *     the name its value is stored under
      * @param int $length the bytes the line and header section take,

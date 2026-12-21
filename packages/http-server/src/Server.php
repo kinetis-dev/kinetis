@@ -201,7 +201,7 @@ final class Server
         $proto = $head->headerNames['x-forwarded-proto'] ?? null;
         $scheme = $proto === null
             ? 'http'
-            : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], $head->headers[$proto]) ?? 'http');
+            : ($this->trustedProxies->forwardedScheme($connection->addresses()[0], $head->headers[$proto][0]) ?? 'http');
 
         if ($head->authority !== null) {
             self::assertPort($head->authority);

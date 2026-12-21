@@ -89,13 +89,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
             return $this->delegate->getHeaders();
         }
 
-        $headers = [];
-
-        foreach ($this->head->headers as $name => $value) {
-            $headers[$name] = [$value];
-        }
-
-        return $headers;
+        return $this->head->headers;
     }
 
     #[\Override]
@@ -121,19 +115,13 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
         $stored = $this->head->headerNames[strtolower($name)] ?? null;
 
-        return $stored === null ? [] : [$this->head->headers[$stored]];
+        return $stored === null ? [] : $this->head->headers[$stored];
     }
 
     #[\Override]
     public function getHeaderLine(string $name): string
     {
-        if ($this->delegate !== null) {
-            return $this->delegate->getHeaderLine($name);
-        }
-
-        $stored = $this->head->headerNames[strtolower($name)] ?? null;
-
-        return $stored === null ? '' : $this->head->headers[$stored];
+        return implode(', ', $this->getHeader($name));
     }
 
     #[\Override]
@@ -191,7 +179,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
         $length = $this->head->headerNames['content-length'] ?? null;
 
-        if ($length !== null && $this->head->headers[$length] !== '0') {
+        if ($length !== null && $this->head->headers[$length] !== ['0']) {
             return false;
         }
 

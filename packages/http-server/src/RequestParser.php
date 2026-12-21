@@ -320,12 +320,12 @@ final class RequestParser
 
             if ($stored === null) {
                 $headerNames[$lower] = $name;
-                $headers[$name] = $values[$i];
+                $headers[$name] = [$values[$i]];
 
                 continue;
             }
 
-            $headers[$stored] .= ($lower === 'cookie' ? '; ' : ', ') . $values[$i];
+            $headers[$stored][0] .= ($lower === 'cookie' ? '; ' : ', ') . $values[$i];
 
             if ($lower === 'host') {
                 $hostRepeated = true;
@@ -340,15 +340,15 @@ final class RequestParser
             return 400;
         }
 
-        $host = $hostName === null ? '' : $headers[$hostName];
+        $host = $hostName === null ? '' : $headers[$hostName][0];
 
         if ($host !== '' && preg_match(self::AUTHORITY, $host) !== 1) {
             return 400;
         }
 
-        $lengths = isset($headerNames['content-length']) ? $headers[$headerNames['content-length']] : null;
-        $codings = isset($headerNames['transfer-encoding']) ? $headers[$headerNames['transfer-encoding']] : null;
-        $expect ??= isset($headerNames['expect']) ? $headers[$headerNames['expect']] : null;
+        $lengths = isset($headerNames['content-length']) ? $headers[$headerNames['content-length']][0] : null;
+        $codings = isset($headerNames['transfer-encoding']) ? $headers[$headerNames['transfer-encoding']][0] : null;
+        $expect ??= isset($headerNames['expect']) ? $headers[$headerNames['expect']][0] : null;
 
         $chunked = false;
         $contentLength = null;
@@ -377,7 +377,7 @@ final class RequestParser
         $keepAlive = $version === '1.1';
 
         if (isset($headerNames['connection'])) {
-            foreach (explode(',', $headers[$headerNames['connection']]) as $option) {
+            foreach (explode(',', $headers[$headerNames['connection']][0]) as $option) {
                 if (strcasecmp(trim($option), 'close') === 0) {
                     $keepAlive = false;
                 }
