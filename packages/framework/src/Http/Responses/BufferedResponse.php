@@ -23,11 +23,11 @@ use Psr\Http\Message\StreamInterface;
  * `withDefaultHeaders()` keeps the default headers it is given, those the
  * response lacks, as the caller's block rather than copying each into
  * the header tables, and their wire lines as one string, appended to
- * the response's own when the head is written: every accessor and the wire lines answer as if each
- * had been set after the response's own headers, in the block's order,
- * and the first call that edits the headers or lists them all folds the
- * block into the tables. The block a caller hands over is read, never
- * written.
+ * the response's own when the head is written: every accessor and the
+ * wire lines answer as if each had been set after the response's own
+ * headers, in the block's order, and the first call that edits the
+ * headers or lists them all folds the block into the tables. The block
+ * a caller hands over is read, never written.
  *
  * @internal
  */

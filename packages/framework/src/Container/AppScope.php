@@ -293,7 +293,8 @@ final class AppScope implements ContainerInterface
         // AppScope::class, so resolve() autowires a disconnected,
         // unbooted AppScope rather than raising and, since it never
         // remembers an unregistered id, another one on every later
-        // resolve. RequestScope self-registers for the identical reason.
+        // resolve. A RequestScope answers RequestScope::class with itself
+        // for the same reason.
         if (!$this->has(self::class)) {
             $this->instance(self::class, $this);
         }
