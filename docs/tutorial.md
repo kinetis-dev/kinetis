@@ -275,8 +275,8 @@ FastCGI. This split matters beyond just "how do I serve HTTP": PHP-FPM
 reboots the whole `public/index.php` script on every single request, and
 under `APP_ENV=development` that reboot re-runs discovery from source, so
 an edit to a controller takes effect on your very next request, no
-restart needed. A persistent-worker runtime (the amphp runtime,
-FrankenPHP or RoadRunner) can't offer that (once a class is loaded in a
+restart needed. A persistent-worker runtime (the Kinetis HTTP server,
+the amphp runtime, FrankenPHP or RoadRunner) can't offer that (once a class is loaded in a
 worker process, PHP has no way to redeclare it with new content), which
 is why local development here runs on PHP-FPM rather than a worker. In
 production, run the Kinetis HTTP server ({doc}`native-http-server`);
