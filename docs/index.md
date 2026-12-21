@@ -253,8 +253,8 @@ authorization
 :caption: Runtime and performance
 :hidden:
 
-amphp-runtime
 native-http-server
+amphp-runtime
 runtime-adapters
 event-loop-extension
 concurrency

@@ -1,13 +1,17 @@
-# Native HTTP Server
+# Kinetis HTTP Server
 
-`kinetis/http-server` serves a Kinetis application from an HTTP/1.1
-server written for Kinetis on the Revolt event loop, without amphp. It
-is an alternative to {doc}`amphp-runtime`, which stays the recommended
-runtime: both fork one process per core under the same supervisor, read
-the same settings, warm the same database pool and drain the same way,
-and each process serves many requests at once, each on its own Fiber.
-The native server does less work per request: a request on a
-kept-alive connection costs one read and one write on its socket.
+`kinetis/http-server` is the recommended way to run a Kinetis
+application, and the first runtime adapter to consider. It is an
+HTTP/1.1 server written for Kinetis on the Revolt event loop: one PHP
+process serves many requests at once, each on its own Fiber, with no
+web server between the client and PHP, and a supervisor
+(`kinetis/process-supervisor`) forks one such process per core. A
+request on a kept-alive connection costs one read and one write on its
+socket.
+
+Terminate TLS and HTTP/2 at the proxy; choose amphp only when the
+process itself must serve TLS or HTTP/2 ({doc}`amphp-runtime`). The
+other runtimes, and how one is chosen, are in {doc}`runtime-adapters`.
 
 The server is opt-in: its entrypoint selects it, and runtime detection
 never does. Application code does not change.
@@ -19,44 +23,156 @@ composer require kinetis/http-server
 vendor/bin/kinetis-serve
 ```
 
-`vendor/bin/kinetis-serve` replaces `public/index.php`, the way
-`vendor/bin/kinetis-amphp` does. Its PHP extensions, PHP settings,
-`APP_*` variables, readiness at `GET /__kinetis/health`, database budget
-and signal handling are the amphp runtime's; read
-{doc}`amphp-runtime` for them. Install one of the two runtime packages,
-not both.
+`vendor/bin/kinetis-serve` replaces `public/index.php`. It finds the
+project root from Composer's bin directory, reads `.env` and the
+environment, binds the listening socket, and forks the server processes.
+Each process boots the application through `HttpStartup`, the same boot
+`public/index.php` runs, and then serves. Install one server runtime
+package, this one or `kinetis/amphp-adapter`, not both.
 
-## What differs from the amphp runtime
+It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
 
-- The request body is read whole, up to `MAX_BODY_SIZE`, before the
-  application runs, and handed to it as a buffered stream. A request
-  that declares a larger body is answered `413` with the message
+- `ext-pcntl`, `ext-posix` and `ext-sockets`, for the supervisor;
+- on PHP 8.5, `ext-event`, required once a process can hold about 1000
+  file descriptors, which the default settings allow: every client
+  connection is a descriptor the process's loop watches,
+  `APP_MAX_CONNECTIONS` defaults to 1000, and the database pool and
+  other clients add their own. PHP 8.6 needs no extension for this (see
+  {doc}`runtime-adapters`'s "Install `ext-event`").
+
+The supervisor is the one the amphp runtime uses, so its PHP settings,
+its loading of the classmap's classes before the fork and its database
+pool are described once, in {doc}`amphp-runtime`: "PHP settings",
+"Loading classes before the fork" and "Database connections" apply to
+this server unchanged. The entrypoint sets
+`KINETIS_RUNTIME=resident-event-loop`, so `DB_DRIVER=auto` selects the
+native non-blocking driver and every process opens its whole pool while
+it boots.
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_HOST` | `0.0.0.0` | Address the listening socket binds |
+| `APP_PORT` | `8080` | Port the listening socket binds |
+| `APP_CORES` | `1` | Server processes to fork |
+| `APP_MAX_CONNECTIONS` | `1000` | Client connections one process holds open at once |
+| `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds a process lets in-flight requests run after `SIGTERM` or `SIGINT` |
+| `APP_KEEPALIVE_TIMEOUT` | `75` | Seconds an idle kept-alive connection stays open |
+| `APP_WRITE_TIMEOUT` | `30` | Seconds a response's unsent bytes may wait without the client taking any before the connection is closed |
+| `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before the fork |
+| `MAX_BODY_SIZE` | `2097152` | Bytes of request body, read whole before the application runs |
+
+The supervisor validates every value before it forks: a port outside
+`0`–`65535`, fewer than one process or connection, or a timeout that is
+not a positive number of seconds stops it at start.
+
+`APP_CORES=1` still forks one server process, so a crashed process is
+restarted the same way as with several. Set `APP_CORES` to the CPUs the
+container may use. Each process holds its own database pool, so the
+server holds `APP_CORES × DB_MAX_CONNECTIONS` connections from boot on.
+
+Keep `APP_KEEPALIVE_TIMEOUT` above the idle timeout of the load
+balancer in front, so the load balancer closes an idle connection first
+and never sends a request into one the server is closing.
+
+## HTTP behaviour
+
+- Keep-alive, and pipelined requests answered in order, one at a time
+  per connection. HTTP/1.0 connections close after each response.
+- Sized and chunked request bodies and `Expect: 100-continue`. The body
+  is read whole, up to `MAX_BODY_SIZE`, before the application runs,
+  and handed to it as a buffered stream. A request that declares a
+  larger body is answered `413` with the message
   `RequestBodyMiddleware` gives, and the connection closes, before any
   of the body is read. A chunked body is refused at the chunk that
   passes the ceiling.
-- Requests whose framing two parsers could read differently are
-  refused with `400` and the connection closes: `Content-Length` with
+- Any method token; origin-form, absolute-form (whose authority wins
+  over `Host`), `*` and `CONNECT` authority targets. A `HEAD` request
+  gets the route's headers and no body, with the `Content-Length` the
+  route declares or, without one, the length of the body it returned.
+- Requests whose framing two parsers could read differently are refused
+  with `400` and the connection closes: `Content-Length` with
   `Transfer-Encoding`, `Content-Length` values that differ, a coding
   other than exactly `chunked`, a folded or malformed header line, a
   line ended by a bare LF, a missing or repeated `Host` on HTTP/1.1,
   and a trailer section. A request line past 8 KiB is `414`; a header
   section past 32 KiB or 100 fields is `431`.
-- A request's header section must arrive within 10 seconds of its first
-  byte, its body may not go 30 seconds without a byte, and a kept-alive
-  connection closes after `APP_KEEPALIVE_TIMEOUT` idle seconds, 75 by
-  default. Keep it above the idle timeout of the load balancer in
-  front, so the load balancer closes an idle connection first and never
-  sends a request into one the server is closing. A response, streamed or
-  buffered, has no deadline, so an event stream may stay silent past
-  any heartbeat interval. A client that stops reading is cut off
-  instead: once a response's unsent bytes wait `APP_WRITE_TIMEOUT`
-  seconds, 30 by default, without the client taking any, the connection
-  closes as if the client had left.
-- Pipelined requests are answered in order, one at a time per
-  connection. A client that leaves is seen while its request runs, so
+- A request's header section must arrive within 10 seconds of its
+  first byte, and its body may not go 30 seconds without a byte. A
+  kept-alive connection closes after `APP_KEEPALIVE_TIMEOUT` idle
+  seconds.
+- A response, streamed or buffered, has no deadline, so an event stream
+  may stay silent past any heartbeat interval. A client that stops
+  reading is cut off instead: once a response's unsent bytes wait
+  `APP_WRITE_TIMEOUT` seconds without the client taking any, the
+  connection closes as if the client had left. A client that keeps
+  reading is never cut off.
+- A `StreamedResponse` is chunked on a kept-alive connection and ended
+  by closing the connection otherwise. Up to 64 KiB of a body wait
+  between the emitter and the connection; past that, a write waits
+  until the client has taken more.
+- A client that leaves is seen while its request runs, so
   `ClientConnectionInterface::isGone()` turns true before the response
-  is written.
+  is written, and a streamed emitter's next write throws
+  `ClientGoneException`.
 
 TLS, HTTP/2 and h2c, WebSocket, request trailers, streamed request
-bodies and `sendfile` are not supported; put a proxy in front for TLS
-or HTTP/2.
+bodies and `sendfile` are not supported. The server speaks plain
+HTTP/1.1: `REMOTE_ADDR` is the socket peer, the proxy's address behind
+one, and the scheme is `http` unless that peer is listed in
+`TRUSTED_PROXIES` and sends `X-Forwarded-Proto` (see
+{doc}`runtime-adapters`'s "Forwarded headers: trust only your edge").
+
+Requests overlap in one process, so the rules in {doc}`amphp-runtime`'s
+"What runs differently" hold here too: no request data in shared state,
+no `header()` or `echo`, no blocking calls.
+
+## Readiness and health
+
+`GET /__kinetis/health` answers `204` without reaching the application.
+A process starts serving only after its application has booted and its
+pool is open, so an answer means the process that was handed the
+connection is ready. The supervisor binds the socket before any process
+boots, so a TCP connect succeeds before anything is ready: probe the
+health route, not the port.
+
+## Graceful shutdown
+
+`SIGTERM` or `SIGINT` to the supervisor stops the server:
+
+1. The supervisor closes its listening socket and sends `SIGTERM` to
+   every server process. From then on the kernel refuses a new
+   connection instead of queueing it.
+2. Each process stops taking connections, closes its idle ones, and
+   lets in-flight requests run for up to `APP_SHUTDOWN_TIMEOUT`
+   seconds. A request still running then is cut without a response.
+   The process then disposes the application and its pools, and exits.
+3. The supervisor waits for the processes and kills one still running
+   five seconds after the timeout. It exits with status `0` when every
+   process exited on its own, and `1` when it had to kill one.
+
+A server process signalled directly drains the same way, and another
+`SIGTERM` or `SIGINT` while it drains does not cut the drain short.
+
+A server process also drains and exits when its supervisor goes away
+without stopping it, killed or ended by a signal it does not handle:
+it finds its channel to the supervisor closed and stops as if it had
+been sent `SIGTERM`. A process notices while it waits for a
+connection, which it does whenever it holds fewer than
+`APP_MAX_CONNECTIONS`.
+
+The supervisor replaces a server process that dies while it runs, and
+stops with status `1` when one fails to boot five times in a row
+({doc}`amphp-runtime`'s "Signals, draining and restarts" describes the
+restart delays).
+
+## See also
+
+- {doc}`runtime-adapters`: the other runtimes and the settings every
+  runtime shares.
+- {doc}`amphp-runtime`: the runtime for a process that must serve TLS
+  or HTTP/2 itself, and the PHP settings and database pool both
+  runtimes share.
+- {doc}`performance-tuning`: sizing processes and the database pool.
+- {doc}`concurrency`: what overlaps inside one request.
