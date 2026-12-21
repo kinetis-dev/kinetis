@@ -14,6 +14,7 @@ use EventSauce\EventSourcing\Serialization\MessageSerializer;
 use EventSauce\EventSourcing\Serialization\PayloadSerializerSupportingObjectMapperAndSerializablePayload;
 use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
+use Kinetis\Container\Autowire;
 use Kinetis\Container\PackageBootstrapInterface;
 use Kinetis\Container\RequestScope;
 
@@ -27,9 +28,10 @@ use Kinetis\Container\RequestScope;
  * constructed explicitly: left to itself, ConstructingMessageSerializer
  * resolves a process-wide static chosen from an environment variable.
  *
- * AggregateRepositories is bound on every request scope: it holds the
- * request's TransactionGuard and TransactionalEventDispatcher, so it never
- * reaches the application scope.
+ * AggregateRepositories is declared once through
+ * AppScope::bindRequestScoped() and autowired on each request scope that
+ * resolves it: it holds the request's TransactionGuard and
+ * TransactionalEventDispatcher, so it never reaches the application scope.
  */
 final class PackageBootstrap implements PackageBootstrapInterface
 {
@@ -52,8 +54,9 @@ final class PackageBootstrap implements PackageBootstrapInterface
             return new DefaultHeadersDecorator($inflector, new SystemClock());
         });
 
-        $app->onRequestScopeCreated(static function (RequestScope $scope): void {
-            $scope->bind(AggregateRepositories::class);
-        });
+        $app->bindRequestScoped(
+            AggregateRepositories::class,
+            static fn (RequestScope $scope): AggregateRepositories => Autowire::instantiate(AggregateRepositories::class, $scope),
+        );
     }
 }
