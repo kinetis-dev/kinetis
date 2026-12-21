@@ -27,7 +27,7 @@ final class RequestParserTest extends TestCase
         self::assertSame('sort=name', $head->query);
         self::assertSame('example.com:8080', $head->authority);
         self::assertSame('1.1', $head->protocolVersion);
-        self::assertSame(['Host' => ['example.com:8080'], 'X-A' => ['1, 2']], $head->headers);
+        self::assertSame(['Host' => 'example.com:8080', 'X-A' => '1, 2'], $head->headers);
         self::assertSame(['host' => 'Host', 'x-a' => 'X-A'], $head->headerNames);
         self::assertTrue($head->keepAlive);
         self::assertSame('', $body);
@@ -43,7 +43,7 @@ final class RequestParserTest extends TestCase
         $head = RequestParser::head("GET / HTTP/1.1\r\nhost: a\r\nCookie: a=1\r\nX-A: 1\r\ncookie: b=2\r\nx-a:  2 \r\nX-Empty:\r\n\r\n");
 
         self::assertInstanceOf(ParsedHead::class, $head);
-        self::assertSame(['host' => ['a'], 'Cookie' => ['a=1; b=2'], 'X-A' => ['1, 2'], 'X-Empty' => ['']], $head->headers);
+        self::assertSame(['host' => 'a', 'Cookie' => 'a=1; b=2', 'X-A' => '1, 2', 'X-Empty' => ''], $head->headers);
         self::assertSame(['host' => 'host', 'cookie' => 'Cookie', 'x-a' => 'X-A', 'x-empty' => 'X-Empty'], $head->headerNames);
     }
 
