@@ -199,6 +199,29 @@ final class ConnectionTest extends TestCase
         self::assertLessThan(2 * Connection::READ_BYTES, $buffered, 'the framing of the decoded chunks stayed buffered');
     }
 
+    /**
+     * A chunked body read across two writes, its decoded chunks dropped
+     * from the buffer in between, stays in its own request, and the
+     * request pipelined behind it is read from the bytes left over.
+     */
+    public function test_a_chunked_body_split_across_reads_keeps_the_pipelined_request_behind_it_whole(): void
+    {
+        $client = $this->connect(static fn (ServerRequestInterface $request): ResponseInterface => new Response(
+            200,
+            [],
+            $request->getUri()->getPath() . '=' . $request->getBody(),
+        ));
+
+        fwrite($client, "POST /one HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nd");
+        self::wait(0.02);
+        self::assertSame(0, $this->handled);
+        fwrite($client, "e\r\n0\r\n\r\nPOST /two HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nfg");
+        $wire = self::readUntil($client, static fn (string $wire): bool => str_ends_with($wire, '/two=fg'));
+
+        self::assertSame(2, $this->handled);
+        self::assertStringContainsString("\r\n\r\n/one=abcde", $wire);
+    }
+
     public function test_a_handler_that_throws_is_a_500_and_the_connection_serves_the_next_request(): void
     {
         $client = $this->connect(static function (ServerRequestInterface $request): ResponseInterface {
