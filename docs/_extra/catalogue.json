@@ -172,13 +172,13 @@
         {
             "path": "kinetis-http-server.md",
             "title": "Kinetis HTTP Server",
-            "description": "kinetis/http-server: the recommended runtime, an HTTP/1.1 server on Revolt serving many concurrent requests per PHP process under a forking supervisor, with readiness, graceful draining and its APP_* settings",
+            "description": "kinetis/http-server: the recommended runtime, an HTTP/1.1 server on Revolt serving many concurrent requests per PHP process under a forking supervisor, with its PHP settings, class loading before the fork, warm database pool, readiness, graceful draining and APP_* settings",
             "package": "kinetis/http-server"
         },
         {
             "path": "amphp-runtime.md",
             "title": "AMPHP Runtime",
-            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on AMPHP's HTTP/1.1 server and Revolt, with the PHP settings, class loading and warm database pool both runtimes share",
+            "description": "kinetis/amphp-adapter: the Kinetis HTTP server's process model on AMPHP's HTTP/1.1 server and Revolt, under the same supervisor",
             "package": "kinetis/amphp-adapter"
         },
         {

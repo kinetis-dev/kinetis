@@ -1,6 +1,6 @@
 {
     "name": "kinetis/eventloop-revolt-bridge",
-    "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and amphp code works unchanged.",
+    "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and AMPHP code works unchanged.",
     "type": "library",
     "license": "MIT",
     "authors": [

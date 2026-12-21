@@ -53,7 +53,7 @@
                 "vlucas/phpdotenv": "^5.8.1"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the Kinetis HTTP server and the AMPHP runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
             },
             "kinetis": []
         },
@@ -74,8 +74,8 @@
                 "revolt/event-loop": "^1.1.0"
             },
             "suggest": {
-                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
-                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under the amphp runtime, FrankenPHP worker mode and RoadRunner.",
+                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode and RoadRunner.",
+                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode and RoadRunner.",
                 "ext-sockets": "Needed alongside ext-pgsql by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), which ends a connection's transport with socket_shutdown() to abandon a statement without blocking the event loop.",
                 "ext-pdo_mysql": "Needed by the PDO MySQL driver (Kinetis\\Persistence\\Driver\\PdoMysqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
                 "ext-pdo_pgsql": "Needed by the PDO Postgres driver (Kinetis\\Persistence\\Driver\\PdoPgsqlClient), the auto driver's choice everywhere else, PHP-FPM included."
@@ -1027,7 +1027,7 @@
         },
         "amphp-adapter": {
             "name": "kinetis/amphp-adapter",
-            "description": "amphp HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
+            "description": "AMPHP HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
             "namespace": "Kinetis\\AmphpAdapter\\",
             "testNamespace": "Kinetis\\AmphpAdapter\\Tests\\",
             "version": "1.4.0",
@@ -1072,7 +1072,7 @@
         },
         "eventloop-revolt-bridge": {
             "name": "kinetis/eventloop-revolt-bridge",
-            "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and amphp code works unchanged.",
+            "description": "Runs Revolt on the Kinetis event loop extension as a drop-in replacement, so existing Revolt and AMPHP code works unchanged.",
             "namespace": "Kinetis\\EventLoopRevoltBridge\\",
             "testNamespace": "Kinetis\\EventLoopRevoltBridge\\Tests\\",
             "version": "1.0.2",

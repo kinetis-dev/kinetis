@@ -1,6 +1,6 @@
 {
     "name": "kinetis/amphp-adapter",
-    "description": "amphp HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
+    "description": "AMPHP HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
     "type": "library",
     "license": "MIT",
     "authors": [
