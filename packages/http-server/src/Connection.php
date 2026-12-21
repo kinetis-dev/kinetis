@@ -480,6 +480,15 @@ final class Connection implements ClientConnectionInterface
         $this->resumeReading();
 
         if (!$this->processing) {
+            if ($this->buffer === '' && $this->outbox === '' && !$this->closing && !$this->server->stopping) {
+                // Nothing to start, write or close: process() would only
+                // wait, and the next bytes reach onReadable(), which
+                // starts their request itself.
+                $this->wait(self::IDLE);
+
+                return;
+            }
+
             // Off this Fiber, so a pipelined request starts on a Fiber of
             // its own rather than inside this one.
             EventLoop::queue($this->processGuarded(...));
