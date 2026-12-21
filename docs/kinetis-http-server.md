@@ -74,9 +74,8 @@ opcache.jit_buffer_size=64M
 
 Leave `opcache.save_comments` at its default: Kinetis reads attributes
 and docblocks. With `opcache.validate_timestamps=0` PHP never rechecks a
-script on disk, so restart the server after every deploy. The AMPHP
-runtime's example image ({doc}`amphp-runtime`'s "The image") sets all
-of the above.
+script on disk, so restart the server after every deploy. The example
+image ("The image" below) sets all of the above.
 
 The tracing JIT (`opcache.jit=tracing`) is the fastest setting.
 
@@ -101,7 +100,7 @@ with the loaded and failed counts.
 
 The classmap lists every class only when the autoloader is optimized
 (`composer dump-autoload -o`, or `--classmap-authoritative` as the
-AMPHP runtime's example image installs). Without that, only the classes
+example image installs). Without that, only the classes
 of `classmap` autoload rules load. Size `opcache.memory_consumption`,
 `opcache.interned_strings_buffer` and `opcache.max_accelerated_files`
 for the whole classmap, and install production dependencies with
@@ -111,6 +110,29 @@ A compile-time fatal error in any classmap class, such as a vendor
 class the application never uses whose method signature is
 incompatible with its parent, cannot be caught and fails the boot. Set
 `APP_OPCACHE_WARMUP=false` to load classes on first use again.
+
+(kinetis-http-server-image)=
+
+### The image
+
+The package ships an example image,
+`vendor/kinetis/http-server/Dockerfile`
+([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/http-server/Dockerfile)).
+On pinned PHP and Composer images, it installs the extensions above for
+both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), the
+PHP settings above and the application's dependencies, runs
+`kinetis build`, and starts `vendor/bin/kinetis-serve` with a health
+check on `/__kinetis/health`. Its comments name the extensions and
+system packages to drop for a database or `kinetis/i18n` the
+application does not use. Copy it to the application's root and build
+there:
+
+```{code-block} bash
+cp vendor/kinetis/http-server/Dockerfile .
+printf 'vendor\n.kinetis-cache\n.env\n' > .dockerignore
+docker build -t app .
+docker run -p 8080:8080 --env-file .env app
+```
 
 ## Settings
 

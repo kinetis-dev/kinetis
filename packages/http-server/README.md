@@ -45,6 +45,10 @@ process can hold about 1000 file descriptors. It selects the native
 database drivers and warms each pool to `DB_MAX_CONNECTIONS` before the
 process accepts a request.
 
+This package's `Dockerfile` is an example image for an application. It
+installs the extensions for both databases, and `ext-intl` for
+`kinetis/i18n`; an application drops the ones it does not use.
+
 The [Kinetis HTTP server guide](https://kinetis.dev/docs/kinetis-http-server.html)
 is the reference for its `APP_*` settings and their defaults, the
 HTTP/1.1 it speaks, the limits and timeouts it applies, readiness, and

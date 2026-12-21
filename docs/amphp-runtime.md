@@ -35,21 +35,9 @@ before the fork and the native event loop extension in
 The package ships an example image,
 `vendor/kinetis/amphp-adapter/Dockerfile`
 ([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/amphp-adapter/Dockerfile)).
-On pinned PHP and Composer images, it installs those extensions for
-both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), those
-PHP settings and the application's dependencies, runs
-`kinetis build`, and starts `vendor/bin/kinetis-amphp` with a health
-check on `/__kinetis/health`. Its comments name the extensions and
-system packages to drop for a database or `kinetis/i18n` the
-application does not use. Copy it to the application's root and build
-there:
-
-```{code-block} bash
-cp vendor/kinetis/amphp-adapter/Dockerfile .
-printf 'vendor\n.kinetis-cache\n.env\n' > .dockerignore
-docker build -t app .
-docker run -p 8080:8080 --env-file .env app
-```
+It is the Kinetis HTTP server's image ({ref}`kinetis-http-server-image`)
+with `vendor/bin/kinetis-amphp` as its command, and is copied and built
+the same way.
 
 ## Settings
 

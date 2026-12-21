@@ -225,11 +225,11 @@ and the HTTP client register socket watchers, and under FrankenPHP the
 Go server's client sockets share the process's descriptor table, so
 descriptor numbers pass 1024 under load. Install `ext-event`
 (`pecl install event`) in any PHP 8.5 image that uses those clients;
-Revolt selects it automatically. Under the AMPHP runtime every client
-connection is a descriptor the process's own loop watches, up to
-`APP_MAX_CONNECTIONS` (1000 by default), so a PHP 8.5 process needs
-`ext-event` whatever clients the application uses; the runtime's example
-image installs it (see {doc}`amphp-runtime`). `ext-ev` and `ext-uv` also
+Revolt selects it automatically. Under the Kinetis HTTP server and the
+AMPHP runtime every client connection is a descriptor the process's own
+loop watches, up to `APP_MAX_CONNECTIONS` (1000 by default), so a PHP 8.5
+process needs `ext-event` whatever clients the application uses; each
+runtime's example image installs it (see {ref}`kinetis-http-server-image`). `ext-ev` and `ext-uv` also
 work; `ext-uv`'s only release is a beta that must be pinned
 (`pecl install uv-0.3.0`). On PHP 8.6 no extension is needed for this.
 The native event loop extension replaces Revolt's drivers and has no
@@ -479,10 +479,10 @@ to PSR-7.
 
 ## Docker Compose on one EC2 instance
 
-One instance runs the application under the AMPHP runtime, a queue
-worker, PostgreSQL and Redis under Compose. The image is built from the
-AMPHP adapter's example `Dockerfile` (see {doc}`amphp-runtime`'s "The
-image"), which installs the PostgreSQL extensions beside the MySQL
+One instance runs the application under the Kinetis HTTP server, a
+queue worker, PostgreSQL and Redis under Compose. The image is built
+from the Kinetis HTTP server's example `Dockerfile` (see
+{ref}`kinetis-http-server-image`), which installs the PostgreSQL extensions beside the MySQL
 ones: `pgsql` and `sockets` for the server's native driver, and
 `pdo_pgsql` for `migrate`, which holds a PDO session whatever
 `DB_DRIVER` says ({doc}`migrations`). The instance role supplies AWS
@@ -573,8 +573,8 @@ the `pg_isready -h 127.0.0.1` probe. The image's `HEALTHCHECK` requests
 explains for FrankenPHP's image. `stop_grace_period` covers the server's
 drain: Compose waits 10 seconds by default before it kills the
 container, and the server takes up to `APP_SHUTDOWN_TIMEOUT` (20 seconds
-by default) plus five more (see {doc}`amphp-runtime`'s "Signals,
-draining and restarts").
+by default) plus five more (see {doc}`kinetis-http-server`'s "Graceful
+shutdown").
 Stop signal and grace period for the worker are in {doc}`queue`'s
 "Deploys and restarts".
 

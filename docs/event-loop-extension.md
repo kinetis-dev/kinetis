@@ -100,8 +100,8 @@ The extension has no ini settings of its own.
 
 ### In a Docker image
 
-For the AMPHP runtime's example image (see {doc}`amphp-runtime`'s "The
-image"), remove `ext-event`: the `pecl install … event` and
+For the example image of the Kinetis HTTP server or the AMPHP runtime
+(see {ref}`kinetis-http-server-image`), remove `ext-event`: the `pecl install … event` and
 `docker-php-ext-enable event` commands and the `libevent` and
 `libevent-dev` packages. Install the extension in their place, before
 `composer install`, which checks the bridge's `ext-kinetis_eventloop`
@@ -136,7 +136,8 @@ class, interface and enum to its `Kinetis\` counterpart with
 type declarations, final classes and enum cases all see one class.
 
 Nothing else is configured. A Kinetis application picks the loop up
-through Composer alone: the AMPHP runtime, `concurrently()`, the native
+through Composer alone: the Kinetis HTTP server, the AMPHP runtime,
+`concurrently()`, the native
 database drivers, the Redis and HTTP clients and every other package
 that calls `Revolt\EventLoop` run on the extension. The AMPHP runtime's
 supervisor forks its server processes before any loop exists, as it
