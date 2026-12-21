@@ -44,7 +44,8 @@ process can hold about 1000 file descriptors. It selects the native
 database drivers and warms each pool to `DB_MAX_CONNECTIONS` before the
 process accepts a request.
 
-It reads the settings the amphp runtime reads, and `APP_KEEPALIVE_TIMEOUT`:
+It reads the settings the amphp runtime reads, `APP_KEEPALIVE_TIMEOUT` and
+`APP_WRITE_TIMEOUT`:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -54,6 +55,7 @@ It reads the settings the amphp runtime reads, and `APP_KEEPALIVE_TIMEOUT`:
 | `APP_MAX_CONNECTIONS` | `1000` | Client connections per process |
 | `APP_SHUTDOWN_TIMEOUT` | `20` | Seconds to drain in-flight requests on `SIGTERM` or `SIGINT` |
 | `APP_KEEPALIVE_TIMEOUT` | `75` | Seconds an idle kept-alive connection stays open; keep it above the load balancer's idle timeout |
+| `APP_WRITE_TIMEOUT` | `30` | Seconds a response's unsent bytes may wait without the client taking any before the connection closes |
 | `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before forking |
 | `MAX_BODY_SIZE` | `2097152` | Bytes of request body, read whole before the application runs |
 
@@ -85,7 +87,9 @@ It reads the settings the amphp runtime reads, and `APP_KEEPALIVE_TIMEOUT`:
 Each of these answers closes the connection. A request's header section
 must arrive within 10 seconds of its first byte, a body may not go 30
 seconds without a byte, and a kept-alive connection closes after
-`APP_KEEPALIVE_TIMEOUT` idle seconds. A response has no deadline.
+`APP_KEEPALIVE_TIMEOUT` idle seconds. A response has no deadline, but a
+client that stops reading one is closed once its unsent bytes have
+waited `APP_WRITE_TIMEOUT` seconds.
 
 The [native HTTP server guide](https://kinetis.dev/docs/native-http-server.html)
 covers running it beside the [amphp runtime guide](https://kinetis.dev/docs/amphp-runtime.html),

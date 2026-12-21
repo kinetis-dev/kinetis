@@ -48,7 +48,10 @@ not both.
   front, so the load balancer closes an idle connection first and never
   sends a request into one the server is closing. A response, streamed or
   buffered, has no deadline, so an event stream may stay silent past
-  any heartbeat interval.
+  any heartbeat interval. A client that stops reading is cut off
+  instead: once a response's unsent bytes wait `APP_WRITE_TIMEOUT`
+  seconds, 30 by default, without the client taking any, the connection
+  closes as if the client had left.
 - Pipelined requests are answered in order, one at a time per
   connection. A client that leaves is seen while its request runs, so
   `ClientConnectionInterface::isGone()` turns true before the response
