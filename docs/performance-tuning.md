@@ -122,7 +122,12 @@ regularly contradicts.
 at 2 to 3× vCPUs and a pool wide enough that a typical request's fan-out
 doesn't queue inside it. A 20-query route keeps gaining from pool
 width all the way to 20 connections per thread; reads scale until one
-of the two CPUs is genuinely full.
+of the two CPUs is genuinely full. When the fan-out is plain statements
+on one link, run it through `executeAll()`
+({ref}`concurrency-execute-all`) rather than `concurrently()`: the
+statements stay in flight from the request's own Fiber, so a worker's
+memory no longer peaks with a Fiber per query. Pool width governs the
+overlap either way.
 
 **Write-heavy** (per-row `UPDATE`/`INSERT` fan-outs): the opposite.
 The database's write path (row locks, index maintenance, the redo

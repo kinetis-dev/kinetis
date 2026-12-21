@@ -95,6 +95,7 @@ argument contract.
 | You need | Use |
 |---|---|
 | A statement you write yourself | `execute()` on the injected link |
+| Several independent statements at once | `executeAll($db, [[$sql, $params], ...])`: see {ref}`concurrency-execute-all` |
 | Composed filters, joins, pagination, row DTOs, upserts or row locks | {doc}`query-builder`: `new Query($db)` per statement |
 | Entities with an identity map, change tracking and a transactional flush | {doc}`orm`: inject `EntityManager` |
 | Versioned schema changes | {doc}`migrations` |

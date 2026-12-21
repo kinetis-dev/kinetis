@@ -71,6 +71,30 @@ lock. An ordinary PDO client gives up its session after a failed
 statement or `beginTransaction()` and opens a fresh one on its next
 call, without sending the failed statement again.
 
+## Several statements at once
+
+`executeAll()` runs a batch of independent statements and returns their
+results in statement order:
+
+```php
+use function Kinetis\Persistence\executeAll;
+
+[$order, $items] = executeAll($db, [
+    ['SELECT * FROM orders WHERE id = ?', [$id]],
+    ['SELECT COUNT(*) AS n FROM order_items WHERE order_id = ?', [$id]],
+]);
+```
+
+The native clients implement `Contract\ExecutesBatches`: the statements
+run at once, each on its own pooled connection, and the calling Fiber
+waits for all of them, with no Fiber per statement. On any other link, a
+PDO client or a transaction, they run one after another. Either way, one
+statement refused by the parameter check refuses the batch with nothing
+sent. Every other statement runs whatever happens to the rest, and the
+lowest-index failure is rethrown once all of them have finished. A
+Fiber holding a transaction passes the transaction; the native client
+refuses the batch, as it refuses `execute()`.
+
 ## What the host owns
 
 - **A guard per unit of work.** `TransactionGuard::transaction()`

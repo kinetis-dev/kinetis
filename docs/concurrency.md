@@ -89,6 +89,47 @@ thread or a RoadRunner process serves one request at a time, and
 cross-request capacity comes from the worker count (see
 {doc}`runtime-adapters`'s "Sizing FrankenPHP's worker threads").
 
+(concurrency-execute-all)=
+## Several statements on one link
+
+When every task is a SQL statement on the same link, prefer
+`Kinetis\Persistence\executeAll()` to `concurrently()`. It sends each
+statement on its own pooled connection and waits for all of them on the
+calling Fiber:
+
+```{code-block} php
+use function Kinetis\Persistence\executeAll;
+
+[$order, $items] = executeAll($this->db, [
+    ['SELECT * FROM orders WHERE id = ?', [$id]],
+    ['SELECT COUNT(*) AS n FROM order_items WHERE order_id = ?', [$id]],
+]);
+```
+
+`concurrently()` runs each task in a Fiber of its own. `executeAll()`
+keeps the statements in flight from one Fiber, so a wide fan-out does not
+add a Fiber per statement to the request's peak memory or a task
+dispatch to its CPU cost.
+
+- Each statement is a `[sql, params]` pair with `execute()`'s contract,
+  and each result is the `SqlResult` that `execute()` would return.
+  Results come back in statement order.
+- Every statement is checked against its parameters before any is sent.
+  One refusal refuses the batch, and nothing is sent.
+- After that, every statement runs, whatever happens to the others. The
+  lowest-index failure is rethrown once all of them have finished.
+- The native drivers run the batch on up to `DB_MAX_CONNECTIONS`
+  connections at once. A batch wider than the pool queues for
+  connections like any other caller, and a caller already waiting is
+  served first.
+- On any other link, a PDO client or a transaction, the statements run
+  one after another, with the same results and the same failure rule. A
+  Fiber holding a transaction passes the transaction: the root link
+  refuses the batch, as it refuses `execute()`.
+
+Keep `concurrently()` for tasks that are not plain statements on one
+link: a `Query`, an ORM call, a cache read or an HTTP request.
+
 ## When a task fails
 
 Every task runs to completion, successfully or not, before an exception
