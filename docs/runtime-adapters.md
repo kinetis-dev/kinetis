@@ -42,26 +42,38 @@ amphp runtime are never detected: each one's own entrypoint selects it
 
 The choice changes four things an application acts on:
 
-- **Code changes.** A persistent worker (amphp, FrankenPHP, RoadRunner)
-  keeps loaded classes in memory, so an edited controller takes effect
+- **Code changes.** A persistent worker (the Kinetis HTTP server, amphp,
+  FrankenPHP, RoadRunner) keeps loaded classes in memory, so an edited controller takes effect
   after a restart. PHP-FPM under `APP_ENV=development` picks it up on the next
   request.
 - **Request isolation.** Under a persistent worker, application-scoped
-  services outlive the request, and under amphp requests overlap in one
-  process. Request data belongs in the request scope, never in a static
+  services outlive the request, and under the Kinetis HTTP server and
+  amphp requests overlap in one process. Request data belongs in the request scope, never in a static
   or a shared service (see {doc}`container`).
 - **Database I/O.** `DB_DRIVER=auto` selects the native non-blocking
-  drivers under amphp, FrankenPHP and RoadRunner, and one blocking PDO
-  connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
+  drivers under the Kinetis HTTP server (`kinetis-serve` sets
+  `KINETIS_RUNTIME=resident-event-loop`), amphp, FrankenPHP and
+  RoadRunner, and one blocking PDO connection under PHP-FPM and Lambda. {ref}`concurrency-overlap` shows
   what that means for `concurrently()`.
-- **Streaming.** amphp, the native HTTP server, FrankenPHP and PHP-FPM
+- **Streaming.** The Kinetis HTTP server, amphp, FrankenPHP and PHP-FPM
   stream a `StreamedResponse`. RoadRunner answers one with `501`, and
-  Lambda fails the invocation. amphp, the native HTTP server and
+  Lambda fails the invocation. The Kinetis HTTP server, amphp and
   FrankenPHP report a client that leaves mid-stream; see
   {ref}`runtime-client-connection`.
 
 Every runtime also needs the settings under "Request bodies: one contract
 under every runtime" and, behind a proxy, `TRUSTED_PROXIES`.
+
+## Running under the Kinetis HTTP server
+
+```{code-block} bash
+composer require kinetis/http-server
+vendor/bin/kinetis-serve
+```
+
+The entrypoint replaces `public/index.php`. {doc}`native-http-server`
+covers its extensions, settings, process count and draining. It serves
+plain HTTP/1.1 only: terminate TLS and HTTP/2 at the proxy.
 
 ## Running under amphp
 
@@ -869,8 +881,8 @@ SAPIs and is reported by `NoProcessGlobalsRule` (below).
 
 | Runtime | `isGone()` | When it turns true |
 |---|---|---|
+| Kinetis HTTP server | observed | As soon as the server sees the connection close, while the request runs and before the response is written; the next write throws `ClientGoneException`. |
 | amphp | observed | Once amphp has closed the connection, which a write that fails on it does. amphp reads nothing from a connection during the handler, so a departure is seen when the response or a streamed write reaches it; the next write throws `ClientGoneException`. |
-| Native HTTP server | observed | As soon as the server sees the connection close, while the request runs and before the response is written; the next write throws `ClientGoneException`. |
 | FrankenPHP worker mode | observed | At the first write after the client left, which throws `ClientGoneException`. The script keeps running, because FrankenPHP turns `ignore_user_abort` on in worker threads, and the next request starts connected. |
 | RoadRunner | never | No stream is emitted: a streamed response is answered with `501`. |
 | PHP-FPM behind nginx | never, in the supported configuration | PHP ends the script at the first write after nginx closed the FastCGI connection (`ignore_user_abort` is off). Destructors run at shutdown, and upstream connections close with the request. |
