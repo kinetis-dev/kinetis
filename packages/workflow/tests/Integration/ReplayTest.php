@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace Kinetis\Workflow\Tests\Integration;
 
+use InvalidArgumentException;
 use Kinetis\Workflow\Exception\NondeterministicWorkflow;
 use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV1;
 use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV2;
 use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV3;
 use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV4;
+use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV5;
 use Kinetis\Workflow\WorkflowState;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * A deploy that changes a waiting run's code: reordering or removing its
  * recorded calls fails the run before any closure runs, appending a call
- * resumes it.
+ * resumes it, and arguments run() no longer accepts fail it with their
+ * own error.
  */
 final class ReplayTest extends IntegrationTestCase
 {
@@ -78,6 +81,27 @@ final class ReplayTest extends IntegrationTestCase
         self::assertSame(WorkflowState::Completed, $status?->state);
         self::assertSame('worker', $status->result);
         self::assertSame(['notify' => 1], $deployed->probe->counts);
+        self::assertNoErrors($deployed);
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_arguments_that_no_longer_fit_run_fail_the_run_with_their_own_error(string $dialect): void
+    {
+        $link = $this->database($dialect);
+        $id = $this->recordedRun($link);
+
+        $deployed = $this->harness($link, ['test.order' => OrderV5::class]);
+        $deployed->workflows->signal($id, 'go');
+        $deployed->work();
+
+        $status = $deployed->workflows->status($id);
+        self::assertSame(WorkflowState::Failed, $status?->state);
+        self::assertSame(InvalidArgumentException::class, $status->failureClass);
+        self::assertSame(OrderV5::class . '::run() requires "$customer", which the arguments do not carry.', $status->failureMessage);
+        self::assertSame([], $deployed->probe->counts);
         self::assertNoErrors($deployed);
     }
 

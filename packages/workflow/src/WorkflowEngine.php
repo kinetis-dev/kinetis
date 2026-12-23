@@ -98,10 +98,13 @@ final readonly class WorkflowEngine
             $this->retryBaseDelaySeconds,
         );
 
+        $entered = false;
+
         try {
             $arguments = self::arguments($class, (string) $run['args']);
             /** @var object $workflow */
             $workflow = $scope->get($class);
+            $entered = true;
             // Named after the context: the arguments are keyed by parameter.
             $result = new ReflectionMethod($class, 'run')->invokeArgs($workflow, [$context, ...$arguments]);
             $failure = null;
@@ -121,8 +124,10 @@ final readonly class WorkflowEngine
         }
 
         try {
-            // A run that ended short of its recorded calls is not settled by its outcome.
-            if ($context->settleIfRecordsUnreached()) {
+            // A run() that ended short of its recorded calls is not
+            // settled by its outcome. One never entered, its arguments or
+            // its class failing first, settles with that failure.
+            if ($entered && $context->settleIfRecordsUnreached()) {
                 return;
             }
         } catch (LeaseLost) {
