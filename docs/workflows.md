@@ -171,9 +171,9 @@ final class WorkflowSchedules
 ```
 
 - **`workflow:recover`** pushes a continuation for every run that is
-  due and not leased to a live worker: a sleep, a signal timeout or a
-  retry longer than a delayed job carries, a run whose worker died once
-  its lease expires, and a run whose job was lost. It never trusts that
+  due and not leased to a live worker: a sleep or a signal timeout
+  longer than a delayed job carries, a run whose worker died once its
+  lease expires, and a run whose job was lost. It never trusts that
   a job already exists, so a run may get a second job, which does
   nothing. Without it, those runs stay where they stopped; the interval
   sets how late after its due time such a run resumes.
