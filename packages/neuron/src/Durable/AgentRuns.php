@@ -17,6 +17,7 @@ use NeuronAI\Exceptions\InputTranslationException;
 use NeuronAI\Exceptions\RunInFlightException;
 use NeuronAI\Exceptions\WorkflowRefusedException;
 use NeuronAI\Workflow\Executor\ExecutionRequest;
+use NeuronAI\Workflow\Interrupt\InterruptRequest;
 use NeuronAI\Workflow\Interrupt\SleepUntilRequest;
 use NeuronAI\Workflow\Interrupt\WaitForEventRequest;
 use NeuronAI\Workflow\RefusalReason;
@@ -131,8 +132,8 @@ final readonly class AgentRuns
      */
     public function submitApprovalDecisions(string $key, array $decisions): void
     {
-        $run = $this->awaiting($key, ApprovalRequest::class);
-        $this->answer($run, new ApprovalTranslator()->translate($decisions, $run->interrupt));
+        [$run, $interrupt] = $this->awaiting($key, ApprovalRequest::class);
+        $this->answer($run, new ApprovalTranslator()->translate($decisions, $interrupt));
     }
 
     /**
@@ -143,8 +144,8 @@ final readonly class AgentRuns
      */
     public function submitToolResults(string $key, array $results): void
     {
-        $run = $this->awaiting($key, ToolResultsRequest::class);
-        $this->answer($run, new ToolResultsTranslator()->translate($results, $run->interrupt));
+        [$run, $interrupt] = $this->awaiting($key, ToolResultsRequest::class);
+        $this->answer($run, new ToolResultsTranslator()->translate($results, $interrupt));
     }
 
     /**
@@ -154,9 +155,9 @@ final readonly class AgentRuns
      */
     public function signal(string $key, string $event, array $payload = []): void
     {
-        $run = $this->awaiting($key, WaitForEventRequest::class);
+        [$run, $interrupt] = $this->awaiting($key, WaitForEventRequest::class);
 
-        if ($run->interrupt instanceof ApprovalRequest || $run->interrupt->getEventName() !== $event) {
+        if ($interrupt instanceof ApprovalRequest || $interrupt->getEventName() !== $event) {
             throw new InputTranslationException("The run for '{$key}' is not waiting for the event '{$event}'.");
         }
 
@@ -399,21 +400,27 @@ final readonly class AgentRuns
     }
 
     /**
-     * @param class-string<WaitForEventRequest|ToolResultsRequest> $interrupt
+     * The suspended run of a durable agent and the interruption it waits
+     * on, when that is a $class.
+     *
+     * @template T of InterruptRequest
+     * @param class-string<T> $class
+     * @return array{WorkflowRunSnapshot, T}
      */
-    private function awaiting(string $key, string $interrupt): WorkflowRunSnapshot
+    private function awaiting(string $key, string $class): array
     {
         $run = $this->inspect($key);
+        $interrupt = $run?->interrupt;
 
-        if ($run?->status !== WorkflowStatus::Suspended || !$run->interrupt instanceof $interrupt || !$this->isDurable($run->tag)) {
+        if ($run?->status !== WorkflowStatus::Suspended || !$interrupt instanceof $class || !$this->isDurable($run->tag)) {
             throw new InputTranslationException("The run for '{$key}' is not waiting for this input.");
         }
 
-        return $run;
+        return [$run, $interrupt];
     }
 
     /**
-     * @param array<array-key, mixed> $payload
+     * @param array<string, mixed> $payload
      */
     private function answer(WorkflowRunSnapshot $run, array $payload): void
     {

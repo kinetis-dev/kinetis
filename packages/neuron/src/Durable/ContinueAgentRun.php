@@ -18,7 +18,7 @@ final readonly class ContinueAgentRun implements Job
 {
     /**
      * @param class-string<DurableAgent> $agentClass
-     * @param array<array-key, mixed>|null $payload
+     * @param array<string, mixed>|null $payload
      */
     public function __construct(
         public string $agentClass,
