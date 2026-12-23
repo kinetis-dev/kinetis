@@ -1390,6 +1390,70 @@ jobs:
           docker logs php 2>&1 | tail -100
           docker logs sapi 2>&1 | tail -50 || true
 
+  neuron-durable:
+    name: neuron durable runs (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.5', '8.6']
+        mysql:
+          - { name: MySQL, image: "mysql:9.7", healthCmd: "mysqladmin ping -h localhost -u root -proot" }
+          - { name: MariaDB, image: "mariadb:11.4", healthCmd: "mariadb-admin ping -h localhost -u root -proot" }
+    services:
+      mysql:
+        image: ${{ matrix.mysql.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="${{ matrix.mysql.healthCmd }}"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          # pcntl and posix: the crash tests kill a worker process with SIGKILL.
+          extensions: mysqli, pgsql, sockets, pcntl, posix
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+      - name: Install dependencies
+        working-directory: packages/neuron
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Env-gated durable-run suite
+        # tests/Durable/ skips its database tests without MYSQL_HOST/POSTGRES_HOST,
+        # so the ci.yml run of the same suite stays database-free. The
+        # tests start queue worker processes and a stub provider under
+        # `php -S`; no real model is called.
+        working-directory: packages/neuron
+        run: vendor/bin/phpunit tests/Durable
+        env:
+          MYSQL_HOST: 127.0.0.1
+          POSTGRES_HOST: 127.0.0.1
+
   neuron-browser-disconnect:
     name: neuron browser disconnect (${{ matrix.sapi }})
     runs-on: ubuntu-latest
