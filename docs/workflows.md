@@ -102,6 +102,19 @@ what the first run saw. A context call inside a step's closure throws
 `LogicException`, which counts as the closure failing: the step retries
 it and then fails with `StepFailed`.
 
+In the wrong version each replay computes a different value, so the
+run takes another path; the right version gets back what the first run saw:
+
+```{code-block} php
+// Wrong: every replay computes another deadline and another coupon.
+$deadline = new DateTimeImmutable('+3 days');
+$coupon = random_int(1000, 9999);
+
+// Right: the clock is recorded, and the random value is drawn in a step.
+$deadline = $wf->now()->modify('+3 days');
+$coupon = $wf->step('coupon', fn () => random_int(1000, 9999));
+```
+
 Recorded values are JSON values: null, bools, ints, finite floats,
 UTF-8 strings and arrays of those. A step returning anything else, an
 object for example, fails as if it had thrown. A `run()` returning
@@ -282,6 +295,18 @@ That makes the deploy rule:
   a change that reorders or removes calls, and keep the old class until
   its runs have settled.
 
+For a workflow that charges and then ships, a step appended after the
+recorded calls is safe; one inserted between them fails every waiting run
+with `NondeterministicWorkflow`:
+
+```{code-block} php
+$wf->step('charge', fn () => $this->payments->charge($orderId, key: $wf->stepKey()));
+$wf->step('ship', fn () => $this->shipping->createLabel($orderId));
+
+$wf->step('notify', fn () => $this->shipping->notify($orderId)); // safe: after the recorded calls
+// $wf->step('fraud-check', ...) between 'charge' and 'ship' would be unsafe
+```
+
 A changed closure body under the same step name is not detected: a
 replay returns the old step's recorded result, and a step that has not
 run yet runs the new body. Change what a step does under a new name.
@@ -293,6 +318,15 @@ run yet runs the new body. Change what a step does under a new name.
   step's record commits in that same transaction, so the writes and the
   record commit together or not at all. Writes anywhere else, another
   database or an external service, are not covered.
+
+  ```{code-block} php
+  use Kinetis\Persistence\Contract\SqlTransaction;
+
+  $wf->transaction('mark-paid', function (SqlTransaction $tx) use ($orderId): void {
+      $tx->execute('UPDATE orders SET status = ? WHERE id = ?', ['paid', $orderId]);
+  });
+  ```
+
 - **`step()` is at least once.** A worker that dies after `$fn`
   returned and before its result was recorded leaves the step to run
   again. Make the external call idempotent, with `stepKey()` as its key.
@@ -311,6 +345,23 @@ A `transaction()` closure that throws rolls back and fails at once,
 with no retry. A replay throws the same `StepFailed` at the same call,
 so a `catch` takes the same path every time.
 
+A cancelled run compensates the same way. `WorkflowCancelled` is thrown
+once, at the next context call; calls after it run normally:
+
+```{code-block} php
+use Kinetis\Workflow\Exception\WorkflowCancelled;
+
+$charge = $wf->step('charge', fn () => $this->payments->charge($orderId, key: $wf->stepKey()));
+
+try {
+    $wf->awaitSignal('delivered', timeout: new DateInterval('P14D'));
+} catch (WorkflowCancelled) {
+    $wf->step('refund', fn () => $this->payments->refund($charge));
+
+    return 'cancelled'; // the run completes; rethrowing settles it as failed
+}
+```
+
 An exception that escapes `run()` settles the run as failed, recording
 its class and message. A settled run never resumes, by itself or through
 `workflow:recover`.
@@ -325,6 +376,20 @@ from its last record.
 `sleep(DateInterval|DateTimeImmutable)` and `awaitSignal()` park the
 run: the worker records the wait, releases the lease and moves on to
 other jobs. Nothing is held in the worker while a run waits.
+
+A trial that waits a week, reminds the customer, sleeps until the
+trial ends, then downgrades:
+
+```{code-block} php
+public function run(WorkflowContext $wf, string $accountId, DateTimeImmutable $trialEnds): void
+{
+    $wf->sleep(new DateInterval('P7D'));
+    $wf->step('remind', fn () => $this->mailer->sendTrialReminder($accountId));
+
+    $wf->sleep($trialEnds);
+    $wf->step('downgrade', fn () => $this->accounts->downgrade($accountId));
+}
+```
 
 A wait of at most 900 seconds is woken by a delayed continuation job;
 SQS caps a delay there ({doc}`queue`). A longer sleep or signal timeout,
