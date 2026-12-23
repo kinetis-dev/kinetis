@@ -164,7 +164,7 @@ final readonly class AgentRuns
      */
     public function conversation(string $key): array
     {
-        return $this->messages->loadAll($this->workflowId($key));
+        return array_values($this->messages->loadAll($this->workflowId($key)));
     }
 
     /**

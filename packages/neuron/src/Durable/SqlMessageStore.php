@@ -35,6 +35,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         private AllowListSerializer $serializer,
     ) {}
 
+    #[\Override]
     public function loadActive(string $threadId): array
     {
         return $this->messages(
@@ -46,6 +47,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         );
     }
 
+    #[\Override]
     public function loadAll(string $threadId, ?int $limit = null, ?string $before = null): array
     {
         $hash = $this->hash($threadId);
@@ -80,6 +82,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         ));
     }
 
+    #[\Override]
     public function append(string $threadId, Message $message): void
     {
         $id = $message->getId();
@@ -102,6 +105,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         );
     }
 
+    #[\Override]
     public function archive(string $threadId, int $count): void
     {
         $hash = $this->hash($threadId);
@@ -129,6 +133,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         );
     }
 
+    #[\Override]
     public function clear(string $threadId): void
     {
         $this->link->execute('DELETE FROM ' . self::TABLE . ' WHERE thread_hash = ?', [$this->hash($threadId)]);

@@ -92,11 +92,13 @@ final readonly class AllowListSerializer implements Serializer
         $this->allowed = array_values(array_unique([...self::NEURON_CLASSES, ...$classes]));
     }
 
+    #[\Override]
     public function serialize(mixed $value): string
     {
         return serialize($value);
     }
 
+    #[\Override]
     public function unserialize(string $data): mixed
     {
         $value = @unserialize($data, ['allowed_classes' => $this->allowed]);

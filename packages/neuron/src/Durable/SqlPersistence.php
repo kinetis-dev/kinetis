@@ -51,6 +51,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
 
     public function __construct(private MysqlLink|PostgresLink $link) {}
 
+    #[\Override]
     public function get(string $partition, string $key): ?string
     {
         $hash = $this->hash($partition);
@@ -64,6 +65,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
         return $row === null ? null : $this->decode($row, $partition);
     }
 
+    #[\Override]
     public function initializeIfAbsent(
         string $partition,
         string $conditionKey,
@@ -85,6 +87,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
         });
     }
 
+    #[\Override]
     public function writeIfUnchanged(
         string $partition,
         string $conditionKey,
@@ -106,6 +109,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
         });
     }
 
+    #[\Override]
     public function deleteIfUnchanged(string $partition, string $conditionKey, string $expectedValue): bool
     {
         $hash = $this->hash($partition);
@@ -129,6 +133,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
      *
      * @return iterable<string>
      */
+    #[\Override]
     public function partitions(string $prefix = ''): iterable
     {
         $pattern = strtr($prefix, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
