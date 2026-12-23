@@ -83,14 +83,6 @@ return static function (AppScope $app): void {
 three things only the application knows: the connection holding the
 tables, the queue, and its own classes that runs may carry.
 
-| Part | What it is for |
-| --- | --- |
-| `SqlPersistence` | The run records in `kinetis_neuron_records`: Neuron's checkpoints, provider answers and tool results. |
-| `SqlMessageStore` | The conversations in `kinetis_neuron_messages`. |
-| `RunIndex` | Where each run stands and when it is next due, in `kinetis_neuron_run_index`, for the sweeper and prune. |
-| `AllowListSerializer` | Decodes the records and the messages; one instance serves both. |
-| The queue | Carries each run to a worker as a `StartAgentRun` or `ContinueAgentRun` job. |
-
 Requests, queue workers, `neuron:recover-runs` and `neuron:prune-runs`
 all resolve this one binding. `bootstrap.php` runs in every one of those
 processes, which is why the binding lives there. `AgentRuns` and its
@@ -117,7 +109,8 @@ a pool, not a single session.
 
 Construct `AgentRuns` with `new` from its parts instead when other code
 shares them, such as non-durable Neuron agents using the same
-`SqlMessageStore` or `AllowListSerializer`.
+`SqlMessageStore` or `AllowListSerializer`; {doc}`appendix-packages`
+lists the parts and their constructors.
 
 ### Schedule the sweeper
 
