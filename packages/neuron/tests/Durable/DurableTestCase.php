@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Kinetis\Neuron\Tests\Durable;
 
+use Kinetis\Container\AppScope;
 use Kinetis\Neuron\Durable\AgentRuns;
+use Kinetis\Queue\QueueWorker;
 use Kinetis\Neuron\Durable\RunIndex;
 use Kinetis\Neuron\Durable\SqlMessageStore;
 use Kinetis\Neuron\Durable\SqlPersistence;
@@ -14,6 +16,8 @@ use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\QueueSql\SqlQueue;
 use NeuronAI\Chat\Messages\Message;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
@@ -74,6 +78,7 @@ abstract class DurableTestCase extends TestCase
     protected function boot(string $dialect, string $model = 'tool', int $lease = self::LEASE): void
     {
         $this->dialect = $dialect;
+        $this->link?->close();
         $this->link = Backend::link($dialect);
         DurableHarness::migrate($this->link);
         $this->link->execute('DROP TABLE IF EXISTS kinetis_queue_jobs');
@@ -92,6 +97,43 @@ abstract class DurableTestCase extends TestCase
     protected function harness(string $model = 'tool'): DurableHarness
     {
         return new DurableHarness($this->link, self::$provider->base, $model);
+    }
+
+    /**
+     * Processes queued jobs in this process with a real QueueWorker, as
+     * the worker script does, until the queue is empty.
+     *
+     * @return int the jobs processed
+     */
+    protected function work(string $model = 'tool', int $max = 20): int
+    {
+        $errors = new \ArrayObject();
+        $app = new AppScope();
+        $app->instance(LoggerInterface::class, new class ($errors) extends AbstractLogger {
+            /** @param \ArrayObject<int, string> $errors */
+            public function __construct(private readonly \ArrayObject $errors) {}
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                if ($level === 'error') {
+                    $this->errors->append((string) $message);
+                }
+            }
+        });
+        $app->instance(DurableHarness::class, $this->harness($model));
+        $app->instance(AgentRuns::class, $this->runs);
+        $app->boot();
+        $worker = new QueueWorker($app, $this->queue, retryBaseDelaySeconds: 1);
+
+        $processed = 0;
+        while ($processed < $max && $worker->processNext(1)) {
+            $processed++;
+        }
+        $app->dispose();
+
+        self::assertSame([], $errors->getArrayCopy(), 'no job failed');
+
+        return $processed;
     }
 
     /**
