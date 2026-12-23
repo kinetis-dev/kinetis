@@ -983,6 +983,37 @@
                 "bootstrap": "Kinetis\\EventSourcing\\PackageBootstrap"
             }
         },
+        "workflow": {
+            "name": "kinetis/workflow",
+            "description": "Durable, step-checkpointed workflows for Kinetis: a #[Workflow] class's run() is replayed from its recorded steps in MySQL or Postgres by queue workers, surviving crashes, deploys and long waits, with durable sleeps, signals, cancellation and retried steps.",
+            "namespace": "Kinetis\\Workflow\\",
+            "testNamespace": "Kinetis\\Workflow\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "persistence",
+                "queue"
+            ],
+            "requiresDev": [
+                "database-bridge",
+                "migrations",
+                "queue-sql"
+            ],
+            "require": {
+                "psr/log": "^3.0.2"
+            },
+            "suggest": {
+                "kinetis/queue-sql": "Writes each continuation job on the transaction that records the run, the signal or the wait, when the SQL queue shares the workflow tables' database: the job commits or rolls back with it."
+            },
+            "conflict": {
+                "kinetis/queue-sql": "<1.8.1"
+            },
+            "kinetis": {
+                "bootstrap": "Kinetis\\Workflow\\PackageBootstrap",
+                "scan": "Kinetis\\Workflow\\Console\\",
+                "discovery": "Kinetis\\Workflow\\WorkflowRegistry"
+            }
+        },
         "process-supervisor": {
             "name": "kinetis/process-supervisor",
             "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",

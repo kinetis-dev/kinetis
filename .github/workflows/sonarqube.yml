@@ -170,7 +170,7 @@ jobs:
         # path-repo version resolution) refuses by default.
         #
         # Four packages at a time rather than sequentially. orm,
-        # queue-sql and event-sourcing all create kinetis_queue_jobs (the
+        # queue-sql, event-sourcing and workflow all create kinetis_queue_jobs (the
         # table name SqlQueue fixes) in the shared databases, so they run
         # one after another once the parallel batch finishes, and so does
         # amphp-adapter and http-server, which count the database user's
@@ -216,7 +216,7 @@ jobs:
             while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 1; done
           done
           wait
-          for pkg in orm queue-sql event-sourcing amphp-adapter http-server; do run_pkg "$pkg"; done
+          for pkg in orm queue-sql event-sourcing workflow amphp-adapter http-server; do run_pkg "$pkg"; done
           if [ -s /tmp/cov-failed ]; then
             while read -r pkg; do
               echo "::group::$pkg failed"
