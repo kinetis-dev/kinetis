@@ -233,7 +233,8 @@ final class RequestParser
             }
 
             $digits = ltrim($chunk[1], '0');
-            $size = \strlen($digits) > 15 ? \PHP_INT_MAX : (int) hexdec($digits === '' ? '0' : $digits);
+            $hex = $digits === '' ? '0' : $digits;
+            $size = \strlen($digits) > 15 ? \PHP_INT_MAX : (int) hexdec($hex);
             $dataStart = $lineEnd + 1;
 
             if ($size === 0) {

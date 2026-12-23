@@ -458,9 +458,10 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     private function buildUri(): UriInterface
     {
         $head = $this->head;
+        $query = $head->query !== '' ? '?' . $head->query : '';
 
         return $head->authority !== null
-            ? new Uri($this->scheme . '://' . $head->authority . $head->path . ($head->query !== '' ? '?' . $head->query : ''))
+            ? new Uri($this->scheme . '://' . $head->authority . $head->path . $query)
             : (new Uri())->withScheme($this->scheme)->withPath($head->path)->withQuery($head->query);
     }
 

@@ -144,6 +144,7 @@ jobs:
           - { name: queue-failed-jobs, dir: packages/queue-failed-jobs, phpunit: true }
           - { name: event-sourcing, dir: packages/event-sourcing, phpunit: true }
           - { name: scheduler, dir: packages/scheduler, phpunit: true }
+          - { name: workflow, dir: packages/workflow, phpunit: true }
           # ext-intl is a hard `require` the stock Alpine images lack.
           # Composer's platform check is bypassed for the install. PHPUnit
           # and Psalm compile the extension, since Psalm's intl stub lacks

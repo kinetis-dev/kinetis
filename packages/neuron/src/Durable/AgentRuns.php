@@ -586,7 +586,7 @@ final readonly class AgentRuns
     private function isDurable(?string $class): bool
     {
         return $class !== null
-            && preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $class) === 1
+            && preg_match('/^[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*$/D', $class) === 1
             && is_a($class, DurableAgent::class, true)
             && is_a($class, Agent::class, true);
     }

@@ -32,7 +32,7 @@ final readonly class PruneRunsCommand
     {
         $age = $arguments->option('older-than') ?? '';
 
-        if (preg_match('/^([1-9][0-9]{0,8})([smhd])$/D', $age, $match) !== 1) {
+        if (preg_match('/^([1-9]\d{0,8})([smhd])$/D', $age, $match) !== 1) {
             throw new InvalidArgumentException(
                 '--older-than is required as a whole number and a unit, s, m, h or d: --older-than=30d.',
             );

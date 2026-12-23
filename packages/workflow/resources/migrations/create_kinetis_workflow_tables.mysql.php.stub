@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// MySQL and MariaDB version. Copy this file into your own migrations/
+// directory (see kinetis/migrations), renaming it with a timestamp
+// prefix, e.g. 20261223120000_create_kinetis_workflow_tables.php.
+// Required by kinetis/workflow, on the connection
+// WORKFLOW_DB_CONNECTION_NAME names (the default connection when unset).
+//
+// Run ids, workflow names, step names and signal names are compared
+// byte for byte (ascii_bin and utf8mb4_bin): MySQL's default collation
+// ignores case, which would let two ids differing only in case share
+// one run. JSON values are stored as the text kinetis/workflow encoded,
+// not in a JSON column, which would rewrite them on the way in.
+//
+// Times are Unix seconds.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_runs (
+                id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+                workflow VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                args MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                due_at BIGINT NULL,
+                lease_owner VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                lease_token CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+                lease_expires_at BIGINT NULL,
+                result MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                failure_class TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                failure_message TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                cancel_requested SMALLINT NOT NULL DEFAULT 0,
+                created_at BIGINT NOT NULL,
+                updated_at BIGINT NOT NULL,
+                settled_at BIGINT NULL,
+                INDEX kinetis_workflow_runs_status_due_at_index (status, due_at),
+                INDEX kinetis_workflow_runs_status_settled_at_index (status, settled_at)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_steps (
+                run_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                seq INT NOT NULL,
+                kind VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                name VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                outcome VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                result MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                failure_class TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                failure_message TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                attempts INT NOT NULL DEFAULT 0,
+                wake_at BIGINT NULL,
+                recorded_at BIGINT NOT NULL,
+                PRIMARY KEY (run_id, seq)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_signals (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                run_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                name VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                payload MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                consumed_seq INT NULL,
+                received_at BIGINT NOT NULL,
+                INDEX kinetis_workflow_signals_run_name_index (run_id, name, id)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_workflow_signals');
+        $db->execute('DROP TABLE kinetis_workflow_steps');
+        $db->execute('DROP TABLE kinetis_workflow_runs');
+    }
+};

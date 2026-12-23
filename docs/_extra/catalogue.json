@@ -140,6 +140,12 @@
             "package": "kinetis/scheduler"
         },
         {
+            "path": "workflows.md",
+            "title": "Workflows",
+            "description": "kinetis/workflow: write a multi-step process as one #[Workflow] method whose steps are recorded in SQL, replayed by queue workers across crashes and deploys, with durable sleeps, signals, cancellation and retries",
+            "package": "kinetis/workflow"
+        },
+        {
             "path": "auth.md",
             "title": "Authentication",
             "description": "kinetis/auth: opaque Bearer-token authentication middleware",

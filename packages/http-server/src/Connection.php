@@ -517,7 +517,7 @@ final class Connection implements ClientConnectionInterface
             return;
         }
 
-        $this->stream($response, $head, $close);
+        $this->stream($response, $close);
     }
 
     private function respondBuffered(ResponseInterface $response, ParsedHead $head): void
@@ -552,7 +552,7 @@ final class Connection implements ClientConnectionInterface
      * fails closes the connection without the last chunk, so the client
      * sees a truncated body rather than a complete one.
      */
-    private function stream(ResponseInterface&StreamableResponseInterface $response, ParsedHead $head, bool $close): void
+    private function stream(ResponseInterface&StreamableResponseInterface $response, bool $close): void
     {
         $chunked = !$close;
 

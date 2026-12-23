@@ -235,6 +235,7 @@ queue-sqs
 queue-rabbitmq
 queue-failed-jobs
 scheduler
+workflows
 ```
 
 ```{toctree}
