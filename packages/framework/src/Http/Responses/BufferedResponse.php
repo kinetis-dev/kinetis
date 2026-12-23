@@ -194,7 +194,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
     #[\Override]
     public function withProtocolVersion(string $version): static
     {
-        if (preg_match('@^[0-9]+(?:\.[0-9]+)?$@D', $version) !== 1) {
+        if (preg_match('@^\d+(?:\.\d+)?$@D', $version) !== 1) {
             throw new InvalidArgumentException('Protocol version must be a valid HTTP version number');
         }
 

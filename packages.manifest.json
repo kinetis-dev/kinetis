@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.39.0",
+            "version": "1.39.1",
             "bin": [
                 "bin/kinetis"
             ],
@@ -669,7 +669,7 @@
             "description": "Runs Neuron AI providers over kinetis/revolt-http-client: a non-blocking, origin-pinned, deadline- and byte-bounded HttpClientInterface for neuron-core/neuron-ai, safe to share across requests in a persistent worker, an Amazon Bedrock chat and embeddings provider over kinetis/aws-sigv4, the application's own #[McpTool] tools as Neuron tools, called in process in the current request's scope, and durable agent runs executed by queue workers over non-blocking MySQL and Postgres persistence.",
             "namespace": "Kinetis\\Neuron\\",
             "testNamespace": "Kinetis\\Neuron\\Tests\\",
-            "version": "1.6.0",
+            "version": "1.6.1",
             "requires": [
                 "aws-sigv4",
                 "framework",
@@ -1036,7 +1036,7 @@
             "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
             "namespace": "Kinetis\\HttpServer\\",
             "testNamespace": "Kinetis\\HttpServer\\Tests\\",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "requires": [
                 "framework",
                 "process-supervisor"

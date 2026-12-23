@@ -30,6 +30,8 @@ final readonly class SqlMessageStore implements MessageStoreInterface
 
     private const string TABLE = 'kinetis_neuron_messages';
 
+    private const string SELECT_MESSAGES = 'SELECT thread_id, message FROM ' . self::TABLE;
+
     public function __construct(
         private MysqlLink|PostgresLink $link,
         private AllowListSerializer $serializer,
@@ -41,7 +43,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         return $this->messages(
             $threadId,
             $this->link->execute(
-                'SELECT thread_id, message FROM ' . self::TABLE . ' WHERE thread_hash = ? AND archived = 0 ORDER BY seq',
+                self::SELECT_MESSAGES . ' WHERE thread_hash = ? AND archived = 0 ORDER BY seq',
                 [$this->hash($threadId)],
             ),
         );
@@ -68,7 +70,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         if ($limit === null) {
             return $this->messages(
                 $threadId,
-                $this->link->execute('SELECT thread_id, message FROM ' . self::TABLE . " WHERE {$where} ORDER BY seq", $params),
+                $this->link->execute(self::SELECT_MESSAGES . " WHERE {$where} ORDER BY seq", $params),
             );
         }
 
@@ -76,7 +78,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
         return array_reverse($this->messages(
             $threadId,
             $this->link->execute(
-                'SELECT thread_id, message FROM ' . self::TABLE . " WHERE {$where} ORDER BY seq DESC LIMIT {$limit}",
+                self::SELECT_MESSAGES . " WHERE {$where} ORDER BY seq DESC LIMIT {$limit}",
                 $params,
             ),
         ));
