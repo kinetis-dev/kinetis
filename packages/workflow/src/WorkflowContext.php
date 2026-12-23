@@ -311,6 +311,40 @@ final class WorkflowContext
     }
 
     /**
+     * Settles the run as failed with NondeterministicWorkflow when run()
+     * ended, returning or throwing, before reaching every recorded call,
+     * and reports whether it did. The first unreached call is named.
+     *
+     * @internal Called by WorkflowEngine before it settles a run that did not halt.
+     */
+    public function settleIfRecordsUnreached(): bool
+    {
+        $record = $this->records[$this->next] ?? null;
+
+        if ($record === null) {
+            return false;
+        }
+
+        $this->settleNondeterministic(
+            NondeterministicWorkflow::unreached($this->lease->runId, $record->seq, $record->kind->describe($record->name)),
+        );
+
+        return true;
+    }
+
+    /**
+     * Records $mismatch as the run's failure, fenced on the lease, and
+     * halts the context on it.
+     */
+    private function settleNondeterministic(NondeterministicWorkflow $mismatch): void
+    {
+        $this->write(function (SqlTransaction $tx) use ($mismatch): void {
+            $this->store->settle($tx, $this->lease->runId, WorkflowStore::FAILED, null, $mismatch::class, $mismatch->getMessage());
+        }, renew: false);
+        $this->halt = $mismatch;
+    }
+
+    /**
      * Opens the next position: refuses a halted or nested call, settles a
      * mismatch with the recorded call, replays a recorded cancellation,
      * and delivers a requested one at a live position.
@@ -332,10 +366,7 @@ final class WorkflowContext
 
         if ($record !== null && ($record->kind !== $kind || $record->name !== $name)) {
             $mismatch = NondeterministicWorkflow::at($this->lease->runId, $seq, $record->kind->describe($record->name), $kind->describe($name));
-            $this->write(function (SqlTransaction $tx) use ($mismatch): void {
-                $this->store->settle($tx, $this->lease->runId, WorkflowStore::FAILED, null, $mismatch::class, $mismatch->getMessage());
-            }, renew: false);
-            $this->halt = $mismatch;
+            $this->settleNondeterministic($mismatch);
 
             throw $mismatch;
         }

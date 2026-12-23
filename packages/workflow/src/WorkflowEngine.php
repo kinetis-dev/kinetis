@@ -120,6 +120,15 @@ final readonly class WorkflowEngine
             throw $halt;
         }
 
+        try {
+            // A run that ended short of its recorded calls is not settled by its outcome.
+            if ($context->settleIfRecordsUnreached()) {
+                return;
+            }
+        } catch (LeaseLost) {
+            return;
+        }
+
         $this->settle($lease, $name, $result, $failure);
     }
 

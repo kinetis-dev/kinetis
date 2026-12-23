@@ -263,7 +263,9 @@ A worker replays `run()` from the top on every job. The Nth context
 call gets the Nth recorded result, and each recorded call stores its
 kind and name. When the code now makes a different call at a recorded
 position, the run settles as failed with `NondeterministicWorkflow`
-before any closure of the changed code runs.
+before any closure of the changed code runs. Removing a recorded call
+fails the run the same way: a `run()` that returns or throws before
+reaching every recorded call settles as failed, not with its outcome.
 
 That makes the deploy rule:
 
