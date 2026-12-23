@@ -2,6 +2,17 @@
 
 Notable changes to `kinetis/neuron`, newest first.
 
+## 1.6.0
+
+### Added
+
+- Durable agent runs in `Kinetis\Neuron\Durable`: `AgentRuns` starts runs from a request and executes them in queue workers through `StartAgentRun` and `ContinueAgentRun`; `SqlPersistence` and `SqlMessageStore` keep runs and conversations in MySQL or Postgres over a non-blocking link; `AllowListSerializer` decodes only Neuron's classes and the application's; `neuron:recover-runs` resumes runs whose worker died or whose wait is due, and `neuron:prune-runs` deletes settled runs. The tables come from the `create_kinetis_neuron_tables` migration stubs.
+- Requires `kinetis/persistence` and `kinetis/queue`.
+
+### Changed
+
+- `NoWorkerUnsafeNeuronRule` points the blocking stores to `SqlPersistence` and `SqlMessageStore`, and the unrestricted serializers to `AllowListSerializer`.
+
 ## 1.3.7
 
 ### Changed

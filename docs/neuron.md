@@ -4,6 +4,8 @@
 agents inside the Kinetis worker, so an agentic application calls its
 LLM provider without blocking the process, and its agents can use the
 application's own MCP tools and stream their answers to the browser.
+Runs that outlive a request execute durably in queue workers
+({doc}`neuron-durable`).
 
 Install the package:
 
@@ -887,9 +889,9 @@ requests:
 | `CurlHttpClient`, Neuron's default when no client is passed | `curl_exec()` blocks the process for the whole call. |
 | `AmpHttpClient` | `withBaseUri()` and `withHeaders()` change the instance they are called on, and it reads a body with no size limit. A shared instance carries one request's settings into the next. |
 | `Agent::parallelToolCalls()` (`ParallelToolNode`) | It forks the worker process to run tools. |
-| `FilePersistence`, `DatabasePersistence`, `FileMessageStore`, `SQLMessageStore` | Blocking file and PDO I/O. |
-| `RedisPersistence`, `EloquentPersistence`, `EloquentMessageStore` | Blocking phpredis and Eloquent database I/O. |
-| `PhpSerializer`, `IgbinarySerializer` | They unserialize workflow records with no class restriction. |
+| `FilePersistence`, `DatabasePersistence`, `FileMessageStore`, `SQLMessageStore` | Blocking file and PDO I/O. Use `SqlPersistence` and `SqlMessageStore` ({doc}`neuron-durable`). |
+| `RedisPersistence`, `EloquentPersistence`, `EloquentMessageStore` | Blocking phpredis and Eloquent database I/O. Use `SqlPersistence` and `SqlMessageStore` ({doc}`neuron-durable`). |
+| `PhpSerializer`, `IgbinarySerializer` | They unserialize workflow records with no class restriction. Use `AllowListSerializer` ({doc}`neuron-durable`). |
 | `MySQLToolkit`, `PGSQLToolkit` and their tools | Blocking PDO queries. |
 | `FileSystemToolkit` and its tools | Blocking file I/O; `BashTool` waits on a child process. |
 | `SESTool` from the AWS toolkit | The AWS SDK client sends synchronously. |
@@ -901,7 +903,7 @@ requests:
 | `FileEvaluationCache` from Neuron's evaluation tools | Blocking file I/O. |
 | `GeminiVertex`, `AnthropicVertex` | A `NeuronHttpClient` refuses their service-account token request ({ref}`neuron-vertex`). |
 | `OpenAISpeechToText`, `ElevenLabsSpeechToText` | They upload the audio as a multipart body, which `NeuronHttpClient` refuses ({ref}`neuron-call-fails`). |
-| A workflow interrupt and resume | A resumed node runs again from its start and repeats whatever it did before the interrupt that was not memoized. |
+| A workflow interrupt and resume on Neuron's in-memory persistence and message store | The run and its conversation live in one worker's memory: a restart loses them, and no other worker can resume them. Run the agent durably instead ({doc}`neuron-durable`). |
 | `StdioTransport` for MCP, an `McpConnector` configured with `command` | `proc_open()` and blocking pipe reads. |
 | `SseHttpTransport` for MCP, an `McpConnector` configured with `async: true` | `fopen()` on the server URL blocks. |
 | `UsageMeter` from Neuron's evaluation tools | It records into a static, shared by every request in the worker. |
@@ -951,7 +953,7 @@ It reports:
   `async` set to `true`.
 - `UsageMeter::watch()` and `new UsageMeter`.
 
-It does not report a workflow interrupt and resume, streaming under
+It does not report an interrupt and resume on the in-memory defaults, streaming under
 RoadRunner, `TypesenseVectorStore`, an Elasticsearch or OpenSearch store given a client built outside the
 Kinetis factories, a speech-to-text provider given a
 `NeuronHttpClient`, an `McpConnector` configuration that is not an array
@@ -966,3 +968,5 @@ library.
 - {doc}`concurrency`: running several calls at once.
 - {doc}`container`: application and request scope.
 - {doc}`mcp`: declaring `#[McpTool]` tools.
+- {doc}`neuron-durable`: agent runs executed by queue workers, which
+  survive restarts and wait for approvals, events and times.

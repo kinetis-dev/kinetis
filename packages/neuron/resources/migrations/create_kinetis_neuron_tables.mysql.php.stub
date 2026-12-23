@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// MySQL version. Copy this file into your own migrations/ directory (see
+// kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261223120000_create_kinetis_neuron_tables.php.
+// Required by durable agent runs in kinetis/neuron: SqlPersistence,
+// SqlMessageStore and the run index behind neuron:recover-runs and
+// neuron:prune-runs.
+//
+// Hashes and record keys are binary or *_bin so every lookup compares
+// bytes: MySQL's default collation ignores case, which would let two
+// workflow IDs differing only in case read each other's records.
+// Values and messages are base64 text up to MEDIUMTEXT's 16 MiB; the
+// classes refuse a larger one rather than letting a non-strict
+// sql_mode truncate it. max_allowed_packet must exceed the largest
+// statement: MySQL's default of 64 MiB does; MariaDB's default of 16 MiB
+// does not and must be raised, to 64 MiB for example.
+//
+// Times are Unix seconds, the clock Neuron's lease uses.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_records (
+                partition_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                record_key VARBINARY(1024) NOT NULL,
+                partition_name VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                value MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                PRIMARY KEY (partition_hash, record_key)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_messages (
+                seq BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                thread_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                thread_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                message_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                archived SMALLINT NOT NULL DEFAULT 0,
+                message MEDIUMTEXT CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                UNIQUE KEY kinetis_neuron_messages_thread_message_unique (thread_hash, message_id),
+                INDEX kinetis_neuron_messages_thread_seq_index (thread_hash, seq)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_run_index (
+                workflow_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+                workflow_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                due_at BIGINT NULL,
+                updated_at BIGINT NOT NULL,
+                INDEX kinetis_neuron_run_index_due_at_index (due_at),
+                INDEX kinetis_neuron_run_index_status_updated_at_index (status, updated_at)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_neuron_run_index');
+        $db->execute('DROP TABLE kinetis_neuron_messages');
+        $db->execute('DROP TABLE kinetis_neuron_records');
+    }
+};

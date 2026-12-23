@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cd16ddaccdddfa514260a5006b2abb96",
+    "content-hash": "d767a3418a7cbb513438f0d2c069d600",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1286,7 +1286,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "9b39e3d67ec652cd15f3b74b74bb8a4003c459b3"
+                "reference": "09211d457d481b21fc66a08c89fb051dac2d1887"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1311,7 +1311,7 @@
                 "vimeo/psalm": "^7.45.1"
             },
             "suggest": {
-                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the amphp runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
+                "ext-event": "An OS-native Revolt event-loop backend (epoll). Required on PHP 8.5 to lift select()'s 1024 fd-number ceiling under the Kinetis HTTP server and the AMPHP runtime, whose loop watches every client connection, and when the loop watches real sockets (native Postgres driver, Redis, HTTP client) in a FrankenPHP worker process; a MySQL-only FrankenPHP deployment does not need it. On PHP 8.6, Revolt's built-in polling driver lifts the ceiling without an extension. ext-uv/ext-ev work equally."
             },
             "bin": [
                 "bin/kinetis"
@@ -1441,6 +1441,119 @@
                 }
             ],
             "description": "Model Context Protocol 2025-06-18 over JSON-RPC 2.0: envelope validation, typed tool and resource contracts, progress notifications, and checked newline-delimited stdio framing. Requires PHP only.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/persistence",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../persistence",
+                "reference": "c57994775730c53bf9e2aeb67ec87c5bbd17c1a5"
+            },
+            "require": {
+                "php": ">=8.5 <8.7",
+                "psr/log": "^3.0.2",
+                "revolt/event-loop": "^1.1.0"
+            },
+            "conflict": {
+                "kinetis/orm": "<1.17.0"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "kinetis/framework": "dev-main",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "suggest": {
+                "ext-mysqli": "Needed by the native MySQL driver (Kinetis\\Persistence\\Driver\\MysqliAsyncClient), the auto driver's choice under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode and RoadRunner.",
+                "ext-pdo_mysql": "Needed by the PDO MySQL driver (Kinetis\\Persistence\\Driver\\PdoMysqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
+                "ext-pdo_pgsql": "Needed by the PDO Postgres driver (Kinetis\\Persistence\\Driver\\PdoPgsqlClient), the auto driver's choice everywhere else, PHP-FPM included.",
+                "ext-pgsql": "Needed by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), the auto driver's choice under the Kinetis HTTP server, the AMPHP runtime, FrankenPHP worker mode and RoadRunner.",
+                "ext-sockets": "Needed alongside ext-pgsql by the native Postgres driver (Kinetis\\Persistence\\Driver\\PgsqlAsyncClient), which ends a connection's transport with socket_shutdown() to abandon a statement without blocking the event loop."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\Persistence\\": "src/"
+                },
+                "files": [
+                    "src/functions.php"
+                ]
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\Persistence\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "Runtime-matched MySQL and Postgres clients (mysqli async, ext-pgsql async, PDO) built from a neutral connection definition, with a transaction safety net and injectable SQL instrumentation. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/queue",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../queue",
+                "reference": "a58e5f70a5de90b68112fa5a73a5ca91299263db"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "kinetis/framework": "dev-main",
+                "php": ">=8.5 <8.7",
+                "psr/container": "^2.0.2",
+                "psr/log": "^3.0.2",
+                "revolt/event-loop": "^1.1.0"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "suggest": {
+                "ext-pcntl": "Lets `kinetis queue:work` stop gracefully on SIGTERM, finishing the job in flight instead of being killed mid-job. Not loaded by default in the official PHP Docker images.",
+                "kinetis/queue-failed-jobs": "Records every job the worker gives up on in a MySQL/Postgres table before the backend deletes it, with queue:failed, queue:retry, queue:forget and queue:prune."
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": {
+                    "scan": "Kinetis\\Queue\\Console\\",
+                    "bootstrap": "Kinetis\\Queue\\PackageBootstrap"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\Queue\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\Queue\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A backend-agnostic background job queue for Kinetis, with no fluent job-scheduling DSL. Redis, SQL, SQS, and RabbitMQ backends each live in their own separate package.",
             "transport-options": {
                 "relative": true
             }
@@ -4610,6 +4723,174 @@
             ],
             "time": "2026-11-27T15:41:07+00:00",
             "published-time": "2026-11-27T15:41:12+00:00"
+        },
+        {
+            "name": "kinetis/database-bridge",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../database-bridge",
+                "reference": "e1cc0874ccf7c25396e68b25f520eb41686b84a9"
+            },
+            "require": {
+                "kinetis/framework": "dev-main",
+                "kinetis/persistence": "dev-main",
+                "php": ">=8.5 <8.7",
+                "psr/event-dispatcher": "^1.0.0",
+                "psr/log": "^3.0.2"
+            },
+            "conflict": {
+                "kinetis/orm": "<1.10.0"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "kinetis/mcp": "dev-main",
+                "kinetis/mcp-protocol": "dev-main",
+                "kinetis/orm": "dev-main",
+                "kinetis/query-builder": "dev-main",
+                "kinetis/queue": "dev-main",
+                "nyholm/psr7": "^1.8.3",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "suggest": {
+                "kinetis/migrations": "Migration runner and migrate commands, connecting through this package's connection policy.",
+                "kinetis/orm": "Attributed entities and typed repositories, with entity metadata compiled into the AOT cache: an OrmFactoryRegistry for the worker and a request-scoped EntityManagerRegistry over the default link and every named connection an entity declares, with OrmFactory and EntityManager as the default connection's entries.",
+                "kinetis/query-builder": "Parameterized queries and row-to-DTO mapping over the MysqlLink/PostgresLink this package binds."
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": {
+                    "bootstrap": "Kinetis\\DatabaseBridge\\PackageBootstrap",
+                    "discovery": "Kinetis\\DatabaseBridge\\OrmMetadata"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\DatabaseBridge\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\DatabaseBridge\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/migrations",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../migrations",
+                "reference": "850a272f5332574714f1c82d9464e34d55e15512"
+            },
+            "require": {
+                "kinetis/database-bridge": "dev-main",
+                "kinetis/framework": "dev-main",
+                "kinetis/persistence": "dev-main",
+                "php": ">=8.5 <8.7"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "suggest": {
+                "ext-pdo_mysql": "Required by the migrate* commands when DB_CONNECTION=mysql; migrations always hold one PDO session, whatever DB_DRIVER says.",
+                "ext-pdo_pgsql": "Required by the migrate* commands when DB_CONNECTION=pgsql; migrations always hold one PDO session, whatever DB_DRIVER says."
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": {
+                    "scan": "Kinetis\\Migrations\\Console\\"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\Migrations\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\Migrations\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A thin database migration runner and migrate commands for Kinetis: raw SQL up()/down() migrations for the default connection and named ones, no fluent DDL builder, no schema-diffing.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "kinetis/queue-sql",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../queue-sql",
+                "reference": "82379eaf21ccca6aee66215f0e76609a7c6de82f"
+            },
+            "require": {
+                "kinetis/database-bridge": "dev-main",
+                "kinetis/framework": "dev-main",
+                "kinetis/persistence": "dev-main",
+                "kinetis/queue": "dev-main",
+                "php": ">=8.5 <8.7"
+            },
+            "require-dev": {
+                "infection/infection": "^0.35.16",
+                "phpstan/phpstan": "^2.4.0",
+                "phpunit/phpunit": "^13.5.4",
+                "vimeo/psalm": "^7.45.1"
+            },
+            "type": "library",
+            "extra": {
+                "kinetis": {
+                    "bootstrap": "Kinetis\\QueueSql\\PackageBootstrap"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Kinetis\\QueueSql\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Kinetis\\QueueSql\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alon Noy"
+                }
+            ],
+            "description": "A SQL-backed (MySQL/Postgres) queue implementation for kinetis/queue's QueueInterface: SELECT ... FOR UPDATE SKIP LOCKED for atomic reservation, token-fenced settlement, and a finite visibility timeout that redelivers a crashed worker's job.",
+            "transport-options": {
+                "relative": true
+            }
         },
         {
             "name": "marc-mabe/php-enum",
@@ -8982,9 +9263,14 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "kinetis/aws-sigv4": 20,
+        "kinetis/database-bridge": 20,
         "kinetis/framework": 20,
         "kinetis/mcp": 20,
         "kinetis/mcp-protocol": 20,
+        "kinetis/migrations": 20,
+        "kinetis/persistence": 20,
+        "kinetis/queue": 20,
+        "kinetis/queue-sql": 20,
         "kinetis/revolt-http-client": 20
     },
     "prefer-stable": true,

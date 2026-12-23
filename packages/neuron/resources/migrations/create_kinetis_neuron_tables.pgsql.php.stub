@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// Postgres version. Copy this file into your own migrations/ directory
+// (see kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261223120000_create_kinetis_neuron_tables.php.
+// Required by durable agent runs in kinetis/neuron: SqlPersistence,
+// SqlMessageStore and the run index behind neuron:recover-runs and
+// neuron:prune-runs.
+//
+// Postgres compares text byte-exactly already; the hash columns use the
+// "C" collation so the listing pages in plain byte order. Values and
+// messages are base64 text, because Postgres refuses a NUL byte in a
+// string parameter, and the classes cap them at 16 MiB as on MySQL.
+// BIGSERIAL stands for MySQL's AUTO_INCREMENT, and each index is its own
+// CREATE INDEX statement.
+//
+// Times are Unix seconds, the clock Neuron's lease uses.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_records (
+                partition_hash CHAR(64) COLLATE "C" NOT NULL,
+                record_key VARCHAR(1024) NOT NULL,
+                partition_name VARCHAR(255) NOT NULL,
+                value TEXT NOT NULL,
+                PRIMARY KEY (partition_hash, record_key)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_messages (
+                seq BIGSERIAL PRIMARY KEY,
+                thread_hash CHAR(64) COLLATE "C" NOT NULL,
+                thread_id VARCHAR(255) NOT NULL,
+                message_id VARCHAR(255) NOT NULL,
+                archived SMALLINT NOT NULL DEFAULT 0,
+                message TEXT NOT NULL,
+                CONSTRAINT kinetis_neuron_messages_thread_message_unique UNIQUE (thread_hash, message_id)
+            )
+            SQL);
+
+        $db->execute('CREATE INDEX kinetis_neuron_messages_thread_seq_index ON kinetis_neuron_messages (thread_hash, seq)');
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_neuron_run_index (
+                workflow_hash CHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
+                workflow_id VARCHAR(255) NOT NULL,
+                status VARCHAR(16) NOT NULL,
+                due_at BIGINT NULL,
+                updated_at BIGINT NOT NULL
+            )
+            SQL);
+
+        $db->execute('CREATE INDEX kinetis_neuron_run_index_due_at_index ON kinetis_neuron_run_index (due_at)');
+        $db->execute('CREATE INDEX kinetis_neuron_run_index_status_updated_at_index ON kinetis_neuron_run_index (status, updated_at)');
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_neuron_run_index');
+        $db->execute('DROP TABLE kinetis_neuron_messages');
+        $db->execute('DROP TABLE kinetis_neuron_records');
+    }
+};

@@ -66,12 +66,11 @@ final class NoWorkerUnsafeNeuronRule implements Rule
         . 'Leave parallel tool calls off in a persistent worker.';
 
     private const string STORAGE = '%s does blocking file, database or Redis I/O that stops the worker and its '
-        . 'whole event loop. Keep the chat history and workflow state in Neuron\'s in-memory defaults, '
-        . 'InMemoryMessageStore and InMemoryPersistence, which end with the request.';
+        . 'whole event loop. Keep durable workflow state and chat history in Kinetis\Neuron\Durable\SqlPersistence '
+        . 'and Kinetis\Neuron\Durable\SqlMessageStore, or in Neuron\'s in-memory defaults, which end with the request.';
 
     private const string SERIALIZER = '%s unserializes workflow records with no class restriction, so whoever can '
-        . 'write the workflow store can run code in the worker. Keep workflow state in Neuron\'s default '
-        . 'InMemoryPersistence, which ends with the request.';
+        . 'write the workflow store can run code in the worker. Use Kinetis\Neuron\Durable\AllowListSerializer.';
 
     private const string BLOCKING = '%s does blocking file, database, process or network I/O that stops the worker '
         . 'and its whole event loop, and Neuron has no non-blocking form of it. Leave it out of a persistent worker.';
