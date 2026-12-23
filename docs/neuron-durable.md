@@ -95,8 +95,9 @@ Requests, queue workers, `neuron:recover-runs` and `neuron:prune-runs`
 all resolve this one binding. `bootstrap.php` runs in every one of those
 processes, which is why the binding lives there. `AgentRuns` and its
 parts are application-scoped and hold no run data, so one instance
-serves every request and job of a persistent worker. The last argument,
-`leaseSeconds`, sets the lease ({ref}`neuron-durable-recovery`).
+serves every request and job of a persistent worker. An optional
+`leaseSeconds` argument, 300 by default, sets the lease
+({ref}`neuron-durable-recovery`).
 
 The package binds nothing itself. An application that installs
 `kinetis/neuron` for its providers or tools alone needs no tables and no
