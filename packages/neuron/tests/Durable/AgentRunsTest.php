@@ -164,6 +164,41 @@ final class AgentRunsTest extends DurableTestCase
     }
 
     /**
+     * The approved tool runs, then the provider fails: the run is Failed at
+     * the attempt the continuation claimed, and the queue's retry of the
+     * same job, fenced on the attempt before, resumes it.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_a_continuation_whose_segment_failed_is_resumed_by_its_retry(string $dialect): void
+    {
+        $this->boot($dialect);
+        $this->runs->start(ApprovalAgent::class, 'retry', ['question' => 'charge it']);
+        self::assertSame(1, $this->work());
+
+        $run = $this->runs->inspect('retry');
+        $ids = array_map(static fn (Action $action): string => $action->id, $run?->interrupt?->getActions() ?? []);
+        $this->runs->submitApprovalDecisions('retry', array_fill_keys($ids, 'approve'));
+
+        self::assertSame(1, $this->work('fail', max: 1, failing: true));
+        $failed = $this->runs->inspect('retry');
+        self::assertSame(WorkflowStatus::Failed, $failed?->status);
+        self::assertSame((int) $run?->executionAttempt + 1, $failed->executionAttempt);
+        self::assertSame(1, $this->harness()->effects());
+        self::assertSame(1, $this->queued(), 'the failed delivery was released for a retry');
+
+        usleep(1_500_000);
+        self::assertSame(1, $this->work());
+
+        self::assertNull($this->runs->inspect('retry'), 'the retry completed the run');
+        self::assertSame(1, $this->harness()->effects(), 'the approved tool ran once');
+        self::assertSame(0, $this->queued());
+        $conversation = $this->conversation('retry');
+        self::assertStringStartsWith('AssistantMessage: answer after', (string) end($conversation));
+    }
+
+    /**
      * @param 'mysql'|'pgsql' $dialect
      */
     #[DataProvider('dialects')]

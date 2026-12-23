@@ -201,6 +201,12 @@ final readonly class AgentRuns
      * conflict and every other failure throw, so the queue retries the job
      * under its attempt limit.
      *
+     * A continuation whose own segment failed claimed the next attempt
+     * before it failed, so its retry is stale by exactly that attempt. When
+     * the run is still that failed attempt of the same run, the retry
+     * resumes it without input: the answer the failed segment accepted is
+     * still on the run, and every step and tool result it recorded is kept.
+     *
      * @internal Called by StartAgentRun and ContinueAgentRun.
      */
     public function execute(StartAgentRun|ContinueAgentRun $job, RequestScope $scope): void
@@ -228,7 +234,16 @@ final readonly class AgentRuns
         $this->index->put($job->workflowId, WorkflowStatus::Running->value, time() + $this->leaseSeconds);
 
         try {
-            $agent->run($request);
+            try {
+                $agent->run($request);
+            } catch (WorkflowRefusedException $refused) {
+                $failed = $this->ownFailedAttempt($job, $refused);
+                if ($failed === null) {
+                    throw $refused;
+                }
+
+                $agent->run(ExecutionRequest::resume(null, $failed->runId, $failed->executionAttempt));
+            }
         } catch (WorkflowRefusedException $refused) {
             $this->record($job->workflowId);
 
@@ -244,6 +259,25 @@ final readonly class AgentRuns
         }
 
         $this->record($job->workflowId);
+    }
+
+    /**
+     * The run a continuation's own failed segment left behind: the same
+     * run, failed, at the one attempt after the job's.
+     */
+    private function ownFailedAttempt(StartAgentRun|ContinueAgentRun $job, WorkflowRefusedException $refused): ?WorkflowRunSnapshot
+    {
+        if (!$job instanceof ContinueAgentRun || $refused->reason !== RefusalReason::StaleAttempt) {
+            return null;
+        }
+
+        $run = $this->engine->inspect($job->workflowId);
+
+        return $run?->runId === $job->runId
+            && $run->status === WorkflowStatus::Failed
+            && $run->executionAttempt === $job->attempt + 1
+            ? $run
+            : null;
     }
 
     /**

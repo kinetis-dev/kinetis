@@ -101,11 +101,12 @@ abstract class DurableTestCase extends TestCase
 
     /**
      * Processes queued jobs in this process with a real QueueWorker, as
-     * the worker script does, until the queue is empty.
+     * the worker script does, until no job is available. With $failing a
+     * job is expected to fail and be released for a retry.
      *
      * @return int the jobs processed
      */
-    protected function work(string $model = 'tool', int $max = 20): int
+    protected function work(string $model = 'tool', int $max = 20, bool $failing = false): int
     {
         $errors = new \ArrayObject();
         $app = new AppScope();
@@ -131,7 +132,11 @@ abstract class DurableTestCase extends TestCase
         }
         $app->dispose();
 
-        self::assertSame([], $errors->getArrayCopy(), 'no job failed');
+        if ($failing) {
+            self::assertNotSame([], $errors->getArrayCopy(), 'a job failed');
+        } else {
+            self::assertSame([], $errors->getArrayCopy(), 'no job failed');
+        }
 
         return $processed;
     }
