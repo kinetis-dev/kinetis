@@ -100,7 +100,7 @@ final class WorkflowContext
             $this->park($seq, StepKind::Step, $name, $record, $record->wakeAt);
         }
 
-        $attempts = ($record?->attempts ?? 0) + 1;
+        $attempts = ($record->attempts ?? 0) + 1;
         $this->current = $seq;
 
         try {
@@ -109,7 +109,7 @@ final class WorkflowContext
         } catch (Throwable $failure) {
             $this->current = null;
 
-            return $this->stepFailed($seq, $name, $record, $attempts, $maxAttempts, $failure);
+            $this->stepFailed($seq, $name, $record, $attempts, $maxAttempts, $failure);
         }
 
         $this->current = null;
@@ -188,7 +188,7 @@ final class WorkflowContext
             return;
         }
 
-        $wakeAt = $record?->wakeAt ?? ($until instanceof DateInterval
+        $wakeAt = $record->wakeAt ?? ($until instanceof DateInterval
             ? Wire::after($this->store->clock(), $until)
             : Wire::ceilSeconds($until));
 
