@@ -60,9 +60,7 @@ vendor/bin/kinetis migrate
 
 ### Wire the services
 
-`AgentRuns` is the one service requests and workers use. It and the
-classes it is built from are application-scoped and hold no run data.
-Build them in `bootstrap.php` on the connection the tables are on:
+Durable runs need one service, `AgentRuns`. Bind it in `bootstrap.php`:
 
 ```{code-block} php
 :caption: bootstrap.php
@@ -70,42 +68,55 @@ Build them in `bootstrap.php` on the connection the tables are on:
 use App\Agents\RefundDecision;
 use Kinetis\Container\AppScope;
 use Kinetis\Neuron\Durable\AgentRuns;
-use Kinetis\Neuron\Durable\AllowListSerializer;
-use Kinetis\Neuron\Durable\RunIndex;
-use Kinetis\Neuron\Durable\SqlMessageStore;
-use Kinetis\Neuron\Durable\SqlPersistence;
 use Kinetis\Queue\QueueInterface;
 
 return static function (AppScope $app): void {
-    $app->bind(AllowListSerializer::class, static fn (): AllowListSerializer => new AllowListSerializer([
-        RefundDecision::class,
-    ]));
-
-    $app->bind(SqlMessageStore::class, static fn (AppScope $app): SqlMessageStore => new SqlMessageStore(
+    $app->bind(AgentRuns::class, static fn (AppScope $app): AgentRuns => AgentRuns::onLink(
         $app->get('db.default'),
-        $app->get(AllowListSerializer::class),
-    ));
-
-    $app->bind(AgentRuns::class, static fn (AppScope $app): AgentRuns => new AgentRuns(
-        new SqlPersistence($app->get('db.default')),
-        $app->get(AllowListSerializer::class),
-        $app->get(SqlMessageStore::class),
-        new RunIndex($app->get('db.default')),
         $app->get(QueueInterface::class),
+        allowedClasses: [RefundDecision::class],
     ));
 };
 ```
+
+`AgentRuns::onLink()` builds everything durable runs use from the
+three things only the application knows: the connection holding the
+tables, the queue, and its own classes that runs may carry.
+
+| Part | What it is for |
+| --- | --- |
+| `SqlPersistence` | The run records in `kinetis_neuron_records`: Neuron's checkpoints, provider answers and tool results. |
+| `SqlMessageStore` | The conversations in `kinetis_neuron_messages`. |
+| `RunIndex` | Where each run stands and when it is next due, in `kinetis_neuron_run_index`, for the sweeper and prune. |
+| `AllowListSerializer` | Decodes the records and the messages; one instance serves both. |
+| The queue | Carries each run to a worker as a `StartAgentRun` or `ContinueAgentRun` job. |
+
+Requests, queue workers, `neuron:recover-runs` and `neuron:prune-runs`
+all resolve this one binding. `bootstrap.php` runs in every one of those
+processes, which is why the binding lives there. `AgentRuns` and its
+parts are application-scoped and hold no run data, so one instance
+serves every request and job of a persistent worker. The last argument,
+`leaseSeconds`, sets the lease ({ref}`neuron-durable-recovery`).
+
+The package binds nothing itself. An application that installs
+`kinetis/neuron` for its providers or tools alone needs no tables and no
+sweeper; only the application knows which connection holds the tables;
+and the allow list is the application's security decision.
+
+`allowedClasses` lists every class of yours that appears in a run's
+start event, in the agent's state, in what your tools return, and in a
+message's metadata. Neuron's own classes are always allowed. A record
+naming any other class is refused, and no code of that class runs
+({ref}`neuron-durable-sensitivity`).
 
 `db.default` is the default connection's pooled client
 ({doc}`appendix-database`). A run with parallel branches writes from
 several Fibers at once, each in its own transaction, so the link must be
 a pool, not a single session.
 
-`AllowListSerializer` decodes Neuron's own classes and the ones you list:
-every class that appears in a run's start event, in the agent's state,
-in what your tools return, and in a message's metadata. A record naming
-any other class is refused, and no code of that class runs
-({ref}`neuron-durable-sensitivity`).
+Construct `AgentRuns` with `new` from its parts instead when other code
+shares them, such as non-durable Neuron agents using the same
+`SqlMessageStore` or `AllowListSerializer`.
 
 ### Schedule the sweeper
 
@@ -239,10 +250,11 @@ streams a run that executes inside the request).
 | `status` `Failed` | A segment threw; the job's retries continue it, and it stays failed once they are exhausted ({ref}`neuron-durable-recovery`). |
 | `status` `Completed` | It finished and its outcome is retained until acknowledged. |
 
-The conversation is in the message store under the run's workflow ID:
+`AgentRuns::conversation($key)` returns the key's conversation, every
+run on it included, oldest first:
 
 ```{code-block} php
-$messages = $this->messages->loadAll($this->runs->workflowId("order:{$orderId}"));
+$messages = $this->runs->conversation("order:{$orderId}");
 $answer = end($messages)?->getContent();
 ```
 

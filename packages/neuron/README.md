@@ -147,11 +147,17 @@ $agent = Agent::make()->setAiProvider(new InlineReasoningProvider($provider));
 a run and returns its run ID, queue workers execute it over non-blocking
 MySQL or Postgres storage, and the run survives restarts and crashes,
 waits for approvals, events and times, and runs each tool at most once.
-Nothing runs until the application copies the migration stub, builds the
-services in `bootstrap.php` and schedules `neuron:recover-runs`
+Nothing runs until the application copies the migration stub, binds
+`AgentRuns` in `bootstrap.php` and schedules `neuron:recover-runs`
 ([guide](https://kinetis.dev/docs/neuron-durable.html)):
 
 ```php
+$app->bind(AgentRuns::class, static fn (AppScope $app): AgentRuns => AgentRuns::onLink(
+    $app->get('db.default'),
+    $app->get(QueueInterface::class),
+    allowedClasses: [RefundDecision::class],
+));
+
 $runId = $runs->start(RefundAssistant::class, "order:{$orderId}", ['question' => $text]);
 
 $runs->submitApprovalDecisions("order:{$orderId}", [$callId => 'approve']);

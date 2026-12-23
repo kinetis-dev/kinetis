@@ -16,9 +16,6 @@ declare(strict_types=1);
 
 use Kinetis\Container\AppScope;
 use Kinetis\Neuron\Durable\AgentRuns;
-use Kinetis\Neuron\Durable\RunIndex;
-use Kinetis\Neuron\Durable\SqlMessageStore;
-use Kinetis\Neuron\Durable\SqlPersistence;
 use Kinetis\Neuron\Tests\Durable\Backend;
 use Kinetis\Neuron\Tests\Fixtures\Durable\DurableHarness;
 use Kinetis\Queue\QueueWorker;
@@ -41,15 +38,12 @@ concurrently([static function (): void {
         $kill === false || $kill === '' ? null : $kill,
     );
 
-    $serializer = DurableHarness::serializer();
     $queue = new SqlQueue($link, (int) (getenv('DURABLE_VISIBILITY') ?: 300));
-    $runs = new AgentRuns(
-        new SqlPersistence($link),
-        $serializer,
-        new SqlMessageStore($link, $serializer),
-        new RunIndex($link),
+    $runs = AgentRuns::onLink(
+        $link,
         $queue,
-        (int) (getenv('DURABLE_LEASE') ?: 300),
+        allowedClasses: DurableHarness::ALLOWED,
+        leaseSeconds: (int) (getenv('DURABLE_LEASE') ?: 300),
     );
 
     $app = new AppScope();
