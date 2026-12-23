@@ -36,15 +36,18 @@ final readonly class DurableHarness
         public ?string $killPoint = null,
     ) {}
 
+    /** The fixture application's classes that runs and messages may carry. */
+    public const array ALLOWED = [
+        WaitStartEvent::class,
+        ForkStartEvent::class,
+        ResearchFork::class,
+        LeftEvent::class,
+        RightEvent::class,
+    ];
+
     public static function serializer(): AllowListSerializer
     {
-        return new AllowListSerializer([
-            WaitStartEvent::class,
-            ForkStartEvent::class,
-            ResearchFork::class,
-            LeftEvent::class,
-            RightEvent::class,
-        ]);
+        return new AllowListSerializer(self::ALLOWED);
     }
 
     public static function migrate(MysqlLink|PostgresLink $link): void

@@ -6,6 +6,8 @@ namespace Kinetis\Neuron\Durable;
 
 use InvalidArgumentException;
 use Kinetis\Container\RequestScope;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Queue\Job;
 use Kinetis\Queue\QueueInterface;
 use NeuronAI\Agent\Agent;
@@ -39,6 +41,10 @@ use Throwable;
  *
  * Neuron's run state is the authority for every decision; the
  * {@see RunIndex} only tells the sweeper and prune where to look.
+ *
+ * {@see onLink()} builds it, with its records, conversation store and
+ * index, on one link; the constructor takes the parts for wiring that
+ * shares them elsewhere.
  */
 final readonly class AgentRuns
 {
@@ -70,6 +76,32 @@ final readonly class AgentRuns
         }
 
         $this->engine = new WorkflowEngine($persistence, $serializer);
+    }
+
+    /**
+     * Durable runs on one link, which must be a pool: the records, the
+     * conversations and the index in its database, and one
+     * AllowListSerializer, decoding Neuron's classes and $allowedClasses,
+     * shared by the records and the conversations.
+     *
+     * @param list<class-string> $allowedClasses
+     */
+    public static function onLink(
+        MysqlLink|PostgresLink $link,
+        QueueInterface $queue,
+        array $allowedClasses = [],
+        int $leaseSeconds = 300,
+    ): self {
+        $serializer = new AllowListSerializer($allowedClasses);
+
+        return new self(
+            new SqlPersistence($link),
+            $serializer,
+            new SqlMessageStore($link, $serializer),
+            new RunIndex($link),
+            $queue,
+            $leaseSeconds,
+        );
     }
 
     public function workflowId(string $key): string
@@ -121,6 +153,18 @@ final readonly class AgentRuns
     public function inspect(string $key): ?WorkflowRunSnapshot
     {
         return $this->engine->inspect($this->workflowId($key));
+    }
+
+    /**
+     * Every message of the key's conversation, archived ones included, in
+     * order: every run on the key adds to it, and the last message is the
+     * latest answer.
+     *
+     * @return list<\NeuronAI\Chat\Messages\Message>
+     */
+    public function conversation(string $key): array
+    {
+        return $this->messages->loadAll($this->workflowId($key));
     }
 
     /**
