@@ -1,5 +1,194 @@
 # Benchmarks
 
+The Kinetis HTTP server serves 9.2&times; the requests of the same
+application on FrankenPHP worker mode on `/json`, and reaches 61&ndash;80%
+of Axum, the Rust reference target, on every read test while leading it
+on `/updates`, measured on isolated AWS hardware on December 22, 2026.
+The full methodology and every target's implementation are public in the
+[benchmark repository](https://github.com/kinetis-dev/kinetis-benchmarks),
+so the numbers below are reproducible, not just reported. The August
+2026 comparison against eight other PHP frameworks is kept below as
+[historical benchmarks](#historical-benchmarks-frankenphp-worker-mode-august-18-2026).
+
+The story behind these numbers is told in
+[BLOG POST TITLE](https://kinetis.dev/BLOG-POST-URL).
+
+## Kinetis HTTP server (December 22, 2026)
+
+{doc}`kinetis-http-server` is an HTTP/1.1 server built directly on the
+Revolt event loop, with no web server in front.
+[`kinetis/process-supervisor`](https://github.com/kinetis-dev/process-supervisor)
+forks one process per core, and each process serves many requests at
+once, each on its own Fiber. The server builds the PSR-7 request straight
+from the parsed request bytes and writes the framework's response
+straight to the socket, so no request or response translation sits
+between the server and the framework. Every request is still a full
+Kinetis request: attribute routing, the middleware pipeline, dispatch and
+the async MySQL client.
+
+### What was tested
+
+The same six test types and the same three-instance isolation as the
+historical run: a c6i.2xlarge application instance (8 vCPUs), a separate
+c6i.2xlarge database instance and a c6i.xlarge load generator. Three
+targets ran back to back:
+
+- `kinetis`: the Kinetis HTTP server, 8 processes.
+- `kinetis-frankenphp`: the identical application on FrankenPHP worker
+  mode, 20 worker threads.
+- `axum`: [Axum](https://github.com/tokio-rs/axum) on Tokio with 8
+  worker threads, an outside reference for what a compiled async stack
+  reaches on the same hardware.
+
+Every target gets 128 database connections and passes the benchmark
+repository's correctness validator before it is measured. Each point is
+a 30-second run after a 10-second warmup.
+
+### At the heaviest level
+
+`kinetis` at the heaviest level of each test, against the same
+application on FrankenPHP and against Axum.
+
+<div class="bench-cards">
+<div class="bench-card"><p class="bench-card-test">/json · c=256</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">213,672<span>req/s</span></p><p class="bench-card-margin">+815% over kinetis-frankenphp, 67% of axum</p></div><div class="bench-card"><p class="bench-card-test">/plaintext · c=256</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">216,790<span>req/s</span></p><p class="bench-card-margin">+834% over kinetis-frankenphp, 68% of axum</p></div><div class="bench-card"><p class="bench-card-test">/db · c=256</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">91,775<span>req/s</span></p><p class="bench-card-margin">+449% over kinetis-frankenphp, 69% of axum</p></div><div class="bench-card"><p class="bench-card-test">/fortunes · c=256</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">57,858<span>req/s</span></p><p class="bench-card-margin">+302% over kinetis-frankenphp, 62% of axum</p></div><div class="bench-card"><p class="bench-card-test">/queries · n=20</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">6,594<span>req/s</span></p><p class="bench-card-margin">+63% over kinetis-frankenphp, 80% of axum</p></div><div class="bench-card"><p class="bench-card-test">/updates · n=20</p><p class="bench-card-name bench-card-name--kinetis">kinetis</p><p class="bench-card-value">2,039<span>req/s</span></p><p class="bench-card-margin">&minus;1% over kinetis-frankenphp, 119% of axum</p></div>
+</div>
+
+### Results per test
+
+Requests per second; higher is better. Bar length is relative to the
+fastest result anywhere in that test, so a row reads across columns.
+The highlighted figure leads its column. The last column is p99 latency
+at the heaviest level, as measured by the closed-loop load generator.
+Kinetis rows are tinted.
+
+#### `/json`
+
+Serialize a single JSON object. No database.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">concurrency</th><th>16</th><th>32</th><th>64</th><th>128</th><th>256</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num"><span class="bench-bar" style="width:30.0%"></span><span class="bench-fig">95,679</span></td><td class="num"><span class="bench-bar" style="width:49.1%"></span><span class="bench-fig">156,334</span></td><td class="num"><span class="bench-bar" style="width:62.8%"></span><span class="bench-fig">199,900</span></td><td class="num"><span class="bench-bar" style="width:66.2%"></span><span class="bench-fig">210,804</span></td><td class="num"><span class="bench-bar" style="width:67.1%"></span><span class="bench-fig">213,672</span></td><td class="num p99">2.5</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:6.9%"></span><span class="bench-fig">21,889</span></td><td class="num"><span class="bench-bar" style="width:7.1%"></span><span class="bench-fig">22,715</span></td><td class="num"><span class="bench-bar" style="width:7.2%"></span><span class="bench-fig">22,876</span></td><td class="num"><span class="bench-bar" style="width:7.2%"></span><span class="bench-fig">23,024</span></td><td class="num"><span class="bench-bar" style="width:7.3%"></span><span class="bench-fig">23,346</span></td><td class="num p99">25.8</td></tr><tr><th scope="row">axum</th><td class="num is-best"><span class="bench-bar" style="width:33.3%"></span><span class="bench-fig">105,998</span></td><td class="num is-best"><span class="bench-bar" style="width:54.8%"></span><span class="bench-fig">174,495</span></td><td class="num is-best"><span class="bench-bar" style="width:83.3%"></span><span class="bench-fig">265,103</span></td><td class="num is-best"><span class="bench-bar" style="width:97.2%"></span><span class="bench-fig">309,452</span></td><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">318,407</span></td><td class="num p99">1.3</td></tr></tbody>
+</table>
+</div>
+
+#### `/plaintext`
+
+Return a fixed string. The floor of framework overhead.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">concurrency</th><th>16</th><th>32</th><th>64</th><th>128</th><th>256</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num"><span class="bench-bar" style="width:30.6%"></span><span class="bench-fig">97,480</span></td><td class="num"><span class="bench-bar" style="width:49.2%"></span><span class="bench-fig">157,021</span></td><td class="num"><span class="bench-bar" style="width:63.1%"></span><span class="bench-fig">201,349</span></td><td class="num"><span class="bench-bar" style="width:67.2%"></span><span class="bench-fig">214,468</span></td><td class="num"><span class="bench-bar" style="width:68.0%"></span><span class="bench-fig">216,790</span></td><td class="num p99">2.4</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:6.9%"></span><span class="bench-fig">21,872</span></td><td class="num"><span class="bench-bar" style="width:7.1%"></span><span class="bench-fig">22,550</span></td><td class="num"><span class="bench-bar" style="width:7.2%"></span><span class="bench-fig">22,924</span></td><td class="num"><span class="bench-bar" style="width:7.2%"></span><span class="bench-fig">22,912</span></td><td class="num"><span class="bench-bar" style="width:7.3%"></span><span class="bench-fig">23,221</span></td><td class="num p99">26.0</td></tr><tr><th scope="row">axum</th><td class="num is-best"><span class="bench-bar" style="width:32.6%"></span><span class="bench-fig">103,907</span></td><td class="num is-best"><span class="bench-bar" style="width:54.9%"></span><span class="bench-fig">175,102</span></td><td class="num is-best"><span class="bench-bar" style="width:83.4%"></span><span class="bench-fig">265,923</span></td><td class="num is-best"><span class="bench-bar" style="width:97.3%"></span><span class="bench-fig">310,347</span></td><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">319,001</span></td><td class="num p99">1.2</td></tr></tbody>
+</table>
+</div>
+
+#### `/db`
+
+One random row by primary key, per request.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">concurrency</th><th>16</th><th>32</th><th>64</th><th>128</th><th>256</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num"><span class="bench-bar" style="width:29.5%"></span><span class="bench-fig">39,269</span></td><td class="num"><span class="bench-bar" style="width:49.6%"></span><span class="bench-fig">65,999</span></td><td class="num"><span class="bench-bar" style="width:58.2%"></span><span class="bench-fig">77,416</span></td><td class="num"><span class="bench-bar" style="width:62.9%"></span><span class="bench-fig">83,721</span></td><td class="num"><span class="bench-bar" style="width:69.0%"></span><span class="bench-fig">91,775</span></td><td class="num p99">4.4</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:11.0%"></span><span class="bench-fig">14,588</span></td><td class="num"><span class="bench-bar" style="width:11.3%"></span><span class="bench-fig">15,031</span></td><td class="num"><span class="bench-bar" style="width:11.6%"></span><span class="bench-fig">15,422</span></td><td class="num"><span class="bench-bar" style="width:12.1%"></span><span class="bench-fig">16,074</span></td><td class="num"><span class="bench-bar" style="width:12.6%"></span><span class="bench-fig">16,725</span></td><td class="num p99">32.4</td></tr><tr><th scope="row">axum</th><td class="num is-best"><span class="bench-bar" style="width:40.5%"></span><span class="bench-fig">53,948</span></td><td class="num is-best"><span class="bench-bar" style="width:66.5%"></span><span class="bench-fig">88,519</span></td><td class="num is-best"><span class="bench-bar" style="width:91.8%"></span><span class="bench-fig">122,123</span></td><td class="num is-best"><span class="bench-bar" style="width:97.7%"></span><span class="bench-fig">129,944</span></td><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">133,049</span></td><td class="num p99">3.2</td></tr></tbody>
+</table>
+</div>
+
+#### `/fortunes`
+
+Fetch a table, add a row, sort, render HTML.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">concurrency</th><th>16</th><th>32</th><th>64</th><th>128</th><th>256</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num"><span class="bench-bar" style="width:33.3%"></span><span class="bench-fig">31,361</span></td><td class="num"><span class="bench-bar" style="width:51.7%"></span><span class="bench-fig">48,653</span></td><td class="num"><span class="bench-bar" style="width:55.1%"></span><span class="bench-fig">51,914</span></td><td class="num"><span class="bench-bar" style="width:58.4%"></span><span class="bench-fig">54,979</span></td><td class="num"><span class="bench-bar" style="width:61.4%"></span><span class="bench-fig">57,858</span></td><td class="num p99">5.8</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:13.5%"></span><span class="bench-fig">12,720</span></td><td class="num"><span class="bench-bar" style="width:13.9%"></span><span class="bench-fig">13,049</span></td><td class="num"><span class="bench-bar" style="width:14.2%"></span><span class="bench-fig">13,403</span></td><td class="num"><span class="bench-bar" style="width:14.7%"></span><span class="bench-fig">13,832</span></td><td class="num"><span class="bench-bar" style="width:15.3%"></span><span class="bench-fig">14,405</span></td><td class="num p99">35.9</td></tr><tr><th scope="row">axum</th><td class="num is-best"><span class="bench-bar" style="width:50.9%"></span><span class="bench-fig">47,890</span></td><td class="num is-best"><span class="bench-bar" style="width:83.9%"></span><span class="bench-fig">78,975</span></td><td class="num is-best"><span class="bench-bar" style="width:96.2%"></span><span class="bench-fig">90,550</span></td><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">94,161</span></td><td class="num is-best"><span class="bench-bar" style="width:99.6%"></span><span class="bench-fig">93,822</span></td><td class="num p99">4.7</td></tr></tbody>
+</table>
+</div>
+
+#### `/queries`
+
+N random rows per request, at concurrency 256.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">queries</th><th>1</th><th>5</th><th>10</th><th>15</th><th>20</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num"><span class="bench-bar" style="width:60.9%"></span><span class="bench-fig">79,973</span></td><td class="num"><span class="bench-bar" style="width:19.9%"></span><span class="bench-fig">26,102</span></td><td class="num"><span class="bench-bar" style="width:10.0%"></span><span class="bench-fig">13,116</span></td><td class="num"><span class="bench-bar" style="width:6.7%"></span><span class="bench-fig">8,736</span></td><td class="num"><span class="bench-bar" style="width:5.0%"></span><span class="bench-fig">6,594</span></td><td class="num p99">53.1</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:12.1%"></span><span class="bench-fig">15,866</span></td><td class="num"><span class="bench-bar" style="width:8.1%"></span><span class="bench-fig">10,639</span></td><td class="num"><span class="bench-bar" style="width:5.4%"></span><span class="bench-fig">7,089</span></td><td class="num"><span class="bench-bar" style="width:3.9%"></span><span class="bench-fig">5,154</span></td><td class="num"><span class="bench-bar" style="width:3.1%"></span><span class="bench-fig">4,034</span></td><td class="num p99">69.9</td></tr><tr><th scope="row">axum</th><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">131,300</span></td><td class="num is-best"><span class="bench-bar" style="width:25.2%"></span><span class="bench-fig">33,123</span></td><td class="num is-best"><span class="bench-bar" style="width:12.5%"></span><span class="bench-fig">16,467</span></td><td class="num is-best"><span class="bench-bar" style="width:8.4%"></span><span class="bench-fig">11,034</span></td><td class="num is-best"><span class="bench-bar" style="width:6.3%"></span><span class="bench-fig">8,227</span></td><td class="num p99">37.0</td></tr></tbody>
+</table>
+</div>
+
+#### `/updates`
+
+N rows read and written per request, at concurrency 256.
+
+<div class="bench-scroll">
+<table class="bench-table">
+<thead><tr><th class="corner">queries</th><th>1</th><th>5</th><th>10</th><th>15</th><th>20</th><th class="p99h">p99 ms</th></tr></thead>
+<tbody><tr class="is-kinetis"><th scope="row">kinetis</th><td class="num is-best"><span class="bench-bar" style="width:100.0%"></span><span class="bench-fig">41,800</span></td><td class="num is-best"><span class="bench-bar" style="width:19.7%"></span><span class="bench-fig">8,234</span></td><td class="num is-best"><span class="bench-bar" style="width:9.9%"></span><span class="bench-fig">4,129</span></td><td class="num is-best"><span class="bench-bar" style="width:6.5%"></span><span class="bench-fig">2,724</span></td><td class="num"><span class="bench-bar" style="width:4.9%"></span><span class="bench-fig">2,039</span></td><td class="num p99">256.2</td></tr><tr class="is-kinetis"><th scope="row">kinetis-frankenphp</th><td class="num"><span class="bench-bar" style="width:31.6%"></span><span class="bench-fig">13,202</span></td><td class="num"><span class="bench-bar" style="width:16.7%"></span><span class="bench-fig">6,980</span></td><td class="num"><span class="bench-bar" style="width:9.2%"></span><span class="bench-fig">3,860</span></td><td class="num"><span class="bench-bar" style="width:6.2%"></span><span class="bench-fig">2,610</span></td><td class="num is-best"><span class="bench-bar" style="width:4.9%"></span><span class="bench-fig">2,053</span></td><td class="num p99">201.4</td></tr><tr><th scope="row">axum</th><td class="num"><span class="bench-bar" style="width:81.7%"></span><span class="bench-fig">34,160</span></td><td class="num"><span class="bench-bar" style="width:16.8%"></span><span class="bench-fig">7,008</span></td><td class="num"><span class="bench-bar" style="width:8.2%"></span><span class="bench-fig">3,412</span></td><td class="num"><span class="bench-bar" style="width:5.4%"></span><span class="bench-fig">2,273</span></td><td class="num"><span class="bench-bar" style="width:4.1%"></span><span class="bench-fig">1,708</span></td><td class="num p99">319.7</td></tr></tbody>
+</table>
+</div>
+
+### From FrankenPHP to the HTTP server
+
+The same application on its three runtimes, at the heaviest level of
+each test. The `kinetis-amphp` column (kinetis/amphp-adapter 1.1.0) comes
+from a December 11, 2026 run on the same rig; the other columns come from
+the December 22 run.
+
+| Test | `kinetis-frankenphp` | `kinetis-amphp` | <span class="bench-card-name--kinetis">`kinetis`</span> (HTTP server) | `axum` |
+|---|---|---|---|---|
+| `/json` &middot; c=256 | 23,346 | 47,755 | 213,672 | 318,407 |
+| `/plaintext` &middot; c=256 | 23,221 | 47,129 | 216,790 | 319,001 |
+| `/db` &middot; c=256 | 16,725 | 33,639 | 91,775 | 133,049 |
+| `/fortunes` &middot; c=256 | 14,405 | 26,542 | 57,858 | 93,822 |
+| `/queries` &middot; n=20 | 4,034 | 5,033 | 6,594 | 8,227 |
+| `/updates` &middot; n=20 | 2,053 | 2,038 | 2,039 | 1,708 |
+
+**The less a request waits on the database, the more the runtime
+matters.** On `/json` the HTTP server serves
+<span class="bench-stat-win">4.5&times;</span> the requests of AMPHP and
+<span class="bench-stat-win">9.2&times;</span> those of FrankenPHP. At
+twenty updates per request all three runtimes land within 1% of each
+other, because the database's write path sets that ceiling.
+
+### Reading these results
+
+**The HTTP server is CPU-bound; Axum may not be.** `kinetis` uses all 8
+cores (about 790%) at concurrency 256 on the lighter tests. Axum peaks at
+about 700% on `/json` and `/plaintext`, so the 4-vCPU load generator may
+cap it there, and the share of Axum on those two tests may overstate
+Kinetis's position.
+
+**`/updates` is bound by the database.** At twenty queries per request
+`kinetis` leads `axum` by <span class="bench-stat-win">19%</span>, and
+the two Kinetis runtimes are level. Row locks, index maintenance and the
+redo log set that ceiling.
+
+**One measurement each, not an average.** Every cell is a single run, so
+differences under roughly 5% are not distinguishable from noise. The p99
+column comes from a closed-loop client, which understates tail latency
+under load; this run did not include the fixed-rate latency ramp.
+
+### Versions
+
+| Target | Package | Version | Runtime |
+|---|---|---|---|
+| `kinetis` | kinetis/framework + kinetis/http-server | 1.39.0 + 1.0.0 | PHP 8.6.0 (NTS CLI) |
+| `kinetis-frankenphp` | kinetis/framework | 1.39.0 | PHP 8.6.0 (FrankenPHP 1.14.1, ZTS) |
+| `kinetis-amphp` (December 11) | kinetis/framework + kinetis/amphp-adapter | 1.37.1 + 1.1.0 | PHP 8.5.13 (NTS CLI) |
+| `axum` | axum | 0.8.9 | Rust 1.100.1, Tokio 1.54.1 |
+
+The December 22 Kinetis targets also ran kinetis/persistence 1.10.0 and
+kinetis/query-builder 1.9.2. `kinetis` runs its event loop on the
+kinetis_eventloop C extension (kinetis/ext-eventloop 1.0.0) through
+kinetis/eventloop-revolt-bridge 1.0.2.
+
+## Historical benchmarks: FrankenPHP worker mode (August 18, 2026)
+
+These results predate the Kinetis HTTP server. They remain correct for
+the versions listed. In this section `kinetis` is the FrankenPHP
+worker-mode target, named `kinetis-frankenphp` in the benchmark
+repository today.
+
 Kinetis wins five of six TechEmpower-style benchmark tests against eight
 other PHP frameworks (Laravel, Laravel Octane, Symfony, CodeIgniter,
 Yii2, CakePHP, and Slim on two runtimes), measured on isolated AWS
@@ -7,11 +196,11 @@ hardware on August 18, 2026. TechEmpower sunset its own benchmark
 project in March 2026, so no neutral third party runs this kind of
 comparison anymore, which is exactly why the full methodology and every
 framework's implementation are public in the
-[benchmark repository](https://github.com/aln-1/kinetis-benchmarks): the
+[benchmark repository](https://github.com/kinetis-dev/kinetis-benchmarks): the
 numbers below are reproducible, not just reported. This page covers what
 was tested and what came out, not how the rig is built.
 
-## What was tested
+### What was tested
 
 Six [TechEmpower Framework Benchmarks](https://github.com/TechEmpower/FrameworkBenchmarks)
 test types (`/json`, `/plaintext`, `/db`, `/fortunes`, `/queries`,
@@ -51,7 +240,7 @@ The fairness rules (what was tuned, why, and what was deliberately left
 alone) are documented in full in the repository's own README; they
 aren't repeated here.
 
-## Who leads each test
+### Who leads each test
 
 Winner among the eight competing frameworks at the heaviest level of
 each test, with the margin over second place.
@@ -70,7 +259,7 @@ fan-out has nothing to overlap and pays for the scheduling anyway. Query
 fan-out is where the persistent worker earns its keep (see
 {doc}`runtime-adapters`).
 
-## Every measurement
+### Every measurement
 
 Requests per second; higher is better. Bar length is relative to the
 fastest result anywhere in that test, so a row reads across columns.
@@ -78,7 +267,7 @@ The highlighted figure leads its column. The last column is p99 latency
 at the heaviest level. Kinetis rows are tinted; the same-runtime control
 is marked.
 
-### `/json`
+#### `/json`
 
 Serialize a single JSON object. No database.
 
@@ -89,7 +278,7 @@ Serialize a single JSON object. No database.
 </table>
 </div>
 
-### `/plaintext`
+#### `/plaintext`
 
 Return a fixed string. The floor of framework overhead.
 
@@ -100,7 +289,7 @@ Return a fixed string. The floor of framework overhead.
 </table>
 </div>
 
-### `/db`
+#### `/db`
 
 One random row by primary key, per request.
 
@@ -111,7 +300,7 @@ One random row by primary key, per request.
 </table>
 </div>
 
-### `/fortunes`
+#### `/fortunes`
 
 Fetch a table, add a row, sort, render HTML.
 
@@ -122,7 +311,7 @@ Fetch a table, add a row, sort, render HTML.
 </table>
 </div>
 
-### `/queries`
+#### `/queries`
 
 N random rows per request, at concurrency 256.
 
@@ -133,7 +322,7 @@ N random rows per request, at concurrency 256.
 </table>
 </div>
 
-### `/updates`
+#### `/updates`
 
 N rows read and written per request, at concurrency 256.
 
@@ -145,7 +334,7 @@ N rows read and written per request, at concurrency 256.
 </div>
 
 
-## Same runtime, different framework
+### Same runtime, different framework
 
 `kinetis` and `slim-frankenphp` both run FrankenPHP in worker mode with
 20 workers, so this pair isolates the framework itself from the runtime
@@ -168,7 +357,7 @@ one place where the framework rather than the runtime shows up. The
 single 1.13&times; on `/updates` at five queries is an outlier the
 levels either side of it don't support; treat it as noise.
 
-## RoadRunner: a third runtime
+### RoadRunner: a third runtime
 
 Kinetis also runs on [RoadRunner](https://roadrunner.dev/) (see
 {doc}`runtime-adapters`), a second persistent-worker runtime alongside
@@ -181,7 +370,7 @@ RoadRunner target, built and tuned specifically for that runtime).
 RoadRunner's worker pool was sized the same way as the FrankenPHP worker
 threads above, 2.5&times; vCPUs. Full detail (every concurrency level,
 every query count) is in the
-[benchmark repository](https://github.com/aln-1/kinetis-benchmarks);
+[benchmark repository](https://github.com/kinetis-dev/kinetis-benchmarks);
 this is the overview.
 
 | Test | <span class="bench-card-name--kinetis">`kinetis`</span> (FrankenPHP) | `kinetis-roadrunner` | `spiral-roadrunner` |
@@ -211,7 +400,7 @@ shows on FrankenPHP too. Spiral only edges ahead on `/db` and
 `/fortunes` (<span class="bench-stat-loss">&lt;1&ndash;6%</span>) and
 by a small margin.
 
-## Versions tested
+### Versions tested
 
 | Target | Package | Version | PHP |
 |---|---|---|---|
@@ -232,7 +421,7 @@ than the PHP-FPM targets because that's what the `dunglas/frankenphp`
 image ships (see {doc}`runtime-adapters` for how Kinetis picks a
 runtime).
 
-## Reading these numbers
+### Reading these numbers
 
 **Worker count is a variable this run holds fixed.** Both worker-mode
 targets got 20 workers on 8 vCPUs. An earlier run on a 2-CPU machine
@@ -259,10 +448,10 @@ hardware and configuration do not.
 
 ## Full methodology
 
-The [benchmark repository](https://github.com/aln-1/kinetis-benchmarks)
+The [benchmark repository](https://github.com/kinetis-dev/kinetis-benchmarks)
 has the complete picture: every framework's implementation, the AWS
 infrastructure as code, and the fairness rules applied identically
-across all ten targets, which is everything needed to run the same sweep
+across every target, which is everything needed to run the same sweep
 yourself and check these numbers directly.
 
 ## See also
