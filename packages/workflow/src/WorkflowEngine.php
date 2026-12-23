@@ -100,7 +100,10 @@ final readonly class WorkflowEngine
 
         try {
             $arguments = self::arguments($class, (string) $run['args']);
-            $result = $scope->get($class)->run($context, ...$arguments);
+            /** @var object $workflow */
+            $workflow = $scope->get($class);
+            // Named after the context: the arguments are keyed by parameter.
+            $result = new ReflectionMethod($class, 'run')->invokeArgs($workflow, [$context, ...$arguments]);
             $failure = null;
         } catch (Throwable $e) {
             $result = null;
