@@ -29,7 +29,10 @@ nothing.
 | The sweeper | `neuron:recover-runs`, scheduled every minute, pushes a `ContinueAgentRun` for each run whose worker died and whose lease has expired, and for each run whose timer or event wait is due. |
 
 A run's workflow ID, which is also its chat thread, is `agent:` followed
-by the key the application chooses, for example `agent:order:123`.
+by the key the application chooses, for example `agent:order:123`. It
+names a Neuron workflow run and has nothing to do with
+`kinetis/workflow`'s workflows ({doc}`workflows`), whose runs have ids of
+their own.
 
 (neuron-durable-setup)=
 

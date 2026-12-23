@@ -342,6 +342,21 @@ package turns recording on; there is no on/off key.
 |---|---|---|
 | `FAILED_JOBS_DB_CONNECTION_NAME` | `default` | The database connection the store uses: the `DB_*` keys for `default`, which an unset or blank value selects, and `DB_{NAME}_*` for any other name (see "Database" above). Validated against the connection-name grammar before the link is built. `DB_*_CONNECTION` is that connection's dialect, hence the `_CONNECTION_NAME` suffix. |
 
+### Workflows (`kinetis/workflow`)
+
+Read when `Workflows` or the engine is first resolved: by a request
+starting a run, by `queue:work` running `ExecuteWorkflow`, and by the
+`workflow:recover` and `workflow:prune` commands ({doc}`workflows`).
+
+| Key | Default | Purpose |
+|---|---|---|
+| `WORKFLOW_DB_CONNECTION_NAME` | `default` | The database connection holding the workflow tables: the `DB_*` keys for `default`, which an unset or blank value selects, and `DB_{NAME}_*` for any other name (see "Database" above). Validated against the connection-name grammar. |
+| `WORKFLOW_QUEUE` | `default` | The queue name continuation jobs are pushed to on the bound queue. |
+| `WORKFLOW_LEASE_SECONDS` | `300` | How long a worker holds a run between two recorded calls. Keep it above the longest step. At least 1. |
+
+Step retries wait the queue worker's schedule over
+`QUEUE_RETRY_BASE_DELAY_SECONDS` (see the queue keys above).
+
 ### Migrations (`kinetis/migrations`)
 
 Read by the `migrate*` commands, which connect through the same `DB_*`
