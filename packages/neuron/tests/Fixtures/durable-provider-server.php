@@ -11,6 +11,7 @@ declare(strict_types=1);
  * - `answer`: a text answer naming how many messages it received.
  * - `tool`: a call to the `effect` tool, unless the last message is a
  *   tool result, which it answers with text quoting that result.
+ * - `fail`: a 500 error.
  */
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -31,6 +32,13 @@ $payload = json_decode($body, true);
 $messages = is_array($payload['messages'] ?? null) ? $payload['messages'] : [];
 $last = $messages === [] ? [] : $messages[array_key_last($messages)];
 $count = count($messages);
+
+if (($payload['model'] ?? null) === 'fail') {
+    http_response_code(500);
+    echo json_encode(['error' => ['message' => 'scripted failure']]);
+
+    return;
+}
 
 if (($payload['model'] ?? null) === 'tool' && ($last['role'] ?? null) !== 'tool') {
     $message = [

@@ -209,21 +209,6 @@ abstract class DurableTestCase extends TestCase
         );
     }
 
-    /**
-     * How many sequence values the thread's appends consumed beyond its
-     * rows: an append skipped as a duplicate still takes one, on MySQL's
-     * auto-increment and on a Postgres sequence alike.
-     */
-    protected function skippedAppends(string $key): int
-    {
-        $row = $this->link?->execute(
-            'SELECT COUNT(*) AS n, MIN(seq) AS lo, MAX(seq) AS hi FROM kinetis_neuron_messages WHERE thread_id = ?',
-            [$this->runs->workflowId($key)],
-        )->fetchRow() ?? [];
-
-        return (int) $row['hi'] - (int) $row['lo'] + 1 - (int) $row['n'];
-    }
-
     protected function indexRow(string $key): ?array
     {
         return $this->link?->execute(

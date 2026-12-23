@@ -77,7 +77,6 @@ final class CrashRecoveryTest extends DurableTestCase
         $killed = $this->worker(kill: $point);
         self::assertTrue($killed['killed'], "the worker died at {$point}: {$killed['stderr']}");
         self::assertSame($runId, $this->runs->inspect('crash')?->runId);
-        $before = \count(self::$provider->requests());
 
         usleep((self::VISIBILITY + 1) * 1_000_000);
         self::assertCleanExit($this->worker());
@@ -105,14 +104,5 @@ final class CrashRecoveryTest extends DurableTestCase
         } else {
             self::assertSame('effect #1', $result);
         }
-
-        fwrite(STDERR, \sprintf(
-            "[probe] %s %s: provider calls before the kill %d, after %d; appends skipped as duplicates %d\n",
-            $dialect,
-            $point,
-            $before,
-            \count($requests),
-            $this->skippedAppends('crash'),
-        ));
     }
 }

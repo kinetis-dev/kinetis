@@ -7,7 +7,11 @@ namespace Kinetis\Neuron\Tests\Linting\Fixtures;
 use Kinetis\AwsSigV4\SigV4SigningClient;
 use Kinetis\Neuron\Bedrock\BedrockEmbeddingsProvider;
 use Kinetis\Neuron\Bedrock\BedrockProvider;
+use Kinetis\Neuron\Durable\AllowListSerializer;
+use Kinetis\Neuron\Durable\SqlMessageStore;
+use Kinetis\Neuron\Durable\SqlPersistence;
 use Kinetis\Neuron\NeuronHttpClient;
+use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\RevoltHttpClient\Http;
 use NeuronAI\Agent\Agent;
 use NeuronAI\MCP\McpConnector;
@@ -43,6 +47,15 @@ final class WorkerSafeNeuronCalls
         new OpenAIEmbeddingsProvider('key', 'model', 1024, $client);
         new MemoryVectorStore();
         StringDataLoader::for('text');
+    }
+
+    public function durable(Agent $agent, MysqlLink $link): void
+    {
+        $serializer = new AllowListSerializer([self::class]);
+
+        $agent->setPersistence(new SqlPersistence($link))
+            ->setSerializer($serializer)
+            ->setMessageStore(new SqlMessageStore($link, $serializer));
     }
 
     public function bedrock(SigV4SigningClient $bedrock): void
