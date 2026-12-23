@@ -238,19 +238,25 @@ final readonly class RefundController
 }
 ```
 
-`start()` returns before anything has run: the run exists once a worker
-takes the job. The input must be JSON values, which is what a queue
-payload holds ({doc}`queue`).
+`start()` returns the run's ID before anything has run: the run exists
+once a worker takes the job. The input must be JSON values, which is what
+a queue payload holds ({doc}`queue`).
 
 A key holds one run at a time. While a run holds it, whatever its state,
 `start()` throws Neuron's `RunInFlightException`, whose message says how
 to settle that run: answer it, abandon it, or acknowledge a retained
 completion. Every later turn of a conversation is a new run on the same
-key, and sees the conversation so far.
+key, with an ID of its own, and sees the conversation so far.
 
 (neuron-durable-follow)=
 
 ## Follow a run
+
+Every method below takes the key and acts on the run that holds it now.
+The run ID tells which run that is: while the run `start()` created holds
+the key, the snapshot's `runId` equals the ID `start()` returned. Return
+the ID to the client, as the controller above does, and have the client
+send it back with each poll.
 
 `AgentRuns::inspect($key)` returns Neuron's `WorkflowRunSnapshot` as the
 database holds it now, or null when no run holds the key. Poll it; durable
@@ -259,25 +265,40 @@ streams a run that executes inside the request).
 
 | Snapshot | Meaning |
 | --- | --- |
-| null | The job has not run yet, or the run completed and released the key. |
+| null | No run holds the key: the job has not run yet, or the run completed and was released, was abandoned, or was pruned. |
 | `status` `Running` | A worker is executing it, or a dead worker's lease has not expired yet. |
 | `status` `Suspended` | It waits; `interrupt` says for what: an `ApprovalRequest`, a `ToolResultsRequest`, a `WaitForEventRequest` or a `SleepUntilRequest`. |
 | `status` `Failed` | A segment threw; the job's retries continue it, and it stays failed once they are exhausted ({ref}`neuron-durable-recovery`). |
 | `status` `Completed` | It finished and its outcome is retained until acknowledged. |
 
+A snapshot whose `runId` differs from the client's ID belongs to a later
+run on the key.
+
 `AgentRuns::conversation($key)` returns the key's conversation, every
-run on it included, oldest first:
+run on it included, oldest first; the last message is the latest answer.
+
+By default Neuron releases a run's records when it completes, so a
+completed run reads as null, like a run whose job has not run yet. A
+client that polls between the two cannot tell them apart. An agent that
+calls `retainCompletionUntilAcknowledged()` in its constructor keeps its
+completed run until the application acknowledges it with the run's ID:
 
 ```{code-block} php
-$messages = $this->runs->conversation("order:{$orderId}");
-$answer = end($messages)?->getContent();
+$key = "order:{$orderId}";
+$run = $this->runs->inspect($key);
+
+if ($run?->runId === $runId && $run->status === WorkflowStatus::Completed) {
+    $messages = $this->runs->conversation($key);
+    $answer = end($messages)?->getContent();
+    // Record the answer, then release the key for the next turn.
+    $this->runs->acknowledge($key, $runId);
+}
 ```
 
-By default Neuron releases a run's records when it completes, so
-`inspect()` returns null and the answer is the last message. An agent
-that calls `retainCompletionUntilAcknowledged()` keeps its completed run
-until `AgentRuns::acknowledge($key, $runId)` releases it, so the
-application can tell a completion from a run that has not started.
+`WorkflowStatus` is `NeuronAI\Workflow\WorkflowStatus`. `acknowledge()`
+releases only the completed run it names: Neuron throws a
+`WorkflowRefusedException` when another run holds the key, none does, or
+the run has not completed.
 
 ## Approve tool calls
 
@@ -298,7 +319,9 @@ Neuron's `ApprovalTranslator` accepts them. The request validates the
 decisions and pushes them; a worker runs the approved tool and continues
 the turn. `submitToolResults($key, $results)` delivers the results of
 deferred tools the same way. Both throw `InputTranslationException` when
-the run is not waiting for that input.
+the run is not waiting for that input or an entry names a tool call the
+run does not wait on. Until a worker takes the continuation, `inspect()` still shows the
+run suspended.
 
 ## Wait for an event or a time
 
@@ -410,9 +433,12 @@ Schedule it hourly; its cost grows with the number of runs held.
 
 ## Abandon a run
 
-`AgentRuns::abandon($key)` discards the run holding the key, fenced on
-the run and attempt it read: Neuron refuses a completed run and a run
-under a fresh lease. The conversation stays until it is pruned. A run
+`AgentRuns::abandon($key)` discards the run holding the key and frees
+the key for the next `start()`. It returns false when no run holds the
+key. It is fenced on the run and attempt it read: Neuron throws a
+`WorkflowRefusedException` for a completed run, which `acknowledge()`
+releases instead, and for a run under a fresh lease. The conversation
+stays until it is pruned. A run
 that waits for a tool call's approval still has that call in its
 conversation, and the next run on the key answers it as interrupted.
 
