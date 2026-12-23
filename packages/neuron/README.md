@@ -143,6 +143,20 @@ use Kinetis\Neuron\InlineReasoningProvider;
 $agent = Agent::make()->setAiProvider(new InlineReasoningProvider($provider));
 ```
 
+`Kinetis\Neuron\Durable\AgentRuns` runs agents durably: a request starts
+a run and returns its run ID, queue workers execute it over non-blocking
+MySQL or Postgres storage, and the run survives restarts and crashes,
+waits for approvals, events and times, and runs each tool at most once.
+Nothing runs until the application copies the migration stub, builds the
+services in `bootstrap.php` and schedules `neuron:recover-runs`
+([guide](https://kinetis.dev/docs/neuron-durable.html)):
+
+```php
+$runId = $runs->start(RefundAssistant::class, "order:{$orderId}", ['question' => $text]);
+
+$runs->submitApprovalDecisions("order:{$orderId}", [$callId => 'approve']);
+```
+
 `Kinetis\Neuron\Linting\NoWorkerUnsafeNeuronRule` is a PHPStan rule that
 reports the Neuron features unsafe in a persistent worker: a provider,
 tool, connector, vector store or embeddings provider built without an
@@ -150,7 +164,9 @@ HTTP client, Neuron's own clients, parallel tool calls, the file,
 database and Redis stores, the unrestricted workflow serializers, the
 database, file-system and AWS toolkits, the AWS SDK Bedrock provider and
 embeddings provider, the file, database and graph RAG components, the
-stdio and SSE MCP transports, and `UsageMeter`
+stdio and SSE MCP transports, and `UsageMeter`, and names the durable
+`SqlPersistence`, `SqlMessageStore` and `AllowListSerializer` in place of
+the stores and serializers it reports
 ([guide](https://kinetis.dev/docs/neuron.html#neuron-phpstan-rule)):
 
 ```yaml
@@ -166,11 +182,14 @@ composer require kinetis/neuron
 
 Requires PHP 8.5 or 8.6, [`neuron-core/neuron-ai`](https://github.com/neuron-core/neuron-ai),
 [`kinetis/revolt-http-client`](https://github.com/kinetis-dev/revolt-http-client),
-[`kinetis/aws-sigv4`](https://github.com/kinetis-dev/aws-sigv4)
-and [`kinetis/mcp`](https://github.com/kinetis-dev/mcp).
+[`kinetis/aws-sigv4`](https://github.com/kinetis-dev/aws-sigv4),
+[`kinetis/mcp`](https://github.com/kinetis-dev/mcp),
+[`kinetis/persistence`](https://github.com/kinetis-dev/persistence)
+and [`kinetis/queue`](https://github.com/kinetis-dev/queue).
 Full documentation, including request scoping, streaming, failure
 mapping and the Neuron features to avoid in a persistent worker:
-[kinetis.dev/docs/neuron.html](https://kinetis.dev/docs/neuron.html).
+[kinetis.dev/docs/neuron.html](https://kinetis.dev/docs/neuron.html);
+durable runs: [kinetis.dev/docs/neuron-durable.html](https://kinetis.dev/docs/neuron-durable.html).
 
 ## License
 

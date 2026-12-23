@@ -288,6 +288,7 @@ search-opensearch
 search-elasticsearch
 aws-sigv4
 neuron
+neuron-durable
 ```
 
 ```{toctree}

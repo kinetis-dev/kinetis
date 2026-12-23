@@ -302,6 +302,12 @@
             "package": "kinetis/neuron"
         },
         {
+            "path": "neuron-durable.md",
+            "title": "Durable agent runs",
+            "description": "kinetis/neuron: run Neuron agents in queue workers over MySQL or Postgres, surviving restarts and waiting for approvals, events and times",
+            "package": "kinetis/neuron"
+        },
+        {
             "path": "mcp.md",
             "title": "Model Context Protocol (MCP)",
             "description": "Expose application tools and resources over stdio or guarded HTTP",

@@ -236,7 +236,7 @@ is not supported.
 (migrations-package-tables)=
 ## Tables packages need
 
-Four packages keep state in a table you create with a migration. Each
+Six packages keep state in tables you create with a migration. Each
 ships one stub per dialect in its `resources/migrations/` directory:
 
 | Package | Table | Stub name | Connection |
@@ -244,6 +244,7 @@ ships one stub per dialect in its `resources/migrations/` directory:
 | `kinetis/queue-sql` | `kinetis_queue_jobs` | `create_kinetis_queue_jobs_table` | The connection the queue runs on: the default connection unless `QUEUE_CONNECTION_NAME` names another ({doc}`queue-sql`). |
 | `kinetis/event-sourcing` | `kinetis_events` | `create_kinetis_events_table` | The default connection ({doc}`event-sourcing`). |
 | `kinetis/queue-failed-jobs` | `kinetis_failed_jobs` | `create_kinetis_failed_jobs_table` | `FAILED_JOBS_DB_CONNECTION_NAME`, the default connection when unset ({doc}`queue-failed-jobs`). |
+| `kinetis/neuron` | `kinetis_neuron_records`, `kinetis_neuron_messages`, `kinetis_neuron_run_index` | `create_kinetis_neuron_tables` | The connection the application builds `AgentRuns` on ({doc}`neuron-durable`). |
 | `kinetis/scheduler` | `kinetis_schedule_claims` | `create_kinetis_schedule_claims_table` | The default connection ({doc}`scheduler`). |
 | `kinetis/session` | `kinetis_sessions` | `create_kinetis_sessions_table` | `SESSION_DB_CONNECTION`, the default connection when unset ({doc}`session`). |
 
