@@ -29,7 +29,7 @@ final class WorkflowRegistryTest extends TestCase
         $registry = WorkflowRegistry::fromArray($exported);
 
         self::assertSame(
-            ['test.contended', 'test.crashing', 'test.keyed', 'test.retrying', 'test.shipment', 'test.signal', 'test.sleeping'],
+            ['test.contended', 'test.crashing', 'test.keyed', 'test.refused-transaction', 'test.retrying', 'test.shipment', 'test.signal', 'test.sleeping'],
             array_keys($data['workflows']),
         );
         self::assertSame(CrashingWorkflow::class, $registry->classFor('test.crashing'));
