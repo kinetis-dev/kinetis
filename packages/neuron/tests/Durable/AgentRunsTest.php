@@ -199,6 +199,41 @@ final class AgentRunsTest extends DurableTestCase
     }
 
     /**
+     * Each retry carries the job's original attempt while each resume
+     * claims a new one: after two failed deliveries the run is two
+     * attempts past the job, and the third delivery still resumes it.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_a_continuation_that_fails_twice_is_resumed_by_its_third_delivery(string $dialect): void
+    {
+        $this->boot($dialect);
+        $this->runs->start(ApprovalAgent::class, 'twice', ['question' => 'charge it']);
+        self::assertSame(1, $this->work());
+
+        $run = $this->runs->inspect('twice');
+        $ids = array_map(static fn (Action $action): string => $action->id, $run?->interrupt?->getActions() ?? []);
+        $this->runs->submitApprovalDecisions('twice', array_fill_keys($ids, 'approve'));
+
+        self::assertSame(1, $this->work('fail', max: 1, failing: true));
+        usleep(1_500_000);
+        self::assertSame(1, $this->work('fail', max: 1, failing: true));
+
+        $failed = $this->runs->inspect('twice');
+        self::assertSame(WorkflowStatus::Failed, $failed?->status);
+        self::assertSame((int) $run?->executionAttempt + 2, $failed->executionAttempt);
+        self::assertSame(1, $this->queued(), 'the second failed delivery was released for a retry');
+
+        usleep(2_500_000);
+        self::assertSame(1, $this->work());
+
+        self::assertNull($this->runs->inspect('twice'), 'the third delivery completed the run');
+        self::assertSame(1, $this->harness()->effects(), 'the approved tool ran once');
+        self::assertSame(0, $this->queued());
+    }
+
+    /**
      * @param 'mysql'|'pgsql' $dialect
      */
     #[DataProvider('dialects')]

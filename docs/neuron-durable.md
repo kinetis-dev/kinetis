@@ -319,10 +319,13 @@ A segment that throws, a provider outage for example, marks the run
 `Failed`, and its job throws so the queue retries it with its backoff.
 Every job `AgentRuns` pushes allows five attempts; each retry continues
 the failed run. A start's retry recovers it through the reserved run ID.
-A continuation's failed segment had already claimed the run's next
-attempt, so its retry resumes the run when it is still that failed
-attempt: the answer it carried was accepted before the failure and stays
-with the run, and the steps and tool results it recorded are reused. A
+A continuation's failed segment had already claimed a later attempt of
+the run, so each retry resumes the run while it is the same run, failed
+at a later attempt than the job's: the answer it carried was accepted
+before the failure and stays with the run, and the steps and tool
+results it recorded are reused. Only one resume of a failed attempt
+wins; a late duplicate of an older continuation also resumes a run that
+failed for another reason. A
 run whose attempts are exhausted stays `Failed`.
 `neuron:recover-runs --failed` also resumes failed runs, up to the same
 batch; run it by hand once the cause is fixed, since a schedule would

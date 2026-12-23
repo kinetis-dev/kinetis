@@ -13,7 +13,7 @@ use Kinetis\Queue\Job;
  * failed run; with one it answers the run's current interruption.
  * Fenced on the run ID and attempt: a duplicate or late delivery is
  * refused by Neuron and acknowledged. A retry of a delivery whose segment
- * failed resumes that failed attempt.
+ * failed resumes the run while it is failed at a later attempt.
  */
 final readonly class ContinueAgentRun implements Job
 {

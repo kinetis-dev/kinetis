@@ -201,11 +201,16 @@ final readonly class AgentRuns
      * conflict and every other failure throw, so the queue retries the job
      * under its attempt limit.
      *
-     * A continuation whose own segment failed claimed the next attempt
-     * before it failed, so its retry is stale by exactly that attempt. When
-     * the run is still that failed attempt of the same run, the retry
-     * resumes it without input: the answer the failed segment accepted is
-     * still on the run, and every step and tool result it recorded is kept.
+     * A continuation whose own segment failed claimed a later attempt
+     * before it failed, and every retry of the job still carries the
+     * attempt it was pushed with, so each retry is refused as stale. When
+     * the run is the same run, failed at an attempt later than the job's,
+     * the retry resumes it without input: the answer the failed segment
+     * accepted is still on the run, and every step and tool result it
+     * recorded is kept. The queue's attempt limit bounds the retries, and
+     * Neuron's claim fencing lets one resume win. A late duplicate of an
+     * older continuation resumes a run that failed for another reason
+     * too.
      *
      * @internal Called by StartAgentRun and ContinueAgentRun.
      */
@@ -262,8 +267,8 @@ final readonly class AgentRuns
     }
 
     /**
-     * The run a continuation's own failed segment left behind: the same
-     * run, failed, at the one attempt after the job's.
+     * The run a continuation's failed segment, or a resume of it, left
+     * behind: the same run, failed, at an attempt later than the job's.
      */
     private function ownFailedAttempt(StartAgentRun|ContinueAgentRun $job, WorkflowRefusedException $refused): ?WorkflowRunSnapshot
     {
@@ -275,7 +280,7 @@ final readonly class AgentRuns
 
         return $run?->runId === $job->runId
             && $run->status === WorkflowStatus::Failed
-            && $run->executionAttempt === $job->attempt + 1
+            && $run->executionAttempt > $job->attempt
             ? $run
             : null;
     }
