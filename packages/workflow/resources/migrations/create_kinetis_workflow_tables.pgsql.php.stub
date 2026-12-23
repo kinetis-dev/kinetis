@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// Postgres version. Copy this file into your own migrations/ directory
+// (see kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261223120000_create_kinetis_workflow_tables.php.
+// Required by kinetis/workflow, on the connection
+// WORKFLOW_DB_CONNECTION_NAME names (the default connection when unset).
+//
+// Postgres compares text byte for byte already, which the .mysql.
+// sibling stub has to ask for. JSON values are stored as the text
+// kinetis/workflow encoded, not as json or jsonb, which would rewrite
+// them on the way in.
+//
+// Times are Unix seconds.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_runs (
+                id VARCHAR(128) NOT NULL PRIMARY KEY,
+                workflow VARCHAR(128) NOT NULL,
+                args TEXT NOT NULL,
+                status VARCHAR(16) NOT NULL,
+                due_at BIGINT NULL,
+                lease_owner VARCHAR(255) NULL,
+                lease_token CHAR(32) NULL,
+                lease_expires_at BIGINT NULL,
+                result TEXT NULL,
+                failure_class TEXT NULL,
+                failure_message TEXT NULL,
+                cancel_requested SMALLINT NOT NULL DEFAULT 0,
+                created_at BIGINT NOT NULL,
+                updated_at BIGINT NOT NULL,
+                settled_at BIGINT NULL
+            )
+            SQL);
+
+        $db->execute('CREATE INDEX kinetis_workflow_runs_status_due_at_index ON kinetis_workflow_runs (status, due_at)');
+        $db->execute('CREATE INDEX kinetis_workflow_runs_status_settled_at_index ON kinetis_workflow_runs (status, settled_at)');
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_steps (
+                run_id VARCHAR(128) NOT NULL,
+                seq INT NOT NULL,
+                kind VARCHAR(16) NOT NULL,
+                name VARCHAR(191) NOT NULL,
+                outcome VARCHAR(16) NOT NULL,
+                result TEXT NULL,
+                failure_class TEXT NULL,
+                failure_message TEXT NULL,
+                attempts INT NOT NULL DEFAULT 0,
+                wake_at BIGINT NULL,
+                recorded_at BIGINT NOT NULL,
+                PRIMARY KEY (run_id, seq)
+            )
+            SQL);
+
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_workflow_signals (
+                id BIGSERIAL PRIMARY KEY,
+                run_id VARCHAR(128) NOT NULL,
+                name VARCHAR(191) NOT NULL,
+                payload TEXT NOT NULL,
+                consumed_seq INT NULL,
+                received_at BIGINT NOT NULL
+            )
+            SQL);
+
+        $db->execute('CREATE INDEX kinetis_workflow_signals_run_name_index ON kinetis_workflow_signals (run_id, name, id)');
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_workflow_signals');
+        $db->execute('DROP TABLE kinetis_workflow_steps');
+        $db->execute('DROP TABLE kinetis_workflow_runs');
+    }
+};
