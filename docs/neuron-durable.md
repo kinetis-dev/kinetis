@@ -130,8 +130,27 @@ final class AgentSchedules
 }
 ```
 
-The prune schedule is optional; leave it out to keep every settled run
-until you prune by hand ({ref}`neuron-durable-prune`).
+Each schedule does what no queued job does:
+
+- **Every minute, `neuron:recover-runs`** moves forward the runs no job
+  is coming for: a run whose worker died, once its lease has expired; a
+  run sleeping until a time that has come; and a run whose event wait
+  has expired. It pushes a `ContinueAgentRun` for each. Without it those
+  runs stay where they stopped, and the interval sets how soon after a
+  run falls due it resumes ({ref}`neuron-durable-recovery`).
+- **Hourly, `neuron:recover-runs --repair`** keeps that sweep from
+  missing a run. The sweep finds runs through the index table, which is
+  only a hint; a row that is missing or wrong hides its run until repair
+  rebuilds every row from the run records ({ref}`neuron-durable-index`).
+  Its cost grows with the number of runs held, so it runs hourly rather
+  than every minute.
+- **Nightly, `neuron:prune-runs`** deletes completed, failed and
+  abandoned runs older than 30 days, with their conversations. Nothing
+  else deletes them. This schedule is optional; leave it out to keep
+  every settled run until you prune by hand ({ref}`neuron-durable-prune`).
+
+No schedule resumes failed runs: run `neuron:recover-runs --failed` by
+hand once the cause is fixed.
 
 ## Write a durable agent
 
@@ -363,6 +382,8 @@ and a stable reason. The worker routes on the reason:
 
 A deadlock or lock-wait timeout in the database fails the segment like
 any other error, and the retry continues the run.
+
+(neuron-durable-index)=
 
 ## The run index
 
