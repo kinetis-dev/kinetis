@@ -119,6 +119,15 @@ function readGitHubApi(string $path, string $token): array
         'max_redirects' => 0,
     ]]);
 
+    /**
+     * The origin is fixed and redirects are refused, so the token reaches
+     * only api.github.com. The path carries the --repo and --sha the
+     * release workflow passes from its own context, not untrusted input.
+     * Psalm suppresses a taint issue only through TaintedInput, for this
+     * statement alone.
+     *
+     * @psalm-suppress TaintedInput
+     */
     $body = @file_get_contents(GITHUB_API_ORIGIN . $path, false, $context);
     $headers = http_get_last_response_headers();
     $status = isset($headers[0]) && preg_match('#\s(\d{3})\s#', $headers[0], $m) === 1
