@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\Workflow\Tests\Integration;
+
+use Kinetis\Workflow\Exception\NondeterministicWorkflow;
+use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV1;
+use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV2;
+use Kinetis\Workflow\Tests\Fixtures\Versions\OrderV3;
+use Kinetis\Workflow\WorkflowState;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * A deploy that changes a waiting run's code: reordering its recorded
+ * calls fails the run before any closure runs, appending a call resumes
+ * it.
+ */
+final class ReplayTest extends IntegrationTestCase
+{
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_reordering_recorded_steps_fails_the_run_before_any_closure_runs(string $dialect): void
+    {
+        $link = $this->database($dialect);
+        $id = $this->recordedRun($link);
+
+        $deployed = $this->harness($link, ['test.order' => OrderV2::class]);
+        $deployed->workflows->signal($id, 'go');
+        $deployed->work();
+
+        $status = $deployed->workflows->status($id);
+        self::assertSame(WorkflowState::Failed, $status?->state);
+        self::assertSame(NondeterministicWorkflow::class, $status->failureClass);
+        self::assertStringContainsString('recorded step("charge") as call #0, and the code now makes step("ship")', (string) $status->failureMessage);
+        self::assertSame([], $deployed->probe->counts);
+        self::assertNoErrors($deployed);
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_a_step_appended_after_the_recorded_calls_resumes_the_run(string $dialect): void
+    {
+        $link = $this->database($dialect);
+        $id = $this->recordedRun($link);
+
+        $deployed = $this->harness($link, ['test.order' => OrderV3::class]);
+        $deployed->workflows->signal($id, 'go');
+        $deployed->work();
+
+        $status = $deployed->workflows->status($id);
+        self::assertSame(WorkflowState::Completed, $status?->state);
+        self::assertSame('worker', $status->result);
+        self::assertSame(['notify' => 1], $deployed->probe->counts);
+        self::assertNoErrors($deployed);
+    }
+
+    /**
+     * A run of OrderV1 that recorded charge and ship and waits for "go".
+     */
+    private function recordedRun(\Kinetis\Persistence\Contract\MysqlLink|\Kinetis\Persistence\Contract\PostgresLink $link): string
+    {
+        $recorded = $this->harness($link, ['test.order' => OrderV1::class]);
+        $id = (string) $recorded->workflows->start(OrderV1::class);
+        $recorded->work();
+        self::assertSame(['charge' => 1, 'ship' => 1], $recorded->probe->counts);
+        self::assertSame(WorkflowState::Running, $recorded->workflows->status($id)?->state);
+
+        return $id;
+    }
+}
