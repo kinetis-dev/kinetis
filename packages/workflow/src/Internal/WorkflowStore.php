@@ -298,6 +298,10 @@ final readonly class WorkflowStore
         );
     }
 
+    /**
+     * A failure message is stored as Wire::failureMessage() bounds it,
+     * here and in settle().
+     */
     public function recordStep(
         SqlTransaction $tx,
         string $runId,
@@ -312,6 +316,7 @@ final readonly class WorkflowStore
         int $attempts = 0,
         ?int $wakeAt = null,
     ): void {
+        $failureMessage = $failureMessage === null ? null : Wire::failureMessage($failureMessage);
         $values = [$outcome->value, $result, $failureClass, $failureMessage, $attempts, $wakeAt, $this->now()];
 
         if ($exists) {
@@ -379,7 +384,7 @@ final readonly class WorkflowStore
         $tx->execute(
             'UPDATE ' . self::RUNS . ' SET status = ?, result = ?, failure_class = ?, failure_message = ?, due_at = NULL, '
             . 'lease_owner = NULL, lease_token = NULL, lease_expires_at = NULL, settled_at = ?, updated_at = ? WHERE id = ?',
-            [$status, $result, $failureClass, $failureMessage, $now, $now, $runId],
+            [$status, $result, $failureClass, $failureMessage === null ? null : Wire::failureMessage($failureMessage), $now, $now, $runId],
         );
     }
 

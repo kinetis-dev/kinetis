@@ -350,6 +350,7 @@ visibility timeout.
 | A run id | 1 to 128 letters, digits, `.`, `_`, `:` and `-`, starting with a letter or a digit. |
 | A step or signal name | 1 to 191 characters of UTF-8. |
 | A recorded value, the arguments or a payload | 16 MiB of JSON on MySQL, whose `max_allowed_packet` must exceed it; 1 GB on Postgres. |
+| A recorded failure message | 2048 bytes: invalid UTF-8 is substituted, then a longer message is cut on a character boundary. A `StepFailed` carries the message as recorded. |
 
 The runs and steps tables hold the arguments, results and payloads you
 pass: treat them with the sensitivity of that data. `workflow:prune`

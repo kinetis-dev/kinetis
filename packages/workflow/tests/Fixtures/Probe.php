@@ -22,6 +22,9 @@ final class Probe
     /** @var array<string, Closure(): void> */
     public array $hooks = [];
 
+    /** @var list<string> StepFailed messages a fixture saw, in order */
+    public array $failures = [];
+
     public string $label = 'worker';
 
     public function call(string $name): string

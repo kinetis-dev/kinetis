@@ -163,12 +163,14 @@ final class WorkflowContext
             });
         } catch (ClosureFailure $closure) {
             $this->current = null;
-            $failure = $closure->failure;
-            $this->write(function (SqlTransaction $tx) use ($seq, $name, $failure): void {
-                $this->store->recordStep($tx, $this->lease->runId, $seq, StepKind::Transaction, $name, StepOutcome::Failed, false, null, $failure::class, $failure->getMessage(), 1);
+            $class = $closure->failure::class;
+            // Bounded once, so the live throw carries what a replay reads back.
+            $message = Wire::failureMessage($closure->failure->getMessage());
+            $this->write(function (SqlTransaction $tx) use ($seq, $name, $class, $message): void {
+                $this->store->recordStep($tx, $this->lease->runId, $seq, StepKind::Transaction, $name, StepOutcome::Failed, false, null, $class, $message, 1);
             });
 
-            throw new StepFailed($name, $failure::class, $failure->getMessage());
+            throw new StepFailed($name, $class, $message);
         } finally {
             $this->current = null;
         }
@@ -398,15 +400,18 @@ final class WorkflowContext
     private function stepFailed(int $seq, string $name, ?StepRecord $record, int $attempts, int $maxAttempts, Throwable $failure): never
     {
         $runId = $this->lease->runId;
+        $class = $failure::class;
+        // Bounded once, so the live throw carries what a replay reads back.
+        $message = Wire::failureMessage($failure->getMessage());
 
         if ($attempts < $maxAttempts) {
             $wakeAt = $this->store->now() + QueueWorker::retryDelaySeconds($this->retryBaseDelaySeconds, $attempts);
-            $parked = $this->write(function (SqlTransaction $tx, bool $cancel) use ($runId, $seq, $name, $record, $failure, $attempts, $wakeAt): bool {
+            $parked = $this->write(function (SqlTransaction $tx, bool $cancel) use ($runId, $seq, $name, $record, $class, $message, $attempts, $wakeAt): bool {
                 if ($cancel && !$this->cancelDelivered) {
                     return false;
                 }
 
-                $this->store->recordStep($tx, $runId, $seq, StepKind::Step, $name, StepOutcome::Pending, $record !== null, null, $failure::class, $failure->getMessage(), $attempts, $wakeAt);
+                $this->store->recordStep($tx, $runId, $seq, StepKind::Step, $name, StepOutcome::Pending, $record !== null, null, $class, $message, $attempts, $wakeAt);
                 $this->store->park($tx, $runId, $wakeAt);
 
                 return true;
@@ -419,11 +424,11 @@ final class WorkflowContext
             $this->deliverCancellation($seq, StepKind::Step, $name, $record !== null);
         }
 
-        $this->write(function (SqlTransaction $tx) use ($runId, $seq, $name, $record, $failure, $attempts): void {
-            $this->store->recordStep($tx, $runId, $seq, StepKind::Step, $name, StepOutcome::Failed, $record !== null, null, $failure::class, $failure->getMessage(), $attempts);
+        $this->write(function (SqlTransaction $tx) use ($runId, $seq, $name, $record, $class, $message, $attempts): void {
+            $this->store->recordStep($tx, $runId, $seq, StepKind::Step, $name, StepOutcome::Failed, $record !== null, null, $class, $message, $attempts);
         });
 
-        throw new StepFailed($name, $failure::class, $failure->getMessage());
+        throw new StepFailed($name, $class, $message);
     }
 
     /**

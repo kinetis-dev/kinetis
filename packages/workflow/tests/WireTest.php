@@ -68,4 +68,16 @@ final class WireTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         Wire::assertName(str_repeat('é', 192), 'A step name');
     }
+
+    public function test_a_failure_message_is_substituted_to_utf8_and_cut_to_2048_bytes_on_a_character_boundary(): void
+    {
+        self::assertSame('short é', Wire::failureMessage('short é'));
+        self::assertSame("a \u{FFFD} b", Wire::failureMessage("a \xFF b"));
+        self::assertSame(str_repeat('a', 2048), Wire::failureMessage(str_repeat('a', 3000)));
+
+        // 2048 bytes would end one byte into the 683rd "€".
+        $cut = Wire::failureMessage('a' . str_repeat('€', 1000));
+        self::assertSame('a' . str_repeat('€', 682), $cut);
+        self::assertSame($cut, Wire::failureMessage($cut));
+    }
 }

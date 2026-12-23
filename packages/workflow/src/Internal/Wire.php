@@ -29,7 +29,38 @@ final class Wire
 
     private const int MAX_NAME_LENGTH = 191;
 
+    public const int MAX_FAILURE_MESSAGE_BYTES = 2048;
+
     private function __construct() {}
+
+    /**
+     * A failure message as it is recorded: invalid UTF-8 substituted, then
+     * cut to MAX_FAILURE_MESSAGE_BYTES on a character boundary, so an
+     * arbitrary exception message never makes a checkpoint unwritable.
+     * Applying it again changes nothing.
+     */
+    public static function failureMessage(string $message): string
+    {
+        $valid = json_decode(
+            json_encode($message, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+            flags: JSON_THROW_ON_ERROR,
+        );
+        \assert(\is_string($valid));
+
+        if (\strlen($valid) <= self::MAX_FAILURE_MESSAGE_BYTES) {
+            return $valid;
+        }
+
+        // A byte cut of valid UTF-8 can split at most one trailing
+        // character, whose remaining one to three bytes are dropped here.
+        $cut = substr($valid, 0, self::MAX_FAILURE_MESSAGE_BYTES);
+
+        while (preg_match('//u', $cut) !== 1) {
+            $cut = substr($cut, 0, -1);
+        }
+
+        return $cut;
+    }
 
     /**
      * @throws InvalidArgumentException naming $what, never the value
