@@ -100,7 +100,9 @@ composer require kinetis/workflow
 ```
 
 Requires PHP 8.5 or 8.6, [`kinetis/framework`](https://github.com/kinetis-dev/framework),
-[`kinetis/persistence`](https://github.com/kinetis-dev/persistence) and
+[`kinetis/persistence`](https://github.com/kinetis-dev/persistence),
+[`kinetis/database-bridge`](https://github.com/kinetis-dev/database-bridge),
+which binds the connection holding the tables, and
 [`kinetis/queue`](https://github.com/kinetis-dev/queue). With
 [`kinetis/queue-sql`](https://github.com/kinetis-dev/queue-sql) on the
 same database, continuation jobs commit with the writes that need them.

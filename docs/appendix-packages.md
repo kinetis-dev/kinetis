@@ -414,7 +414,7 @@ Separate Composer package, not part of `kinetis/framework` core. Runs durable wo
 - `Kinetis\Workflow\PackageBootstrap`: declared via `extra.kinetis`. Binds the store, `Workflows` and `WorkflowEngine` on the application scope, built on first resolution over the `db.<WORKFLOW_DB_CONNECTION_NAME>` link (`db.default` when unset or blank; validated against the connection-name grammar; `LogicException` when unbound or not a MySQL or Postgres link), the bound `QueueInterface` (`LogicException` when unbound), `WORKFLOW_QUEUE` (default `default`), `WORKFLOW_LEASE_SECONDS` (default 300, at least 1) and `QUEUE_RETRY_BASE_DELAY_SECONDS` (default 5).
 - `Kinetis\Workflow\Console\RecoverCommand` / `PruneCommand`: `workflow:recover` and `workflow:prune --older-than=<n>{s,m,h,d}` (required), discovered through this package's `extra.kinetis` scan root; neither is scheduled by the package.
 - Ships `resources/migrations/create_kinetis_workflow_tables.{mysql,pgsql}.php.stub`. Times are Unix seconds from the worker's clock; JSON is stored as text.
-- Depends on `kinetis/framework`, `kinetis/persistence` and `kinetis/queue` (all via `path` repositories), plus `psr/log`. Suggests `kinetis/queue-sql` and conflicts with versions below 1.8.1. No dependency to or from `kinetis/neuron`. Own `composer.json`/`phpunit.xml`/`phpstan.neon`.
+- Depends on `kinetis/framework`, `kinetis/persistence`, `kinetis/database-bridge` and `kinetis/queue` (all via `path` repositories), plus `psr/log`. Suggests `kinetis/queue-sql` and conflicts with versions below 1.8.1. No dependency to or from `kinetis/neuron`. Own `composer.json`/`phpunit.xml`/`phpstan.neon`.
 
 ## `packages/storage` (`kinetis/storage`)
 

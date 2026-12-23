@@ -992,10 +992,10 @@
             "requires": [
                 "framework",
                 "persistence",
+                "database-bridge",
                 "queue"
             ],
             "requiresDev": [
-                "database-bridge",
                 "migrations",
                 "queue-sql"
             ],
