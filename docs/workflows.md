@@ -99,11 +99,13 @@ it as the idempotency key of an external call, as `charge` does above.
 Everything else in `run()` runs again on every replay. Keep reads of the
 clock, random values and external state inside a step, so a replay sees
 what the first run saw. A context call inside a step's closure throws
-`LogicException`.
+`LogicException`, which counts as the closure failing: the step retries
+it and then fails with `StepFailed`.
 
 Recorded values are JSON values: null, bools, ints, finite floats,
 UTF-8 strings and arrays of those. A step returning anything else, an
-object for example, fails as if it had thrown.
+object for example, fails as if it had thrown. A `run()` returning
+anything else settles the run as failed.
 
 ## Set up
 
@@ -273,6 +275,9 @@ That makes the deploy rule:
   its kind and name.
 - **Add** new calls after them: a run that resumes past its recorded
   calls runs the new ones.
+- **Default** every parameter added to `run()`: a waiting run resumes
+  with the arguments it started with, and a missing required one fails
+  it.
 - **Rename the workflow** (a new `#[Workflow]` name on a new class) for
   a change that reorders or removes calls, and keep the old class until
   its runs have settled.
@@ -311,8 +316,9 @@ its class and message. A settled run never resumes, by itself or through
 `workflow:recover`.
 
 A failure of the engine's own writes, a database outage for example, is
-not a workflow failure: the job throws for the queue to retry, and the
-run resumes from its last record once its lease expires.
+not a workflow failure: the job throws and the run stays leased. Once
+the lease expires, `workflow:recover` queues it again and it resumes
+from its last record.
 
 ## Waits
 
