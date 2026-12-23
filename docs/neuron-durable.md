@@ -248,6 +248,8 @@ to settle that run: answer it, abandon it, or acknowledge a retained
 completion. Every later turn of a conversation is a new run on the same
 key, and sees the conversation so far.
 
+(neuron-durable-follow)=
+
 ## Follow a run
 
 `AgentRuns::inspect($key)` returns Neuron's `WorkflowRunSnapshot` as the
@@ -327,7 +329,14 @@ the memory limit or a crash, leaves that row due:
 1. The queue redelivers the start job once its visibility timeout passes.
    The start's reserved run ID makes Neuron recover that same run from
    its last checkpoint once the lease has expired; before then the job is
-   acknowledged and the sweeper resumes the run after expiry.
+   acknowledged and the sweeper resumes the run after expiry. Recovery
+   needs the run's records: a run that completes without retention
+   releases them, so a start redelivered after that, by a worker killed
+   between completion and the queue's acknowledgement for example, begins
+   a fresh run under the same run ID, and the provider and tools run
+   again. An agent whose turns have side effects closes this window with
+   `retainCompletionUntilAcknowledged()` and `AgentRuns::acknowledge()`
+   ({ref}`neuron-durable-follow`).
 2. The sweeper pushes a `ContinueAgentRun` for every running run whose
    lease has expired, at most 100 per call. Each dispatched run is not
    due again until a lease later.
@@ -347,13 +356,13 @@ A segment that throws, a provider outage for example, marks the run
 Every job `AgentRuns` pushes allows five attempts; each retry continues
 the failed run. A start's retry recovers it through the reserved run ID.
 A continuation's failed segment had already claimed a later attempt of
-the run, so each retry resumes the run while it is the same run, failed
-at a later attempt than the job's: the answer it carried was accepted
-before the failure and stays with the run, and the steps and tool
-results it recorded are reused. Only one resume of a failed attempt
-wins; a late duplicate of an older continuation also resumes a run that
-failed for another reason. A
-run whose attempts are exhausted stays `Failed`.
+the run, so each retry is refused as stale. A continuation refused as
+stale while its run is the same run, failed at a later attempt than the
+job's, resumes the run, whether it is the failed delivery's retry or a
+late duplicate of an older continuation: the answer the failed segment
+accepted stays with the run, and the steps and tool results it recorded
+are reused. Only one resume of a failed attempt wins. A run whose
+attempts are exhausted stays `Failed`.
 `neuron:recover-runs --failed` also resumes failed runs, up to the same
 batch; run it by hand once the cause is fixed, since a schedule would
 retry a run that keeps failing on every call.
@@ -379,7 +388,7 @@ and a stable reason. The worker routes on the reason:
 | Reason | Outcome |
 | --- | --- |
 | `Executing`, `RunInFlight` | Acknowledged: another worker holds the run, or a dead worker's lease is still fresh, and the sweeper resumes it once the lease expires. |
-| `StaleRun`, `StaleAttempt`, `NotAwaited`, `Completed`, `NoRun` | Acknowledged: the job is obsolete, a duplicate delivery for example. The one exception is a continuation's retry after its own segment failed, which resumes the run ({ref}`neuron-durable-recovery`). |
+| `StaleRun`, `StaleAttempt`, `NotAwaited`, `Completed`, `NoRun` | Acknowledged: the job is obsolete, a duplicate delivery for example. The one exception is a continuation refused as stale while its run is failed at a later attempt, which resumes the run ({ref}`neuron-durable-recovery`). |
 | `Conflict` | Thrown: the queue retries the job with its backoff. |
 
 A deadlock or lock-wait timeout in the database fails the segment like

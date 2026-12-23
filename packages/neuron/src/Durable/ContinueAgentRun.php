@@ -12,8 +12,9 @@ use Kinetis\Queue\Job;
  * a run whose worker died, wakes a due timer or event wait, or recovers a
  * failed run; with one it answers the run's current interruption.
  * Fenced on the run ID and attempt: a duplicate or late delivery is
- * refused by Neuron and acknowledged. A retry of a delivery whose segment
- * failed resumes the run while it is failed at a later attempt.
+ * refused by Neuron and acknowledged. A continuation refused as stale
+ * while its run is failed at a later attempt resumes the run, whether it
+ * is the failed delivery's retry or a late duplicate.
  */
 final readonly class ContinueAgentRun implements Job
 {
