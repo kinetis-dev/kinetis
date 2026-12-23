@@ -194,6 +194,8 @@ final readonly class AgentRuns
 
     /**
      * Delivers the event the run waits for; a worker runs the continuation.
+     * Once the wait's deadline is due, Neuron would refuse the answer, so the
+     * signal is refused here and the sweeper expires the wait.
      *
      * @param array<string, mixed> $payload JSON values
      */
@@ -201,8 +203,14 @@ final readonly class AgentRuns
     {
         [$run, $interrupt] = $this->awaiting($key, WaitForEventRequest::class);
 
-        if ($interrupt instanceof ApprovalRequest || $interrupt->getEventName() !== $event) {
+        if ($interrupt->getEventName() !== $event) {
             throw new InputTranslationException("The run for '{$key}' is not waiting for the event '{$event}'.");
+        }
+
+        // The comparison WaitForEventRequest::validate() refuses an answer with.
+        $expiresAt = $interrupt->getExpiresAt();
+        if ($expiresAt !== null && $expiresAt->getTimestamp() <= time()) {
+            throw new InputTranslationException("The wait of the run for '{$key}' for the event '{$event}' has expired.");
         }
 
         $this->answer($run, $payload);

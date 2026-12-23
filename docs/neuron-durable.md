@@ -311,8 +311,10 @@ $this->sleepUntil(new DateTimeImmutable('+3 days'));
 ```
 
 `AgentRuns::signal($key, 'payment-confirmed', $payload)` delivers the
-event from a request, a webhook for example. The first sweep after a
-sleep ends or an event wait expires resumes the run.
+event from a request, a webhook for example. A signal that arrives once
+the deadline is due throws `InputTranslationException`, and the wait
+expires. The first sweep after a sleep ends or an event wait expires
+resumes the run.
 
 (neuron-durable-recovery)=
 

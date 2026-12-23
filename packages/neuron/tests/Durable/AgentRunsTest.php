@@ -111,6 +111,29 @@ final class AgentRunsTest extends DurableTestCase
      * @param 'mysql'|'pgsql' $dialect
      */
     #[DataProvider('dialects')]
+    public function test_a_signal_after_the_wait_deadline_is_refused_and_pushes_no_job(string $dialect): void
+    {
+        $this->boot($dialect);
+        $at = time() + 2;
+        $this->runs->start(WaitingAgent::class, 'wait', ['mode' => 'event', 'at' => $at]);
+        self::assertSame(1, $this->work('answer'));
+        $this->waitUntil($at);
+
+        try {
+            $this->runs->signal('wait', 'approved', ['by' => 'ops']);
+            self::fail('a signal after the deadline is refused');
+        } catch (InputTranslationException $refused) {
+            self::assertStringContainsString('has expired', $refused->getMessage());
+        }
+
+        self::assertSame(0, $this->queued(), 'the refused signal pushed no job');
+        self::assertSame(WorkflowStatus::Suspended, $this->runs->inspect('wait')?->status);
+    }
+
+    /**
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
     public function test_an_event_delivered_from_a_request_answers_the_wait_in_the_worker(string $dialect): void
     {
         $this->boot($dialect);
