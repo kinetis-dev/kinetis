@@ -212,7 +212,7 @@
   },
   "benchmarks.html": {
    "canonical": "https://kinetis.dev/docs/benchmarks.html",
-   "description": "Kinetis wins five of six TechEmpower-style benchmark tests against eight other PHP frameworks (Laravel, Laravel Octane, Symfony, CodeIgniter, Yii2, CakePHP, and Slim on two runtimes), measured on i...",
+   "description": "The Kinetis HTTP server serves 9.2× the requests of the same application on FrankenPHP worker mode on /json, and reaches 61–80% of Axum, the Rust reference target, on every read test while leading ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/benchmarks.html",
    "title": "Benchmarks - Kinetis"
