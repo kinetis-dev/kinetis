@@ -19,7 +19,8 @@ use Kinetis\Persistence\Contract\PostgresLink;
 // Values and messages are base64 text up to MEDIUMTEXT's 16 MiB; the
 // classes refuse a larger one rather than letting a non-strict
 // sql_mode truncate it. max_allowed_packet must exceed the largest
-// statement: the server default of 64 MiB does.
+// statement: MySQL's default of 64 MiB does; MariaDB's default of 16 MiB
+// does not and must be raised, to 64 MiB for example.
 //
 // Times are Unix seconds, the clock Neuron's lease uses.
 

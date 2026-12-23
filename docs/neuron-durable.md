@@ -452,6 +452,6 @@ that class.
 
 | Limit | Value |
 | --- | --- |
-| A record or a message, base64-encoded | 16 MiB; a larger one throws rather than being truncated. MySQL's `max_allowed_packet` must exceed it: the server default of 64 MiB does. |
+| A record or a message, base64-encoded | 16 MiB; a larger one throws rather than being truncated. `max_allowed_packet` must exceed it: MySQL's default of 64 MiB does; MariaDB's default of 16 MiB does not and must be raised, to 64 MiB for example. |
 | A key, with its `agent:` prefix | 255 characters, Neuron's limit for a workflow ID. |
 | A message ID | 255 characters. |
