@@ -146,8 +146,8 @@ docker run -p 8080:8080 --env-file .env app
 The supervisor validates every value before it forks: a port outside
 `0`–`65535`, fewer than one process or connection, or a timeout that is
 not a positive number of seconds stops it at start. A static file
-setting it refuses stops it with one line on standard error and exit
-status `1`.
+setting the server refuses stops `vendor/bin/kinetis-serve` before the
+supervisor starts, with one line on standard error and exit status `1`.
 
 `APP_CORES=1` still forks one server process, so a crashed process is
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
