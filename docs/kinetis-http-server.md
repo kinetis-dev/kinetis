@@ -170,7 +170,7 @@ the application as before.
 
 ```{code-block} ini
 APP_STATIC_ROOT=public
-APP_STATIC_CACHE_CONTROL=/assets/=public, max-age=31536000, immutable;/ext/=no-cache
+APP_STATIC_CACHE_CONTROL=/assets/=public,max-age=31536000,immutable;/ext/=no-cache
 ```
 
 A relative root is resolved against the project root. Before it forks,
