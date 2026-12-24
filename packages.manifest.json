@@ -988,7 +988,7 @@
             "description": "Durable, step-checkpointed workflows for Kinetis: a #[Workflow] class's run() is replayed from its recorded steps in MySQL or Postgres by queue workers, surviving crashes, deploys and long waits, with durable sleeps, signals, cancellation and retried steps.",
             "namespace": "Kinetis\\Workflow\\",
             "testNamespace": "Kinetis\\Workflow\\Tests\\",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "requires": [
                 "framework",
                 "persistence",
