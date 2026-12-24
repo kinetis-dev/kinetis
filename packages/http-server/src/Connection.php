@@ -561,10 +561,9 @@ final class Connection implements ClientConnectionInterface
             while ($length > 0) {
                 $bytes = $file->read(length: min(self::FILE_READ_BYTES, $length));
 
-                // ext-eio answers a read with as many bytes as were asked
-                // for, past the end of a file that shrank too, filled from
-                // whatever its buffer held: a chunk leaves only while the
-                // file is still the one the head describes.
+                // A chunk leaves only while the file is still the one the
+                // head describes, so a file rewritten during the response
+                // never mixes two versions in one body.
                 if ($bytes === null || !$files->unchanged($path, $status)) {
                     break;
                 }

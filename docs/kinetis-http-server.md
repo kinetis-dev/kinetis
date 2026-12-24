@@ -208,7 +208,7 @@ set, the server refuses to start without `ext-eio`; there is no
 fallback. Install it with PIE, on PHP 8.5 and 8.6 alike:
 
 ```{code-block} bash
-pie install osmanov/pecl-eio
+pie install osmanov/pecl-eio:^4.0.2
 ```
 
 It builds from source, which on Alpine needs `$PHPIZE_DEPS`,

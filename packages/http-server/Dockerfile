@@ -42,7 +42,7 @@ RUN apk add --no-cache icu-libs libevent libpq openssl \
 
 RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
     apk add --no-cache --virtual .pie-deps $PHPIZE_DEPS linux-headers unzip \
- && pie install --no-cache osmanov/pecl-eio \
+ && pie install --no-cache osmanov/pecl-eio:^4.0.2 \
  && apk del .pie-deps
 
 # PHP's CLI defaults leave opcache and the JIT off, and the server
