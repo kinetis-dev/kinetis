@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\HttpServer;
 
+use Amp\File\File;
 use Kinetis\Http\Exception\UntrustedForwardedHeaderException;
 use Kinetis\Http\Middleware\Exception\BodyTooLargeException;
 use Kinetis\Http\Responses\BufferedResponse;
@@ -39,6 +40,11 @@ use Throwable;
  * with the connection otherwise, and a write past {@see OUTBOX_BYTES}
  * suspends the emitter until the client has taken enough.
  *
+ * A request for a file under the static root ({@see StaticFiles}) is
+ * answered on its request's Fiber before the handler is reached: the
+ * head with the file's length, then the file in reads of
+ * {@see FILE_READ_BYTES}, each waiting as a streamed body's writes do.
+ *
  * As the request's {@see ClientConnectionInterface}, it reports the
  * client gone once the connection is closed, from either end.
  *
@@ -50,6 +56,9 @@ final class Connection implements ClientConnectionInterface
 
     /** Bytes a streamed body may queue before a write suspends the emitter. */
     public const int OUTBOX_BYTES = 65_536;
+
+    /** Bytes of a static file read at once. */
+    public const int FILE_READ_BYTES = 65_536;
 
     /** Seconds from a request's first byte to the end of its header section. */
     public const float HEADER_TIMEOUT = 10.0;
@@ -441,14 +450,19 @@ final class Connection implements ClientConnectionInterface
     }
 
     /**
-     * Runs on the request's pooled Fiber: the handler, the response and,
-     * for a stream, its emitter, so everything the request's services do
-     * happens on the Fiber that dispatched it. Nothing escapes: a throw
-     * from a Fiber the loop resumed would end the loop.
+     * Runs on the request's pooled Fiber: a static file, or else the
+     * handler, the response and, for a stream, its emitter, so everything
+     * the request's services do happens on the Fiber that dispatched it.
+     * Nothing escapes: a throw from a Fiber the loop resumed would end the
+     * loop.
      */
     private function serve(\Psr\Http\Message\ServerRequestInterface $request, ParsedHead $head): void
     {
         try {
+            if ($this->serveFile($head)) {
+                return;
+            }
+
             try {
                 $response = ($this->server->handler)($request, $this);
             } catch (Throwable $e) {
@@ -465,6 +479,109 @@ final class Connection implements ClientConnectionInterface
         } finally {
             $this->finished();
         }
+    }
+
+    /**
+     * Answers $head from the static root when it names a regular file
+     * there: true once answered, false to hand the request to the
+     * handler. Nothing about the path or a filesystem failure reaches the
+     * client or the log.
+     */
+    private function serveFile(ParsedHead $head): bool
+    {
+        $files = $this->server->staticFiles;
+
+        if ($files === null || ($head->method !== 'GET' && $head->method !== 'HEAD')) {
+            return false;
+        }
+
+        $target = $files->resolve($head->path);
+
+        if ($target === null) {
+            return false;
+        }
+
+        [$path, $type, $decoded] = $target;
+
+        try {
+            $status = $files->files->getStatus($path);
+        } catch (Throwable) {
+            return false;
+        }
+
+        // A directory, FIFO or device is the application's.
+        if ($status === null || ((int) $status['mode'] & 0o170000) !== 0o100000) {
+            return false;
+        }
+
+        /** @var array<string, int> $status */
+        [$response, $length, $offset] = $files->respond($head, $decoded, $type, $status['size'], $status['mtime']);
+        $close = $this->closesAfter($response, $head);
+
+        if ($offset === null || $length === 0) {
+            $this->write($this->serializeHead($response, $length, false, $close));
+            $this->closing = $this->closing || $close;
+
+            return true;
+        }
+
+        try {
+            $file = $files->files->openFile($path, 'r');
+        } catch (Throwable) {
+            // Gone since the stat, and nothing is written yet.
+            return false;
+        }
+
+        try {
+            $this->sendFile($files, $path, $status, $file, $response, $offset, (int) $length, $close);
+        } finally {
+            $file->close();
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes the head declaring $length bytes, then that many bytes of
+     * $file from $offset, each read waiting while more than
+     * {@see OUTBOX_BYTES} are queued. A file that ends early, or changes
+     * from what $status describes, closes the connection once what was
+     * read before is written, so the client sees a body shorter than
+     * declared and never a response after it.
+     *
+     * @param array<string, int> $status the stat the head was built from
+     */
+    private function sendFile(StaticFiles $files, string $path, array $status, File $file, BufferedResponse $response, int $offset, int $length, bool $close): void
+    {
+        $this->write($this->serializeHead($response, $length, false, $close));
+
+        try {
+            $file->seek($offset);
+
+            while ($length > 0) {
+                $bytes = $file->read(length: min(self::FILE_READ_BYTES, $length));
+
+                // ext-eio answers a read with as many bytes as were asked
+                // for, past the end of a file that shrank too, filled from
+                // whatever its buffer held: a chunk leaves only while the
+                // file is still the one the head describes.
+                if ($bytes === null || !$files->unchanged($path, $status)) {
+                    break;
+                }
+
+                $this->send($bytes, false);
+                $length -= \strlen($bytes);
+            }
+        } catch (ClientGoneException) {
+            return;
+        } catch (Throwable) {
+            error_log('Reading a static file failed; the connection is closed.');
+            $this->close();
+
+            return;
+        }
+
+        $this->closing = $this->closing || $close || $length > 0;
     }
 
     private function finished(): void

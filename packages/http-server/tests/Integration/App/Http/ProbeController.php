@@ -16,6 +16,7 @@ use Kinetis\Runtime\ClientConnectionInterface;
 use Kinetis\Runtime\ResponseWriter;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Revolt\EventLoop;
 use RuntimeException;
 
 /** Routes the runtime tests drive on their own. */
@@ -45,6 +46,17 @@ final class ProbeController
         }
 
         return ['pid' => getmypid(), 'fiberRequests' => $served];
+    }
+
+    /**
+     * The event-loop driver this process runs on, and the process.
+     *
+     * @return array{driver: string, pid: int}
+     */
+    #[Get('/loop')]
+    public function loop(): array
+    {
+        return ['driver' => EventLoop::getDriver()::class, 'pid' => (int) getmypid()];
     }
 
     /**

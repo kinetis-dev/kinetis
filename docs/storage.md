@@ -31,9 +31,9 @@ application passes is relative to it.
 
 The binding builds one instance per worker process or thread and keeps
 it for the application's lifetime. Each instance owns its own `Amp\File`
-driver, which without `ext-uv` or `ext-eio` is a pool of up to eight
-worker processes. Install either extension in production to replace the
-pool with an OS-native driver.
+driver, which without `ext-eio` is a pool of up to eight worker
+processes. Install `ext-eio` with PIE (`pie install osmanov/pecl-eio`)
+in production to replace the pool with an OS-native driver.
 
 ## Write, read, list and delete
 

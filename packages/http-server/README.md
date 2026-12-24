@@ -45,11 +45,18 @@ process can hold about 1000 file descriptors. It selects the native
 database drivers and warms each pool to `DB_MAX_CONNECTIONS` before the
 process accepts a request.
 
+With `APP_STATIC_ROOT` set, it answers `GET` and `HEAD` for files under
+that directory itself, before the application, with `Cache-Control` per
+path prefix from `APP_STATIC_CACHE_CONTROL`, conditional requests and
+single byte ranges. It reads them through `ext-eio`, which it then
+requires: `pie install osmanov/pecl-eio`.
+
 This package's `Dockerfile` is an example image for an application. It
-installs the extensions for both databases, and `ext-intl` for
-`kinetis/i18n`; an application drops the ones it does not use.
+installs the extensions for both databases, `ext-intl` for
+`kinetis/i18n` and `ext-eio` for static files; an application drops the
+ones it does not use.
 
 The [Kinetis HTTP server guide](https://kinetis.dev/docs/kinetis-http-server.html)
 is the reference for its `APP_*` settings and their defaults, the
-HTTP/1.1 it speaks, the limits and timeouts it applies, readiness, and
-graceful shutdown.
+HTTP/1.1 it speaks, static files, the limits and timeouts it applies,
+readiness, and graceful shutdown.

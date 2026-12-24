@@ -41,7 +41,8 @@ It runs on PHP `>=8.5 <8.7`, on Linux or macOS, and needs:
   other clients add their own. PHP 8.6 needs no extension for this (see
   {doc}`runtime-adapters`'s "Install `ext-event`"), and neither does
   the native event loop extension on either version (see
-  {doc}`event-loop-extension`).
+  {doc}`event-loop-extension`);
+- `ext-eio`, only to serve static files ("Static files" below).
 
 (php-settings)=
 
@@ -110,8 +111,9 @@ The package ships an example image,
 `vendor/kinetis/http-server/Dockerfile`
 ([source](https://github.com/kinetis-dev/kinetis/blob/main/packages/http-server/Dockerfile)).
 On pinned PHP and Composer images, it installs the extensions above for
-both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well), the
-PHP settings above and the application's dependencies, runs
+both MySQL and PostgreSQL (`ext-intl` for `kinetis/i18n` as well, and
+`ext-eio` with PIE for static files), the PHP settings above and the
+application's dependencies, runs
 `kinetis build`, and starts `vendor/bin/kinetis-serve` with a health
 check on `/__kinetis/health`. Its comments name the extensions and
 system packages to drop for a database or `kinetis/i18n` the
@@ -138,10 +140,14 @@ docker run -p 8080:8080 --env-file .env app
 | `APP_WRITE_TIMEOUT` | `30` | Seconds a response's unsent bytes may wait without the client taking any before the connection is closed |
 | `APP_OPCACHE_WARMUP` | `true` | Load the classmap's classes into opcache before the fork |
 | `MAX_BODY_SIZE` | `2097152` | Bytes of request body, read whole before the application runs |
+| `APP_STATIC_ROOT` | *(empty)* | Directory whose files the server answers itself; empty serves none ("Static files" below) |
+| `APP_STATIC_CACHE_CONTROL` | *(empty)* | `Cache-Control` per path prefix, as `prefix=value` rules separated by `;` |
 
 The supervisor validates every value before it forks: a port outside
 `0`–`65535`, fewer than one process or connection, or a timeout that is
-not a positive number of seconds stops it at start.
+not a positive number of seconds stops it at start. A static file
+setting the server refuses stops `vendor/bin/kinetis-serve` before the
+supervisor starts, with one line on standard error and exit status `1`.
 
 `APP_CORES=1` still forks one server process, so a crashed process is
 restarted the same way as with several. Set `APP_CORES` to the CPUs the
@@ -150,6 +156,66 @@ container may use.
 Keep `APP_KEEPALIVE_TIMEOUT` above the idle timeout of the load
 balancer in front, so the load balancer closes an idle connection first
 and never sends a request into one the server is closing.
+
+(kinetis-http-server-static-files)=
+
+## Static files
+
+With `APP_STATIC_ROOT` set, the server answers a `GET` or `HEAD` for a
+file under that directory itself, so built scripts, stylesheets, images,
+fonts and WebAssembly need nothing in front of the server. Such a
+request never reaches the application: no route or middleware runs for
+it, the global security headers included. Every other request reaches
+the application as before.
+
+```{code-block} ini
+APP_STATIC_ROOT=public
+APP_STATIC_CACHE_CONTROL=/assets/=public,max-age=31536000,immutable;/ext/=no-cache
+```
+
+A relative root is resolved against the project root. Before it forks,
+the server checks that the root is a readable directory and that each
+`APP_STATIC_CACHE_CONTROL` rule is well formed: a prefix that starts
+with `/`, a non-empty value, no prefix twice and no control character.
+A file's response takes the value of the longest prefix its path starts
+with; a path no prefix matches gets no `Cache-Control`.
+
+A request is answered from a file only when nothing about it is
+doubtful. Anything else goes to the application:
+
+- the method is `GET` or `HEAD`;
+- its path, percent-decoded once, holds no NUL byte, no backslash, no
+  empty segment (`//` or a trailing `/`) and no segment starting with a
+  dot, so `..`, dotfiles and `.well-known` stay the application's;
+- its last segment ends in one of a fixed list of web asset extensions,
+  which also gives the `Content-Type`; `.php` is not one of them;
+- the file exists and is a regular file. A symlink inside the root is
+  followed, wherever it points.
+
+The response carries `Content-Length`, `Last-Modified`, a weak `ETag`
+built from the size and modification time, `X-Content-Type-Options:
+nosniff` and `Accept-Ranges: bytes`. `If-None-Match` and
+`If-Modified-Since` give `304`, and one byte range gives `206`; a
+request for several ranges gets the whole file. There are no directory
+indexes, no compression and no precompressed variants.
+{doc}`appendix-packages`, under `kinetis/http-server`, lists the
+extensions and the exact conditional and range rules.
+
+The server reads each file 64 KiB at a time through `ext-eio`, so a read
+never blocks the event loop, and each piece waits for the client as a
+streamed body does, under `APP_WRITE_TIMEOUT`. With `APP_STATIC_ROOT`
+set, the server refuses to start without `ext-eio`; there is no
+fallback. Install it with PIE, on PHP 8.5 and 8.6 alike:
+
+```{code-block} bash
+pie install osmanov/pecl-eio
+```
+
+It builds from source, which on Alpine needs `$PHPIZE_DEPS`,
+`linux-headers` and `unzip`; the example image installs it. A file
+replaced or rewritten while it is being sent ends that response's
+connection after the bytes already sent, and the next request gets the
+new file.
 
 ## Database connections
 
@@ -203,7 +269,8 @@ worker mode").
   `ClientGoneException`.
 
 TLS, HTTP/2 and h2c, WebSocket, request trailers, streamed request
-bodies and `sendfile` are not supported. The server speaks plain
+bodies and `sendfile` are not supported; static files are read through
+`ext-eio` and written like any other response. The server speaks plain
 HTTP/1.1: `REMOTE_ADDR` is the socket peer, the proxy's address behind
 one, and the scheme is `http` unless that peer is listed in
 `TRUSTED_PROXIES` and sends `X-Forwarded-Proto` (see
@@ -234,7 +301,8 @@ request runs at a time per thread can break here:
 - **Blocking calls.** `sleep()`, a hand-built `PDO` or `mysqli` handle,
   `curl_exec()` and blocking file reads stop every request in the
   process, not one. {doc}`concurrency`'s "When the overlap is real" lists
-  what yields.
+  what yields. The server's own static file reads go through `ext-eio`
+  and never block.
 - **Fatal errors.** An exception that escapes the handler is answered
   `500` for its own request. A fatal error, such as exhausting
   `memory_limit`, `exit()` or a stack overflow, ends the process and
@@ -250,7 +318,8 @@ request runs at a time per thread can break here:
   response is sent as declared, so a route can answer with the `GET`
   length over an empty body; without one, the length of the body it
   returned is sent. A streamed response gets its head and no body, and
-  its emitter never runs.
+  its emitter never runs. A `HEAD` for a static file is answered without
+  a route, with the `GET` headers and no body.
 
 Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
 request span starts from the request's own trace headers, never from

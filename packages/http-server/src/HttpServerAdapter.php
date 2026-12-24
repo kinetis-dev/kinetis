@@ -44,7 +44,9 @@ use Revolt\EventLoop;
  * any is closed as if the client had left, by that connection's own
  * timer, armed only while bytes are waiting.
  *
- * {@see HEALTH_PATH} answers `204` without reaching the Kernel. {@see run()}
+ * {@see HEALTH_PATH} answers `204` without reaching the Kernel, and a
+ * `GET` or `HEAD` for a file under `APP_STATIC_ROOT` ({@see StaticFiles})
+ * is answered from the file without reaching it either. {@see run()}
  * calls `$ready` once it accepts connections, which is how the
  * supervisor learns that this process booted.
  *
@@ -60,6 +62,8 @@ final readonly class HttpServerAdapter implements RuntimeAdapterInterface
     /**
      * @param Closure(): void $ready called once the server accepts
      *     connections
+     * @param ?StaticFiles $staticFiles the document root this process
+     *     serves files from, when `APP_STATIC_ROOT` is set
      */
     public function __construct(
         private TrustedProxies $trustedProxies,
@@ -67,6 +71,7 @@ final readonly class HttpServerAdapter implements RuntimeAdapterInterface
         private ServerConfig $config,
         private int $maxBodyBytes,
         private Closure $ready,
+        private ?StaticFiles $staticFiles = null,
     ) {}
 
     /**
@@ -83,6 +88,7 @@ final readonly class HttpServerAdapter implements RuntimeAdapterInterface
             $this->config->maxConnections,
             $this->config->keepAliveTimeout,
             $this->config->writeTimeout,
+            $this->staticFiles,
         );
 
         $stop = EventLoop::getSuspension();

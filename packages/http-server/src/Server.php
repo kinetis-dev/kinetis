@@ -17,8 +17,8 @@ use Revolt\EventLoop\Suspension;
 
 /**
  * What one server process shares across its connections: the handler,
- * the Fibers requests run on, the limits, the `Date` header the sweep
- * refreshes, and the open connections themselves.
+ * the Fibers requests run on, the limits, the static files, the `Date`
+ * header the sweep refreshes, and the open connections themselves.
  *
  * Connections come from the {@see DispatchChannel}, one at a time and
  * never more than `$maxConnections` open at once; each one that closes is
@@ -55,6 +55,8 @@ final class Server
      * @param float $idleTimeout seconds a kept-alive connection may wait for its next request
      * @param float $writeTimeout seconds a connection may hold unsent
      *     output without writing any of it before it is closed
+     * @param ?StaticFiles $staticFiles what answers a `GET` or `HEAD`
+     *     for a file before the handler, when `APP_STATIC_ROOT` is set
      */
     public function __construct(
         public readonly Closure $handler,
@@ -64,6 +66,7 @@ final class Server
         private readonly int $maxConnections,
         public readonly float $idleTimeout,
         public readonly float $writeTimeout,
+        public readonly ?StaticFiles $staticFiles = null,
     ) {
         $this->fibers = new RequestFiberPool();
         $this->bufferCap = RequestParser::MAX_HEAD_BYTES + $maxBodyBytes + Connection::READ_BYTES;
