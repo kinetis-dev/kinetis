@@ -832,7 +832,7 @@
             "description": "OpenTelemetry tracing for Kinetis: request spans, framework instrumentation hooks, decorators for the cache, session, HTTP and search boundaries, and OTLP export over the Revolt-backed client.",
             "namespace": "Kinetis\\Telemetry\\",
             "testNamespace": "Kinetis\\Telemetry\\Tests\\",
-            "version": "1.8.2",
+            "version": "1.8.3",
             "requires": [
                 "framework",
                 "revolt-http-client"
@@ -844,7 +844,7 @@
                 "session"
             ],
             "require": {
-                "open-telemetry/sdk": "^1.20.0",
+                "open-telemetry/sdk": "^1.21.0",
                 "open-telemetry/exporter-otlp": "^1.8.0",
                 "revolt/event-loop": "^1.1.0",
                 "symfony/http-client": "^8.2.2",
@@ -1036,7 +1036,7 @@
             "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
             "namespace": "Kinetis\\HttpServer\\",
             "testNamespace": "Kinetis\\HttpServer\\Tests\\",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "requires": [
                 "framework",
                 "process-supervisor"
@@ -1070,7 +1070,7 @@
             "description": "AMPHP HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
             "namespace": "Kinetis\\AmphpAdapter\\",
             "testNamespace": "Kinetis\\AmphpAdapter\\Tests\\",
-            "version": "1.4.1",
+            "version": "1.4.2",
             "requires": [
                 "framework",
                 "process-supervisor"
