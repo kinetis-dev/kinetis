@@ -34,8 +34,9 @@ use function Amp\File\createDefaultDriver;
  * fileSize(), lastModified() and visibility() report a file another
  * thread, another process or an external writer has already deleted or
  * rewritten. Each Filesystem built here therefore owns its driver and,
- * with neither ext-uv nor ext-eio loaded, that driver's own pool of up
- * to eight worker processes: one pool per instance built here, and one
+ * without a native driver (ext-eio, or ext-uv only when Revolt's own
+ * UvDriver runs the loop), that driver's own pool of up to eight worker
+ * processes: one pool per instance built here, and one
  * more for every named connection alongside it. So build an instance
  * per process or thread and hold it for the application's lifetime
  * rather than per request, which is what the container binding does.
