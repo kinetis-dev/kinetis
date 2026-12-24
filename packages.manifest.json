@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.39.2",
+            "version": "1.39.3",
             "bin": [
                 "bin/kinetis"
             ],
