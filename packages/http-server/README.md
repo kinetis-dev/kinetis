@@ -49,7 +49,7 @@ With `APP_STATIC_ROOT` set, it answers `GET` and `HEAD` for files under
 that directory itself, before the application, with `Cache-Control` per
 path prefix from `APP_STATIC_CACHE_CONTROL`, conditional requests and
 single byte ranges. It reads them through `ext-eio`, which it then
-requires: `pie install osmanov/pecl-eio`.
+requires: `pie install osmanov/pecl-eio:^4.0.2`.
 
 This package's `Dockerfile` is an example image for an application. It
 installs the extensions for both databases, `ext-intl` for

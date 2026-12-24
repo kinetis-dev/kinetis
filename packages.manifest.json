@@ -405,7 +405,7 @@
             "description": "File storage for Kinetis, built on League\\Flysystem: local storage through an Amp\\File-backed adapter whose driver calls suspend the Fiber; remote backends (S3, etc.) live in kinetis/storage-s3.",
             "namespace": "Kinetis\\Storage\\",
             "testNamespace": "Kinetis\\Storage\\Tests\\",
-            "version": "1.3.3",
+            "version": "1.3.4",
             "requires": [
                 "framework"
             ],
@@ -416,7 +416,7 @@
                 "amphp/byte-stream": "^2.1.4"
             },
             "suggest": {
-                "ext-eio": "The OS-native amphp/file driver, through libeio. Without it every filesystem call is an IPC round trip to a pool of worker processes, one pool per filesystem instance built. Install it with PIE: pie install osmanov/pecl-eio."
+                "ext-eio": "The OS-native amphp/file driver, through libeio. Without it every filesystem call is an IPC round trip to a pool of worker processes, one pool per filesystem instance built. Install it with PIE: pie install osmanov/pecl-eio:^4.0.2."
             },
             "kinetis": {
                 "bootstrap": "Kinetis\\Storage\\PackageBootstrap"
@@ -1035,7 +1035,7 @@
             "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
             "namespace": "Kinetis\\HttpServer\\",
             "testNamespace": "Kinetis\\HttpServer\\Tests\\",
-            "version": "1.1.0",
+            "version": "1.1.1",
             "requires": [
                 "framework",
                 "process-supervisor"
@@ -1059,7 +1059,7 @@
             },
             "suggest": {
                 "ext-event": "Revolt's OS-native event-loop backend. Required on PHP 8.5, where without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes. On PHP 8.6, Revolt's built-in polling driver lifts that ceiling without an extension.",
-                "ext-eio": "Required by APP_STATIC_ROOT: amphp/file reads the static files through libeio without blocking the event loop. Install it with PIE: pie install osmanov/pecl-eio."
+                "ext-eio": "Required by APP_STATIC_ROOT: amphp/file reads the static files through libeio without blocking the event loop. Install it with PIE: pie install osmanov/pecl-eio:^4.0.2."
             },
             "bin": [
                 "bin/kinetis-serve"

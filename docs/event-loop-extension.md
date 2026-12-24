@@ -202,7 +202,7 @@ The extension reads its own environment variables, not Revolt's
 The public API is revolt/event-loop 1.1.0's. Revolt's own test suite,
 and the suites of amphp/amp and amphp/byte-stream, run against the
 extension. For file I/O, amphp/file with `ext-eio` (installed with
-`pie install osmanov/pecl-eio`) is verified under the extension: its
+`pie install osmanov/pecl-eio:^4.0.2`) is verified under the extension: its
 default driver is then the eio one, whose reads leave the loop running,
 and the Kinetis HTTP server serves static files through it. amphp/file's
 uv driver is unavailable under the extension. The differences that code

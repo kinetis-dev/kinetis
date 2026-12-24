@@ -10,7 +10,7 @@ and the rules application code acts on) see {doc}`storage`.
 
 `FilesystemFactory` builds each local filesystem on
 `Amp\File\createDefaultDriver()`. With `ext-eio` loaded, installed with
-PIE (`pie install osmanov/pecl-eio`) and listed in the package's
+PIE (`pie install osmanov/pecl-eio:^4.0.2`) and listed in the package's
 `suggest`, that is an OS-native driver. Without it (the default for a
 stock PHP image) it is a pool of up to eight worker *processes*, and
 every filesystem call is an IPC round trip to one of them.

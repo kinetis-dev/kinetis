@@ -46,7 +46,7 @@ final class StaticFileStartupTest extends TestCase
         yield 'missing root' => [['APP_STATIC_ROOT' => 'missing'], 'APP_STATIC_ROOT must name a readable directory, got missing.'];
         yield 'CR LF in a value' => [['APP_STATIC_CACHE_CONTROL' => "/assets/=no-cache\r\nSet-Cookie: a=b"], 'APP_STATIC_CACHE_CONTROL must not contain a control character.'];
         yield 'duplicate prefix' => [['APP_STATIC_CACHE_CONTROL' => '/assets/=no-cache;/assets/=no-store'], 'APP_STATIC_CACHE_CONTROL names the prefix /assets/ twice.'];
-        yield 'no ext-eio' => [['PHP_INI_SCAN_DIR' => 'ini-without-eio'], 'APP_STATIC_ROOT needs ext-eio, which reads files without blocking the event loop; install it with `pie install osmanov/pecl-eio`.'];
+        yield 'no ext-eio' => [['PHP_INI_SCAN_DIR' => 'ini-without-eio'], 'APP_STATIC_ROOT needs ext-eio, which reads files without blocking the event loop; install it with `pie install osmanov/pecl-eio:^4.0.2`.'];
     }
 
     /**
