@@ -157,6 +157,12 @@ final class StaticFilesTest extends TestCase
         ftruncate($handle, 10);
         fclose($handle);
 
+        [$head, $body] = explode("\r\n\r\n", $wire, 2);
+        $received = \strlen($body);
+        // Checked as it arrives: a body past the file's own bytes could be
+        // as large as the declared length.
+        $foreign = strspn($body, 's') !== $received;
+
         while (!feof($socket)) {
             $chunk = fread($socket, 1_048_576);
 
@@ -164,15 +170,19 @@ final class StaticFilesTest extends TestCase
                 self::fail('The connection did not end after the file shrank.');
             }
 
-            $wire .= $chunk;
+            $foreign = $foreign || strspn($chunk, 's') !== \strlen($chunk);
+            $received += \strlen($chunk);
+
+            if ($foreign) {
+                break;
+            }
         }
 
         fclose($socket);
-        [$head, $body] = explode("\r\n\r\n", $wire, 2);
 
         self::assertStringContainsString('Content-Length: ' . self::LARGE . "\r\n", $head);
-        self::assertLessThan(self::LARGE, \strlen($body));
-        self::assertSame(str_repeat('s', \strlen($body)), $body, 'bytes the file never held were sent as its body');
+        self::assertFalse($foreign, 'bytes the file never held were sent as its body');
+        self::assertLessThan(self::LARGE, $received);
     }
 
     /**
