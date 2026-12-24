@@ -149,7 +149,7 @@ final class WorkflowContext
 
         try {
             /** @var T */
-            return $this->write(function (SqlTransaction $tx, bool $cancel) use ($seq, $name, $fn): mixed {
+            return $this->write(function (SqlTransaction $tx) use ($seq, $name, $fn): mixed {
                 try {
                     $value = $fn($tx);
                     $json = Wire::encode($value, "Step \"{$name}\"'s result");
@@ -218,7 +218,11 @@ final class WorkflowContext
             return $record->result;
         }
 
-        $deadline = $record !== null ? $record->wakeAt : ($timeout === null ? null : Wire::after($this->store->clock(), $timeout));
+        $deadline = $record?->wakeAt;
+
+        if ($record === null && $timeout !== null) {
+            $deadline = Wire::after($this->store->clock(), $timeout);
+        }
         $exists = $record !== null;
 
         /** @var array{string, ?array<array-key, mixed>} $outcome */
