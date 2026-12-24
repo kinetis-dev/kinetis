@@ -12,6 +12,7 @@
         "php": ">=8.5 <8.7",
         "kinetis/framework": "dev-main",
         "kinetis/process-supervisor": "dev-main",
+        "amphp/file": "^4.0.0",
         "ext-pcntl": "*",
         "nyholm/psr7": "^1.8.3",
         "psr/http-message": "^2.0",
@@ -32,7 +33,8 @@
         "vimeo/psalm": "^7.49.0"
     },
     "suggest": {
-        "ext-event": "Revolt's OS-native event-loop backend. Required on PHP 8.5, where without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes. On PHP 8.6, Revolt's built-in polling driver lifts that ceiling without an extension."
+        "ext-event": "Revolt's OS-native event-loop backend. Required on PHP 8.5, where without it the stream_select() driver cannot watch a descriptor numbered 1024 or above, which a process holding APP_MAX_CONNECTIONS client connections and its database pool passes. On PHP 8.6, Revolt's built-in polling driver lifts that ceiling without an extension.",
+        "ext-eio": "Required by APP_STATIC_ROOT: amphp/file reads the static files through libeio without blocking the event loop. Install it with PIE: pie install osmanov/pecl-eio."
     },
     "autoload": {
         "psr-4": {
