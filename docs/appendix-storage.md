@@ -10,13 +10,12 @@ and the rules application code acts on) see {doc}`storage`.
 
 `FilesystemFactory` builds each local filesystem on
 `Amp\File\createDefaultDriver()`. With `ext-eio` loaded, installed with
-PIE (`pie install osmanov/pecl-eio`), that is an OS-native driver;
-`ext-uv` gives one only when Revolt's own `UvDriver` runs the loop, so
-under the native event loop extension ({doc}`event-loop-extension`)
-`ext-eio` is the only one. Without a native driver (the default for a
+PIE (`pie install osmanov/pecl-eio`) and listed in the package's
+`suggest`, that is an OS-native driver. Without it (the default for a
 stock PHP image) it is a pool of up to eight worker *processes*, and
-every filesystem call is an IPC round trip to one of them. Both
-extensions are listed in the package's `suggest`.
+every filesystem call is an IPC round trip to one of them. amphp/file
+also picks `ext-uv` by itself when Revolt's own uv driver runs the
+loop.
 
 Each `fromConfig()` call builds a driver of its own, and each of those
 drivers a pool of its own: one pool per filesystem instance, not one per

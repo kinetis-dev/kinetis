@@ -416,8 +416,7 @@
                 "amphp/byte-stream": "^2.1.4"
             },
             "suggest": {
-                "ext-eio": "The OS-native amphp/file driver, through libeio. Without it every filesystem call is an IPC round trip to a pool of worker processes, one pool per filesystem instance built. Install it with PIE: pie install osmanov/pecl-eio.",
-                "ext-uv": "Another OS-native amphp/file driver, which applies only when Revolt's own UvDriver runs the loop; with kinetis_eventloop use ext-eio."
+                "ext-eio": "The OS-native amphp/file driver, through libeio. Without it every filesystem call is an IPC round trip to a pool of worker processes, one pool per filesystem instance built. Install it with PIE: pie install osmanov/pecl-eio."
             },
             "kinetis": {
                 "bootstrap": "Kinetis\\Storage\\PackageBootstrap"
