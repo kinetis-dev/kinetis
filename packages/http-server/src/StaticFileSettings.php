@@ -49,13 +49,7 @@ final readonly class StaticFileSettings
             throw new InvalidArgumentException("APP_STATIC_ROOT must name a readable directory, got {$root}.");
         }
 
-        $settings = new self(rtrim($resolved, '/'), self::cacheControl($config->get('APP_STATIC_CACHE_CONTROL') ?? ''));
-
-        if (!\extension_loaded('eio')) {
-            throw new InvalidArgumentException('APP_STATIC_ROOT needs ext-eio, which reads files without blocking the event loop; install it with `pie install osmanov/pecl-eio`.');
-        }
-
-        return $settings;
+        return new self(rtrim($resolved, '/'), self::cacheControl($config->get('APP_STATIC_CACHE_CONTROL') ?? ''));
     }
 
     /**
