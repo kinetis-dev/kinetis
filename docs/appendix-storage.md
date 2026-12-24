@@ -13,9 +13,7 @@ and the rules application code acts on) see {doc}`storage`.
 PIE (`pie install osmanov/pecl-eio`) and listed in the package's
 `suggest`, that is an OS-native driver. Without it (the default for a
 stock PHP image) it is a pool of up to eight worker *processes*, and
-every filesystem call is an IPC round trip to one of them. amphp/file
-also picks `ext-uv` by itself when Revolt's own uv driver runs the
-loop.
+every filesystem call is an IPC round trip to one of them.
 
 Each `fromConfig()` call builds a driver of its own, and each of those
 drivers a pool of its own: one pool per filesystem instance, not one per
