@@ -16,6 +16,9 @@
 # - pdo_mysql and pdo_pgsql: the PDO drivers, which the migrate*
 #   commands always use and DB_DRIVER=pdo selects;
 # - intl: kinetis/i18n;
+# - eio: reads the files APP_STATIC_ROOT serves without blocking the
+#   event loop; the server refuses to start with APP_STATIC_ROOT set and
+#   no eio. Installed with PIE, which builds it from source;
 # - event: Revolt's event-loop driver. On PHP 8.5 Revolt otherwise falls
 #   back to stream_select(), which cannot watch a descriptor numbered
 #   1024 or above, and a process holding APP_MAX_CONNECTIONS client
@@ -25,7 +28,8 @@
 #
 # Drop what the application does not use: mysqli and pdo_mysql without
 # MySQL; pgsql, pdo_pgsql, libpq and postgresql-dev without PostgreSQL;
-# intl, icu-libs and icu-dev without kinetis/i18n.
+# intl, icu-libs and icu-dev without kinetis/i18n; the eio step without
+# APP_STATIC_ROOT.
 
 FROM php:8.5.14-cli-alpine
 
@@ -35,6 +39,11 @@ RUN apk add --no-cache icu-libs libevent libpq openssl \
  && pecl install --configureoptions 'enable-event-sockets="no"' event-3.1.4 \
  && docker-php-ext-enable event \
  && apk del .build-deps
+
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    apk add --no-cache --virtual .pie-deps $PHPIZE_DEPS linux-headers unzip \
+ && pie install --no-cache osmanov/pecl-eio \
+ && apk del .pie-deps
 
 # PHP's CLI defaults leave opcache and the JIT off, and the server
 # processes inherit them. With these settings a request runs compiled,
