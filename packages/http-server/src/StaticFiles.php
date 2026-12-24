@@ -159,6 +159,26 @@ final readonly class StaticFiles
         return [new BufferedResponse(200, $headers), $size, $head->method === 'GET' ? 0 : null];
     }
 
+    /**
+     * Whether the file at $path still has the inode, size, modification
+     * and change time of $status. A file rewritten in place changes its
+     * change time, and one replaced by a rename its inode.
+     *
+     * @param array<string, int> $status
+     *
+     * @throws \Amp\File\FilesystemException
+     */
+    public function unchanged(string $path, array $status): bool
+    {
+        $now = $this->files->getStatus($path);
+
+        return $now !== null
+            && $now['ino'] === $status['ino']
+            && $now['size'] === $status['size']
+            && $now['mtime'] === $status['mtime']
+            && $now['ctime'] === $status['ctime'];
+    }
+
     /** The value of the longest `APP_STATIC_CACHE_CONTROL` prefix $path starts with. */
     private function cacheControl(string $path): ?string
     {

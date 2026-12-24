@@ -57,6 +57,14 @@ final class HttpServer
             return 1;
         }
 
+        // No worker-process pool stands in: without libeio every file read
+        // would be an IPC round trip.
+        if ($static !== null && !\extension_loaded('eio')) {
+            fwrite(\STDERR, "APP_STATIC_ROOT needs ext-eio, which reads files without blocking the event loop; install it with `pie install osmanov/pecl-eio`.\n");
+
+            return 1;
+        }
+
         $listener = Supervisor::listen($config);
 
         $supervisor = new Supervisor(

@@ -514,7 +514,8 @@ final class Connection implements ClientConnectionInterface
             return false;
         }
 
-        [$response, $length, $offset] = $files->respond($head, $decoded, $type, (int) $status['size'], (int) $status['mtime']);
+        /** @var array<string, int> $status */
+        [$response, $length, $offset] = $files->respond($head, $decoded, $type, $status['size'], $status['mtime']);
         $close = $this->closesAfter($response, $head);
 
         if ($offset === null || $length === 0) {
@@ -532,7 +533,7 @@ final class Connection implements ClientConnectionInterface
         }
 
         try {
-            $this->sendFile($file, $response, $offset, (int) $length, $close);
+            $this->sendFile($files, $path, $status, $file, $response, $offset, (int) $length, $close);
         } finally {
             $file->close();
         }
@@ -543,11 +544,14 @@ final class Connection implements ClientConnectionInterface
     /**
      * Writes the head declaring $length bytes, then that many bytes of
      * $file from $offset, each read waiting while more than
-     * {@see OUTBOX_BYTES} are queued. A file that ends early closes the
-     * connection once what was read is written, so the client sees a body
-     * shorter than declared and never a response after it.
+     * {@see OUTBOX_BYTES} are queued. A file that ends early, or changes
+     * from what $status describes, closes the connection once what was
+     * read before is written, so the client sees a body shorter than
+     * declared and never a response after it.
+     *
+     * @param array<string, int> $status the stat the head was built from
      */
-    private function sendFile(File $file, BufferedResponse $response, int $offset, int $length, bool $close): void
+    private function sendFile(StaticFiles $files, string $path, array $status, File $file, BufferedResponse $response, int $offset, int $length, bool $close): void
     {
         $this->write($this->serializeHead($response, $length, false, $close));
 
@@ -557,7 +561,11 @@ final class Connection implements ClientConnectionInterface
             while ($length > 0) {
                 $bytes = $file->read(length: min(self::FILE_READ_BYTES, $length));
 
-                if ($bytes === null) {
+                // ext-eio answers a read with as many bytes as were asked
+                // for, past the end of a file that shrank too, filled from
+                // whatever its buffer held: a chunk leaves only while the
+                // file is still the one the head describes.
+                if ($bytes === null || !$files->unchanged($path, $status)) {
                     break;
                 }
 
