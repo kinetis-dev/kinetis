@@ -28,8 +28,8 @@
         "kinetis/migrations": "dev-main",
         "kinetis/queue-sql": "dev-main",
         "nikic/php-parser": "^5.10.0",
-        "phpstan/phpstan": "^2.4.0",
-        "phpunit/phpunit": "^13.5.4",
+        "phpstan/phpstan": "^2.4.1",
+        "phpunit/phpunit": "^13.5.6",
         "vimeo/psalm": "^7.49.0"
     },
     "autoload": {
