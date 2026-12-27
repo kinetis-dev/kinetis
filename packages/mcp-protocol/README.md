@@ -39,10 +39,10 @@ composer require kinetis/mcp-protocol
 - **Two eras, chosen per message.** A request whose
   `_meta["io.modelcontextprotocol/protocolVersion"]` names a version is
   served as revision `2026-07-28`; a version this server does not
-  implement is refused with -32022. `initialize` and every message
-  without that key are served as revision `2025-06-18`, which
-  `initialize` always selects, whichever revision the client asks for.
-  Nothing about a message's era is remembered for the next one.
+  implement is refused with -32022. Every message without that key is
+  served as revision `2025-06-18`, which `initialize` always selects,
+  whichever revision the client asks for. Nothing about a message's era
+  is remembered for the next one.
 - **Modern results.** Every `2026-07-28` result carries
   `resultType: "complete"` and the server's identity in `_meta`. The
   `server/discover`, list and read results carry `ttlMs: 0` and a

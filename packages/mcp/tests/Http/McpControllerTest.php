@@ -447,7 +447,7 @@ final class McpControllerTest extends TestCase
         $kernel = $this->emptyMcpKernel();
 
         $request = $this->mcpRequest(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
-            ->withHeader('MCP-Protocol-Version', '2026-07-28');
+            ->withHeader('MCP-Protocol-Version', '2025-11-25');
 
         $response = $kernel->handle($request);
 
@@ -700,6 +700,52 @@ final class McpControllerTest extends TestCase
         self::assertSame(-32601, json_decode((string) $modern->getBody(), true)['error']['code']);
         self::assertSame(200, $legacy->getStatusCode());
         self::assertSame(-32601, json_decode((string) $legacy->getBody(), true)['error']['code']);
+    }
+
+    /**
+     * A modern header with no version in the body is a modern client that
+     * left out a required member, not a legacy request.
+     */
+    public function test_a_modern_header_without_a_body_version_is_a_400_invalid_params(): void
+    {
+        $request = new ServerRequest('POST', '/mcp', body: json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'server/discover',
+            'params' => ['_meta' => [ProtocolContext::CLIENT_CAPABILITIES_KEY => new stdClass()]],
+        ]))->withHeader('MCP-Protocol-Version', '2026-07-28')->withHeader('Mcp-Method', 'server/discover');
+
+        $response = $this->emptyMcpKernel()->handle($request);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame(-32602, json_decode((string) $response->getBody(), true)['error']['code']);
+    }
+
+    public function test_modern_meta_without_client_capabilities_is_a_400_invalid_params(): void
+    {
+        $request = new ServerRequest('POST', '/mcp', body: json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/list',
+            'params' => ['_meta' => [ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28']],
+        ]))->withHeader('MCP-Protocol-Version', '2026-07-28')->withHeader('Mcp-Method', 'tools/list');
+
+        $response = $this->emptyMcpKernel()->handle($request);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame(-32602, json_decode((string) $response->getBody(), true)['error']['code']);
+    }
+
+    public function test_a_modern_initialize_is_a_404(): void
+    {
+        $response = $this->emptyMcpKernel()->handle($this->modernRequest('initialize', [
+            'protocolVersion' => '2025-06-18',
+            'capabilities' => new stdClass(),
+            'clientInfo' => ['name' => 'probe', 'version' => '1.0'],
+        ]));
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertSame(-32601, json_decode((string) $response->getBody(), true)['error']['code']);
     }
 
     public function test_a_modern_notification_is_accepted_without_headers(): void

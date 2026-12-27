@@ -19,7 +19,7 @@ use Throwable;
  *
  * The era is chosen per message by {@see ProtocolContext}, never per
  * process or connection: a request whose `_meta` declares a protocol
- * version is modern, and `initialize` and everything else is legacy. Both
+ * version is modern, and everything else is legacy. Both
  * eras share one dispatch. A method that exists in one era only is
  * refused in the other as an unknown method; every other difference (the
  * `resultType`, caching and server-identity fields on a modern result, and
@@ -147,7 +147,7 @@ final readonly class McpServer implements MessageHandler
         try {
             $protocol = ProtocolContext::of($message);
             $result = match ($method) {
-                'initialize' => $this->initialize($params),
+                'initialize' => $modern ? throw JsonRpcException::methodNotFound($method) : $this->initialize($params),
                 'ping' => $modern ? throw JsonRpcException::methodNotFound($method) : new stdClass(),
                 'server/discover' => $modern ? $this->discover() : throw JsonRpcException::methodNotFound($method),
                 'subscriptions/listen' => $modern

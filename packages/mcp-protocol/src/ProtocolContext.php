@@ -15,8 +15,10 @@ use stdClass;
  *
  * A message is modern when its `params._meta` carries
  * `io.modelcontextprotocol/protocolVersion`, which revision 2026-07-28
- * requires on every request. `initialize` and every message without that
- * key are legacy: they are served as revision 2025-06-18.
+ * requires on every request. Every message without that key is legacy and
+ * served as revision 2025-06-18, `initialize` included: a legacy client
+ * never sends the key, so a modern `initialize` is a modern client calling
+ * a method its revision removed.
  *
  * Revision 2026-07-28 declares the client's capabilities on each request,
  * and they hold for that request only. A legacy client declares them once,
@@ -49,8 +51,7 @@ final readonly class ProtocolContext
      */
     public static function isModern(array $message): bool
     {
-        return ($message['method'] ?? null) !== 'initialize'
-            && JsonRpcCodec::objectHas(self::meta($message), self::PROTOCOL_VERSION_KEY);
+        return JsonRpcCodec::objectHas(self::meta($message), self::PROTOCOL_VERSION_KEY);
     }
 
     /**

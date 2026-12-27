@@ -657,18 +657,20 @@ final class McpServerTest extends TestCase
         self::assertSame(-32601, $response['error']['code']);
     }
 
-    public function test_initialize_stays_legacy_even_when_it_declares_a_modern_version(): void
+    /**
+     * A legacy client never sends the modern key, so an `initialize` that
+     * does is a modern client calling a method its revision removed.
+     */
+    public function test_a_modern_initialize_is_method_not_found(): void
     {
-        $response = self::server()->handle(self::request('initialize', [
-            'protocolVersion' => '2026-07-28',
+        $response = self::server()->handle(self::modern('initialize', [
+            'protocolVersion' => '2025-06-18',
             'capabilities' => new JsonObject(),
             'clientInfo' => new JsonObject(['name' => 'probe', 'version' => '1.0']),
-            '_meta' => self::modernMeta(),
         ]));
 
         self::assertNotNull($response);
-        self::assertSame('2025-06-18', $response['result']['protocolVersion']);
-        self::assertArrayNotHasKey('resultType', $response['result']);
+        self::assertSame(-32601, $response['error']['code']);
     }
 
     /**

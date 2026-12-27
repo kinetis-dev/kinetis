@@ -52,8 +52,8 @@ use Throwable;
  * its body in the `MCP-Protocol-Version`, `Mcp-Method` and, for
  * `tools/call` and `resources/read`, `Mcp-Name` headers, and its errors
  * carry the status revision 2026-07-28 assigns: 400 for a header
- * mismatch, an unsupported version or a missing client capability, and
- * 404 for an unknown method.
+ * mismatch, malformed `_meta`, an unsupported version or a missing client
+ * capability, and 404 for an unknown method.
  */
 #[Middleware('@mcp')]
 final readonly class McpController
@@ -90,7 +90,10 @@ final readonly class McpController
 
         $message = $decoded['message'];
 
-        if (ProtocolContext::isModern($message)) {
+        if (
+            ProtocolContext::isModern($message)
+            || \in_array($request->getHeaderLine('MCP-Protocol-Version'), McpServer::SUPPORTED_VERSIONS, true)
+        ) {
             return $this->serveModern($request, $message);
         }
 
@@ -122,10 +125,14 @@ final readonly class McpController
     }
 
     /**
-     * A modern message. Its headers are checked before anything else, and
-     * its protocol context before a stream can open, because an SSE
-     * response commits to 200 and these refusals carry statuses of their
-     * own.
+     * A modern message: one whose `_meta` declares a protocol version, or
+     * whose `MCP-Protocol-Version` header names a modern one. The latter
+     * is a modern client that left the version out of its body, which is
+     * invalid params rather than a legacy request.
+     *
+     * The headers are checked against the body, then the body's own
+     * `_meta`, all before dispatch: every one of these refusals is a 400,
+     * and an SSE response, once open, commits to 200.
      *
      * Revision 2026-07-28 defines no client notification over HTTP and no
      * header rule for one, so a modern notification is accepted unchecked
@@ -139,19 +146,27 @@ final readonly class McpController
             return new Response(202);
         }
 
+        $id = $message['id'];
+
+        if (!ProtocolContext::isModern($message)) {
+            return $this->json(JsonRpcCodec::errorEnvelope($id, JsonRpcException::invalidParams(
+                'The "_meta.' . ProtocolContext::PROTOCOL_VERSION_KEY . '" member is required.',
+            )), 400);
+        }
+
         $mismatch = self::headerMismatch($request, $message);
 
         if ($mismatch !== null) {
-            return $this->json(JsonRpcCodec::errorEnvelope($message['id'], JsonRpcException::headerMismatch($mismatch)), 400);
+            return $this->json(JsonRpcCodec::errorEnvelope($id, JsonRpcException::headerMismatch($mismatch)), 400);
+        }
+
+        try {
+            ProtocolContext::of($message);
+        } catch (JsonRpcException $e) {
+            return $this->json(JsonRpcCodec::errorEnvelope($id, $e), 400);
         }
 
         if ($this->wantsProgressStream($message) || $message['method'] === 'subscriptions/listen') {
-            try {
-                ProtocolContext::of($message);
-            } catch (JsonRpcException $e) {
-                return $this->json(JsonRpcCodec::errorEnvelope($message['id'], $e), self::modernStatus($e->rpcCode));
-            }
-
             return $this->stream($message, true);
         }
 
@@ -243,15 +258,15 @@ final readonly class McpController
     }
 
     /**
-     * The status revision 2026-07-28 assigns a modern response: 400 for a
-     * header mismatch, a missing client capability and an unsupported
-     * version, 404 for an unknown method, and 200 for a result and for
-     * every other error.
+     * The status of a dispatched modern response: 400 for a missing client
+     * capability, 404 for an unknown method, and 200 for a result and for
+     * every other error. A header mismatch, an unsupported version and
+     * malformed `_meta` never reach dispatch; see serveModern().
      */
     private static function modernStatus(?int $code): int
     {
         return match ($code) {
-            -32020, -32021, -32022 => 400,
+            -32021 => 400,
             -32601 => 404,
             default => 200,
         };
