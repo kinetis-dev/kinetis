@@ -490,15 +490,21 @@ SonarCloud dashboard; analysis method is "With GitHub Actions."
 
 ## `dependabot.yml`
 
-One weekly `composer` entry per package directory, one for `tools/`, and
-one `github-actions` entry for the workflow files themselves. A
-dependency bump opens a real pull request, which re-runs every workflow
-above against it before a human ever looks at it.
+One weekly `composer` entry covers `tools/` and every `packages/*`
+directory, so a new package is watched without editing this file. Its
+group uses `group-by: dependency-name`: one release of a dependency opens
+a single pull request across every directory that requires it, not one
+per package. A second weekly entry groups every `github-actions` update
+for the workflow files into one pull request. A dependency pull request
+re-runs every workflow above against it before a human ever looks at
+it.
 
-`validate-manifest.php`'s `workflow-coverage` check reads `ci.yml`,
-`infection.yml` and the SonarQube pair, not this file, so a new package
-without an entry here is watched by nothing and fails no check. Adding
-the entry belongs in the same change as the package.
+A pull request that only refreshes `composer.lock` files needs no
+version bump, because `validate-manifest.php`'s content-bump check
+exempts the lock, so it can merge as it stands. Raising a constraint
+floor is an ordinary change instead: it edits `packages.manifest.json`,
+bumps each touched package once, regenerates `composer.json`, and
+refreshes the locks.
 
 ## See also
 
