@@ -6,18 +6,21 @@ namespace Kinetis\McpProtocol\Tests;
 
 use Kinetis\McpProtocol\JsonObject;
 use Kinetis\McpProtocol\McpServer;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ServerInfo;
 use Kinetis\McpProtocol\Tests\Fixtures\ProbeApplication;
 use Kinetis\McpProtocol\ToolDescription;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
- * The 2025-06-18 wire contract, asserted on the encoded frame wherever a
+ * The wire contract of both eras, asserted on the encoded frame wherever a
  * JSON type is part of the claim: `{}` and `[]` are the same PHP array
  * once decoded associatively, so only the encoded bytes can show which
- * one the server actually sent.
+ * one the server actually sent. A message is modern when its `_meta`
+ * declares a protocol version, and legacy (2025-06-18) otherwise.
  */
 final class McpServerTest extends TestCase
 {
@@ -147,7 +150,7 @@ final class McpServerTest extends TestCase
         $response = self::server()->handle(self::request('tools/list'));
 
         self::assertNotNull($response);
-        self::assertCount(12, $response['result']['tools']);
+        self::assertCount(14, $response['result']['tools']);
     }
 
     public function test_tools_list_publishes_schemas_as_objects_and_annotations_only_where_declared(): void
@@ -560,6 +563,277 @@ final class McpServerTest extends TestCase
         self::assertNull($response['id']);
     }
 
+    // --- Revision 2026-07-28 (modern). ---
+
+    public function test_discover_advertises_the_modern_versions_capabilities_identity_and_cache_hints(): void
+    {
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9', 'Use the probe tools.'), new ProbeApplication());
+
+        $response = $server->handle(self::modern('server/discover'));
+
+        self::assertNotNull($response);
+        self::assertSame([
+            'resultType' => 'complete',
+            'supportedVersions' => ['2026-07-28'],
+            'capabilities' => ['tools' => [], 'resources' => []],
+            'instructions' => 'Use the probe tools.',
+            'ttlMs' => 0,
+            'cacheScope' => 'public',
+            '_meta' => ['io.modelcontextprotocol/serverInfo' => ['name' => 'kinetis-probe', 'version' => '9.9.9']],
+        ], json_decode(json_encode($response['result'], JSON_THROW_ON_ERROR), true));
+        self::assertStringContainsString(
+            '"capabilities":{"tools":{},"resources":{}}',
+            json_encode($response, JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function test_an_unsupported_modern_version_names_the_supported_ones(): void
+    {
+        $response = self::server()->handle(self::modern('tools/list', version: '1900-01-01'));
+
+        self::assertNotNull($response);
+        self::assertSame(-32022, $response['error']['code']);
+        self::assertSame(['supported' => ['2026-07-28'], 'requested' => '1900-01-01'], $response['error']['data']);
+    }
+
+    public function test_the_legacy_version_is_not_a_modern_version(): void
+    {
+        $response = self::server()->handle(self::modern('server/discover', version: '2025-06-18'));
+
+        self::assertNotNull($response);
+        self::assertSame(-32022, $response['error']['code']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function malformedModernMeta(): iterable
+    {
+        yield 'a version that is not a string' => [[
+            ProtocolContext::PROTOCOL_VERSION_KEY => 20260728,
+            ProtocolContext::CLIENT_CAPABILITIES_KEY => new JsonObject(),
+        ]];
+
+        yield 'no client capabilities' => [[ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28']];
+
+        yield 'client capabilities that are not an object' => [[
+            ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28',
+            ProtocolContext::CLIENT_CAPABILITIES_KEY => ['elicitation'],
+        ]];
+    }
+
+    /**
+     * @param array<string, mixed> $meta
+     */
+    #[DataProvider('malformedModernMeta')]
+    public function test_malformed_modern_meta_is_invalid_params(array $meta): void
+    {
+        $response = self::server()->handle(self::request('tools/list', ['_meta' => new JsonObject($meta)]));
+
+        self::assertNotNull($response);
+        self::assertSame(-32602, $response['error']['code']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function methodsOfTheOtherEra(): iterable
+    {
+        yield 'modern ping' => [self::modern('ping')];
+        yield 'modern logging/setLevel' => [self::modern('logging/setLevel', ['level' => 'info'])];
+        yield 'legacy server/discover' => [self::request('server/discover')];
+        yield 'legacy subscriptions/listen' => [self::request('subscriptions/listen', ['notifications' => new JsonObject()])];
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     */
+    #[DataProvider('methodsOfTheOtherEra')]
+    public function test_a_method_of_the_other_era_is_method_not_found(array $message): void
+    {
+        $response = self::server()->handle($message, static function (array $notification): void {});
+
+        self::assertNotNull($response);
+        self::assertSame(-32601, $response['error']['code']);
+    }
+
+    public function test_initialize_stays_legacy_even_when_it_declares_a_modern_version(): void
+    {
+        $response = self::server()->handle(self::request('initialize', [
+            'protocolVersion' => '2026-07-28',
+            'capabilities' => new JsonObject(),
+            'clientInfo' => new JsonObject(['name' => 'probe', 'version' => '1.0']),
+            '_meta' => self::modernMeta(),
+        ]));
+
+        self::assertNotNull($response);
+        self::assertSame('2025-06-18', $response['result']['protocolVersion']);
+        self::assertArrayNotHasKey('resultType', $response['result']);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, ?string}>
+     */
+    public static function modernResults(): iterable
+    {
+        yield 'tools/list' => ['tools/list', [], 'public'];
+        yield 'resources/list' => ['resources/list', [], 'public'];
+        yield 'resources/read' => ['resources/read', ['uri' => 'probe://text'], 'private'];
+        yield 'tools/call' => ['tools/call', ['name' => 'echo'], null];
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    #[DataProvider('modernResults')]
+    public function test_a_modern_result_carries_its_result_type_cache_hints_and_server_identity(
+        string $method,
+        array $params,
+        ?string $cacheScope,
+    ): void {
+        $modern = self::server()->handle(self::modern($method, $params));
+        $legacy = self::server()->handle(self::request($method, $params));
+
+        self::assertNotNull($modern);
+        self::assertNotNull($legacy);
+        self::assertSame('complete', $modern['result']['resultType']);
+        self::assertSame(
+            ['name' => 'kinetis-probe', 'version' => '9.9.9'],
+            $modern['result']['_meta']['io.modelcontextprotocol/serverInfo'],
+        );
+
+        if ($cacheScope === null) {
+            self::assertArrayNotHasKey('ttlMs', $modern['result']);
+            self::assertArrayNotHasKey('cacheScope', $modern['result']);
+        } else {
+            self::assertSame(0, $modern['result']['ttlMs']);
+            self::assertSame($cacheScope, $modern['result']['cacheScope']);
+        }
+
+        foreach (['resultType', 'ttlMs', 'cacheScope', '_meta'] as $member) {
+            self::assertArrayNotHasKey($member, $legacy['result']);
+        }
+
+        // The decoration adds members and changes none.
+        self::assertSame(
+            json_encode($legacy['result'], JSON_THROW_ON_ERROR),
+            json_encode(array_diff_key($modern['result'], array_flip(['resultType', 'ttlMs', 'cacheScope', '_meta'])), JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function test_a_modern_resource_not_found_is_invalid_params_and_a_legacy_one_keeps_its_code(): void
+    {
+        $modern = self::server()->handle(self::modern('resources/read', ['uri' => 'probe://missing']));
+        $legacy = self::server()->handle(self::request('resources/read', ['uri' => 'probe://missing']));
+
+        self::assertNotNull($modern);
+        self::assertNotNull($legacy);
+        self::assertSame(-32602, $modern['error']['code']);
+        self::assertSame(['uri' => 'probe://missing'], $modern['error']['data']);
+        self::assertSame(-32002, $legacy['error']['code']);
+        self::assertSame(['uri' => 'probe://missing'], $legacy['error']['data']);
+    }
+
+    public function test_listen_acknowledges_an_empty_filter_then_completes_under_its_own_id(): void
+    {
+        $emitted = [];
+
+        $response = self::server()->handle(
+            self::modern('subscriptions/listen', ['notifications' => new JsonObject(['toolsListChanged' => true])], id: 'sub-1'),
+            static function (array $notification) use (&$emitted): void {
+                $emitted[] = json_encode($notification, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            },
+        );
+
+        self::assertSame([
+            '{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":"sub-1"},"notifications":{}}}',
+        ], $emitted);
+        self::assertNotNull($response);
+        self::assertSame('sub-1', $response['id']);
+        self::assertSame('complete', $response['result']['resultType']);
+        self::assertSame('sub-1', $response['result']['_meta']['io.modelcontextprotocol/subscriptionId']);
+        self::assertArrayNotHasKey('ttlMs', $response['result']);
+    }
+
+    public function test_listen_needs_a_transport_that_carries_notifications_and_a_filter(): void
+    {
+        $withoutEmit = self::server()->handle(self::modern('subscriptions/listen', ['notifications' => new JsonObject()]));
+        $withoutFilter = self::server()->handle(self::modern('subscriptions/listen'), static function (array $notification): void {});
+
+        self::assertNotNull($withoutEmit);
+        self::assertNotNull($withoutFilter);
+        self::assertSame(-32601, $withoutEmit['error']['code']);
+        self::assertSame(-32602, $withoutFilter['error']['code']);
+    }
+
+    public function test_each_call_receives_its_own_protocol_context(): void
+    {
+        $application = new ProbeApplication();
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), $application);
+
+        $server->handle(self::modern('tools/call', ['name' => 'echo'], capabilities: ['elicitation' => new JsonObject(['form' => new JsonObject()])]));
+        $server->handle(self::modern('tools/call', ['name' => 'echo']));
+        $server->handle(self::request('tools/call', ['name' => 'echo']));
+
+        [$first, $second, $legacy] = array_column($application->calls, 'protocol');
+        self::assertTrue($first->modern);
+        self::assertSame('2026-07-28', $first->protocolVersion);
+        self::assertSame('{"elicitation":{"form":{}}}', json_encode($first->clientCapabilities, JSON_THROW_ON_ERROR));
+        self::assertSame('{}', json_encode($second->clientCapabilities, JSON_THROW_ON_ERROR));
+        self::assertFalse($legacy->modern);
+        self::assertSame('2025-06-18', $legacy->protocolVersion);
+        self::assertSame('{}', json_encode($legacy->clientCapabilities, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_a_missing_client_capability_names_the_capabilities_required(): void
+    {
+        $response = self::server()->handle(self::modern('tools/call', ['name' => 'needs_elicitation']));
+
+        self::assertNotNull($response);
+        self::assertSame(-32021, $response['error']['code']);
+        self::assertSame(
+            '{"requiredCapabilities":{"elicitation":{}}}',
+            json_encode($response['error']['data'], JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function test_a_cancelled_call_sees_it_and_its_next_report_throws(): void
+    {
+        $application = new ProbeApplication();
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), $application);
+        $emitted = [];
+        $emit = static function (array $notification) use (&$emitted): void {
+            $emitted[] = $notification;
+        };
+        $call = self::modern('tools/call', ['name' => 'cancellable', '_meta' => self::modernMeta(['progressToken' => 't'])]);
+
+        $cancelled = $server->handle($call, $emit, null, static fn (): bool => true);
+
+        self::assertTrue($application->cancellationSeen);
+        self::assertSame([], $emitted, 'nothing is emitted for a cancelled call');
+        self::assertNotNull($cancelled);
+        self::assertSame(-32603, $cancelled['error']['code']);
+
+        $running = $server->handle($call, $emit, null, static fn (): bool => false);
+
+        self::assertFalse($application->cancellationSeen);
+        self::assertCount(1, $emitted);
+        self::assertNotNull($running);
+        self::assertSame('not cancelled', $running['result']['content'][0]['text']);
+    }
+
+    public function test_without_a_cancellation_signal_a_call_is_never_cancelled(): void
+    {
+        $application = new ProbeApplication();
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), $application);
+
+        $response = $server->handle(self::modern('tools/call', ['name' => 'cancellable']));
+
+        self::assertFalse($application->cancellationSeen);
+        self::assertNotNull($response);
+        self::assertSame('not cancelled', $response['result']['content'][0]['text']);
+    }
+
     private static function server(): McpServer
     {
         return new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), new ProbeApplication());
@@ -589,5 +863,42 @@ final class McpServerTest extends TestCase
             'method' => $method,
             ...($params === [] ? [] : ['params' => new JsonObject($params)]),
         ];
+    }
+
+    /**
+     * A modern request: its `_meta` declares $version and $capabilities,
+     * merged into whatever `_meta` $params already carries.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $capabilities
+     * @return array<string, mixed>
+     */
+    private static function modern(
+        string $method,
+        array $params = [],
+        string|int $id = 1,
+        string $version = '2026-07-28',
+        array $capabilities = [],
+    ): array {
+        $meta = $params['_meta'] ?? new JsonObject();
+        \assert($meta instanceof JsonObject);
+
+        return self::request($method, [...$params, '_meta' => new JsonObject([
+            ...$meta->toArray(),
+            ProtocolContext::PROTOCOL_VERSION_KEY => $version,
+            ProtocolContext::CLIENT_CAPABILITIES_KEY => new JsonObject($capabilities),
+        ])], $id);
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private static function modernMeta(array $extra = []): JsonObject
+    {
+        return new JsonObject([
+            ...$extra,
+            ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28',
+            ProtocolContext::CLIENT_CAPABILITIES_KEY => new JsonObject(),
+        ]);
     }
 }

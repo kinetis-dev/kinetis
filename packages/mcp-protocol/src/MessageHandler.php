@@ -26,9 +26,20 @@ interface MessageHandler
      * $context travels to the consumer untouched; see {@see
      * McpApplication}.
      *
+     * $cancelled answers true once the transport has observed that the
+     * client cancelled this request; see {@see ProgressEmitter}. A
+     * transport that cannot observe cancellation while the request runs
+     * passes null.
+     *
      * @param array<string, mixed> $message
      * @param Closure(array<string, mixed>): void|null $emit
+     * @param Closure(): bool|null $cancelled
      * @return array<string, mixed>|null
      */
-    public function handle(array $message, ?Closure $emit = null, ?object $context = null): ?array;
+    public function handle(
+        array $message,
+        ?Closure $emit = null,
+        ?object $context = null,
+        ?Closure $cancelled = null,
+    ): ?array;
 }

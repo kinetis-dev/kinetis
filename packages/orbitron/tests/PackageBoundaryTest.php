@@ -350,6 +350,7 @@ final class PackageBoundaryTest extends TestCase
                 'Kinetis\McpProtocol\Exception\JsonRpcException',
                 'Kinetis\McpProtocol\McpApplication',
                 'Kinetis\McpProtocol\ProgressEmitter',
+                'Kinetis\McpProtocol\ProtocolContext',
                 'Kinetis\McpProtocol\ResourceDescription',
                 'Kinetis\McpProtocol\ResourceResult',
                 'Kinetis\McpProtocol\ServerInfo',

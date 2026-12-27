@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Kinetis\McpProtocol;
 
 /**
- * The 2025-06-18 tool annotations, as hints a client may use to decide
- * how much it asks of a human before a call.
+ * The MCP tool annotations, the same in both eras, as hints a client may
+ * use to decide how much it asks of a human before a call.
  *
  * All four are stated together because a partial set is the one that
  * misleads: a tool that omits `destructiveHint` while declaring

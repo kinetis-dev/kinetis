@@ -11,25 +11,36 @@ use stdClass;
 use Throwable;
 
 /**
- * MCP revision `2025-06-18` over JSON-RPC 2.0, against one {@see
- * McpApplication}. Transport-agnostic: {@see StdioLoop} feeds it one line
- * at a time and an HTTP controller feeds it one body at a time, and both
- * just encode whatever comes back.
+ * MCP over JSON-RPC 2.0, against one {@see McpApplication}, in both eras
+ * on the same instance: revision `2026-07-28` (modern) and revision
+ * `2025-06-18` (legacy). Transport-agnostic: {@see StdioLoop} feeds it one
+ * line at a time and an HTTP controller feeds it one body at a time, and
+ * both just encode whatever comes back.
+ *
+ * The era is chosen per message by {@see ProtocolContext}, never per
+ * process or connection: a request whose `_meta` declares a protocol
+ * version is modern, and `initialize` and everything else is legacy. Both
+ * eras share one dispatch. A method that exists in one era only is
+ * refused in the other as an unknown method; every other difference (the
+ * `resultType`, caching and server-identity fields on a modern result, and
+ * a modern resource not found being -32602 rather than -32002) is applied
+ * once, after dispatch.
  *
  * Stateless. It holds immutable server metadata and the consumer
  * reference, and nothing else: no negotiated version, no session, no
- * arguments, no progress token and no result survive a call. That is what
- * lets the same instance sit behind a persistent stdio process and behind
- * a stateless HTTP route at once. It follows that initialization ordering
- * is not enforced: a client is required to initialize first, and a server
- * that remembered whether it had would answer differently over HTTP,
- * where each request stands alone.
+ * client capabilities, no arguments, no progress token and no result
+ * survive a call. That is what lets the same instance sit behind a
+ * persistent stdio process and behind a stateless HTTP route at once. It
+ * follows that legacy initialization ordering is not enforced: a legacy
+ * client is required to initialize first, and a server that remembered
+ * whether it had would answer differently over HTTP, where each request
+ * stands alone.
  *
  * `initialize` always selects `2025-06-18`, whichever revision the client
- * asked for. The specification's negotiation rule is that a server
- * answers with a version it supports and the client decides whether to
- * continue, so a single-version server has no unsupported-version error
- * to raise.
+ * asked for. The legacy negotiation rule is that a server answers with a
+ * version it supports and the client decides whether to continue. A modern
+ * request declaring a version this server does not implement is refused
+ * with -32022 naming {@see SUPPORTED_VERSIONS}.
  *
  * A tool that ran and failed is an ordinary result carrying
  * `isError: true`, the MCP convention, so an agent sees "the tool ran and
@@ -49,8 +60,24 @@ use Throwable;
  */
 final readonly class McpServer implements MessageHandler
 {
-    /** The one MCP revision this server implements. */
-    public const string PROTOCOL_VERSION = '2025-06-18';
+    /** The revision `initialize` selects. */
+    public const string LEGACY_PROTOCOL_VERSION = '2025-06-18';
+
+    /** The modern revision this server implements. */
+    public const string MODERN_PROTOCOL_VERSION = '2026-07-28';
+
+    /**
+     * The versions a modern request may declare, which `server/discover`
+     * advertises. The legacy revision is reachable only through
+     * `initialize`, so it is not one of them.
+     *
+     * @var list<string>
+     */
+    public const array SUPPORTED_VERSIONS = [self::MODERN_PROTOCOL_VERSION];
+
+    private const string SERVER_INFO_KEY = 'io.modelcontextprotocol/serverInfo';
+
+    private const string SUBSCRIPTION_ID_KEY = 'io.modelcontextprotocol/subscriptionId';
 
     public function __construct(
         private ServerInfo $serverInfo,
@@ -60,11 +87,16 @@ final readonly class McpServer implements MessageHandler
     /**
      * @param array<string, mixed> $message
      * @param Closure(array<string, mixed>): void|null $emit
+     * @param Closure(): bool|null $cancelled
      * @return array<string, mixed>|null
      */
     #[\Override]
-    public function handle(array $message, ?Closure $emit = null, ?object $context = null): ?array
-    {
+    public function handle(
+        array $message,
+        ?Closure $emit = null,
+        ?object $context = null,
+        ?Closure $cancelled = null,
+    ): ?array {
         // Defends this public array boundary itself rather than trusting
         // that a caller already decoded through JsonRpcCodec: the same
         // rules either way, so a message built directly gets identical
@@ -90,13 +122,17 @@ final readonly class McpServer implements MessageHandler
 
         $message = $validated['message'];
 
-        // Every notification this revision defines from client to server
-        // (`initialized`, `cancelled`, `progress`, `roots/list_changed`)
-        // asks this server for nothing: it runs no long operation a client
-        // can cancel, sends no request to report progress on, and reads no
-        // roots. So a notification is answered with nothing and does
-        // nothing, which is also what keeps a tool from being invoked for
-        // a message whose caller could never read the result.
+        // No client notification asks this server for anything it can
+        // act on. Legacy `initialized` and `roots/list_changed` change
+        // nothing a stateless server holds, and progress concerns requests
+        // this server never sends. A `cancelled` names a call this
+        // stateless server cannot reach: over stdio, which dispatches one
+        // message at a time, that call has already finished, which the
+        // specification lets a server ignore, and over HTTP a modern
+        // client cancels by closing the call's stream instead. So a
+        // notification is answered with nothing and does nothing, which
+        // is also what keeps a tool from being invoked for a message whose
+        // caller could never read the result.
         if (!array_key_exists('id', $message)) {
             return null;
         }
@@ -106,19 +142,25 @@ final readonly class McpServer implements MessageHandler
         /** @var string $method validated above */
         $method = $message['method'];
         $params = $message['params'] ?? new stdClass();
+        $modern = ProtocolContext::isModern($message);
 
         try {
+            $protocol = ProtocolContext::of($message);
             $result = match ($method) {
                 'initialize' => $this->initialize($params),
-                'ping' => new stdClass(),
+                'ping' => $modern ? throw JsonRpcException::methodNotFound($method) : new stdClass(),
+                'server/discover' => $modern ? $this->discover() : throw JsonRpcException::methodNotFound($method),
+                'subscriptions/listen' => $modern
+                    ? $this->listen($id, $params, $emit)
+                    : throw JsonRpcException::methodNotFound($method),
                 'tools/list' => $this->listTools($params),
-                'tools/call' => $this->callTool($params, $emit, $context),
+                'tools/call' => $this->callTool($params, $emit, $cancelled, $protocol, $context),
                 'resources/list' => $this->listResources($params),
                 'resources/read' => $this->readResource($params, $context),
                 default => throw JsonRpcException::methodNotFound($method),
             };
         } catch (JsonRpcException $e) {
-            return $this->sendable(JsonRpcCodec::errorEnvelope($id, $e), $id);
+            return $this->sendable(JsonRpcCodec::errorEnvelope($id, $modern ? $e->inModernEra() : $e), $id);
         } catch (Throwable) {
             // Contained, and the caught text discarded: a consumer that
             // wants diagnostics writes its own before letting an exception
@@ -126,7 +168,46 @@ final readonly class McpServer implements MessageHandler
             return $this->sendable(JsonRpcCodec::errorEnvelope($id, JsonRpcException::internalError()), $id);
         }
 
-        return $this->sendable(['jsonrpc' => '2.0', 'id' => $id, 'result' => $result], $id);
+        return $this->sendable([
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'result' => $modern ? $this->modernResult($method, $result) : $result,
+        ], $id);
+    }
+
+    /**
+     * The fields revision 2026-07-28 adds to every result: `resultType`,
+     * the caching hints the listing and reading operations must carry, and
+     * the server's identity in `_meta`.
+     *
+     * `ttlMs` is 0, so a client re-fetches whenever it needs the answer.
+     * The tool and resource lists are the same for every caller, which is
+     * what `public` claims; a resource's content may depend on who reads
+     * it, so a read is `private`.
+     *
+     * @param array<string, mixed>|stdClass $result
+     * @return array<string, mixed>
+     */
+    private function modernResult(string $method, array|stdClass $result): array
+    {
+        $result = (array) $result;
+        $cacheScope = match ($method) {
+            'server/discover', 'tools/list', 'resources/list' => 'public',
+            'resources/read' => 'private',
+            default => null,
+        };
+        /** @var array<string, mixed> $meta */
+        $meta = (array) ($result['_meta'] ?? []);
+
+        return [
+            'resultType' => 'complete',
+            ...$result,
+            ...($cacheScope !== null ? ['ttlMs' => 0, 'cacheScope' => $cacheScope] : []),
+            '_meta' => [
+                ...$meta,
+                self::SERVER_INFO_KEY => ['name' => $this->serverInfo->name, 'version' => $this->serverInfo->version],
+            ],
+        ];
     }
 
     /**
@@ -217,10 +298,42 @@ final readonly class McpServer implements MessageHandler
             }
         }
 
+        return [
+            'protocolVersion' => self::LEGACY_PROTOCOL_VERSION,
+            'capabilities' => $this->capabilities(),
+            'serverInfo' => ['name' => $this->serverInfo->name, 'version' => $this->serverInfo->version],
+            ...$this->instructions(),
+        ];
+    }
+
+    /**
+     * Revision 2026-07-28's `server/discover`. The client's own `_meta`
+     * has already been checked by {@see ProtocolContext::of()}, and the
+     * server's identity is added with every other modern result's.
+     *
+     * @return array<string, mixed>
+     */
+    private function discover(): array
+    {
+        return [
+            'supportedVersions' => self::SUPPORTED_VERSIONS,
+            'capabilities' => $this->capabilities(),
+            ...$this->instructions(),
+        ];
+    }
+
+    /**
+     * Advertised from what the consumer actually publishes, so a server
+     * offering only resources never invites a `tools/list`. Neither
+     * `listChanged` nor `subscribe` is offered: the lists are fixed for
+     * the life of the process and no change is ever notified.
+     *
+     * @return array<string, stdClass>|stdClass
+     */
+    private function capabilities(): array|stdClass
+    {
         $capabilities = [];
 
-        // Advertised from what the consumer actually publishes, so a
-        // server offering only resources never invites a `tools/list`.
         if ($this->application->tools() !== []) {
             $capabilities['tools'] = new stdClass();
         }
@@ -229,12 +342,51 @@ final readonly class McpServer implements MessageHandler
             $capabilities['resources'] = new stdClass();
         }
 
-        return [
-            'protocolVersion' => self::PROTOCOL_VERSION,
-            'capabilities' => $capabilities === [] ? new stdClass() : $capabilities,
-            'serverInfo' => ['name' => $this->serverInfo->name, 'version' => $this->serverInfo->version],
-            ...($this->serverInfo->instructions !== null ? ['instructions' => $this->serverInfo->instructions] : []),
-        ];
+        return $capabilities === [] ? new stdClass() : $capabilities;
+    }
+
+    /**
+     * @return array{instructions?: string}
+     */
+    private function instructions(): array
+    {
+        return $this->serverInfo->instructions !== null ? ['instructions' => $this->serverInfo->instructions] : [];
+    }
+
+    /**
+     * Revision 2026-07-28's `subscriptions/listen`, honoring no
+     * notification type: the acknowledgement grants an empty filter,
+     * because no list or resource ever changes, and the subscription then
+     * ends at once with its completion result. Both carry the request id
+     * as the subscription id.
+     *
+     * The acknowledgement has to be the first message on the
+     * subscription, so a transport that cannot carry a notification
+     * cannot serve this method at all.
+     *
+     * @param Closure(array<string, mixed>): void|null $emit
+     * @return array<string, mixed>
+     */
+    private function listen(string|int $id, mixed $params, ?Closure $emit): array
+    {
+        if ($emit === null) {
+            throw JsonRpcException::methodNotFound('subscriptions/listen');
+        }
+
+        if (!JsonRpcCodec::isJsonObject(JsonRpcCodec::objectGet($params, 'notifications'))) {
+            throw JsonRpcException::invalidParams('The "notifications" member is required and must be an object.');
+        }
+
+        $emit([
+            'jsonrpc' => '2.0',
+            'method' => 'notifications/subscriptions/acknowledged',
+            'params' => [
+                '_meta' => [self::SUBSCRIPTION_ID_KEY => $id],
+                'notifications' => new stdClass(),
+            ],
+        ]);
+
+        return ['_meta' => [self::SUBSCRIPTION_ID_KEY => $id]];
     }
 
     /**
@@ -299,10 +451,16 @@ final readonly class McpServer implements MessageHandler
 
     /**
      * @param Closure(array<string, mixed>): void|null $emit
+     * @param Closure(): bool|null $cancelled
      * @return array<string, mixed>
      */
-    private function callTool(mixed $params, ?Closure $emit, ?object $context): array
-    {
+    private function callTool(
+        mixed $params,
+        ?Closure $emit,
+        ?Closure $cancelled,
+        ProtocolContext $protocol,
+        ?object $context,
+    ): array {
         $name = JsonRpcCodec::objectGet($params, 'name');
 
         if (!is_string($name) || $name === '') {
@@ -331,7 +489,8 @@ final readonly class McpServer implements MessageHandler
             $result = $this->application->callTool(
                 $name,
                 $converted,
-                new ProgressEmitter($token === null ? null : $emit, $token),
+                new ProgressEmitter($token === null ? null : $emit, $token, $cancelled),
+                $protocol,
                 $context,
             );
 

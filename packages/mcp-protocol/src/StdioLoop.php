@@ -16,7 +16,9 @@ use Kinetis\McpProtocol\Exception\StdioWriteException;
  * Synchronous and one message at a time, which is the backpressure: a
  * client cannot outrun a server that has not read its next line. End of
  * input ends the loop and returns; a client closing the pipe is how a
- * stdio server is stopped, not a failure.
+ * stdio server is stopped, not a failure. It follows that a call cannot be
+ * cancelled while it runs: a `notifications/cancelled` is read only after
+ * the call it names has been answered.
  *
  * Input is read in bounded chunks and a payload is capped at {@see
  * MAX_PAYLOAD_BYTES}, so a client cannot make the server hold an

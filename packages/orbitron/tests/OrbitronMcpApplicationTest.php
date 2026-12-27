@@ -12,6 +12,7 @@ use Kinetis\McpDocs\DocsFetcher;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\McpServer;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\StdioLoop;
 use Kinetis\Orbitron\Console\InspectCommand;
 use Kinetis\Orbitron\Documents;
@@ -647,6 +648,7 @@ final class OrbitronMcpApplicationTest extends TestCase
             DocsApplication::SEARCH_TOOL,
             json_decode($arguments, flags: JSON_THROW_ON_ERROR),
             new ProgressEmitter(),
+            ProtocolContext::legacy(),
             null,
         );
 
@@ -947,7 +949,7 @@ final class OrbitronMcpApplicationTest extends TestCase
         self::assertTrue(unlink($this->project->path('vendor/composer/installed.php')));
 
         try {
-            $application->callTool('orbitron_delete_everything', new stdClass(), new ProgressEmitter(), null);
+            $application->callTool('orbitron_delete_everything', new stdClass(), new ProgressEmitter(), ProtocolContext::legacy(), null);
             self::fail('an unknown tool must be refused.');
         } catch (JsonRpcException $refusal) {
             self::assertSame(-32602, $refusal->rpcCode);

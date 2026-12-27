@@ -7,6 +7,7 @@ namespace Kinetis\McpProtocol\Tests\Fixtures;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ToolAnnotations;
@@ -29,11 +30,13 @@ use stdClass;
  */
 final class ProbeApplication implements McpApplication
 {
-    /** @var list<array{name: string, arguments: stdClass, context: ?object}> */
+    /** @var list<array{name: string, arguments: stdClass, protocol: ProtocolContext, context: ?object}> */
     public array $calls = [];
 
     /** @var list<array{uri: string, context: ?object}> */
     public array $reads = [];
+
+    public ?bool $cancellationSeen = null;
 
     /**
      * @param list<ToolDescription>|null $tools
@@ -56,6 +59,8 @@ final class ProbeApplication implements McpApplication
             new ToolDescription('progress', 'Reports progress, then finishes.', []),
             new ToolDescription('refuse', 'Runs and refuses.', []),
             new ToolDescription('protocol_failure', 'Raises a protocol error.', []),
+            new ToolDescription('needs_elicitation', 'Needs a client capability.', []),
+            new ToolDescription('cancellable', 'Reports progress until cancelled.', []),
             new ToolDescription('explode', 'Throws something unexpected.', []),
             new ToolDescription('unencodable', 'Returns bytes JSON cannot carry.', []),
             new ToolDescription('unencodable_error', 'Raises a protocol error JSON cannot carry.', []),
@@ -87,14 +92,17 @@ final class ProbeApplication implements McpApplication
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
     ): ToolResult {
-        $this->calls[] = ['name' => $name, 'arguments' => $arguments, 'context' => $context];
+        $this->calls[] = ['name' => $name, 'arguments' => $arguments, 'protocol' => $protocol, 'context' => $context];
 
         return match ($name) {
             'progress' => $this->reportProgress($progress),
             'refuse' => ToolResult::error('Refused.'),
             'protocol_failure' => throw JsonRpcException::invalidParams('The tool says these params are wrong.'),
+            'needs_elicitation' => throw JsonRpcException::missingRequiredClientCapability(['elicitation' => new stdClass()]),
+            'cancellable' => $this->untilCancelled($progress),
             'explode' => throw new RuntimeException('A secret path: /etc/passwd'),
             // Valid PHP strings that json_encode() refuses: a consumer
             // chooses these bytes, and the protocol boundary has to
@@ -133,6 +141,18 @@ final class ProbeApplication implements McpApplication
         }
 
         return new ResourceResult($uri, 'text/markdown', "# Probe\n");
+    }
+
+    /**
+     * Records whether it saw the cancellation before reporting, then
+     * reports, which throws once the call is cancelled.
+     */
+    private function untilCancelled(ProgressEmitter $progress): ToolResult
+    {
+        $this->cancellationSeen = $progress->isCancelled();
+        $progress->report(1);
+
+        return ToolResult::text('not cancelled');
     }
 
     private function reportProgress(ProgressEmitter $progress): ToolResult

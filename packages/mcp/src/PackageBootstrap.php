@@ -51,7 +51,8 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
 
     /**
      * The version Composer records for the installed kinetis/mcp package,
-     * which `initialize` reports as the server's version.
+     * which `initialize`, `server/discover` and every modern result report
+     * as the server's version.
      *
      * @throws RuntimeException when Composer records no version for this
      *         package, so the server cannot state its own version.

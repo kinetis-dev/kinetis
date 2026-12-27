@@ -76,7 +76,7 @@ final class KernelIntegrationTest extends TestCase
             '/mcp',
             [
                 'Content-Type' => 'application/json',
-                'MCP-Protocol-Version' => McpServer::PROTOCOL_VERSION,
+                'MCP-Protocol-Version' => McpServer::LEGACY_PROTOCOL_VERSION,
             ],
         );
         $request->getBody()->write((string) \json_encode(self::toolCall()));

@@ -23,6 +23,10 @@ use stdClass;
  * it, or requires it to be anything: a consumer that needs a per-message
  * container, scope or unit of work supplies its own and knows its own
  * type back.
+ *
+ * $protocol is the call's own {@see ProtocolContext}: the era and version
+ * the request speaks and the client capabilities it declared, which hold
+ * for this call only.
  */
 interface McpApplication
 {
@@ -57,11 +61,15 @@ interface McpApplication
      * encoded is answered as that same generic internal error rather than
      * repaired: altered content under a successful result would be a
      * worse answer than an honest failure.
+     *
+     * A call that needs a client capability $protocol does not declare
+     * throws {@see JsonRpcException::missingRequiredClientCapability()}.
      */
     public function callTool(
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
     ): ToolResult;
 

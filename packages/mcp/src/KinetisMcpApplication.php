@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kinetis\Mcp;
 
 use Kinetis\McpProtocol\Exception\JsonRpcException;
+use Kinetis\McpProtocol\Exception\RequestCancelledException;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ToolDescription;
@@ -39,6 +41,9 @@ use Throwable;
  *
  * A tool or resource *executing* and failing is reported as a normal MCP
  * result with `isError: true` or, for a read, as a generic protocol error.
+ * A cancelled call is neither: its RequestCancelledException passes
+ * through unlogged, because nothing about it is a failure and nothing it
+ * would return reaches the client.
  * A failed validation keeps its real violations, which is the argument
  * feedback an agent retries on. Any other exception gets a fixed message and
  * the real exception goes to the logger; its text can carry SQL, a path
@@ -91,6 +96,7 @@ final readonly class KinetisMcpApplication implements McpApplication
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
     ): ToolResult {
         $tool = $this->registry->findTool($name);
@@ -116,6 +122,10 @@ final readonly class KinetisMcpApplication implements McpApplication
                 : ToolResult::text(json_encode($result, JSON_THROW_ON_ERROR));
         } catch (ValidationException $e) {
             return ToolResult::error(self::validationFeedback($e));
+        } catch (RequestCancelledException $e) {
+            // The client cancelled the call, so the tool did not fail and
+            // no result of it will be read.
+            throw $e;
         } catch (Throwable $e) {
             $this->logSafely('Tool "{tool}" threw: {message}', [
                 'tool' => $name,

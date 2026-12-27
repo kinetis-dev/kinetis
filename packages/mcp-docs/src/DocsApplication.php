@@ -10,6 +10,7 @@ use Kinetis\McpDocs\Exception\DocsFetchException;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ServerInfo;
@@ -292,6 +293,7 @@ final class DocsApplication implements McpApplication
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
     ): ToolResult {
         // The server resolves a name against tools() before calling, so
