@@ -72,7 +72,7 @@ vendor/kinetis/mcp-tasks/resources/migrations/create_kinetis_mcp_tasks_table.pgs
 ```
 
 ```sh
-vendor/bin/kinetis mcp-tasks:prune   # delete expired tasks; schedule it
+vendor/bin/kinetis mcp-tasks:prune   # delete expired tasks and cancel their runs; schedule it
 ```
 
 ## Configuration

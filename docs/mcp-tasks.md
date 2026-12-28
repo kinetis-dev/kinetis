@@ -176,8 +176,12 @@ or the tool finishing. An expired task reads as no task. `ttlMs` reports
 the same moment, counted from `createdAt` as the extension counts it,
 so it grows as the task is updated. Set the TTL longer than the longest
 stretch a task runs without asking. `mcp-tasks:prune` deletes expired
-tasks' rows; schedule it with `workflow:prune`, which deletes the
-settled runs behind them:
+tasks' rows and cancels the runs still behind them, such as one waiting
+on a question nobody answered; such a run then settles as failed.
+Schedule it with `workflow:prune`, which deletes the settled runs. Give
+`workflow:prune` an age no shorter than `MCP_TASK_TTL_SECONDS`: a
+shorter one deletes a finished task's run while the task is still live,
+and the task then reads as no task.
 
 ```{code-block} sh
 vendor/bin/kinetis mcp-tasks:prune

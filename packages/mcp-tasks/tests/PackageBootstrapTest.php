@@ -9,6 +9,7 @@ use Kinetis\Container\AppScope;
 use Kinetis\Mcp\McpTaskRunner;
 use Kinetis\McpTasks\PackageBootstrap;
 use Kinetis\McpTasks\TaskStore;
+use Kinetis\McpTasks\WorkflowTaskRunner;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,7 @@ final class PackageBootstrapTest extends TestCase
 
         self::assertTrue($app->has(McpTaskRunner::class));
         self::assertTrue($app->has(TaskStore::class));
+        self::assertTrue($app->has(WorkflowTaskRunner::class), 'mcp-tasks:prune needs it');
     }
 
     public function test_the_store_needs_the_workflow_connection(): void

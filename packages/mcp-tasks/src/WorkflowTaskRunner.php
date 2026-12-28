@@ -196,6 +196,38 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
     }
 
     /**
+     * Deletes every expired task, in batches of {@see TaskStore::BATCH},
+     * and cancels its run in the same transaction. Nothing answers a
+     * question an expired task asked, so without the cancellation its run
+     * would wait for that answer forever and `workflow:prune` would never
+     * delete it. The cancelled run's continuation no longer finds the
+     * task, so the run settles as failed and `workflow:prune` deletes it.
+     * A run that has already settled is left as it is.
+     *
+     * @return int the tasks deleted
+     */
+    public function prune(): int
+    {
+        $deleted = 0;
+
+        do {
+            $ids = $this->store->expired();
+
+            if ($ids !== []) {
+                $deleted += $this->store->transaction(function (SqlTransaction $tx) use ($ids): int {
+                    foreach ($ids as $taskId) {
+                        $this->workflows->cancel(self::runId($taskId), $tx);
+                    }
+
+                    return $this->store->deleteExpired($tx, $ids);
+                });
+            }
+        } while (\count($ids) === TaskStore::BATCH);
+
+        return $deleted;
+    }
+
+    /**
      * The task's row when it exists, has not expired, and belongs to $user.
      *
      * @return array{task_id: string, principal_hash: string, principal_class: ?string, principal_id: ?string, tool: string, arguments: string, elicitation: bool, input_requests: string, created_at: int, last_updated_at: int}|null

@@ -51,13 +51,20 @@ final class PackageBootstrap implements PackageBootstrapInterface
             return new TaskStore($link, $logger, $config->int('MCP_TASK_TTL_SECONDS', 86_400));
         });
 
-        $app->bind(McpTaskRunner::class, static function (AppScope $app): McpTaskRunner {
+        $app->bind(WorkflowTaskRunner::class, static function (AppScope $app): WorkflowTaskRunner {
             /** @var Workflows $workflows */
             $workflows = $app->get(Workflows::class);
             /** @var TaskStore $store */
             $store = $app->get(TaskStore::class);
 
             return new WorkflowTaskRunner($workflows, $store);
+        });
+
+        $app->bind(McpTaskRunner::class, static function (AppScope $app): McpTaskRunner {
+            /** @var WorkflowTaskRunner $runner */
+            $runner = $app->get(WorkflowTaskRunner::class);
+
+            return $runner;
         });
     }
 }

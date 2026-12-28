@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
  * waiting on, and when it was created and last updated.
  *
  * A task expires {@see $ttlSeconds} after its last update, and an expired
- * row reads as no task at all until prune() deletes it. The table lives
+ * row reads as no task at all until it is deleted. The table lives
  * on the workflow tables' database, so a row and the run it describes
  * commit together.
  *
@@ -30,7 +30,7 @@ final readonly class TaskStore
 {
     public const string TABLE = 'kinetis_mcp_tasks';
 
-    /** The most rows one prune() batch deletes. */
+    /** The most expired tasks one expired() call returns. */
     public const int BATCH = 500;
 
     /** @var Closure(): int */
@@ -139,35 +139,38 @@ final readonly class TaskStore
     }
 
     /**
-     * Deletes every expired task, in batches of {@see BATCH}.
+     * Up to {@see BATCH} expired tasks' ids, the longest expired first.
      *
+     * @return list<string>
+     */
+    public function expired(): array
+    {
+        $ids = [];
+
+        foreach ($this->link->execute(
+            'SELECT task_id FROM ' . self::TABLE . ' WHERE last_updated_at < ? ORDER BY last_updated_at, task_id LIMIT ' . self::BATCH,
+            [$this->now() - $this->ttlSeconds],
+        ) as $row) {
+            $ids[] = (string) $row['task_id'];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Deletes those of $taskIds that are still expired.
+     *
+     * @param non-empty-list<string> $taskIds
      * @return int the tasks deleted
      */
-    public function prune(): int
+    public function deleteExpired(SqlTransaction $tx, array $taskIds): int
     {
-        $cutoff = $this->now() - $this->ttlSeconds;
-        $deleted = 0;
+        $in = implode(', ', array_fill(0, \count($taskIds), '?'));
 
-        do {
-            $ids = [];
-
-            foreach ($this->link->execute(
-                'SELECT task_id FROM ' . self::TABLE . ' WHERE last_updated_at < ? ORDER BY last_updated_at LIMIT ' . self::BATCH,
-                [$cutoff],
-            ) as $row) {
-                $ids[] = (string) $row['task_id'];
-            }
-
-            if ($ids !== []) {
-                $in = implode(', ', array_fill(0, \count($ids), '?'));
-                // Rechecked, so a task updated since the read is kept.
-                $deleted += (int) $this->link->execute(
-                    'DELETE FROM ' . self::TABLE . " WHERE task_id IN ({$in}) AND last_updated_at < ?",
-                    [...$ids, $cutoff],
-                )->getRowCount();
-            }
-        } while (\count($ids) === self::BATCH);
-
-        return $deleted;
+        // Rechecked, so a task updated since expired() read it is kept.
+        return (int) $tx->execute(
+            'DELETE FROM ' . self::TABLE . " WHERE task_id IN ({$in}) AND last_updated_at < ?",
+            [...$taskIds, $this->now() - $this->ttlSeconds],
+        )->getRowCount();
     }
 }

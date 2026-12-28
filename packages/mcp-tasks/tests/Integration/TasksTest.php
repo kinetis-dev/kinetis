@@ -19,6 +19,7 @@ use Kinetis\McpTasks\Tests\Fixtures\TaskToolRuns;
 use Kinetis\McpTasks\Tests\Fixtures\TaskTools;
 use Kinetis\McpTasks\Tests\Fixtures\TestUser;
 use Kinetis\McpTasks\Tests\Fixtures\TestUserResolver;
+use Kinetis\McpTasks\WorkflowTaskRunner;
 use Kinetis\Migrations\Migration;
 use Kinetis\Persistence\ConnectionDefinition;
 use Kinetis\Persistence\ConnectionOptions;
@@ -28,7 +29,10 @@ use Kinetis\Persistence\SqlConnectionFactory;
 use Kinetis\Queue\QueueInterface;
 use Kinetis\Queue\QueueWorker;
 use Kinetis\QueueSql\SqlQueue;
+use Kinetis\Workflow\WorkflowEngine;
 use Kinetis\Workflow\WorkflowRegistry;
+use Kinetis\Workflow\WorkflowState;
+use Kinetis\Workflow\Workflows;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -245,6 +249,43 @@ final class TasksTest extends TestCase
     }
 
     /**
+     * A task left waiting on a question nobody answers: pruning it cancels
+     * its run, which settles, so workflow:prune can delete it.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_pruning_an_abandoned_task_settles_its_run_for_workflow_prune(string $dialect): void
+    {
+        $this->boot($dialect);
+        $id = $this->start('approve_refund', ['orderId' => 7], self::TASKS_AND_FORMS);
+        $this->work();
+        self::assertSame('input_required', $this->get($id)['status']);
+
+        $this->now += 86_401;
+        self::assertSame(1, $this->prune());
+        $this->work();
+
+        /** @var Workflows $workflows */
+        $workflows = $this->app->get(Workflows::class);
+        $status = $workflows->status("mcp-task:{$id}");
+        self::assertNotNull($status);
+        self::assertSame(WorkflowState::Failed, $status->state, 'the run settles instead of waiting forever');
+        self::assertSame(['approve_refund before asking'], TaskToolRuns::$runs, 'the tool does not run again without its task');
+        self::assertSame([], $this->errors);
+
+        // Settled before the shortest age workflow:prune accepts.
+        $this->link->execute('UPDATE kinetis_workflow_runs SET settled_at = settled_at - 10 WHERE id = ?', ["mcp-task:{$id}"]);
+        /** @var WorkflowEngine $engine */
+        $engine = $this->app->get(WorkflowEngine::class);
+        self::assertSame(1, $engine->prune(5));
+
+        foreach (['kinetis_workflow_runs' => 'id', 'kinetis_workflow_steps' => 'run_id', 'kinetis_workflow_signals' => 'run_id'] as $table => $column) {
+            self::assertSame(0, $this->rows("SELECT COUNT(*) AS n FROM {$table} WHERE {$column} = ?", "mcp-task:{$id}"), $table);
+        }
+    }
+
+    /**
      * @param 'mysql'|'pgsql' $dialect
      */
     #[DataProvider('dialects')]
@@ -430,10 +471,10 @@ final class TasksTest extends TestCase
 
     private function prune(): int
     {
-        /** @var TaskStore $store */
-        $store = $this->app->get(TaskStore::class);
+        /** @var WorkflowTaskRunner $runner */
+        $runner = $this->app->get(WorkflowTaskRunner::class);
 
-        return $store->prune();
+        return $runner->prune();
     }
 
     private function rows(string $sql, mixed ...$params): int
