@@ -85,7 +85,7 @@ final class Elicitation
      * Each key follows elicit()'s rule: the same on every run, and unique
      * within the call, across every elicit() and elicitAll().
      *
-     * @param non-empty-array<string, ElicitationRequest> $requests
+     * @param array<string, ElicitationRequest> $requests
      * @return array<string, ElicitationResponse>
      * @throws ElicitationInterrupt when an answer is still to be asked for,
      *     or does not match its request; let it propagate

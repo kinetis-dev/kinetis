@@ -21,6 +21,7 @@ publish its resources and its page-window and page-search tools too; neither dep
 installation would register a bootstrap and a discovery plugin in the
 consumer application.
 
+(protocol-revision)=
 ## Protocol revisions
 
 `Kinetis\McpProtocol\McpServer` implements MCP `2026-07-28` (modern) and

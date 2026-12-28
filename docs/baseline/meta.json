@@ -72,7 +72,7 @@
   },
   "appendix-mcp.html": {
    "canonical": "https://kinetis.dev/docs/appendix-mcp.html",
-   "description": "The contracts behind Model Context Protocol (MCP): the protocol revision and its request grammar, Streamable HTTP and its status codes, the error catalogue, progress streaming, the mcp middleware g...",
+   "description": "The contracts behind Model Context Protocol (MCP): the two protocol revisions and their request grammar, Streamable HTTP and its status codes, the error catalogue, progress streaming, the mcp middl...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-mcp.html",
    "title": "Appendix: MCP Reference - Kinetis"
