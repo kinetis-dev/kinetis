@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kinetis\McpTasks;
+
+use Kinetis\Container\RequestScope;
+use Kinetis\Http\CurrentUserInterface;
+use Kinetis\Mcp\Elicitation;
+use Kinetis\Mcp\KinetisMcpApplication;
+use Kinetis\Mcp\McpDispatcher;
+use Kinetis\Mcp\McpRegistry;
+use Kinetis\McpProtocol\ElicitationRequest;
+use Kinetis\McpProtocol\Exception\JsonRpcException;
+use Kinetis\McpProtocol\ToolResult;
+use Kinetis\McpTasks\Exception\TaskUserUnavailable;
+use Kinetis\Persistence\Contract\SqlTransaction;
+use Kinetis\Validation\Exception\ValidationException;
+use Kinetis\Workflow\Attributes\Workflow;
+use Kinetis\Workflow\Exception\WorkflowCancelled;
+use Kinetis\Workflow\WorkflowContext;
+use LogicException;
+use Psr\Log\LoggerInterface;
+use stdClass;
+use Throwable;
+
+/**
+ * One MCP task's run: the tool, called with the task's arguments as the
+ * caller that started it, on a queue worker.
+ *
+ * Every continuation replays run() from the top in a fresh job scope, and
+ * with it the tool: everything the tool does before the question it is
+ * waiting on runs again on every continuation, as everything before its
+ * last elicit() runs again inline. The tool runs in run()'s own body,
+ * never inside a step, because its elicit() makes context calls of its
+ * own. Each elicit() records its question once, in a transaction step
+ * that also lists it among the task's outstanding requests, and waits for
+ * the signal `tasks/update` sends with the answer.
+ *
+ * The caller is restored first, through the bound TaskUserResolver, and
+ * registered on the job's scope as CurrentUserInterface; a task whose
+ * caller cannot be restored fails before any tool code runs. A task
+ * started anonymously runs anonymously.
+ *
+ * The run returns the tool's result, or that the tool failed; the task's
+ * last update is recorded with it.
+ */
+#[Workflow('kinetis.mcp.task')]
+final readonly class McpToolTask
+{
+    public function __construct(
+        private TaskStore $store,
+        private McpRegistry $registry,
+        private RequestScope $scope,
+        private LoggerInterface $logger,
+    ) {}
+
+    /**
+     * @return array{result: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}}|array{failed: true}
+     */
+    public function run(WorkflowContext $wf, string $taskId): array
+    {
+        $task = $this->store->find($taskId) ?? throw new LogicException("MCP task {$taskId} has no record, or it expired.");
+        $user = $this->restoreUser($taskId, $task['principal_class'], $task['principal_id']);
+
+        if ($user !== null) {
+            $this->scope->instance(CurrentUserInterface::class, $user);
+        }
+
+        $tool = $this->registry->findTool($task['tool'])
+            ?? throw new LogicException("MCP task {$taskId}'s tool \"{$task['tool']}\" is not registered in this worker.");
+        /** @var stdClass $arguments */
+        $arguments = json_decode($task['arguments'], flags: JSON_THROW_ON_ERROR);
+        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task): mixed {
+            if (!$task['elicitation']) {
+                throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+            }
+
+            $wf->transaction("request:{$key}", function (SqlTransaction $tx) use ($taskId, $key, $request): bool {
+                $outstanding = $this->outstanding($taskId, $tx);
+                $outstanding[$key] = $request->toWire();
+                $this->store->setInputRequests($tx, $taskId, $outstanding);
+
+                return true;
+            });
+            /** @var array{answer: string} $signal */
+            $signal = $wf->awaitSignal("input:{$key}");
+
+            return json_decode($signal['answer'], flags: JSON_THROW_ON_ERROR);
+        };
+
+        try {
+            $result = KinetisMcpApplication::toolResult(new McpDispatcher($this->scope)->callTool(
+                $tool,
+                KinetisMcpApplication::hydrationArguments($arguments),
+                null,
+                $this->scope,
+                new Elicitation([], $ask),
+            ));
+        } catch (ValidationException $e) {
+            $result = ToolResult::error(KinetisMcpApplication::validationFeedback($e));
+        } catch (WorkflowCancelled $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // A context that stopped, waiting for an answer or losing its
+            // lease, throws that again at the next call, here: only a
+            // failure of the tool itself is recorded as one.
+            $this->finish($wf, $taskId);
+            $this->logger->error('MCP task {task} tool "{tool}" threw: {message}', [
+                'task' => $taskId,
+                'tool' => $task['tool'],
+                'message' => $e->getMessage(),
+                'exception' => $e,
+            ]);
+
+            return ['failed' => true];
+        }
+
+        $this->finish($wf, $taskId);
+
+        return ['result' => [
+            'text' => $result->text,
+            'isError' => $result->isError,
+            'structuredContent' => $result->structuredContent,
+        ]];
+    }
+
+    private function finish(WorkflowContext $wf, string $taskId): void
+    {
+        $wf->transaction('task:finished', function (SqlTransaction $tx) use ($taskId): bool {
+            $this->store->touch($tx, $taskId);
+
+            return true;
+        });
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function outstanding(string $taskId, SqlTransaction $tx): array
+    {
+        $task = $this->store->find($taskId, $tx) ?? throw new LogicException("MCP task {$taskId} expired while it ran.");
+
+        /** @var array<string, array<string, mixed>> */
+        return json_decode($task['input_requests'], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * The caller the task was started by, or null for an anonymous one.
+     *
+     * @throws TaskUserUnavailable
+     */
+    private function restoreUser(string $taskId, ?string $class, ?string $id): ?CurrentUserInterface
+    {
+        if ($class === null || $id === null) {
+            return null;
+        }
+
+        if (!$this->scope->isRegistered(TaskUserResolver::class)) {
+            throw TaskUserUnavailable::noResolver($taskId);
+        }
+
+        /** @var TaskUserResolver $resolver */
+        $resolver = $this->scope->get(TaskUserResolver::class);
+        /** @var string|int $userId */
+        $userId = json_decode($id, flags: JSON_THROW_ON_ERROR);
+        $user = $resolver->resolve($class, $userId);
+
+        if ($user === null || $user::class !== $class || $user->id() !== $userId) {
+            throw TaskUserUnavailable::notFound($taskId);
+        }
+
+        return $user;
+    }
+}

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// MySQL and MariaDB version. Copy this file into your own migrations/
+// directory (see kinetis/migrations), renaming it with a timestamp
+// prefix, e.g. 20261228120000_create_kinetis_mcp_tasks_table.php.
+// Required by kinetis/mcp-tasks, on the connection that holds the
+// kinetis/workflow tables (WORKFLOW_DB_CONNECTION_NAME, the default
+// connection when unset).
+//
+// Task ids and principal hashes are compared byte for byte (ascii_bin).
+// JSON values are stored as the text kinetis/mcp-tasks encoded, not in a
+// JSON column, which would rewrite them on the way in.
+//
+// Times are Unix seconds.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_mcp_tasks (
+                task_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+                principal_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                principal_class VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                principal_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+                tool VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                arguments MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                elicitation SMALLINT NOT NULL,
+                input_requests MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                created_at BIGINT NOT NULL,
+                last_updated_at BIGINT NOT NULL,
+                INDEX kinetis_mcp_tasks_last_updated_at_index (last_updated_at)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_mcp_tasks');
+    }
+};

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Migrations\Migration;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+
+// Postgres version. Copy this file into your own migrations/ directory
+// (see kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261228120000_create_kinetis_mcp_tasks_table.php. Required by
+// kinetis/mcp-tasks, on the connection that holds the kinetis/workflow
+// tables (WORKFLOW_DB_CONNECTION_NAME, the default connection when
+// unset).
+//
+// JSON values are stored as the text kinetis/mcp-tasks encoded, not in a
+// JSON column, which would rewrite them on the way in.
+//
+// Times are Unix seconds.
+
+return new class implements Migration
+{
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_mcp_tasks (
+                task_id CHAR(32) NOT NULL PRIMARY KEY,
+                principal_hash CHAR(64) NOT NULL,
+                principal_class VARCHAR(255) NULL,
+                principal_id VARCHAR(255) NULL,
+                tool VARCHAR(255) NOT NULL,
+                arguments TEXT NOT NULL,
+                elicitation SMALLINT NOT NULL,
+                input_requests TEXT NOT NULL,
+                created_at BIGINT NOT NULL,
+                last_updated_at BIGINT NOT NULL
+            )
+            SQL);
+
+        $db->execute('CREATE INDEX kinetis_mcp_tasks_last_updated_at_index ON kinetis_mcp_tasks (last_updated_at)');
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE kinetis_mcp_tasks');
+    }
+};
