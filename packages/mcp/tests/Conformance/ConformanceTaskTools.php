@@ -6,6 +6,7 @@ namespace Kinetis\McpConformance;
 
 use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\TaskSupport;
+use Kinetis\McpProtocol\ElicitationRequest;
 use Kinetis\Mcp\Elicitation;
 use Kinetis\Mcp\ProgressReporter;
 use Kinetis\McpProtocol\ToolResult;
@@ -21,8 +22,7 @@ use RuntimeException;
  *
  * `slow_compute` sleeps on its worker the way CPU-bound work would hold
  * it, a second at a time, and reports after each, which is where a task
- * sees `tasks/cancel`. `multi_input` asks its two questions one after the
- * other, since a tool asks one question at a time.
+ * sees `tasks/cancel`. `multi_input` asks its two questions at once.
  */
 final readonly class ConformanceTaskTools
 {
@@ -65,14 +65,24 @@ final readonly class ConformanceTaskTools
         return ToolResult::text($answer->accepted() ? "Deleted {$filename}." : "Kept {$filename}.");
     }
 
-    #[McpTool(name: 'multi_input', description: 'Asks for a name, then a colour', task: TaskSupport::Optional)]
+    #[McpTool(name: 'multi_input', description: 'Asks for two names at once', task: TaskSupport::Optional)]
     public function multiInput(Elicitation $elicitation): ToolResult
     {
-        $name = $elicitation->elicit('name', 'What is your name?', ConformanceTools::schema('name', 'string'));
-        $color = $elicitation->elicit('color', 'What is your favorite color?', ConformanceTools::schema('color', 'string'));
+        // Each asks for a name and a confirmation: what the suite answers
+        // every key with.
+        $schema = [
+            'type' => 'object',
+            'properties' => ['name' => ['type' => 'string'], 'confirm' => ['type' => 'boolean']],
+            'required' => ['name'],
+        ];
+        $answers = $elicitation->elicitAll([
+            'traveller' => new ElicitationRequest('Who is travelling?', $schema),
+            'companion' => new ElicitationRequest('Who is coming along?', $schema),
+        ]);
 
         return ToolResult::text(
-            ConformanceTools::text($name->content['name'] ?? null) . ' likes ' . ConformanceTools::text($color->content['color'] ?? null) . '.',
+            ConformanceTools::text($answers['traveller']->content['name'] ?? null) . ' and '
+            . ConformanceTools::text($answers['companion']->content['name'] ?? null) . '.',
         );
     }
 

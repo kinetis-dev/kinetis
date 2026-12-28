@@ -80,7 +80,9 @@ recorded, the task reads as `input_required` with the question in
 answers with `tasks/update`. The answer is checked against the question's
 schema before it is accepted: one that does not match is `-32602` and
 the task keeps waiting. An accepted answer resumes the run on the next
-worker.
+worker. The questions an `elicitAll()` asks are outstanding together:
+the client may answer them in one update or over several, and the task
+stays `input_required` until every one is answered.
 
 Every resumption replays the tool from the top, as an inline call that
 asks is run again from the start with its answers: everything the tool

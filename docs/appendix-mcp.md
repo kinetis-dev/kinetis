@@ -463,11 +463,16 @@ answers keyed as asked, and `requestState` unchanged:
 {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "refund_order", "arguments": {"orderId": 7}, "inputResponses": {"approve": {"action": "accept", "content": {"reason": "damaged"}}}, "requestState": "eyJ2Ijox….Qm9n…", "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}}}
 ```
 
-The tool runs again from the start. Each round asks one question: a
-run stops at the first key it has no answer to, so a tool asking two
-things takes three runs, and the second state carries the first answer
-forward. A retry that leaves the pending key unanswered is asked again
-under a new state. A member of `inputResponses` the state did not ask
+The tool runs again from the start. A run stops at the first
+`elicit()` it has no answer to, so a tool asking two things in turn
+takes three runs, and the second state carries the first answer
+forward. `elicitAll([$key => new ElicitationRequest($message, $schema), …])`
+asks several in one round: `inputRequests` carries every key it has no
+answer to, and it returns the answers keyed the same way. A retry
+answering some of them is asked again for the rest only, under a state
+carrying the answers it gave, within the same round and size limits. A
+retry that leaves a pending key unanswered is asked again for it under a
+new state. A member of `inputResponses` the state did not ask
 for is ignored, and so are the `inputResponses` of a call carrying no
 `requestState`: answers reach a tool only under a verified state.
 
@@ -636,7 +641,10 @@ elicitation; any other is `-32021` naming it. `tasks/update` checks
 every answer to an outstanding key against its request before it
 delivers any: one that does not match is `-32602` and none of the
 update's answers is delivered. An answer for a key that is not
-outstanding is ignored. `tasks/cancel` acknowledges, requests
+outstanding is ignored. An `elicitAll()` in a task lists all its
+requests in `inputRequests` at once; an update answering some of them
+leaves the rest outstanding, and the task stays `input_required` until
+every one is answered. `tasks/cancel` acknowledges, requests
 cancellation and drops the task's outstanding questions, so the task
 reads as `working` until the cancellation settles and a later answer is
 ignored; the task may still complete.

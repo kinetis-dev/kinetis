@@ -36,9 +36,11 @@ use Throwable;
  * waiting on runs again on every continuation, as everything before its
  * last elicit() runs again inline. The tool runs in run()'s own body,
  * never inside a step, because its elicit() makes context calls of its
- * own. Each elicit() records its question once, in a transaction step
- * that also lists it among the task's outstanding requests, and waits for
- * the signal `tasks/update` sends with the answer.
+ * own. Each elicit() or elicitAll() records its questions once, in one
+ * transaction step that also lists them among the task's outstanding
+ * requests, and waits for each one's signal, which `tasks/update` sends
+ * with its answer; the task stays input_required until every one is
+ * answered.
  *
  * A requested cancellation reaches the tool at its next elicit(), or at
  * its next progress report, which reads the run's cancel flag and records
@@ -95,27 +97,39 @@ final readonly class McpToolTask
         // A client that cannot answer a form is never asked: the task
         // ends as failed with the -32021 the same call inline answers.
         $refusal = null;
-        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task, $throughContext, &$stop, &$refusal): mixed {
+        /** @param non-empty-array<string, ElicitationRequest> $requests */
+        $ask = function (array $requests) use ($wf, $taskId, $task, $throughContext, &$stop, &$refusal): array {
             if (!$task['elicitation']) {
                 $stop = $refusal = JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
 
                 throw $refusal;
             }
 
-            /** @var array{answer: string} $signal */
-            $signal = $throughContext(function () use ($wf, $taskId, $key, $request): ?array {
-                $wf->transaction("request:{$key}", function (SqlTransaction $tx) use ($taskId, $key, $request): bool {
+            /** @var array<string, array{answer: string}> $signals */
+            $signals = $throughContext(function () use ($wf, $taskId, $requests): array {
+                // One step for every question asked together, so they
+                // become outstanding at once.
+                $wf->transaction('request:' . implode(',', array_keys($requests)), function (SqlTransaction $tx) use ($taskId, $requests): bool {
                     $outstanding = $this->outstanding($taskId, $tx);
-                    $outstanding[$key] = $request->toWire();
+
+                    foreach ($requests as $key => $request) {
+                        $outstanding[$key] = $request->toWire();
+                    }
+
                     $this->store->setInputRequests($tx, $taskId, $outstanding);
 
                     return true;
                 });
+                $signals = [];
 
-                return $wf->awaitSignal("input:{$key}");
+                foreach (array_keys($requests) as $key) {
+                    $signals[$key] = $wf->awaitSignal("input:{$key}");
+                }
+
+                return $signals;
             });
 
-            return json_decode($signal['answer'], flags: JSON_THROW_ON_ERROR);
+            return array_map(static fn (array $signal): mixed => json_decode($signal['answer'], flags: JSON_THROW_ON_ERROR), $signals);
         };
 
         try {

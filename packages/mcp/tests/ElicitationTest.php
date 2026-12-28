@@ -146,6 +146,45 @@ final class ElicitationTest extends TestCase
         self::assertSame(3, ApprovalToolController::$runs);
     }
 
+    public function test_questions_asked_together_are_asked_in_one_round(): void
+    {
+        $server = $this->server();
+        $first = $this->call($server, [], tool: 'book_trip')['result'];
+
+        self::assertSame('input_required', $first['resultType']);
+        self::assertSame(['dates', 'seat'], array_keys($first['inputRequests']));
+
+        $final = $this->call($server, [], [
+            'dates' => ['action' => 'accept', 'content' => ['dates' => 'May 4-9']],
+            'seat' => ['action' => 'accept', 'content' => ['seat' => 'aisle']],
+        ], $first['requestState'], tool: 'book_trip');
+
+        self::assertSame(['dates' => 'May 4-9', 'seat' => 'aisle'], self::text($final));
+        self::assertSame(2, ApprovalToolController::$runs);
+    }
+
+    /**
+     * A retry answering some of the keys is asked again for the rest
+     * only, under a state that carries the answers it gave.
+     */
+    public function test_a_retry_answering_some_questions_is_asked_only_for_the_rest(): void
+    {
+        $server = $this->server();
+        $first = $this->state($server, [], tool: 'book_trip');
+
+        $second = $this->call($server, [], ['seat' => ['action' => 'accept', 'content' => ['seat' => 'window']]], $first, tool: 'book_trip')['result'];
+        self::assertSame('input_required', $second['resultType']);
+        self::assertSame(['dates'], array_keys($second['inputRequests']));
+
+        $final = $this->call($server, [], [
+            'dates' => ['action' => 'accept', 'content' => ['dates' => 'June 1-3']],
+            'seat' => ['action' => 'accept', 'content' => ['seat' => 'aisle']],
+        ], $second['requestState'], tool: 'book_trip');
+
+        self::assertSame(['dates' => 'June 1-3', 'seat' => 'window'], self::text($final), 'the seat comes from the state, not the retry');
+        self::assertSame(3, ApprovalToolController::$runs);
+    }
+
     public function test_a_retry_missing_the_answer_is_asked_again(): void
     {
         $server = $this->server();

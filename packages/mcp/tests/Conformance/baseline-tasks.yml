@@ -3,9 +3,6 @@
 # A check listed here that starts passing, or any other check that starts
 # failing, fails the run.
 server:
-  # A tool asks one question at a time, so multi_input never has two
-  # requests pending at once.
-  - tasks-mrtr-input:tasks-mrtr-partial-fulfillment
   # A task tool called by a client with the extension becomes a task at
   # once, so it asks through tasks/get rather than first through a
   # multi round-trip result.

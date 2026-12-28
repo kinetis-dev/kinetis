@@ -8,12 +8,13 @@ use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\TaskSupport;
 use Kinetis\Mcp\Elicitation;
 use Kinetis\Mcp\ProgressReporter;
+use Kinetis\McpProtocol\ElicitationRequest;
 use Kinetis\McpProtocol\ToolResult;
 use RuntimeException;
 
 /**
- * Task tools covering each way a task ends, one that asks the user, and
- * one that reports progress.
+ * Task tools covering each way a task ends, one that asks the user, one
+ * that asks two questions at once, and one that reports progress.
  * TaskToolRuns counts what ran.
  */
 final readonly class TaskTools
@@ -48,6 +49,18 @@ final readonly class TaskTools
         }
 
         return ['steps' => 3];
+    }
+
+    #[McpTool(name: 'plan_trip', description: 'Asks for the dates and a seat at once', task: TaskSupport::Optional)]
+    public function planTrip(Elicitation $elicitation): array
+    {
+        TaskToolRuns::$runs[] = 'plan_trip';
+        $answers = $elicitation->elicitAll([
+            'dates' => new ElicitationRequest('Which dates?', ['type' => 'object', 'properties' => ['dates' => ['type' => 'string']]]),
+            'seat' => new ElicitationRequest('Which seat?', ['type' => 'object', 'properties' => ['seat' => ['type' => 'string']]]),
+        ]);
+
+        return ['dates' => $answers['dates']->content['dates'] ?? null, 'seat' => $answers['seat']->content['seat'] ?? null];
     }
 
     #[McpTool(name: 'approve_refund', description: 'Refunds once the user approves', task: TaskSupport::Optional)]

@@ -231,7 +231,7 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
         }
 
         /** @var non-empty-array<string, \Kinetis\McpProtocol\ElicitationRequest> $requests */
-        $requests = [(string) $interrupt->key => $interrupt->request];
+        $requests = $interrupt->requests;
 
         if (!$protocol->modern) {
             return new InputRequiredResult($requests, null);
@@ -249,7 +249,7 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
             $principal,
             $round + 1,
             $interrupt->answers,
-            [(string) $interrupt->key],
+            array_map(strval(...), array_keys($requests)),
         ));
     }
 

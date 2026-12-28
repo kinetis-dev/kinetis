@@ -199,6 +199,41 @@ final class TasksTest extends TestCase
     }
 
     /**
+     * Both questions are outstanding at once; answering one leaves the
+     * other outstanding, and the task completes once both are answered.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_questions_asked_together_are_outstanding_together_and_may_be_answered_one_at_a_time(string $dialect): void
+    {
+        $this->boot($dialect);
+        $id = $this->start('plan_trip', [], self::TASKS_AND_FORMS);
+        $this->work();
+
+        $waiting = $this->get($id);
+        self::assertSame('input_required', $waiting['status']);
+        self::assertSame(['dates', 'seat'], array_keys($waiting['inputRequests']));
+
+        $ack = $this->call('tasks/update', ['taskId' => $id, 'inputResponses' => ['seat' => ['action' => 'accept', 'content' => ['seat' => 'aisle']]]], self::TASKS);
+        self::assertSame('complete', $ack['result']['resultType']);
+        self::assertSame(['dates'], array_keys($this->get($id)['inputRequests']));
+        $this->work();
+
+        $still = $this->get($id);
+        self::assertSame('input_required', $still['status'], 'one answer of two does not finish it');
+        self::assertSame(['dates'], array_keys($still['inputRequests']));
+
+        $this->call('tasks/update', ['taskId' => $id, 'inputResponses' => ['dates' => ['action' => 'accept', 'content' => ['dates' => 'May 4-9']]]], self::TASKS);
+        $this->work();
+
+        $done = $this->get($id);
+        self::assertSame('completed', $done['status']);
+        self::assertSame('{"dates":"May 4-9","seat":"aisle"}', $done['result']['content'][0]['text']);
+        self::assertSame([], $this->errors);
+    }
+
+    /**
      * Parking for an answer and being cancelled stop the tool; neither is
      * the tool failing, so its span ends without a failure.
      *

@@ -348,10 +348,13 @@ key, the call stops and the client receives the question. Once the user
 answers, the client calls the tool again with the same arguments and
 the answer, and the tool runs from the start; this time `elicit()`
 returns the answer. A tool asking two things stops twice, and the first
-answer comes back on the third run as well. So:
+answer comes back on the third run as well. To ask several at once, pass
+`elicitAll()` the questions keyed as `elicit()` keys one, each an
+`ElicitationRequest($message, $schema)`: the call stops once for all of
+them, and it returns the answers under the same keys. So:
 
-- Everything before the last `elicit()` runs on every round. Read
-  first, ask, and only then change anything.
+- Everything before the last `elicit()` or `elicitAll()` runs on every
+  round. Read first, ask, and only then change anything.
 - Make the action idempotent on the tool's arguments. An answer is not
   single-use: the client can repeat the final call within the answer's
   ten-minute lifetime and run the action again. A tool that must act at

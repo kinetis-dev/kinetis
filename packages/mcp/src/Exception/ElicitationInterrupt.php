@@ -9,11 +9,12 @@ use Kinetis\McpProtocol\Exception\JsonRpcException;
 use RuntimeException;
 
 /**
- * Ends a tool call at {@see \Kinetis\Mcp\Elicitation::elicit()}: either the
- * call needs an answer the client has not given yet, or the answer it gave
- * does not match what was asked. Neither is a tool failure, so a tool lets
- * it propagate; `KinetisMcpApplication` turns the first into an
- * input-required result and the second into its -32602 error.
+ * Ends a tool call at {@see \Kinetis\Mcp\Elicitation::elicit()} or
+ * elicitAll(): either the call needs answers the client has not given
+ * yet, or an answer it gave does not match what was asked. Neither is a
+ * tool failure, so a tool lets it propagate; `KinetisMcpApplication`
+ * turns the first into an input-required result carrying every
+ * unanswered request and the second into its -32602 error.
  *
  * Outside an MCP call (a tool invoked in process through `McpDispatcher`)
  * nobody can be asked, and the exception reaches the caller with a
@@ -22,13 +23,14 @@ use RuntimeException;
 final class ElicitationInterrupt extends RuntimeException
 {
     /**
+     * @param array<string, ElicitationRequest> $requests the questions still
+     *        to be answered, by key; empty for a refusal
      * @param array<string, mixed> $answers the answers the call had used
      *        before it stopped
      */
     private function __construct(
         string $message,
-        public readonly ?string $key,
-        public readonly ?ElicitationRequest $request,
+        public readonly array $requests,
         public readonly array $answers,
         public readonly ?JsonRpcException $refusal,
     ) {
@@ -36,15 +38,18 @@ final class ElicitationInterrupt extends RuntimeException
     }
 
     /**
+     * @param non-empty-array<string, ElicitationRequest> $requests
      * @param array<string, mixed> $answers
      */
-    public static function inputRequired(string $key, ElicitationRequest $request, array $answers): self
+    public static function inputRequired(array $requests, array $answers): self
     {
-        return new self("The tool needs the user's answer to \"{$key}\" before it can continue.", $key, $request, $answers, null);
+        $keys = implode(', ', array_map(static fn (int|string $key): string => "\"{$key}\"", array_keys($requests)));
+
+        return new self("The tool needs the user's answer to {$keys} before it can continue.", $requests, $answers, null);
     }
 
     public static function invalidAnswer(JsonRpcException $refusal): self
     {
-        return new self($refusal->getMessage(), null, null, [], $refusal);
+        return new self($refusal->getMessage(), [], [], $refusal);
     }
 }

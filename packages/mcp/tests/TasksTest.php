@@ -19,7 +19,6 @@ use Kinetis\Mcp\RequestStateSigner;
 use Kinetis\Mcp\TaskSupport;
 use Kinetis\Mcp\Tests\Fixtures\InMemoryTaskRunner;
 use Kinetis\Mcp\Tests\Fixtures\TaskToolController;
-use Kinetis\McpProtocol\ElicitationRequest;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\JsonObject;
 use Kinetis\McpProtocol\McpServer;
@@ -278,10 +277,12 @@ final class TasksTest extends TestCase
     public function test_an_elicitation_with_a_way_to_ask_returns_its_answer(): void
     {
         $asked = [];
-        $elicitation = new Elicitation([], static function (string $key, ElicitationRequest $request) use (&$asked): stdClass {
-            $asked[] = [$key, $request->message];
+        $elicitation = new Elicitation([], static function (array $requests) use (&$asked): array {
+            foreach ($requests as $key => $request) {
+                $asked[] = [$key, $request->message];
+            }
 
-            return (object) ['action' => 'accept', 'content' => (object) ['reason' => 'ok']];
+            return ['approve' => (object) ['action' => 'accept', 'content' => (object) ['reason' => 'ok']]];
         });
 
         $answer = $elicitation->elicit('approve', 'Proceed?', ['type' => 'object', 'properties' => ['reason' => ['type' => 'string']]]);
