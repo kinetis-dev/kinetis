@@ -128,9 +128,9 @@ interface TelemetryInterface
 
     /**
      * One call to a generative AI model. $system names the provider in
-     * OpenTelemetry's `gen_ai.system` vocabulary ('openai', 'anthropic',
-     * ...) and $model the model requested. No prompt or completion
-     * content crosses this pair.
+     * OpenTelemetry's `gen_ai.provider.name` vocabulary ('openai',
+     * 'anthropic', ...) and $model the model requested. No prompt or
+     * completion content crosses this pair.
      */
     public function inferenceStarted(string $system, string $model): mixed;
 

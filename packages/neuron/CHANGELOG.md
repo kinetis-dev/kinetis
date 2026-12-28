@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/neuron`, newest first.
 
+## 1.6.6
+
+### Changed
+
+- `InferenceTelemetry` names providers in OpenTelemetry's `gen_ai.provider.name` vocabulary: `AzureOpenAI` reports `azure.ai.openai`, `Mistral` reports `mistral` and `Grok` reports `x_ai`.
+
 ## 1.6.0
 
 ### Added
