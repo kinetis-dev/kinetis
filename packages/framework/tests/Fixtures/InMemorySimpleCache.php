@@ -6,6 +6,7 @@ namespace Kinetis\Tests\Fixtures;
 
 use DateInterval;
 use DateTimeImmutable;
+use Kinetis\SimpleCache\AtomicAddInterface;
 use Kinetis\SimpleCache\AtomicCounterInterface;
 use Psr\SimpleCache\CacheInterface;
 
@@ -15,7 +16,7 @@ use Psr\SimpleCache\CacheInterface;
  * stand-in for RedisSimpleCache in tests that need an actually-storing
  * cache, not NullSimpleCache's permanent miss.
  */
-final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterface
+final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterface, AtomicAddInterface
 {
     /** @var array<string, array{value: mixed, expiresAt: ?int}> */
     private array $entries = [];
@@ -46,6 +47,19 @@ final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterfac
         $value = $this->has($key) ? $this->entries[$key]['value'] : 0;
 
         return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /**
+     * Atomic for the same reason increment() is.
+     */
+    #[\Override]
+    public function add(string $key, mixed $value, int $ttlSeconds): bool
+    {
+        if ($this->has($key)) {
+            return false;
+        }
+
+        return $this->set($key, $value, $ttlSeconds);
     }
 
     public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
