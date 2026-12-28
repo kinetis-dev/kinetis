@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Neuron;
 
 use Kinetis\Container\RequestScope;
+use Kinetis\Mcp\Exception\ElicitationInterrupt;
 use Kinetis\Mcp\KinetisMcpApplication;
 use Kinetis\Mcp\McpDispatcher;
 use Kinetis\Mcp\ToolDefinition;
@@ -22,12 +23,16 @@ use stdClass;
  * tool declares no Neuron properties, so Neuron neither casts nor checks
  * the model's arguments: {@see McpDispatcher} validates them, exactly as
  * for an MCP client, and a failure returns the same `{"errors": [...]}`
- * feedback. Any other exception propagates and fails the run.
+ * feedback. A tool that asks the user, which nobody can answer in
+ * process, returns an error saying so, and the model carries on. Any
+ * other exception propagates and fails the run.
  *
  * @internal {@see McpTools::select()} builds every instance.
  */
 final class ScopedMcpTool extends Tool
 {
+    public const string CANNOT_ASK = 'This tool needs input from the user, which cannot be asked for when an agent calls the tool.';
+
     public function __construct(
         private readonly ToolDefinition $definition,
         private readonly McpDispatcher $dispatcher,
@@ -56,6 +61,10 @@ final class ScopedMcpTool extends Tool
             );
         } catch (ValidationException $e) {
             $this->setResult(ToolOutput::error(KinetisMcpApplication::validationFeedback($e)));
+
+            return;
+        } catch (ElicitationInterrupt) {
+            $this->setResult(ToolOutput::error(self::CANNOT_ASK));
 
             return;
         }

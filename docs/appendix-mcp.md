@@ -566,9 +566,12 @@ session, and this server keeps none. Its `inputResponses` and
 `isError: true` and the text `This tool needs input from the user, which
 this server can ask for only from a client speaking MCP 2026-07-28.`
 
-A tool called in process through `McpDispatcher` (as `kinetis/neuron`
-calls one) has nobody to ask: `elicit()` throws
+A tool called in process through `McpDispatcher` has nobody to ask:
+`elicit()` and `elicitAll()` throw
 `Kinetis\Mcp\Exception\ElicitationInterrupt` to the caller.
+`kinetis/neuron`'s agent tools catch it and give the model an error
+result saying the tool needs input from the user that cannot be asked
+for there (see {doc}`neuron`).
 
 A tool's telemetry span ends without a failure when the call stops to
 ask, inline or as a task parking for its answer, and when it was

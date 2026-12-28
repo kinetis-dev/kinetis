@@ -408,6 +408,9 @@ then goes back to the model:
   `{"errors": [...]}` feedback an MCP client receives
   ({doc}`appendix-mcp`, "Error catalogue"), so the model can correct
   its next call.
+- A tool that asks the user through `Elicitation` gives an error result
+  saying it needs input from the user, which cannot be asked for when
+  an agent calls the tool, so the model can carry on without it.
 - Any other exception is not turned into a result. It ends the agent
   run, and `chat()` or `stream()` throws it. Neuron's `Agent` can
   install a tool error handler to change that.
