@@ -78,10 +78,13 @@ final readonly class WebhookDelivery
      */
     public static function fromConfig(Config $config): self
     {
-        return new self(
-            new GuardedSocketConnector($config->bool('WEBHOOKS_ALLOW_PRIVATE_NETWORKS', false)),
-            $config->float('WEBHOOKS_TIMEOUT_SECONDS', self::DEFAULT_TIMEOUT_SECONDS),
-        );
+        $timeout = $config->float('WEBHOOKS_TIMEOUT_SECONDS', self::DEFAULT_TIMEOUT_SECONDS);
+
+        if (!($timeout > 0.0)) {
+            throw new InvalidArgumentException('WEBHOOKS_TIMEOUT_SECONDS must be a positive number of seconds.');
+        }
+
+        return new self(new GuardedSocketConnector($config->bool('WEBHOOKS_ALLOW_PRIVATE_NETWORKS', false)), $timeout);
     }
 
     /**
