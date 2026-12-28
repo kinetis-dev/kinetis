@@ -328,7 +328,7 @@ consumer code.
 | `-32020` | varies | HTTP, modern only: a required header is missing or malformed, or differs from the body. |
 | `-32021` | `Missing required client capability.` | Modern only: the consumer needs a capability the request did not declare; `error.data.requiredCapabilities` names it. |
 | `-32022` | `Unsupported protocol version.` | Modern only: `_meta` names a version other than `2026-07-28`; `error.data` carries `supported` and `requested`. |
-| `-32603` | `Internal error.` | An unexpected exception outside a tool call, including a resource method that throws, a response the consumer made unencodable, or a tool asking the user while `MCP_STATE_KEY` is unset. |
+| `-32603` | `Internal error.` | An unexpected exception outside a tool call, including a resource method or task runner that throws (`KinetisMcpApplication` logs either first), a response the consumer made unencodable, or a tool asking the user while `MCP_STATE_KEY` is unset. |
 
 A tool that runs and fails is not in this table.
 `KinetisMcpApplication::callTool()` catches it and returns a result with

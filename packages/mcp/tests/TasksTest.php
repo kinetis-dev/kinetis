@@ -19,12 +19,17 @@ use Kinetis\Mcp\RequestStateSigner;
 use Kinetis\Mcp\Tests\Fixtures\InMemoryTaskRunner;
 use Kinetis\Mcp\Tests\Fixtures\TaskToolController;
 use Kinetis\McpProtocol\ElicitationRequest;
+use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\JsonObject;
 use Kinetis\McpProtocol\McpServer;
 use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ServerInfo;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -160,6 +165,69 @@ final class TasksTest extends TestCase
         self::assertSame(['task-1'], $this->runner->cancelled);
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function runnerCalls(): iterable
+    {
+        yield 'tools/call' => ['tools/call', ['name' => 'build_report', 'arguments' => ['rows' => 3]]];
+        yield 'tasks/get' => ['tasks/get', ['taskId' => 'task-1']];
+        yield 'tasks/update' => ['tasks/update', ['taskId' => 'task-1', 'inputResponses' => new JsonObject()]];
+        yield 'tasks/cancel' => ['tasks/cancel', ['taskId' => 'task-1']];
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runnerCalls')]
+    public function test_a_runner_failure_is_logged_and_answered_with_a_generic_internal_error(string $method, array $params): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string, array<string, mixed>}> */
+            public array $records = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string) $message, $context];
+            }
+        };
+        $server = $this->server(logger: $logger);
+        $this->runner->failure = new RuntimeException('connection to tasks-db refused');
+
+        $response = $this->call($server, $method, $params, self::TASKS);
+
+        self::assertSame(['code' => -32603, 'message' => 'Internal error.'], $response['error']);
+        self::assertCount(1, $logger->records);
+        [$level, $message, $context] = $logger->records[0];
+        self::assertSame('error', $level);
+        self::assertSame('MCP task runner failed on {method}: {message}', $message);
+        self::assertSame($method, $context['method']);
+        self::assertSame($this->runner->failure, $context['exception']);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runnerCalls')]
+    public function test_a_json_rpc_error_from_the_runner_passes_through_unlogged(string $method, array $params): void
+    {
+        $logger = new class extends AbstractLogger {
+            public int $records = 0;
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records++;
+            }
+        };
+        $server = $this->server(logger: $logger);
+        $this->runner->failure = JsonRpcException::invalidParams('Refused by the runner.');
+
+        $response = $this->call($server, $method, $params, self::TASKS);
+
+        self::assertSame(['code' => -32602, 'message' => 'Refused by the runner.'], $response['error']);
+        self::assertSame(0, $logger->records);
+    }
+
     public function test_the_task_flag_survives_the_compiled_registry(): void
     {
         $live = new McpRegistry();
@@ -220,7 +288,7 @@ final class TasksTest extends TestCase
         self::assertSame(200, $encoded->getStatusCode());
     }
 
-    private function server(bool $runner = true): McpServer
+    private function server(bool $runner = true, LoggerInterface $logger = new NullLogger()): McpServer
     {
         $this->app = new AppScope();
         $this->app->instance(Config::class, new Config(['MCP_HTTP_PUBLIC' => 'true']));
@@ -229,6 +297,7 @@ final class TasksTest extends TestCase
         $server = new McpServer(new ServerInfo('Kinetis', '1.0.0'), new KinetisMcpApplication(
             $registry,
             new McpDispatcher($this->app),
+            $logger,
             stateSigner: new RequestStateSigner(null),
             tasks: $runner ? $this->runner : null,
         ));

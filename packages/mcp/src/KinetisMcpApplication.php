@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Mcp;
 
+use Closure;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\CurrentUserInterface;
 use Kinetis\Mcp\Exception\ElicitationInterrupt;
@@ -344,7 +345,12 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
             return ToolResult::error(self::validationFeedback($e));
         }
 
-        return $this->runner()->start($tool->name, $arguments, self::currentUser($context), $protocol->supportsFormElicitation());
+        return $this->onRunner('tools/call', static fn (McpTaskRunner $runner): Task => $runner->start(
+            $tool->name,
+            $arguments,
+            self::currentUser($context),
+            $protocol->supportsFormElicitation(),
+        ));
     }
 
     #[\Override]
@@ -356,13 +362,14 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
     #[\Override]
     public function getTask(string $taskId, ProtocolContext $protocol, ?object $context): Task
     {
-        return $this->runner()->find($taskId, self::currentUser($context)) ?? throw self::unknownTask();
+        return $this->onRunner('tasks/get', static fn (McpTaskRunner $runner): ?Task => $runner->find($taskId, self::currentUser($context)))
+            ?? throw self::unknownTask();
     }
 
     #[\Override]
     public function updateTask(string $taskId, stdClass $inputResponses, ProtocolContext $protocol, ?object $context): void
     {
-        if (!$this->runner()->update($taskId, self::currentUser($context), $inputResponses)) {
+        if (!$this->onRunner('tasks/update', static fn (McpTaskRunner $runner): bool => $runner->update($taskId, self::currentUser($context), $inputResponses))) {
             throw self::unknownTask();
         }
     }
@@ -370,14 +377,38 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
     #[\Override]
     public function cancelTask(string $taskId, ProtocolContext $protocol, ?object $context): void
     {
-        if (!$this->runner()->cancel($taskId, self::currentUser($context))) {
+        if (!$this->onRunner('tasks/cancel', static fn (McpTaskRunner $runner): bool => $runner->cancel($taskId, self::currentUser($context)))) {
             throw self::unknownTask();
         }
     }
 
-    private function runner(): McpTaskRunner
+    /**
+     * Runs $call on the task runner. A JsonRpcException the runner throws
+     * is its answer and passes through; any other failure is logged and
+     * answered with a generic -32603, as a resource's is.
+     *
+     * @template T
+     * @param Closure(McpTaskRunner): T $call
+     * @return T
+     * @throws JsonRpcException
+     */
+    private function onRunner(string $method, Closure $call): mixed
     {
-        return $this->tasks ?? throw JsonRpcException::methodNotFound('tasks');
+        $runner = $this->tasks ?? throw JsonRpcException::methodNotFound('tasks');
+
+        try {
+            return $call($runner);
+        } catch (JsonRpcException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            $this->logSafely('MCP task runner failed on {method}: {message}', [
+                'method' => $method,
+                'message' => $e->getMessage(),
+                'exception' => $e,
+            ]);
+
+            throw JsonRpcException::internalError();
+        }
     }
 
     /**
