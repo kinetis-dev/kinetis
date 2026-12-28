@@ -119,7 +119,8 @@ benefit.
 ## `BearerAuthMiddleware` is route middleware only
 
 Register it with `#[Middleware(BearerAuthMiddleware::class)]` on the
-controllers or methods that need it, never globally. A health check, a
+controllers or methods that need it, never globally. A health check
+(`GET /__kinetis/ready` included; see {ref}`runtime-adapters-readiness`), a
 login endpoint, or `/openapi.json` needs to stay reachable without a
 token, and route middleware only runs after a route has already matched,
 so there's no way for it to block an unmatched request the way global

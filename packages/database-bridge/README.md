@@ -81,6 +81,11 @@ following automatically, through the `extra.kinetis` declaration in its
   package then opens no client for it, and yours stays yours to close.
   `DB_APP_CONNECTION` is refused, since its keys would collide with
   `DB_APP_NAME`.
+- **Readiness checks**: every connection that opens while the
+  application boots is checked by `GET /__kinetis/ready` with `SELECT 1`,
+  reported under its binding id; a connection that opens on first use is
+  not. See
+  [Liveness and readiness](https://kinetis.dev/docs/runtime-adapters.html#liveness-and-readiness).
 - **Contract types**: with `DB_CONNECTION` set, its dialect's contract
   (`Kinetis\Persistence\Contract\MysqlLink` or `Contract\PostgresLink`)
   and `Kinetis\Persistence\Contract\SqlLink` resolve `db.default` on

@@ -15,7 +15,7 @@ use Psr\Log\LoggerInterface;
  * naming the failed ones otherwise. A discovered controller under
  * Kinetis\Http, like the OpenAPI routes, so it is served on every
  * adapter; `#[Hidden]` keeps it out of the OpenAPI document. See
- * https://kinetis.dev/docs/runtime-adapters.html#readiness.
+ * https://kinetis.dev/docs/runtime-adapters.html#liveness-and-readiness.
  */
 #[Hidden]
 final readonly class ReadinessController
