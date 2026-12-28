@@ -45,7 +45,7 @@ final readonly class WebhookDelivery
     /**
      * The delay after failed attempt n is entry n - 1, with ±10% jitter:
      * the Standard Webhooks example schedule, held at RetryLater::MAX_SECONDS
-     * (ten hours) where the example grows past it. About 47.5 hours from
+     * (ten hours) where the example grows past it. About 37.5 hours from
      * the first attempt to the ninth.
      */
     public const array SCHEDULE_SECONDS = [5, 300, 1800, 7200, 18000, 36000, 36000, 36000];

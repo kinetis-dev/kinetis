@@ -162,7 +162,7 @@ these delays, each ±10%:
 | 5 | 5 hours |
 | 6 to 8 | 10 hours |
 
-The ninth attempt is the last, about 47 hours after the first. This is
+The ninth attempt is the last, about 37.5 hours after the first. This is
 the Standard Webhooks example schedule held at ten hours,
 `RetryLater::MAX_SECONDS`, where the example grows to 14, 20 and 24
 hours. A `Retry-After` in HTTP-date form falls back to the schedule. A
@@ -213,9 +213,19 @@ Set it only in development and tests, for a receiver on your own
 network.
 
 The guarded client replaces the connection pool Symfony's `AmpHttpClient`
-would build, so Symfony's `verify_peer`, `cafile`, `bindto`, `proxy` and
-`resolve` options do not apply to it. To trust a private CA or present a
-client certificate, build the transport with your own TLS context:
+would build, so Symfony's `verify_peer`, `cafile`, `bindto` and `resolve`
+options do not apply to it.
+
+```{warning}
+Run the webhook worker with no `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`
+(in either case) in its environment. Symfony reads them
+for every request and, without `amphp/http-tunnel` installed, refuses the
+request, so no delivery succeeds and every webhook retries until its
+attempts run out.
+```
+
+To trust a private CA or present a client certificate, build the
+transport with your own TLS context:
 
 ```{code-block} php
 use Amp\Socket\ClientTlsContext;
