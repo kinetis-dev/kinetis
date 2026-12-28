@@ -286,6 +286,8 @@ position, the run settles as failed with `NondeterministicWorkflow`
 before any closure of the changed code runs. Removing a recorded call
 fails the run the same way: a `run()` that returns or throws before
 reaching every recorded call settles as failed, not with its outcome.
+The one exception is a run stopped by `stopIfCancelled()`, which settles
+as failed with `WorkflowCancelled` wherever it stopped.
 
 That makes the deploy rule:
 
