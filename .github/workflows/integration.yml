@@ -1830,8 +1830,9 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       # The tables come from the installed packages' Postgres stubs, as an
-      # application copies them. Each worker runs one task at a time, and
-      # the tasks scenarios keep up to five 60-second tasks running at once.
+      # application copies them. Each worker runs one task at a time, and a
+      # scenario's 60-second slow_compute holds its worker until it is
+      # cancelled or, when a scenario leaves it running, ends.
       - name: Migrate and start the queue workers
         working-directory: packages/mcp/tests/Conformance
         run: |
