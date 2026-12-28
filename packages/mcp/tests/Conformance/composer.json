@@ -1,0 +1,36 @@
+{
+    "name": "kinetis/mcp-conformance-fixture",
+    "description": "A minimal Kinetis application serving the reference tools and resources of the MCP conformance suite.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5 <8.7",
+        "kinetis/framework": "dev-main",
+        "kinetis/mcp": "dev-main",
+        "kinetis/mcp-protocol": "dev-main"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kinetis\\McpConformance\\": ""
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../framework"
+        },
+        {
+            "type": "path",
+            "url": "../../"
+        },
+        {
+            "type": "path",
+            "url": "../../../mcp-protocol"
+        }
+    ],
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
