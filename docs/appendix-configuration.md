@@ -410,6 +410,13 @@ The gate below is on the unscoped `MAILER_DSN`; both keys are scoped when
 | `MAILER_DSN` | *(unset: no mailer)* | Symfony Mailer transport DSN (`smtp://...`, `sendgrid+api://...`, ...). |
 | `MAILER_TIMEOUT` | `30` | Seconds per API send: idle and total. Must be positive. SMTP ignores it; Symfony instead inherits PHP's per-operation `default_socket_timeout`, which is not a total-send deadline. |
 
+### Webhooks (`kinetis/webhooks`)
+
+| Key | Default | Purpose |
+|---|---|---|
+| `WEBHOOKS_TIMEOUT_SECONDS` | `15` | The budget for one outbound delivery attempt, in seconds; must be positive. A non-positive value fails at worker boot. |
+| `WEBHOOKS_ALLOW_PRIVATE_NETWORKS` | `false` | Admits `http` endpoint URLs and internal addresses past the SSRF guard. Development and tests only. See {doc}`webhooks`. |
+
 ### Search (`kinetis/search-opensearch`, `kinetis/search-elasticsearch`): scoped
 
 Both engine packages read the same keys under their own prefix:

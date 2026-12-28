@@ -266,6 +266,12 @@
             "package": "kinetis/broadcasting"
         },
         {
+            "path": "webhooks.md",
+            "title": "Webhooks",
+            "description": "kinetis/webhooks: signed Standard Webhooks sent as queue jobs with the Standard Webhooks retry schedule and an SSRF guard, plus a verifier and route middleware for inbound Standard Webhooks",
+            "package": "kinetis/webhooks"
+        },
+        {
             "path": "revolt-http-client.md",
             "title": "HTTP Client",
             "description": "kinetis/revolt-http-client: a Revolt-native Symfony HttpClientInterface with bounded responses, retries and per-host pacing across processes (withPacer()), usable standalone with no Kinetis required",

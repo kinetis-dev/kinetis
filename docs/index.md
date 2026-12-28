@@ -87,9 +87,9 @@ when you need them, and the framework depends on none of them.
   revocation.
 - **Web essentials**: sessions with CSRF protection, rate limiting, CORS,
   security headers, and a body-size cap, all opt-in middleware.
-- **Infrastructure**: file storage on local disk or S3, mail, OpenSearch,
-  AWS request signing, and OpenTelemetry tracing that spans your queue
-  workers too.
+- **Infrastructure**: file storage on local disk or S3, mail, signed
+  webhooks with retries and an SSRF guard, OpenSearch, AWS request
+  signing, and OpenTelemetry tracing that spans your queue workers too.
 
 **Built for agents, not adapted for them**
 
@@ -282,6 +282,7 @@ storage
 storage-s3
 mailer
 broadcasting
+webhooks
 revolt-http-client
 redis
 search-engines
