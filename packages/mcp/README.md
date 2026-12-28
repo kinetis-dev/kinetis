@@ -55,7 +55,11 @@ true and the next `report()` throws. A tool can ask the user for an
 approval or a value through an injected `Elicitation`: the call returns
 the question, the client retries it with the answer, and the tool runs
 again from the start, so its action must be idempotent on its arguments.
-The answers travel in a `requestState` signed with `MCP_STATE_KEY`. Every message is its own
+The answers travel in a `requestState` signed with `MCP_STATE_KEY`.
+With [`kinetis/mcp-tasks`](https://github.com/kinetis-dev/mcp-tasks)
+installed, a tool declared `#[McpTool(..., task: true)]` runs as a task
+of the MCP tasks extension for a client that declares it: the call
+answers a task handle and a queue worker runs the tool. Every message is its own
 unit of work: a fresh request scope,
 transaction rollback for anything a tool leaves open, disposal once the
 response is written. The `mcp` middleware group authenticates the HTTP

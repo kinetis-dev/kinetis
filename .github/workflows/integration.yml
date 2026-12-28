@@ -507,7 +507,7 @@ jobs:
           POSTGRES_HOST: 127.0.0.1
 
   workflow:
-    name: workflow (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
+    name: workflow and mcp-tasks (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -563,6 +563,19 @@ jobs:
         # ci.yml run of the same suite stays database-free. The crash
         # tests end worker processes of their own mid-step.
         working-directory: packages/workflow
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+          POSTGRES_HOST: 127.0.0.1
+
+      # kinetis/mcp-tasks runs its tasks as these workflows, on the same
+      # servers: each test recreates the workflow, queue and task tables.
+      - name: Install mcp-tasks dependencies
+        working-directory: packages/mcp-tasks
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Env-gated mcp-tasks integration suite
+        working-directory: packages/mcp-tasks
         run: vendor/bin/phpunit
         env:
           MYSQL_HOST: 127.0.0.1

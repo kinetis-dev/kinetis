@@ -73,6 +73,11 @@ composer require kinetis/mcp-protocol
   refused with -32021, and a legacy call gets an error result instead.
   The package treats `requestState` as opaque: the consumer signs and
   verifies it.
+- **Tasks.** An application that also implements `McpTasks` serves the
+  `io.modelcontextprotocol/tasks` extension: its `callTool()` may return
+  a `Task`, sent as `resultType: "task"`, and it answers `tasks/get`,
+  `tasks/update` and `tasks/cancel`. The server advertises the extension
+  and refuses a request that does not declare it with -32021.
 - **Cancellation.** A transport that observes a cancelled call passes a
   signal to `MessageHandler::handle()`; `ProgressEmitter::isCancelled()`
   then answers true and `report()` throws `RequestCancelledException`.

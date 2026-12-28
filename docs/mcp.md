@@ -372,6 +372,16 @@ this server does not keep: the call ends as an error result saying the
 tool needs a `2026-07-28` client. {doc}`appendix-mcp`'s "Elicitation"
 has the wire shapes, the schema subset and every refusal.
 
+## Run a tool as a task
+
+A tool that takes longer than a client waits on one request, or that
+waits for a person, can run as a task of the MCP tasks extension:
+declare it `#[McpTool(name: …, description: …, task: true)]` and install
+{doc}`mcp-tasks`. A client declaring the extension then gets a task
+handle at once and polls for the result while a queue worker runs the
+tool; every other client calls it inline as before. Without
+`kinetis/mcp-tasks` installed the flag changes nothing.
+
 ## Error handling
 
 A tool that runs and fails returns an ordinary result with
@@ -446,6 +456,7 @@ each code, and "HTTP status codes" its status.
 - {doc}`routing-validation`: the validation tool arguments share with
   HTTP request bodies.
 - {doc}`caching`: tools and resources in the compiled cache.
+- {doc}`mcp-tasks`: tools run as durable tasks.
 - {doc}`mcp-docs`: Kinetis's own documentation as MCP resources and
   bounded page windows, from that package's server or from
   {doc}`orbitron`.

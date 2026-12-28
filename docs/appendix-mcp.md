@@ -40,6 +40,7 @@ The two eras share one dispatch:
 | `subscriptions/listen` | yes, reduced (below) | `-32601` |
 | `initialize`, `ping` | `-32601` | yes |
 | `tools/list`, `tools/call`, `resources/list`, `resources/read` | yes | yes |
+| `tasks/get`, `tasks/update`, `tasks/cancel` | with a task runner (see "Tasks") | `-32601` |
 
 Any other request method is `-32601` in both eras, `logging/setLevel`
 and `resources/subscribe` included. `tools/list` and `resources/list`
@@ -187,7 +188,7 @@ case-insensitive name and compared by exact value:
 |---|---|---|
 | `MCP-Protocol-Version` | `_meta["io.modelcontextprotocol/protocolVersion"]` | every request |
 | `Mcp-Method` | `method` | every request |
-| `Mcp-Name` | `params.name` (`tools/call`) or `params.uri` (`resources/read`) | `tools/call`, `resources/read` |
+| `Mcp-Name` | `params.name` (`tools/call`), `params.uri` (`resources/read`) or `params.taskId` (`tasks/*`) | `tools/call`, `resources/read`, `tasks/get`, `tasks/update`, `tasks/cancel` |
 
 ```{code-block} text
 POST /mcp HTTP/1.1
@@ -566,6 +567,101 @@ calls one) has nobody to ask: `elicit()` throws
 
 A tool's telemetry span ends without a failure when the call stops to
 ask, and when the client cancelled it.
+
+## Tasks
+
+The `io.modelcontextprotocol/tasks` extension is served when an
+`Kinetis\Mcp\McpTaskRunner` is bound, which `kinetis/mcp-tasks` does
+(see {doc}`mcp-tasks`). `server/discover` then advertises it:
+
+```{code-block} json
+{"capabilities": {"extensions": {"io.modelcontextprotocol/tasks": {}}, "tools": {}}}
+```
+
+Without a runner the extension is not advertised, every
+`#[McpTool(task: true)]` tool runs inline, and `tasks/*` are unknown
+methods. The protocol side is `Kinetis\McpProtocol\McpTasks`, which an
+`McpApplication` implements to serve them; `Task` and `TaskStatus` are
+its wire types.
+
+### Creating a task
+
+A `tools/call` for a tool declared `task: true`, from a modern request
+whose `clientCapabilities.extensions` carries
+`io.modelcontextprotocol/tasks`, binds its arguments first. Argument
+feedback is answered as an ordinary `isError: true` result, and no task
+is created. Otherwise the call answers a `CreateTaskResult` once the
+task is committed:
+
+```{code-block} json
+{"resultType": "task", "taskId": "6f1d9e0c4b2a…", "status": "working", "createdAt": "2026-12-28T10:00:00Z", "lastUpdatedAt": "2026-12-28T10:00:00Z", "ttlMs": 86400000}
+```
+
+Any other call to the same tool runs it inline. A task handle is never
+sent to a request that did not declare the extension: an application
+returning one anyway is answered `-32021`.
+
+### Methods
+
+Each takes `params.taskId`, a non-empty string, and requires the
+extension on its own request: without it the request is `-32021` with
+`data.requiredCapabilities` `{"extensions": {"io.modelcontextprotocol/tasks": {}}}`.
+Over HTTP, `Mcp-Name` must equal `taskId`.
+
+| Method | Params | Result |
+|---|---|---|
+| `tasks/get` | `taskId` | The task, `resultType: "complete"`, with its status's detail |
+| `tasks/update` | `taskId`, `inputResponses` (an object) | `{"resultType": "complete"}` |
+| `tasks/cancel` | `taskId` | `{"resultType": "complete"}` |
+
+`tasks/get`'s detail is `inputRequests` for `input_required` (the
+outstanding elicitations, in the shape of "Elicitation"), `result` for
+`completed` (the tool result, `isError` included), and `error` for
+`failed`:
+
+```{code-block} json
+{"resultType": "complete", "taskId": "6f1d9e0c4b2a…", "status": "failed", "statusMessage": "Tool execution failed.", "createdAt": "2026-12-28T10:00:00Z", "lastUpdatedAt": "2026-12-28T10:00:04Z", "ttlMs": 86404000, "error": {"code": -32603, "message": "Internal error."}}
+```
+
+An `input_required` task is shown only to a request that declares form
+elicitation; any other is `-32021` naming it. `tasks/update` checks
+every answer to an outstanding key against its request before it
+delivers any: one that does not match is `-32602` and none of the
+update's answers is delivered. An answer for a key that is not
+outstanding is ignored. `tasks/cancel` acknowledges and requests
+cancellation; the task may still complete.
+
+A task id that does not exist, has expired, or belongs to another caller
+is `-32602` with `Failed to retrieve task: Task not found` from all three
+methods.
+
+### Status
+
+| Run | Status |
+|---|---|
+| Running, no question outstanding (a requested cancellation included) | `working` |
+| Running, a question outstanding | `input_required` |
+| Completed with the tool's result | `completed` |
+| Completed after the tool threw | `failed`, `-32603` |
+| Failed, cancelled | `cancelled` |
+| Failed otherwise (the caller could not be restored, the tool is not registered) | `failed`, `-32603` |
+
+### The task table
+
+`kinetis_mcp_tasks`, on the workflow tables' connection:
+
+| Column | Holds |
+|---|---|
+| `task_id` | 32 lowercase hex digits from 16 random bytes; the run is `mcp-task:<task_id>` |
+| `principal_hash` | SHA-256 of the caller's class, a NUL byte and its JSON-encoded id, or of `anonymous` |
+| `principal_class`, `principal_id` | The caller's class and JSON-encoded id, null for an anonymous caller |
+| `tool`, `arguments` | The tool name and its arguments as JSON |
+| `elicitation` | Whether the starting request declared form elicitation |
+| `input_requests` | The outstanding requests, a JSON object keyed as `inputRequests` |
+| `created_at`, `last_updated_at` | Unix seconds |
+
+A task expires `MCP_TASK_TTL_SECONDS` after `last_updated_at`; the
+reported `ttlMs` is that moment counted from `created_at`.
 
 ## The `mcp` middleware group
 
