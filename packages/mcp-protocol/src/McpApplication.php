@@ -68,6 +68,10 @@ interface McpApplication
      * A call that cannot finish without the user returns an
      * {@see InputRequiredResult}; the client retries it with the answers
      * in $protocol's `inputResponses` and the state in its `requestState`.
+     *
+     * An implementation of {@see McpTasks} may return a {@see Task}
+     * instead, once the task exists, but only when $protocol declares the
+     * tasks extension.
      */
     public function callTool(
         string $name,
@@ -75,7 +79,7 @@ interface McpApplication
         ProgressEmitter $progress,
         ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult|InputRequiredResult;
+    ): ToolResult|InputRequiredResult|Task;
 
     /**
      * $uri is always one of {@see resources()}'s own URIs. Failure

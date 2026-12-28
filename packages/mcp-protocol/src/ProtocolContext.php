@@ -75,6 +75,18 @@ final readonly class ProtocolContext
     }
 
     /**
+     * Whether the request declared the `io.modelcontextprotocol/tasks`
+     * extension in its capabilities' `extensions`.
+     */
+    public function supportsTasks(): bool
+    {
+        $extensions = $this->clientCapabilities->extensions ?? null;
+
+        return $extensions instanceof stdClass
+            && ($extensions->{McpServer::TASKS_EXTENSION} ?? null) instanceof stdClass;
+    }
+
+    /**
      * The context of a legacy message, and of a call made in-process
      * rather than off the wire.
      */

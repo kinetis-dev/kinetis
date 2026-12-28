@@ -79,6 +79,9 @@ final readonly class McpServer implements MessageHandler
 
     private const string SUBSCRIPTION_ID_KEY = 'io.modelcontextprotocol/subscriptionId';
 
+    /** The extension identifier of the tasks extension. */
+    public const string TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
+
     private const string LEGACY_INPUT_REQUIRED = 'This tool needs input from the user, which this server can ask for only '
         . 'from a client speaking MCP 2026-07-28.';
 
@@ -158,6 +161,9 @@ final readonly class McpServer implements MessageHandler
                     : throw JsonRpcException::methodNotFound($method),
                 'tools/list' => $this->listTools($params),
                 'tools/call' => $this->callTool($params, $emit, $cancelled, $protocol, $context),
+                'tasks/get', 'tasks/update', 'tasks/cancel' => $modern
+                    ? $this->task($method, $params, $protocol, $context)
+                    : throw JsonRpcException::methodNotFound($method),
                 'resources/list' => $this->listResources($params),
                 'resources/read' => $this->readResource($params, $context),
                 default => throw JsonRpcException::methodNotFound($method),
@@ -303,7 +309,7 @@ final readonly class McpServer implements MessageHandler
 
         return [
             'protocolVersion' => self::LEGACY_PROTOCOL_VERSION,
-            'capabilities' => $this->capabilities(),
+            'capabilities' => $this->capabilities(false),
             'serverInfo' => ['name' => $this->serverInfo->name, 'version' => $this->serverInfo->version],
             ...$this->instructions(),
         ];
@@ -320,7 +326,7 @@ final readonly class McpServer implements MessageHandler
     {
         return [
             'supportedVersions' => self::SUPPORTED_VERSIONS,
-            'capabilities' => $this->capabilities(),
+            'capabilities' => $this->capabilities(true),
             ...$this->instructions(),
         ];
     }
@@ -329,13 +335,19 @@ final readonly class McpServer implements MessageHandler
      * Advertised from what the consumer actually publishes, so a server
      * offering only resources never invites a `tools/list`. Neither
      * `listChanged` nor `subscribe` is offered: the lists are fixed for
-     * the life of the process and no change is ever notified.
+     * the life of the process and no change is ever notified. The tasks
+     * extension is advertised to a modern client when the consumer serves
+     * tasks; revision 2025-06-18 has no extensions.
      *
-     * @return array<string, stdClass>|stdClass
+     * @return array<string, stdClass|array<string, stdClass>>|stdClass
      */
-    private function capabilities(): array|stdClass
+    private function capabilities(bool $modern): array|stdClass
     {
         $capabilities = [];
+
+        if ($modern && $this->tasksEnabled()) {
+            $capabilities['extensions'] = [self::TASKS_EXTENSION => new stdClass()];
+        }
 
         if ($this->application->tools() !== []) {
             $capabilities['tools'] = new stdClass();
@@ -505,20 +517,145 @@ final readonly class McpServer implements MessageHandler
                 return self::inputRequired($result, $protocol);
             }
 
-            return [
-                'content' => [['type' => 'text', 'text' => $result->text]],
-                'isError' => $result->isError,
-                // Cast because an empty document is a PHP list, which
-                // would encode as `[]` where the protocol requires an
-                // object; the text block stays for clients that read no
-                // structured output.
-                ...($result->structuredContent !== null
-                    ? ['structuredContent' => (object) $result->structuredContent]
-                    : []),
-            ];
+            if ($result instanceof Task) {
+                // The extension forbids a task handle to a client that did
+                // not declare it on this request.
+                if (!$protocol->supportsTasks()) {
+                    throw self::missingTasksCapability();
+                }
+
+                return ['resultType' => 'task', ...self::taskWire($result, false)];
+            }
+
+            return self::toolResultWire($result);
         }
 
         throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
+    }
+
+    /**
+     * A tool result as `tools/call` and a completed task carry it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function toolResultWire(ToolResult $result): array
+    {
+        return [
+            'content' => [['type' => 'text', 'text' => $result->text]],
+            'isError' => $result->isError,
+            // Cast because an empty document is a PHP list, which would
+            // encode as `[]` where the protocol requires an object; the
+            // text block stays for clients that read no structured output.
+            ...($result->structuredContent !== null
+                ? ['structuredContent' => (object) $result->structuredContent]
+                : []),
+        ];
+    }
+
+    private function tasksEnabled(): bool
+    {
+        return $this->application instanceof McpTasks && $this->application->tasksEnabled();
+    }
+
+    /**
+     * `tasks/get`, `tasks/update` and `tasks/cancel`. Unknown methods when
+     * the consumer serves no tasks; -32021 for a request that does not
+     * declare the extension, which the extension requires of all three.
+     *
+     * A task waiting for input is shown to a client only when this request
+     * declares form elicitation, since its requests are elicitations.
+     *
+     * @return array<string, mixed>
+     */
+    private function task(string $method, mixed $params, ProtocolContext $protocol, ?object $context): array
+    {
+        $tasks = $this->application;
+
+        if (!$tasks instanceof McpTasks || !$tasks->tasksEnabled()) {
+            throw JsonRpcException::methodNotFound($method);
+        }
+
+        if (!$protocol->supportsTasks()) {
+            throw self::missingTasksCapability();
+        }
+
+        $taskId = JsonRpcCodec::objectGet($params, 'taskId');
+
+        if (!is_string($taskId) || $taskId === '') {
+            throw JsonRpcException::invalidParams('The "taskId" member is required and must be a non-empty string.');
+        }
+
+        if ($method === 'tasks/cancel') {
+            $tasks->cancelTask($taskId, $protocol, $context);
+
+            return [];
+        }
+
+        if ($method === 'tasks/update') {
+            $responses = JsonRpcCodec::objectGet($params, 'inputResponses');
+
+            if (!JsonRpcCodec::isJsonObject($responses)) {
+                throw JsonRpcException::invalidParams('The "inputResponses" member is required and must be an object.');
+            }
+
+            /** @var stdClass $converted toObjectTree() returns an object for any value isJsonObject() admitted */
+            $converted = JsonRpcCodec::toObjectTree($responses);
+            $tasks->updateTask($taskId, $converted, $protocol, $context);
+
+            return [];
+        }
+
+        $task = $tasks->getTask($taskId, $protocol, $context);
+
+        if ($task->status === TaskStatus::InputRequired && !$protocol->supportsFormElicitation()) {
+            throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+        }
+
+        return self::taskWire($task, true);
+    }
+
+    private static function missingTasksCapability(): JsonRpcException
+    {
+        return JsonRpcException::missingRequiredClientCapability(['extensions' => [self::TASKS_EXTENSION => new stdClass()]]);
+    }
+
+    /**
+     * A task as the extension carries it: the common members, and with
+     * $detailed the status's own detail, which `tasks/get` answers and a
+     * newly created task's handle does not. Times are ISO 8601 in UTC.
+     *
+     * @return array<string, mixed>
+     */
+    private static function taskWire(Task $task, bool $detailed): array
+    {
+        $wire = [
+            'taskId' => $task->taskId,
+            'status' => $task->status->value,
+            ...($task->statusMessage !== null ? ['statusMessage' => $task->statusMessage] : []),
+            'createdAt' => self::isoTime($task->createdAt),
+            'lastUpdatedAt' => self::isoTime($task->lastUpdatedAt),
+            'ttlMs' => $task->ttlMs,
+            ...($task->pollIntervalMs !== null ? ['pollIntervalMs' => $task->pollIntervalMs] : []),
+        ];
+
+        if (!$detailed) {
+            return $wire;
+        }
+
+        return match ($task->status) {
+            TaskStatus::InputRequired => [...$wire, 'inputRequests' => array_map(
+                static fn (ElicitationRequest $request): array => $request->toWire(),
+                $task->inputRequests,
+            )],
+            TaskStatus::Completed => [...$wire, 'result' => self::toolResultWire($task->result ?? ToolResult::text(''))],
+            TaskStatus::Failed => [...$wire, 'error' => JsonRpcCodec::errorEnvelope(null, $task->error ?? JsonRpcException::internalError())['error']],
+            default => $wire,
+        };
+    }
+
+    private static function isoTime(\DateTimeImmutable $time): string
+    {
+        return $time->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s\\Z');
     }
 
     /**
