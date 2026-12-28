@@ -101,9 +101,13 @@ per task: a key answered once is not asked again.
 `tasks/cancel` acknowledges at once and asks the run to stop. It drops
 any question the task was waiting on, so the task reads as `working`
 until the cancellation settles, and an answer sent after it is ignored.
-The tool sees the cancellation at its next `elicit()`, or when it
-returns, and the task then reads as `cancelled`. Cancellation is cooperative: a tool
-that ran its action before the cancellation arrived has still run it.
+The tool sees the cancellation at its next `elicit()` or its next
+`ProgressReporter::report()`, and the task then reads as `cancelled`. In
+a task a report sends no notification: it reads whether the task was
+cancelled, so a long tool that reports as it works stops within one
+report of `tasks/cancel`. Cancellation is cooperative: a tool that
+returns before it reaches either completes, and one that ran its action
+before the cancellation arrived has still run it.
 
 A task asks only a client that can answer. Its questions are form
 elicitations, so a task started by a client that did not declare form

@@ -11,6 +11,7 @@ use Kinetis\Queue\JobSerializer;
 use Kinetis\Queue\QueueWorker;
 use Kinetis\Workflow\Exception\LeaseLost;
 use Kinetis\Workflow\Exception\NondeterministicWorkflow;
+use Kinetis\Workflow\Exception\WorkflowCancelled;
 use Kinetis\Workflow\Internal\RunLease;
 use Kinetis\Workflow\Internal\Suspension;
 use Kinetis\Workflow\Internal\Wire;
@@ -116,6 +117,14 @@ final readonly class WorkflowEngine
         $halt = $context->halt();
 
         if ($halt instanceof Suspension || $halt instanceof LeaseLost || $halt instanceof NondeterministicWorkflow) {
+            return;
+        }
+
+        // Stopped by stopIfCancelled(): cancelled, however run() ended and
+        // whatever recorded calls it had still to replay.
+        if ($halt instanceof WorkflowCancelled) {
+            $this->settle($lease, $name, null, $halt);
+
             return;
         }
 

@@ -3,10 +3,6 @@
 # A check listed here that starts passing, or any other check that starts
 # failing, fails the run.
 server:
-  # Cancellation is cooperative: a running tool sees it when it returns or
-  # asks, so the 60-second slow_compute settles as cancelled after the
-  # suite stops waiting.
-  - tasks-lifecycle:sep-2663-cancel-ack-empty-result
   # A tool asks one question at a time, so multi_input never has two
   # requests pending at once.
   - tasks-mrtr-input:tasks-mrtr-partial-fulfillment

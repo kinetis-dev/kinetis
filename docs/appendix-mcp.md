@@ -634,6 +634,12 @@ cancellation and drops the task's outstanding questions, so the task
 reads as `working` until the cancellation settles and a later answer is
 ignored; the task may still complete.
 
+The tool observes the cancellation at its next `elicit()` or
+`ProgressReporter::report()`, and the task settles as `cancelled`. A
+task's progress reports carry no `notifications/progress`: each one
+reads the run's cancel flag (`WorkflowContext::stopIfCancelled()`), one
+query that records nothing. A tool that does neither runs to its end.
+
 A task id that does not exist, has expired, or belongs to another caller
 is `-32602` with `Failed to retrieve task: Task not found` from all three
 methods.

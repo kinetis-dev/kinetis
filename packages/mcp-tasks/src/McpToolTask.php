@@ -11,8 +11,10 @@ use Kinetis\Mcp\Elicitation;
 use Kinetis\Mcp\KinetisMcpApplication;
 use Kinetis\Mcp\McpDispatcher;
 use Kinetis\Mcp\McpRegistry;
+use Kinetis\Mcp\ProgressReporter;
 use Kinetis\McpProtocol\ElicitationRequest;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
+use Kinetis\McpProtocol\ProgressEmitter;
 use Kinetis\McpProtocol\ToolResult;
 use Kinetis\McpTasks\Exception\TaskUserUnavailable;
 use Kinetis\Persistence\Contract\SqlTransaction;
@@ -37,6 +39,10 @@ use Throwable;
  * own. Each elicit() records its question once, in a transaction step
  * that also lists it among the task's outstanding requests, and waits for
  * the signal `tasks/update` sends with the answer.
+ *
+ * A requested cancellation reaches the tool at its next elicit(), or at
+ * its next progress report, which reads the run's cancel flag and records
+ * nothing; the run then settles as cancelled.
  *
  * The caller is restored first, through the bound TaskUserResolver, and
  * registered on the job's scope as CurrentUserInterface; a task whose
@@ -116,7 +122,13 @@ final readonly class McpToolTask
             $result = KinetisMcpApplication::toolResult(new McpDispatcher($this->scope)->callTool(
                 $tool,
                 KinetisMcpApplication::hydrationArguments($arguments),
-                null,
+                // Its reports go nowhere; each one is where the tool sees
+                // a requested cancellation, which stops the run there.
+                new ProgressReporter(new ProgressEmitter(static function () use ($wf, $throughContext): void {
+                    $throughContext(static function () use ($wf): void {
+                        $wf->stopIfCancelled();
+                    });
+                })),
                 $this->scope,
                 new Elicitation([], $ask),
                 static function (Throwable $e) use (&$stop): bool {

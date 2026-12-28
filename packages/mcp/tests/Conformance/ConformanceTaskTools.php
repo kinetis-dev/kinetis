@@ -6,6 +6,7 @@ namespace Kinetis\McpConformance;
 
 use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\Elicitation;
+use Kinetis\Mcp\ProgressReporter;
 use Kinetis\McpProtocol\ToolResult;
 use RuntimeException;
 
@@ -16,8 +17,9 @@ use RuntimeException;
  * otherwise; `greet` always runs inline.
  *
  * `slow_compute` sleeps on its worker the way CPU-bound work would hold
- * it. `multi_input` asks its two questions one after the other, since a
- * tool asks one question at a time.
+ * it, a second at a time, and reports after each, which is where a task
+ * sees `tasks/cancel`. `multi_input` asks its two questions one after the
+ * other, since a tool asks one question at a time.
  */
 final readonly class ConformanceTaskTools
 {
@@ -28,9 +30,12 @@ final readonly class ConformanceTaskTools
     }
 
     #[McpTool(name: 'slow_compute', description: 'Sleeps for the given seconds, then answers', task: true)]
-    public function slowCompute(int $seconds, string $label = ''): ToolResult
+    public function slowCompute(ProgressReporter $progress, int $seconds, string $label = ''): ToolResult
     {
-        sleep(max(0, $seconds));
+        for ($elapsed = 1; $elapsed <= $seconds; $elapsed++) {
+            sleep(1);
+            $progress->report($elapsed, $seconds);
+        }
 
         return ToolResult::text("Computed {$label} after {$seconds}s.");
     }

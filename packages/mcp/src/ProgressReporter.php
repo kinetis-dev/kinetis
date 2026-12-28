@@ -30,7 +30,10 @@ use Kinetis\McpProtocol\ProgressEmitter;
  * the runtime has seen the client leave. Then isCancelled() is true and
  * report() throws RequestCancelledException, which a tool lets propagate.
  * A buffered JSON call, a legacy call and a stdio call are never
- * cancelled while they run.
+ * cancelled while they run. A task (see McpTaskRunner) sends no
+ * notification: there report() is where the tool sees `tasks/cancel`,
+ * and it throws the task runner's own stop, which the tool lets
+ * propagate the same way.
  */
 final readonly class ProgressReporter
 {

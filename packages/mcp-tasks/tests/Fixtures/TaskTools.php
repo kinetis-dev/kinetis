@@ -6,11 +6,13 @@ namespace Kinetis\McpTasks\Tests\Fixtures;
 
 use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\Elicitation;
+use Kinetis\Mcp\ProgressReporter;
 use Kinetis\McpProtocol\ToolResult;
 use RuntimeException;
 
 /**
- * Task tools covering each way a task ends, and one that asks the user.
+ * Task tools covering each way a task ends, one that asks the user, and
+ * one that reports progress.
  * TaskToolRuns counts what ran.
  */
 final readonly class TaskTools
@@ -33,6 +35,18 @@ final readonly class TaskTools
     public function explode(): array
     {
         throw new RuntimeException('A secret path: /etc/passwd');
+    }
+
+    #[McpTool(name: 'long_job', description: 'Works in three steps, reporting each', task: true)]
+    public function longJob(ProgressReporter $progress): array
+    {
+        foreach ([1, 2, 3] as $step) {
+            TaskToolRuns::$runs[] = "long_job step {$step}";
+            (TaskToolRuns::$onStep)?->__invoke($step);
+            $progress->report($step, 3);
+        }
+
+        return ['steps' => 3];
     }
 
     #[McpTool(name: 'approve_refund', description: 'Refunds once the user approves', task: true)]

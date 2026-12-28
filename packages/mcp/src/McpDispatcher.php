@@ -93,7 +93,8 @@ final class McpDispatcher
      * the client cancelled it or because it is waiting for the user: the
      * server did not fail in either case. $stops tells the caller's own
      * stops apart the same way: a task runner's, whose wait for an answer
-     * or cancellation is thrown through the tool by its elicit().
+     * or cancellation is thrown through the tool by its elicit() or its
+     * progress report.
      *
      * @param array<string, mixed> $arguments
      * @param (Closure(Throwable): bool)|null $stops whether a throwable

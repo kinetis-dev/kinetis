@@ -68,6 +68,7 @@ final class TasksTest extends TestCase
     protected function setUp(): void
     {
         TaskToolRuns::$runs = [];
+        TaskToolRuns::$onStep = null;
         $this->now = time();
     }
 
@@ -266,6 +267,29 @@ final class TasksTest extends TestCase
         $this->work();
 
         self::assertSame('cancelled', $this->get($id)['status']);
+    }
+
+    /**
+     * The cancellation reaches a tool that never asks at its next progress
+     * report, while it runs.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_a_running_task_is_cancelled_at_its_next_progress_report(string $dialect): void
+    {
+        $this->boot($dialect);
+        $id = $this->start('long_job', []);
+        TaskToolRuns::$onStep = function (int $step) use ($id): void {
+            if ($step === 2) {
+                self::assertSame('complete', $this->call('tasks/cancel', ['taskId' => $id], self::TASKS)['result']['resultType']);
+            }
+        };
+        $this->work();
+
+        self::assertSame('cancelled', $this->get($id)['status']);
+        self::assertSame(['long_job step 1', 'long_job step 2'], TaskToolRuns::$runs, 'the report after the cancellation stopped it');
+        self::assertSame([], $this->errors);
     }
 
     /**

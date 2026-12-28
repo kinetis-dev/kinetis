@@ -215,6 +215,17 @@ final readonly class WorkflowStore
     }
 
     /**
+     * Whether cancellation of the run has been requested: its one column,
+     * read without a lock.
+     */
+    public function cancelRequested(string $id): bool
+    {
+        $row = $this->link->execute('SELECT cancel_requested FROM ' . self::RUNS . ' WHERE id = ?', [$id])->fetchRow();
+
+        return $row !== null && (int) $row['cancel_requested'] === 1;
+    }
+
+    /**
      * Claims a runnable, due run whose lease is absent or expired, under
      * $token, and reports whether it did.
      */
