@@ -8,7 +8,9 @@ use Amp\Serialization\SerializationException;
 use Kinetis\Config\Config;
 use Kinetis\SimpleCache\Exception\CacheException;
 use Kinetis\SimpleCache\RedisSimpleCache;
+use Kinetis\Redis\RoutedExecutor;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * RedisSimpleCache against a real Redis.
@@ -111,6 +113,23 @@ final class RedisSimpleCacheIntegrationTest extends TestCase
     {
         self::assertFalse($this->cache->replace('absent-key', 'value', 60));
         self::assertFalse($this->cache->has('absent-key'));
+    }
+
+    public function test_add_writes_an_absent_key_once_and_leaves_it_alone_afterwards(): void
+    {
+        self::assertTrue($this->cache->add('add-key', 'first', 60));
+        self::assertFalse($this->cache->add('add-key', 'second', 60));
+        self::assertSame('first', $this->cache->get('add-key'));
+    }
+
+    public function test_add_sets_the_requested_ttl(): void
+    {
+        self::assertTrue($this->cache->add('add-ttl-key', 'value', 30));
+
+        $ttl = $this->rawTtl('add-ttl-key');
+
+        self::assertGreaterThan(0, $ttl, 'add() wrote the key without an expiry');
+        self::assertLessThanOrEqual(30, $ttl);
     }
 
     /**
@@ -316,6 +335,37 @@ final class RedisSimpleCacheIntegrationTest extends TestCase
         self::assertSame(1, \count(\array_filter($values, static fn ($v) => $v === 'the-only-copy')), 'exactly one caller must receive the value');
         self::assertSame(24, \count(\array_filter($values, static fn ($v) => $v === 'missed-it')), 'every other caller must receive the default');
         self::assertFalse($this->cache->has($key));
+    }
+
+    public function test_concurrent_adds_of_one_absent_key_let_exactly_one_caller_write(): void
+    {
+        $tasks = [];
+
+        for ($i = 0; $i < 25; $i++) {
+            $tasks[] = fn (): bool => $this->cache->add('add-race', "writer-{$i}", 60);
+        }
+
+        $results = \Kinetis\Async\concurrently($tasks);
+        $winners = \array_keys(\array_filter($results));
+
+        self::assertCount(1, $winners, 'exactly one caller must claim the key');
+        self::assertSame("writer-{$winners[0]}", $this->cache->get('add-race'));
+    }
+
+    /**
+     * The key's remaining TTL in seconds as Redis reports it: -1 for a
+     * key without an expiry, -2 for an absent one.
+     */
+    private function rawTtl(string $key): int
+    {
+        $client = new ReflectionProperty(RedisSimpleCache::class, 'client')->getValue($this->cache);
+        $prefix = new ReflectionProperty(RedisSimpleCache::class, 'prefix')->getValue($this->cache);
+        self::assertInstanceOf(RoutedExecutor::class, $client);
+        self::assertIsString($prefix);
+        $ttl = $client->executeKeyed($prefix . $key, 'TTL', $prefix . $key);
+        self::assertIsInt($ttl);
+
+        return $ttl;
     }
 }
 
