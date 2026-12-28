@@ -42,11 +42,16 @@ final readonly class AccountController
 
 Two transports: stdio (`kinetis mcp:serve`, how Claude Code, Codex and
 most local clients launch a server) and Streamable HTTP (`/mcp`, an
-ordinary route), both on MCP `2025-06-18`, over the JSON-RPC and stdio
-mechanics in
+ordinary route), over the JSON-RPC and stdio mechanics in
 [`kinetis/mcp-protocol`](https://github.com/kinetis-dev/mcp-protocol).
-The server keeps no session state, so one instance serves a persistent
-stdio process and a stateless HTTP route alike. Every message is its own
+Both serve MCP `2026-07-28` and `2025-06-18` side by side, chosen per
+message: a request declaring its version in `_meta` is answered in the
+stateless 2026-07-28 revision, and an `initialize` handshake and
+everything after it in 2025-06-18. The server keeps no session state, so
+one instance serves a persistent stdio process and a stateless HTTP
+route alike. A 2026-07-28 tool call streamed over HTTP is cancelled when
+its client closes the stream: `ProgressReporter::isCancelled()` turns
+true and the next `report()` throws. Every message is its own
 unit of work: a fresh request scope,
 transaction rollback for anything a tool leaves open, disposal once the
 response is written. The `mcp` middleware group authenticates the HTTP

@@ -13,8 +13,10 @@ code over the [Model Context Protocol](https://modelcontextprotocol.io).
 Mark a method with `#[McpTool]` or `#[McpResource]`, and the
 `kinetis mcp:serve` stdio command and the `POST /mcp` HTTP route serve
 it; installing the package registers both. The server implements the
-`2025-06-18` protocol revision, over the JSON-RPC and stdio mechanics in
-`kinetis/mcp-protocol`. {doc}`appendix-mcp` holds the wire contract
+`2026-07-28` protocol revision and, for clients that still open with an
+`initialize` handshake, `2025-06-18`, over the JSON-RPC and stdio
+mechanics in `kinetis/mcp-protocol` (see [Protocol
+revisions](#protocol-revisions)). {doc}`appendix-mcp` holds the wire contract
 behind this page. To give an agent Kinetis's own documentation instead,
 see {doc}`mcp-docs`, a separate package served on its own or through
 {doc}`orbitron`.
@@ -94,10 +96,9 @@ php vendor/bin/kinetis mcp:serve
 
 A local MCP client registers this command and launches it as a
 subprocess: one JSON-RPC message per line on stdin, one response per
-line on stdout, until stdin closes. `initialize` always answers with
-`2025-06-18`, whichever revision the client asked for, and the client
-decides whether to continue (see {doc}`appendix-mcp`'s "Protocol
-revision").
+line on stdout, until stdin closes. Each line is answered in the
+revision it speaks, so the process serves a `2026-07-28` client and a
+`2025-06-18` client alike; see [Protocol revisions](#protocol-revisions).
 
 stdio has no origin check, no authentication and no `MCP_HTTP_PUBLIC`.
 The process runs with the application's configuration and belongs to
@@ -110,6 +111,34 @@ authenticated caller must therefore constructor-inject
 provider-specific claims. Without authentication the interface cannot be
 resolved and the tool fails closed; a concrete autowirable user by itself
 can instead become a new, disconnected object.
+
+## Protocol revisions
+
+The server chooses a revision for every message on its own and
+remembers nothing between messages:
+
+- A request whose `params._meta` declares
+  `io.modelcontextprotocol/protocolVersion` is served as `2026-07-28`, the
+  stateless revision. It also declares the client's capabilities, which
+  hold for that one request. `server/discover` answers the supported
+  versions (`["2026-07-28"]`), the capabilities and the server's
+  identity; a request naming any other version is refused with `-32022`
+  and that list. `ping` and `logging/setLevel` do not exist in this
+  revision.
+- `initialize`, and every message after it that carries no such `_meta`,
+  is served as `2025-06-18`. `initialize` always answers with
+  `2025-06-18`, whichever revision the client asked for, and the client
+  decides whether to continue.
+
+Every `2026-07-28` result carries `resultType: "complete"`. Discovery,
+`tools/list`, `resources/list` and `resources/read` carry the caching
+hints `ttlMs: 0` (re-fetch whenever needed) and `cacheScope`: `public`
+for discovery and the lists, which are the same for every caller, and
+`private` for a read, whose content may depend on who reads it.
+`subscriptions/listen` is answered but grants no notification type,
+because the tool and resource lists never change while the application
+runs: the server acknowledges an empty filter and ends the subscription
+at once. {doc}`appendix-mcp`'s "Protocol revisions" has the wire shapes.
 
 ## Serve over HTTP
 
@@ -153,20 +182,24 @@ keeps the same tool closed when it is reached over stdio, where this
 middleware group does not run.
 
 With that middleware in place, a request carries a token your
-`UserProviderInterface` resolves, plus the protocol-version header:
+`UserProviderInterface` resolves, plus the protocol headers:
 
 ```{code-block} bash
 curl -X POST http://localhost:8080/mcp \
     -H "Authorization: Bearer $MCP_TOKEN" \
     -H "Content-Type: application/json" \
-    -H "MCP-Protocol-Version: 2025-06-18" \
-    -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
+    -H "MCP-Protocol-Version: 2026-07-28" \
+    -H "Mcp-Method: tools/list" \
+    -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}}'
 ```
 
-`MCP-Protocol-Version` is the transport's one header, and an MCP client
-sets it itself. `initialize` may omit it; every later message must carry
-it, and must carry exactly `2025-06-18`: anything else is `400` (see
-{doc}`appendix-mcp`'s "Streamable HTTP"). Configure the token as the
+An MCP client sets the protocol headers itself. A `2026-07-28` request
+mirrors its version and method, and for `tools/call` and
+`resources/read` its tool name or resource URI (`Mcp-Name`), in headers
+that must match the body: a missing or differing one is `400`. A
+`2025-06-18` client sends `MCP-Protocol-Version: 2025-06-18` on every
+message after `initialize`. {doc}`appendix-mcp`'s "Streamable HTTP" has
+both rule sets and their status codes. Configure the token as the
 client's `Authorization` header. Both authentication middleware read the
 credential from that header only, so a token never belongs in the
 endpoint URL, where proxies and access logs record it.
@@ -195,8 +228,9 @@ The list is comma-separated and empty by default. Requests without an
 `Origin` header (command-line clients and server-to-server calls) are
 unaffected. This check guards against DNS rebinding and is not CORS: a
 page served from another origin also needs the application's global
-`CorsMiddleware` to admit that origin and allow the `Authorization` and
-`MCP-Protocol-Version` request headers (see {doc}`middleware`).
+`CorsMiddleware` to admit that origin and allow the `Authorization`,
+`MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` request headers (see
+{doc}`middleware`).
 
 The origin check runs first, your middleware next, and the identity
 check last; {doc}`appendix-mcp`'s "The `mcp` middleware group" gives the
@@ -249,6 +283,26 @@ event. A stream has already sent
 status `200`, so an error arrives inside that final event. Without a
 token, `report()` does nothing, so a tool calls it unconditionally.
 {doc}`appendix-mcp`'s "Progress streaming" has the wire shapes.
+
+### Cancellation
+
+A `2026-07-28` client cancels a streamed call by closing its stream.
+Cancellation is cooperative: once the runtime has seen the client leave,
+`$progress->isCancelled()` is true and the next `report()` throws
+`Kinetis\McpProtocol\Exception\RequestCancelledException`. Let it
+propagate: the call ends, nothing more is written for it, and it is not
+logged as a failure. A tool that reports nothing for a long time checks
+`isCancelled()` itself.
+
+The departure is seen only where the runtime observes it (see
+{doc}`runtime-adapters`): the Kinetis HTTP server as soon as the
+connection closes, AMPHP and FrankenPHP worker mode at the next write
+to it: a progress event, or the stream's heartbeat, which is written
+while the tool waits on the event loop. A call answered as
+one buffered JSON response, a `2025-06-18` call, and a call over stdio
+cannot be cancelled while it runs: stdio handles one message at a time,
+so a `notifications/cancelled` is read only after the call it names has
+been answered.
 
 ## Error handling
 
@@ -307,14 +361,14 @@ public function publish(int $id): array|ToolResult
 ```
 
 Problems with the request itself (invalid JSON, an unknown method, an
-unregistered tool name or resource URI, a malformed parameter) are
-JSON-RPC error responses. {doc}`appendix-mcp`'s "Error catalogue" lists
+unregistered tool name or resource URI, a malformed parameter, an
+unsupported protocol version) are JSON-RPC error responses. {doc}`appendix-mcp`'s "Error catalogue" lists
 each code, and "HTTP status codes" its status.
 
 ## See also
 
-- {doc}`appendix-mcp`: protocol, headers, errors, middleware order and
-  scope disposal.
+- {doc}`appendix-mcp`: both protocol revisions, headers, errors,
+  middleware order and scope disposal.
 - {doc}`cli`: `mcp:serve` and discovery.
 - {doc}`auth` and {doc}`auth-jwt`: identifying `/mcp` callers.
 - {ref}`neuron-remote-mcp`: a Neuron agent using a server's tools over

@@ -1,16 +1,16 @@
 # Appendix: MCP Reference
 
-The contracts behind {doc}`mcp`: the protocol revision and its request
-grammar, Streamable HTTP and its status codes, the error catalogue,
+The contracts behind {doc}`mcp`: the two protocol revisions and their
+request grammar, Streamable HTTP and its status codes, the error catalogue,
 progress streaming, the `mcp` middleware group, request scope and
 disposal, and argument binding. For the task-first path (tools,
 resources, stdio and HTTP setup) see {doc}`mcp`.
 
 ## Ownership
 
-`kinetis/mcp-protocol` owns the wire: JSON-RPC 2.0 envelopes, the one MCP
-revision, typed tool and resource descriptions, progress notifications,
-and the checked newline-delimited stdio loop. `kinetis/mcp` owns
+`kinetis/mcp-protocol` owns the wire: JSON-RPC 2.0 envelopes, both MCP
+revisions, typed tool and resource descriptions, progress notifications,
+cooperative cancellation, and the checked newline-delimited stdio loop. `kinetis/mcp` owns
 everything Kinetis-specific around it (the attributes, discovery and
 registry, schema generation, hydration and validation, telemetry,
 middleware, request scopes, the `/mcp` route and the package bootstrap)
@@ -21,10 +21,104 @@ publish its resources and its page-window and page-search tools too; neither dep
 installation would register a bootstrap and a discovery plugin in the
 consumer application.
 
-## Protocol revision
+## Protocol revisions
 
-`Kinetis\McpProtocol\McpServer` implements MCP `2025-06-18` and no
-other. A session opens with the ordinary lifecycle handshake:
+`Kinetis\McpProtocol\McpServer` implements MCP `2026-07-28` (modern) and
+`2025-06-18` (legacy) on the same instance, and
+`Kinetis\McpProtocol\ProtocolContext` chooses between them for every
+message on its own. A message whose `params._meta` carries
+`io.modelcontextprotocol/protocolVersion` is modern; every other message
+is legacy. Nothing is remembered from one message to the next, so a
+single stdio process or HTTP endpoint serves both kinds of client at
+once.
+
+The two eras share one dispatch:
+
+| Method | Modern | Legacy |
+|---|---|---|
+| `server/discover` | yes | `-32601` |
+| `subscriptions/listen` | yes, reduced (below) | `-32601` |
+| `initialize`, `ping` | `-32601` | yes |
+| `tools/list`, `tools/call`, `resources/list`, `resources/read` | yes | yes |
+
+Any other request method is `-32601` in both eras, `logging/setLevel`
+and `resources/subscribe` included. `tools/list` and `resources/list`
+return the whole list and issue no `nextCursor`, so a `cursor` a client
+sends is one this server never gave it and is `-32602`.
+
+### Modern requests
+
+Every modern request declares its version and its client capabilities
+in `_meta`:
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}}
+```
+
+The version must be a non-empty string and the capabilities an object;
+anything else is `-32602`. The version is checked first, and one other
+than `2026-07-28` is refused with `-32022`, whose `data` names the
+versions this server supports and echoes the one requested:
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 1, "error": {"code": -32022, "message": "Unsupported protocol version.", "data": {"supported": ["2026-07-28"], "requested": "1900-01-01"}}}
+```
+
+The legacy version is not one of them: `2025-06-18` is reachable only
+through `initialize`. The capabilities hold for that one request and
+reach `McpApplication::callTool()` in its `ProtocolContext`; none is ever
+inferred from an earlier request. A consumer whose tool needs a
+capability the request did not declare throws
+`JsonRpcException::missingRequiredClientCapability()`, which answers
+`-32021` with `data.requiredCapabilities` in the `ClientCapabilities`
+shape, for example `{"elicitation": {}}`. `kinetis/mcp` requires none.
+
+`server/discover` answers:
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}, "resources": {}}, "ttlMs": 0, "cacheScope": "public", "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "Kinetis", "version": "1.13.0"}}}}
+```
+
+Every modern result carries `resultType: "complete"` and the server's
+identity under `_meta["io.modelcontextprotocol/serverInfo"]`. Discovery,
+`tools/list`, `resources/list` and `resources/read` also carry the
+caching hints `ttlMs` and `cacheScope`:
+
+| Result | `ttlMs` | `cacheScope` |
+|---|---|---|
+| `server/discover`, `tools/list`, `resources/list` | `0` | `public`: the lists are the application's registry, the same for every caller |
+| `resources/read` | `0` | `private`: a resource's content may depend on the caller |
+
+`ttlMs: 0` tells a client to re-fetch whenever it needs the answer. No
+attribute changes either hint.
+
+A modern `resources/read` naming a URI the consumer does not publish is
+`-32602` with `error.data.uri`; the legacy era keeps `-32002`.
+
+`subscriptions/listen` grants no notification type. The tool and
+resource lists are fixed while the application runs, so no change is
+ever notified, and neither `listChanged` nor `subscribe` is advertised.
+The server acknowledges an empty filter, then ends the subscription with
+its completion result, both carrying the request id as the subscription
+id:
+
+```{code-block} json
+{"jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged", "params": {"_meta": {"io.modelcontextprotocol/subscriptionId": 7}, "notifications": {}}}
+```
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 7, "result": {"resultType": "complete", "_meta": {"io.modelcontextprotocol/subscriptionId": 7, "io.modelcontextprotocol/serverInfo": {"name": "Kinetis", "version": "1.13.0"}}}}
+```
+
+The request's `notifications` filter must be an object, or the request is
+`-32602`. Over HTTP both messages travel on the request's event stream;
+over stdio they are two lines. An embedder calling `McpServer::handle()`
+without an emit callback cannot carry the acknowledgement, so it gets
+`-32601`.
+
+### Legacy requests
+
+A legacy session opens with the lifecycle handshake:
 
 ```{code-block} json
 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "claude-code", "version": "2.1.273"}}}
@@ -33,15 +127,21 @@ other. A session opens with the ordinary lifecycle handshake:
 `protocolVersion` must be a non-empty string, `capabilities` an object,
 and `clientInfo` an object with non-empty string `name` and `version`;
 anything else is `-32602`. The answer always selects `2025-06-18`,
-whatever the client asked for: the specification's rule is that a server
-responds with a version it supports and the client decides whether to
-continue, so a single-version server has no unsupported-version error to
-raise. A repeat `initialize` returns the identical result: the server
-keeps no negotiated state.
+whatever the client asked for: the legacy rule is that a server responds
+with a version it supports and the client decides whether to continue. A
+repeat `initialize` returns the identical result: the server keeps no
+negotiated state. The capabilities a legacy client declares are not kept
+either, so a legacy call's `ProtocolContext` carries none.
 
 ```{code-block} json
 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "Kinetis", "version": "1.10.3"}}}
 ```
+
+A legacy result carries none of the modern members: no `resultType`, no
+caching hints and no `_meta`. An `initialize` that declares the modern
+version in `_meta` is a modern request, so it is `-32601`.
+
+### Both eras
 
 `serverInfo.version` is the version Composer records for the installed
 `kinetis/mcp` package.
@@ -52,30 +152,65 @@ resource, so a server never invites a call it cannot answer.
 `instructions` is present only when the consumer supplied it: `kinetis/mcp`
 supplies none.
 
-The server answers six methods: `initialize`, `ping`, `tools/list`,
-`tools/call`, `resources/list` and `resources/read`. Any other request
-method is `-32601`. `tools/list` and `resources/list` return the whole
-list and issue no `nextCursor`, so a `cursor` a client sends is one this
-server never gave it and is `-32602`.
-
 Notifications are never answered and never dispatch anything.
 `notifications/initialized` is a no-op, and every other valid
 notification is suppressed, including a `tools/call` without an `id`,
-which runs no tool, because nothing this revision defines from client to
-server asks this server to act. A structurally valid *response* message
-(an `id` plus exactly one of `result` and `error`, and no `method`) is
-ignored too: this server sends no requests, so there is nothing it could
-be a response to.
+which runs no tool. A `notifications/cancelled` is ignored: over stdio,
+which handles one message at a time, the call it names has already been
+answered, and over HTTP a modern client cancels by closing the call's
+stream instead (see "Cancellation"). A structurally valid *response*
+message (an `id` plus exactly one of `result` and `error`, and no
+`method`) is ignored too: this server sends no requests, so there is
+nothing it could be a response to.
 
-Initialization ordering is not enforced. A client is required to
-initialize first, but the same stateless server sits behind the HTTP
-route, where each request stands alone, so an otherwise valid
+Legacy initialization ordering is not enforced. A legacy client is
+required to initialize first, but the same stateless server sits behind
+the HTTP route, where each request stands alone, so an otherwise valid
 `tools/list` before `initialize` is answered rather than refused.
 
 ## Streamable HTTP
 
-`POST /mcp` carries one JSON-RPC message. `MCP-Protocol-Version` is the
-transport's only protocol header:
+`POST /mcp` carries one JSON-RPC message, and the controller classifies
+it before anything else. A message is modern when its `_meta` declares a
+protocol version or its `MCP-Protocol-Version` header is `2026-07-28`;
+the second case is a modern client that left the version out of its
+body, which is `400` with `-32602`.
+
+### Modern headers
+
+A modern request mirrors its body in three headers, matched by
+case-insensitive name and compared by exact value:
+
+| Header | Must equal | Required on |
+|---|---|---|
+| `MCP-Protocol-Version` | `_meta["io.modelcontextprotocol/protocolVersion"]` | every request |
+| `Mcp-Method` | `method` | every request |
+| `Mcp-Name` | `params.name` (`tools/call`) or `params.uri` (`resources/read`) | `tools/call`, `resources/read` |
+
+```{code-block} text
+POST /mcp HTTP/1.1
+Content-Type: application/json
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: get_weather
+
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_weather", "arguments": {"city": "Berlin"}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}}
+```
+
+An `Mcp-Name` of the form `=?base64?…?=` is decoded before the
+comparison, which is how a client carries a name or URI that is not
+plain ASCII; a plain value must be visible ASCII, space or tab. A missing
+header, a value that differs from the body, and base64 that does not
+decode are all `400` with `-32020`. The headers are checked before the
+body's own `_meta`, so a request whose header and body name two
+different versions is `-32020` even when the body's version is
+unsupported. A modern notification is accepted without any header
+check, since the revision defines none for one.
+
+### Legacy header
+
+A legacy message carries `MCP-Protocol-Version` as its only protocol
+header:
 
 ```{code-block} text
 POST /mcp HTTP/1.1
@@ -88,35 +223,47 @@ MCP-Protocol-Version: 2025-06-18
 `initialize` may arrive without the header, because it is what
 establishes the version. Every later message must carry it and must
 carry exactly `2025-06-18`. A missing header on a later message means the
-specification's `2025-03-26` fallback, which this single-version server
-does not implement, so it is `400` rather than assumed; an unsupported or
+specification's `2025-03-26` fallback, which this server does not
+implement, so it is `400` rather than assumed; an unsupported or
 malformed value is `400` too. Nothing is remembered between requests, so
 an earlier `initialize` never excuses a missing header on a later one.
+`Mcp-Method` and `Mcp-Name` are not part of this revision and are
+ignored.
 
-Sessions are optional in this revision and this server issues none: no
-`Mcp-Session-Id` is ever sent, and none is ever required. `GET /mcp` and
-`DELETE /mcp` answer the router's own `405` with `Allow: POST`. GET
-opens a server-initiated stream and DELETE terminates a session, and
-neither is implemented.
+### Sessions and other methods
+
+Neither era has a session here: no `Mcp-Session-Id` is ever sent, and
+none is ever read. `GET /mcp` and `DELETE /mcp` answer the router's own
+`405` with `Allow: POST`. A legacy GET opens a server-initiated stream
+and a legacy DELETE terminates a session; this server implements
+neither, and revision `2026-07-28` removed both.
 
 ## HTTP status codes
 
 | Outcome | Status | Body |
 |---|---|---|
-| A JSON-RPC result, or a JSON-RPC error after a valid envelope | `200` | JSON-RPC response |
+| A JSON-RPC result | `200` | JSON-RPC response |
+| A legacy JSON-RPC error after a valid envelope | `200` | JSON-RPC error |
+| A modern JSON-RPC error not listed below, such as an unknown tool or a resource not found | `200` | JSON-RPC error |
 | Malformed JSON or a malformed envelope (`-32700`, `-32600`, `-32602` on `params`) | `400` | JSON-RPC error |
-| A missing, unsupported or malformed `MCP-Protocol-Version` | `400` | JSON-RPC `-32600` naming the supported revision |
-| A `tools/call` request with a well-formed `_meta.progressToken` | `200` | `text/event-stream`; an error arrives in the final event |
+| A missing, unsupported or malformed legacy `MCP-Protocol-Version` | `400` | JSON-RPC `-32600` naming the supported revision |
+| A missing or mismatched modern header (`-32020`), malformed modern `_meta` (`-32602`), an unsupported modern version (`-32022`) or a missing client capability (`-32021`) | `400` | JSON-RPC error |
+| A modern request for a method this server does not implement (`-32601`) | `404` | JSON-RPC error |
+| A `tools/call` request with a well-formed `_meta.progressToken`, or a modern `subscriptions/listen` | `200` | `text/event-stream`; an error arrives in the final event |
 | A notification, or a client response message | `202` | none |
 | An `Origin` not listed in `MCP_ALLOWED_ORIGINS` | `403` | `{"error": "Origin \"…\" is not allowed to access this MCP endpoint."}` |
 | No `CurrentUserInterface` and `MCP_HTTP_PUBLIC` not true | `401` | `{"error": "Unauthenticated."}` |
 | A body over the request body limit | `413` | the framework's error body |
 | `GET` or `DELETE` | `405` | the framework's error body, with `Allow: POST` |
 
-A request whose envelope was understood carries its outcome in the
-JSON-RPC envelope rather than in the status: an unknown method, an
-unknown tool name and a failed parameter check are all `200`. Only input
-the transport could not use at all is a `4xx`.
+A legacy request whose envelope was understood carries its outcome in
+the JSON-RPC envelope rather than in the status: an unknown method, an
+unknown tool name and a failed parameter check are all `200`. The modern
+revision assigns statuses of its own to header, `_meta`, version and
+capability refusals and to an unknown method. The first three are
+settled before a stream can open, since an event stream commits to
+`200`; a `-32021` raised by a tool that is already streaming arrives in
+the final event.
 
 A `401` produced by an authentication middleware in the group, such as
 `BearerAuthMiddleware`'s, is that middleware's own response and runs
@@ -130,11 +277,11 @@ Every message (over HTTP, over stdio, or handed to
 Invalid JSON is `-32700 Parse error` under `id: null`. Valid JSON that is
 not a well-formed message is `-32600 Invalid Request`: a missing or wrong
 `jsonrpc`, a missing or empty `method`, an `id` outside string and
-integer, or a top-level JSON array. Batching is not part of this
+integer, or a top-level JSON array. Batching is part of neither
 revision, so an array body is rejected outright.
 
-An `id` MUST NOT be null in `2025-06-18`, so `{"id": null}` is an invalid
-request rather than a request whose id is null. A boolean, a float or a
+Neither revision admits a null request id, so `{"id": null}` is an
+invalid request rather than a request whose id is null. A boolean, a float or a
 structured `id` is refused the same way, and the error answers under
 `id: null` because there was nothing valid to echo.
 
@@ -155,8 +302,8 @@ own `params` are malformed is neither answered nor dispatched.
 
 `tools/call`'s `name` and `resources/read`'s `uri` are required non-empty
 strings. A well-formed name or URI the consumer does not publish is
-refused before anything runs: `-32602` for a tool, `-32002` for a
-resource.
+refused before anything runs: `-32602` for a tool, and for a resource
+`-32002` in the legacy era and `-32602` in the modern one.
 
 A caller building a message in PHP (a test, or an embedder bypassing
 both transports) cannot write `{}` and `[]` differently in an array
@@ -171,10 +318,13 @@ consumer code.
 | Code | Message | Raised when |
 |---|---|---|
 | `-32700` | `Parse error.` | The body or line is not valid JSON, or a stdio line exceeded the payload cap. |
-| `-32600` | `Invalid Request.` | The envelope is malformed, including a top-level array. HTTP also uses it, with its own message, for a missing or unsupported `MCP-Protocol-Version`. |
-| `-32601` | `Method not found: "…".` | The method is not one of the six this server answers. |
-| `-32602` | varies | A named object has the wrong shape, `name`, `uri`, `protocolVersion`, `capabilities` or `clientInfo` is missing or malformed, `progressToken` has the wrong type, a `cursor` was sent, or the tool name is not registered. |
-| `-32002` | `Resource not found: "…".` | `resources/read` names a URI the consumer does not publish; `error.data.uri` carries it. |
+| `-32600` | `Invalid Request.` | The envelope is malformed, including a top-level array. HTTP also uses it, with its own message, for a missing or unsupported legacy `MCP-Protocol-Version`. |
+| `-32601` | `Method not found: "…".` | The method is not one this server answers in the request's era (see "Protocol revisions"). |
+| `-32602` | varies | A named object has the wrong shape; `name`, `uri`, `protocolVersion`, `capabilities`, `clientInfo`, the modern `_meta` version or capabilities, or listen's `notifications` is missing or malformed; `progressToken` has the wrong type; a `cursor` was sent; the tool name is not registered; or, in the modern era, `resources/read` names a URI the consumer does not publish, with `error.data.uri`. |
+| `-32002` | `Resource not found: "…".` | Legacy only: `resources/read` names a URI the consumer does not publish; `error.data.uri` carries it. |
+| `-32020` | varies | HTTP, modern only: a required header is missing or malformed, or differs from the body. |
+| `-32021` | `Missing required client capability.` | Modern only: the consumer needs a capability the request did not declare; `error.data.requiredCapabilities` names it. |
+| `-32022` | `Unsupported protocol version.` | Modern only: `_meta` names a version other than `2026-07-28`; `error.data` carries `supported` and `requested`. |
 | `-32603` | `Internal error.` | An unexpected exception outside a tool call, including a resource method that throws, or a response the consumer made unencodable. |
 
 A tool that runs and fails is not in this table.
@@ -253,7 +403,8 @@ returns, and the final event is the JSON-RPC response. A client that
 leaves ends the stream at the write that finds it gone; the tool runs
 to its end, its later notifications and its result are discarded, the
 request scope is disposed after it returns, and the emitter then ends
-with the `ClientGoneException` that write threw. The status is `200` because headers are sent before
+with the `ClientGoneException` that write threw. That is the legacy
+behaviour; a modern stream is cancelled instead (see "Cancellation"). The status is `200` because headers are sent before
 the tool runs, so a JSON-RPC error arrives in that final event. Every
 other request gets one buffered JSON response, including one whose
 `progressToken` has the wrong type, which is rejected as `-32602` rather
@@ -261,6 +412,27 @@ than streamed.
 
 A `tools/call` notification (`id` absent) never opens a stream and
 never runs the tool. It gets `202` with no body.
+
+### Cancellation
+
+In the modern era, closing a call's event stream cancels the call. The
+controller passes the protocol server a cancellation signal that turns
+true once the stream has ended or the runtime reports the client gone
+(`Kinetis\Runtime\ClientConnectionInterface::isGone()`; see
+{doc}`runtime-adapters` for when each runtime observes it). From then on
+`ProgressReporter::isCancelled()` is true and `report()` throws
+`Kinetis\McpProtocol\Exception\RequestCancelledException` instead of
+emitting. `KinetisMcpApplication` lets that exception through unlogged
+rather than turning it into an error result, and the final response is
+not written, since nothing may be sent for a cancelled request. A tool
+that catches the exception and returns anyway still has its result
+discarded.
+
+Cancellation is cooperative: a tool that neither reports nor asks runs
+to its end. Nothing else is cancelled while it runs: not a buffered JSON
+call, not a legacy call, whose revision does not treat a disconnect as
+cancellation, and not a stdio call, because the stdio loop reads the
+next line only after the current call has been answered.
 
 ## The `mcp` middleware group
 
@@ -367,7 +539,8 @@ across messages.
 
 `Kinetis\McpProtocol\StdioLoop` is the transport: one JSON-RPC message
 per line on stdin, one frame per response on stdout, synchronous and one
-message at a time, which is the backpressure. EOF ends the loop and
+message at a time, which is the backpressure. Each line is answered in
+its own era, and a call cannot be cancelled while it runs. EOF ends the loop and
 returns normally: a client closing the pipe is how a stdio server is
 stopped.
 
