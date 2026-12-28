@@ -75,7 +75,7 @@ final readonly class ConformanceTools
     }
 
     /** @return array<string, mixed> */
-    private static function schema(string $property, string $type): array
+    public static function schema(string $property, string $type): array
     {
         return [
             'type' => 'object',
@@ -84,7 +84,7 @@ final readonly class ConformanceTools
         ];
     }
 
-    private static function text(mixed $value): string
+    public static function text(mixed $value): string
     {
         return is_scalar($value) ? (string) $value : '';
     }
