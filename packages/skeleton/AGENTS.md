@@ -225,21 +225,6 @@ with where that logger writes and how to read it. Log lines and error
 messages can carry secrets: do not paste them into issues, commits or
 pull-request text.
 
-## Scaffolding
-
-`orbitron_scaffold_apply` is the only Orbitron tool that writes. It
-creates two fixed files, `src/Http/HealthController.php` and
-`tests/Http/HealthControllerTest.php`, and nothing about them is
-configurable.
-
-Call `orbitron_scaffold_plan` first and show the user the plan it
-returns. Call `orbitron_scaffold_apply` only when the user has asked for
-that health endpoint. Do not reach for it because a health endpoint
-looks useful, and do not use it as a warm-up for an unrelated task.
-
-Every other file in this application you write yourself, as ordinary
-application code.
-
 ## This project
 
 - Production code is `App\` in `src/`; tests are `App\Tests\` in

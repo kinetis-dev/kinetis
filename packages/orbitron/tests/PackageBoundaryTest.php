@@ -7,7 +7,6 @@ namespace Kinetis\Orbitron\Tests;
 use Kinetis\Console\Attributes\Command;
 use Kinetis\Orbitron\Console\ContextCommand;
 use Kinetis\Orbitron\Console\InspectCommand;
-use Kinetis\Orbitron\Console\ScaffoldCommand;
 use Kinetis\Orbitron\Console\VerifyCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,10 +37,9 @@ use SplFileInfo;
  * project's own `vendor/bin/kinetis app:inspect`, from one file, with an
  * environment of `APP_ENV` alone.
  *
- * Writing is narrower still. One file creates files, one file removes
- * one, and the only mode either opens is the exclusive create the
- * scaffold's two targets need; no production file creates a directory.
- * Everything else that opens a file opens it read-only and bounded.
+ * Nothing here writes: no production file creates, changes or removes a
+ * file or a directory, and every file it opens is opened read-only and
+ * bounded.
  */
 final class PackageBoundaryTest extends TestCase
 {
@@ -55,7 +53,6 @@ final class PackageBoundaryTest extends TestCase
         yield 'context' => [ContextCommand::class, 'run', 'orbitron:context'];
         yield 'inspect' => [InspectCommand::class, 'run', 'orbitron:inspect'];
         yield 'verify' => [VerifyCommand::class, 'run', 'orbitron:verify'];
-        yield 'scaffold' => [ScaffoldCommand::class, 'run', 'orbitron:scaffold'];
     }
 
     /**
@@ -151,7 +148,7 @@ final class PackageBoundaryTest extends TestCase
             'network' => ['curl_init', 'curl_exec', 'fsockopen', 'stream_socket_client', 'socket_create', 'file_get_contents'],
             'environment' => ['getenv', 'putenv', 'parse_ini_file'],
             'process' => ['exec', 'shell_exec', 'passthru', 'system', 'popen', 'pcntl_fork'],
-            'write' => ['file_put_contents', 'mkdir', 'rename', 'touch', 'copy', 'chmod', 'symlink'],
+            'write' => ['file_put_contents', 'mkdir', 'rename', 'touch', 'copy', 'chmod', 'symlink', 'unlink'],
         ] as $kind => $functions) {
             foreach ($functions as $function) {
                 yield "{$kind}: {$function}()" => [$function];
@@ -203,19 +200,16 @@ final class PackageBoundaryTest extends TestCase
     }
 
     /**
-     * `fopen()` is the one exception to the write list above:
-     * `file_get_contents()` is unbounded and stays forbidden, and a file
-     * that must not already exist cannot be created any other way. Three
-     * calls exist, in three files, and each names the one mode it is
-     * for: the project manifest read, the installed-source read, and the
-     * scaffold's exclusive create.
+     * `fopen()` is how a file is read with a bound, since
+     * `file_get_contents()` is unbounded and stays forbidden. Two calls
+     * exist, in two files, each opening read-only: the project manifest
+     * read and the installed-source read.
      */
-    public function test_the_only_files_opened_are_the_two_bounded_reads_and_the_exclusive_create(): void
+    public function test_the_only_files_opened_are_the_two_bounded_reads(): void
     {
         $modes = [
             'ProjectLayout.php' => 'fopen($path, \'rb\')',
             'PackageSourceReader.php' => 'fopen($target, \'rb\')',
-            'FileScaffoldWriter.php' => 'fopen($path, \'x+b\')',
         ];
 
         foreach (self::sourceFiles() as $path => $contents) {
@@ -233,28 +227,9 @@ final class PackageBoundaryTest extends TestCase
     }
 
     /**
-     * Removal exists for one reason (undoing a scaffold that did not
-     * finish), so it lives with the create it undoes and nowhere else.
-     */
-    public function test_only_the_scaffold_writer_removes_a_file(): void
-    {
-        foreach (self::sourceFiles() as $path => $contents) {
-            $removals = preg_match_all('/unlink\s*\(/', $contents);
-
-            if ($path === 'FileScaffoldWriter.php') {
-                self::assertSame(1, $removals);
-
-                continue;
-            }
-
-            self::assertSame(0, $removals, "{$path} removes a file.");
-        }
-    }
-
-    /**
      * A command never reads an argument itself: `Console\Invocation` is
      * the one place the parsed invocation is inspected, and it answers a
-     * format and a flag. No value from a command line can become a path.
+     * format. No value from a command line can become a path.
      */
     public function test_only_the_invocation_surface_reads_the_parsed_arguments(): void
     {
@@ -363,7 +338,6 @@ final class PackageBoundaryTest extends TestCase
                 'Kinetis\Orbitron\JsonDocument',
                 'Kinetis\Orbitron\Mcp\AppInspection',
                 'Kinetis\Orbitron\PackageSourceReader',
-                'Kinetis\Orbitron\ScaffoldMode',
                 'Kinetis\Runtime\ProjectRoot',
                 'RuntimeException',
                 'stdClass',

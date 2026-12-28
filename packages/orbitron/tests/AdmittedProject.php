@@ -8,15 +8,14 @@ use JsonException;
 use RuntimeException;
 
 /**
- * A throwaway project root the scaffold can be run against: the admitted
- * Composer manifest and the four fixed directories, each of which a test
- * removes, replaces or points elsewhere to reach one refusal.
+ * A throwaway project root in the layout Orbitron admits: the Composer
+ * manifest mapping one production and one test namespace, and the
+ * directories they map to.
  *
- * The PSR-4 prefix is unique per fixture, so two applied scaffolds in one
- * PHPUnit process declare two different `HealthController` classes rather
- * than colliding on one name.
+ * The PSR-4 prefix is unique per fixture, so two fixtures in one PHPUnit
+ * process never declare the same class.
  */
-final class ScaffoldProject
+final class AdmittedProject
 {
     /** @var list<string> */
     public const array DIRECTORIES = ['src', 'src/Http', 'tests', 'tests/Http'];
@@ -28,31 +27,27 @@ final class ScaffoldProject
     /**
      * @throws JsonException
      */
-    public function __construct(bool $manifest = true, bool $directories = true)
+    public function __construct()
     {
         $suffix = 'N' . bin2hex(random_bytes(6));
-        $root = sys_get_temp_dir() . '/orbitron-scaffold-' . $suffix;
+        $root = sys_get_temp_dir() . '/orbitron-project-' . $suffix;
 
         if (!mkdir($root, 0o700, true)) {
             throw new RuntimeException("Could not create the fixture root {$root}.");
         }
 
         $this->root = $root;
-        $this->production = "ScaffoldFixture\\{$suffix}\\";
-        $this->test = "ScaffoldFixture\\{$suffix}\\Tests\\";
+        $this->production = "ProjectFixture\\{$suffix}\\";
+        $this->test = "ProjectFixture\\{$suffix}\\Tests\\";
 
-        if ($manifest) {
-            $this->writeManifest((string) json_encode([
-                'autoload' => ['psr-4' => [$this->production => 'src/']],
-                'autoload-dev' => ['psr-4' => [$this->test => 'tests/']],
-            ], JSON_THROW_ON_ERROR));
-        }
+        $this->writeManifest((string) json_encode([
+            'autoload' => ['psr-4' => [$this->production => 'src/']],
+            'autoload-dev' => ['psr-4' => [$this->test => 'tests/']],
+        ], JSON_THROW_ON_ERROR));
 
-        if ($directories) {
-            foreach (self::DIRECTORIES as $directory) {
-                if (!mkdir($this->path($directory), 0o700, true)) {
-                    throw new RuntimeException("Could not create the fixture directory {$directory}.");
-                }
+        foreach (self::DIRECTORIES as $directory) {
+            if (!mkdir($this->path($directory), 0o700, true)) {
+                throw new RuntimeException("Could not create the fixture directory {$directory}.");
             }
         }
     }
@@ -67,15 +62,9 @@ final class ScaffoldProject
         file_put_contents($this->path('composer.json'), $contents);
     }
 
-    public function contents(string $relative): string
-    {
-        return (string) file_get_contents($this->path($relative));
-    }
-
     /**
      * Every path under the root, relative and sorted: what a test reads
-     * to prove that a preview changed nothing, or that a rollback put the
-     * project back as it was.
+     * to prove that a call changed nothing.
      *
      * @return list<string>
      */
@@ -87,37 +76,6 @@ final class ScaffoldProject
         sort($paths, SORT_STRING);
 
         return $paths;
-    }
-
-    /**
-     * Registers the fixture's own PSR-4 prefixes for the rest of the
-     * process, so a generated class loads the way the consumer project's
-     * own autoloader would load it.
-     */
-    public function autoload(): void
-    {
-        $production = $this->production;
-        $test = $this->test;
-        $root = $this->root;
-
-        spl_autoload_register(static function (string $class) use ($production, $test, $root): void {
-            // The test prefix is the longer of the two and sits under the
-            // production one, so it is matched first.
-            foreach (['tests' => $test, 'src' => $production] as $directory => $prefix) {
-                if (!str_starts_with($class, $prefix)) {
-                    continue;
-                }
-
-                $relative = str_replace('\\', '/', substr($class, strlen($prefix)));
-                $file = "{$root}/{$directory}/{$relative}.php";
-
-                if (is_file($file)) {
-                    require_once $file;
-                }
-
-                return;
-            }
-        });
     }
 
     public function remove(): void

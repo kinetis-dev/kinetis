@@ -279,19 +279,16 @@ any stdio server.
 
 ### Without MCP
 
-The four documents are commands too, so an agent that can only run a
+The three documents are commands too, so an agent that can only run a
 shell (or you, reading them yourself) has all of them:
 
 ```sh
 docker compose exec app vendor/bin/kinetis orbitron:context
 docker compose exec app vendor/bin/kinetis orbitron:inspect
 docker compose exec app vendor/bin/kinetis orbitron:verify
-docker compose exec app vendor/bin/kinetis orbitron:scaffold
 ```
 
-`orbitron:scaffold` previews; `orbitron:scaffold --apply` is the only
-one of them that writes anything, and what it writes is two fixed files.
-Inside the container, `orbitron:inspect` reports `/app` as both
+None of them writes to the project. Inside the container, `orbitron:inspect` reports `/app` as both
 `projectRoot` and `checkoutRoot`: it names the container's view, not
 the host checkout.
 See [Appendix: Orbitron](https://kinetis.dev/docs/appendix-orbitron.html)

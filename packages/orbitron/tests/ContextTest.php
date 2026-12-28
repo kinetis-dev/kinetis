@@ -56,28 +56,13 @@ final class ContextTest extends TestCase
         self::assertStringContainsString('require-dev', $limits);
         self::assertStringContainsString('not evidence', $limits);
         // Precise rather than absolute: reading that metadata goes
-        // through Composer's own installed.php, verification and
-        // scaffolding read the project's own composer.json, and STDOUT
-        // makes "writes nothing" false too.
+        // through Composer's own installed.php and verification reads
+        // the project's own composer.json.
         self::assertStringContainsString("Composer's installed-package metadata", $limits);
         self::assertStringContainsString('`composer.json` through a bounded read', $limits);
         self::assertStringContainsString('no configuration and no credentials', $limits);
         self::assertStringNotContainsString('reads no project file', $limits);
-        // The write boundary is the two fixed files and the flag that
-        // asks for them, named rather than waved at.
-        self::assertStringContainsString(
-            'The two files an applied scaffold creates are everything it writes',
-            $limits,
-        );
-        self::assertStringContainsString('src/Http/HealthController.php', $limits);
-        self::assertStringContainsString('tests/Http/HealthControllerTest.php', $limits);
-        self::assertStringContainsString('it creates no directory', $limits);
-        // What the scaffold cannot establish, stated where an agent
-        // reads it rather than left to be discovered.
-        self::assertStringContainsString(
-            'The scaffold plan does not consult the application\'s routes, so it does not refuse when the project already routes `GET /health`',
-            $limits,
-        );
+        self::assertStringContainsString('writes nothing to the project', $limits);
         // Verification is bounded in what it claims, not only in what it
         // reads, including the claim a narrower check invites, that a
         // rejected layout is a broken application.
@@ -159,8 +144,6 @@ final class ContextTest extends TestCase
             [
                 'orbitron_inspect',
                 'orbitron_verify',
-                'orbitron_scaffold_plan',
-                'orbitron_scaffold_apply',
                 'orbitron_read_package_source',
                 'orbitron_search_package_source',
                 'orbitron_search_package_source_tree',
@@ -219,7 +202,7 @@ final class ContextTest extends TestCase
         self::assertStringContainsString('no recursion', $listTool);
         self::assertStringNotContainsString('cursor', $listTool);
 
-        self::assertStringContainsString('Five tools take no argument', $document['server']);
+        self::assertStringContainsString('Three tools take no argument', $document['server']);
         self::assertStringContainsString('orbitron_read_package_source', $document['server']);
         self::assertStringContainsString('orbitron_search_package_source', $document['server']);
         self::assertStringContainsString('orbitron_search_package_source_tree', $document['server']);
@@ -284,7 +267,6 @@ final class ContextTest extends TestCase
         self::assertStringContainsString('orbitron:context', $workflow);
         self::assertStringContainsString('orbitron:inspect', $workflow);
         self::assertStringContainsString('orbitron:verify', $workflow);
-        self::assertStringContainsString('orbitron:scaffold', $workflow);
         self::assertStringContainsString('Agent Workflow', $workflow);
         self::assertStringContainsString('Agent Correctness Review', $workflow);
     }
@@ -387,11 +369,11 @@ final class ContextTest extends TestCase
         $commands = self::context()->toArray()['commands'];
 
         self::assertSame(
-            ['orbitron:context', 'orbitron:inspect', 'orbitron:verify', 'orbitron:scaffold'],
+            ['orbitron:context', 'orbitron:inspect', 'orbitron:verify'],
             array_column($commands, 'name'),
         );
         self::assertSame(
-            [['markdown', 'json'], ['json'], ['json'], ['json']],
+            [['markdown', 'json'], ['json'], ['json']],
             array_column($commands, 'formats'),
         );
 
@@ -426,8 +408,6 @@ final class ContextTest extends TestCase
         yield 'queue fact' => ['kinetis/queue'];
         yield 'agent workflow link' => ['https://kinetis.dev/docs/agent-workflow.html'];
         yield 'launcher cache claim' => ['.kinetis-cache/compiled.php'];
-        yield 'scaffold command' => ['orbitron:scaffold'];
-        yield 'scaffold controller target' => ['src/Http/HealthController.php'];
         yield 'documentation entry resource' => ['kinetis://docs/agent-workflow'];
         yield 'installed source tool' => ['orbitron_read_package_source'];
         yield 'installed source search tool' => ['orbitron_search_package_source'];

@@ -29,12 +29,8 @@ final readonly class Documents
     /** The verification envelope's own version, moved only when its shape changes. */
     public const int VERIFY_SCHEMA_VERSION = 1;
 
-    /** The scaffold envelope's own version, moved only when its shape changes. */
-    public const int SCAFFOLD_SCHEMA_VERSION = 1;
-
     public function __construct(
         private InstalledPackages $packages = new InstalledPackages(),
-        private HealthScaffold $scaffold = new HealthScaffold(),
     ) {}
 
     /**
@@ -122,29 +118,5 @@ final readonly class Documents
             'checks' => $checks,
             'namespaces' => $layout->namespaces(),
         ], $layout->hasError());
-    }
-
-    /**
-     * The scaffold plan, or the result of applying it. Apply is the only
-     * operation here that writes, and it recomputes every precondition
-     * itself rather than trusting a plan built earlier.
-     *
-     * @param string $projectRoot the detected consumer root, never a path a caller chose
-     */
-    public function scaffold(string $projectRoot, ScaffoldMode $mode): Document
-    {
-        $outcome = $mode === ScaffoldMode::Apply
-            ? $this->scaffold->apply($projectRoot)
-            : $this->scaffold->preview($projectRoot);
-
-        return new Document([
-            'schemaVersion' => self::SCAFFOLD_SCHEMA_VERSION,
-            'orbitronVersion' => $this->packages->orbitronVersion(),
-            'mode' => $outcome->mode->value,
-            'status' => $outcome->status->value,
-            'codes' => $outcome->codes,
-            'targets' => HealthScaffold::TARGETS,
-            'remainingFiles' => $outcome->remainingFiles,
-        ], !$outcome->succeeded());
     }
 }

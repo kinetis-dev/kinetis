@@ -4,7 +4,7 @@ Kinetis does not hand you a generic dashboard or force your application
 into a prebuilt scaffold. It gives you something more adaptable:
 Orbitron, the development harness that equips your chosen AI coding
 agent with this project's own Kinetis context, package inspection,
-layout verification, controlled scaffolding, and the current Kinetis
+layout verification and the current Kinetis
 documentation, all on one connection. That is what makes Kinetis AI
 native from the first command.
 
@@ -16,7 +16,7 @@ project, not whatever an agent recalls from training. None of what it
 returns is evidence that your application code is correct:
 {doc}`agent-correctness` and your own test suite are.
 
-Reach it either way: any agent that can run a shell uses four commands
+Reach it either way: any agent that can run a shell uses three commands
 on `vendor/bin/kinetis`, and an agent that speaks MCP registers
 `vendor/bin/kinetis-orbitron-mcp` and calls the same documents as tools,
 plus this documentation as resources on that same connection. Both
@@ -82,7 +82,7 @@ this widens any trust or approval: it registers a server and nothing
 else. {doc}`appendix-orbitron`'s {ref}`equip-an-existing-project` has
 every file verbatim.
 
-A shell-only agent loses nothing: the same four documents are commands
+A shell-only agent loses nothing: the same three documents are commands
 under `vendor/bin/kinetis`, run inside the container that has them
 installed:
 
@@ -90,7 +90,6 @@ installed:
 docker compose exec app vendor/bin/kinetis orbitron:context
 docker compose exec app vendor/bin/kinetis orbitron:inspect
 docker compose exec app vendor/bin/kinetis orbitron:verify
-docker compose exec app vendor/bin/kinetis orbitron:scaffold
 ```
 
 ## Troubleshooting

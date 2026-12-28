@@ -20,11 +20,10 @@ use Kinetis\Orbitron\Document;
 use Kinetis\Orbitron\Documents;
 use Kinetis\Orbitron\InstalledPackages;
 use Kinetis\Orbitron\PackageSourceReader;
-use Kinetis\Orbitron\ScaffoldMode;
 use stdClass;
 
 /**
- * Orbitron's four documents, one installed-source window, one
+ * Orbitron's three documents, one installed-source window, one
  * installed-source file search, one installed-source tree search, one
  * installed-source directory listing, the application structure the
  * framework's `app:inspect` reports, and the documentation window and
@@ -47,10 +46,10 @@ use stdClass;
  * that documentation application are the only things this object
  * holds; the inventory, the documents built from it and the source
  * reader are created for one operation and discarded with its response.
- * The checkout identity is only ever reported: every read, listing,
- * verification and write goes through the project root. No MCP message
+ * The checkout identity is only ever reported: every read, listing
+ * and verification goes through the project root. No MCP message
  * can name a checkout, a source body, a URL, an origin, a ref, a
- * template, a command or the inventory path: five tools take no
+ * template, a command or the inventory path: three tools take no
  * argument at all, a resource read and the two documentation
  * tools each select one entry of a fixed catalogue whose URLs are the
  * documentation server's own constants, and the four that take a path
@@ -66,13 +65,9 @@ use stdClass;
  * JSON text every client reads, and as the same array in
  * `structuredContent` for a client that reads structured output.
  *
- * `orbitron_scaffold_apply` is the one tool that writes. Selecting it is
- * the whole mutation request, which is why it has no boolean to set: the
- * MCP client's configured approval policy controls whether it runs, and
- * the local process and filesystem permissions remain the authority
- * boundary for it. Reading a documentation page, as a window, a search or
- * a resource, is the one operation that leaves this machine, over HTTPS
- * to that fixed origin.
+ * No tool writes to the project. Reading a documentation page, as a
+ * window, a search or a resource, is the one operation that leaves this
+ * machine, over HTTPS to that fixed origin.
  *
  * Orbitron does not boot the Kinetis application here, so nothing about
  * running this server registers a route, a listener or a bootstrap.
@@ -112,10 +107,9 @@ final readonly class OrbitronMcpApplication implements McpApplication
     private const string DOCS_ENTRY_URI = 'kinetis://docs/agent-workflow';
 
     private const string INSTRUCTIONS = 'Orbitron reports what this project has, serves the Kinetis documentation, '
-        . 'and can scaffold one fixed health endpoint. Read ' . self::CONTEXT_URI . ' first: it states the harness '
-        . 'boundary and the workflow. Then call orbitron_inspect for the installed kinetis/* versions, '
-        . 'orbitron_verify for whether the project layout is the one Orbitron supports, and orbitron_scaffold_plan '
-        . 'before orbitron_scaffold_apply, which is the only tool that writes. Call ' . self::APP_INSPECT_TOOL . ' '
+        . 'and writes nothing to the project. Read ' . self::CONTEXT_URI . ' first: it states the harness '
+        . 'boundary and the workflow. Then call orbitron_inspect for the installed kinetis/* versions and '
+        . 'orbitron_verify for whether the project layout is the one Orbitron supports. Call ' . self::APP_INSPECT_TOOL . ' '
         . 'for this application\'s discovered routes, commands, listeners and middleware instead of inferring them '
         . 'from its classes. This session reads the checkout its '
         . 'client was launched from. Once those first calls succeed, do not switch to or create another checkout or '
@@ -150,7 +144,7 @@ final readonly class OrbitronMcpApplication implements McpApplication
         . 'directory under it, when the layout itself is what you need. Read vendor/ directly only when none of '
         . 'those yields a file, or a tool refuses.';
 
-    /** The input schema the four document tools share: an object with no members and nothing else admitted. */
+    /** The input schema the three argument-free tools share: an object with no members and nothing else admitted. */
     private const string CLOSED_SCHEMA_DESCRIPTION = 'Takes no arguments.';
 
     /**
@@ -239,21 +233,6 @@ final readonly class OrbitronMcpApplication implements McpApplication
                 . 'document. Reads the project\'s composer.json through a bounded read and changes nothing. '
                 . 'An error means the project is outside what Orbitron assumes, not that the application is broken.',
                 self::readOnly(),
-            ),
-            self::tool(
-                'orbitron_scaffold_plan',
-                'Reports the health-endpoint scaffold plan as a JSON document: whether the two fixed files can '
-                . 'be created, and the stable codes for any refusal. Writes nothing.',
-                self::readOnly(),
-            ),
-            self::tool(
-                'orbitron_scaffold_apply',
-                'Creates the health-endpoint scaffold: src/Http/HealthController.php and '
-                . 'tests/Http/HealthControllerTest.php. This writes to the project. Every precondition is '
-                . 'recomputed first, both files are created exclusively and never overwritten, and a second '
-                . 'file that cannot be finished removes the first. Running it again refuses, because the '
-                . 'targets now exist.',
-                new ToolAnnotations(readOnly: false, destructive: true, idempotent: false, openWorld: false),
             ),
             new ToolDescription(
                 self::SOURCE_TOOL,
@@ -538,8 +517,6 @@ final readonly class OrbitronMcpApplication implements McpApplication
         return self::result(match ($name) {
             'orbitron_inspect' => $this->documents()->inspect($this->projectRoot, $this->checkoutRoot),
             'orbitron_verify' => $this->documents()->verify($this->projectRoot),
-            'orbitron_scaffold_plan' => $this->documents()->scaffold($this->projectRoot, ScaffoldMode::Preview),
-            'orbitron_scaffold_apply' => $this->documents()->scaffold($this->projectRoot, ScaffoldMode::Apply),
             default => throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\"."),
         });
     }
@@ -716,10 +693,10 @@ final readonly class OrbitronMcpApplication implements McpApplication
 
     /**
      * The document either way, as its JSON text and as the body that text
-     * encodes. A refusal or a failed write is a tool that ran and
-     * concluded, so it is an MCP error result carrying the same document
-     * a success carries, never a transport error that would leave the
-     * codes unreadable.
+     * encodes. A failed verification is a tool that ran and concluded, so
+     * it is an MCP error result carrying the same document a success
+     * carries, never a transport error that would leave the codes
+     * unreadable.
      */
     private static function result(Document $document): ToolResult
     {
