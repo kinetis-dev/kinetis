@@ -413,6 +413,14 @@ doubling cannot overflow on a high attempt count. The schedule carries
 no jitter: a delayed release is already spread across whenever each
 worker's own attempt failed.
 
+A `handle()` that throws `Exception\RetryLater` replaces the computed
+delay with `RetryLater::$seconds` (0 to `RetryLater::MAX_SECONDS`,
+36,000, enforced by its constructor); the 900-second ceiling does not
+apply to it, and the throw is otherwise an ordinary failure. Before
+`handle()` runs, the worker binds a `JobAttempt` into the job's request
+scope carrying `QueuedJob::$attempts` and whether that attempt has
+reached the effective cap.
+
 The worker computes the delay only on the retrying path (`fail()` takes
 none) and never sleeps or retains the job's request scope while the
 delay runs. `Events\JobReleased` carries no delay field; the failure
