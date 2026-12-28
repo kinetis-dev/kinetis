@@ -92,7 +92,7 @@ final class McpRegistry implements CacheableDiscoveryInterface
                     description: $tool->description,
                     controllerClass: $class,
                     controllerMethod: $method->getName(),
-                    inputSchema: JsonSchema::forParameters($method->getParameters(), [ProgressReporter::class]),
+                    inputSchema: JsonSchema::forParameters($method->getParameters(), [ProgressReporter::class, Elicitation::class]),
                 );
             }
 

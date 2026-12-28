@@ -27,7 +27,8 @@ use RuntimeException;
  * (see `Kinetis\Cache\PluginDiscovery`). This factory assembles the
  * runtime server around whatever is already bound, resolved on first use:
  * a `/mcp` request or an `mcp:serve` boot that never happens never pays
- * for it.
+ * for it. `MCP_STATE_KEY` is read then too, so an application that never
+ * elicits needs no key.
  */
 final readonly class PackageBootstrap implements PackageBootstrapInterface
 {
@@ -41,10 +42,17 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
             $registry = $container->get(McpRegistry::class);
             /** @var LoggerInterface $logger */
             $logger = $container->get(LoggerInterface::class);
+            /** @var Config $config */
+            $config = $container->get(Config::class);
 
             return new McpServer(
                 new ServerInfo('Kinetis', self::version()),
-                new KinetisMcpApplication($registry, new McpDispatcher($container), $logger),
+                new KinetisMcpApplication(
+                    $registry,
+                    new McpDispatcher($container),
+                    $logger,
+                    new RequestStateSigner($config->get('MCP_STATE_KEY')),
+                ),
             );
         });
     }

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Kinetis\Mcp;
 
+use Kinetis\Container\RequestScope;
+use Kinetis\Http\CurrentUserInterface;
+use Kinetis\Mcp\Exception\ElicitationInterrupt;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\Exception\RequestCancelledException;
+use Kinetis\McpProtocol\InputRequiredResult;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
 use Kinetis\McpProtocol\ProtocolContext;
@@ -44,6 +48,18 @@ use Throwable;
  * A cancelled call is neither: its RequestCancelledException passes
  * through unlogged, because nothing about it is a failure and nothing it
  * would return reaches the client.
+ *
+ * A call stopped by {@see Elicitation::elicit()} is not a failure either.
+ * It answers an {@see InputRequiredResult} whose `requestState`,
+ * signed by {@see RequestStateSigner}, binds the tool, a digest of its
+ * arguments, the caller, an expiry, the round and the answers already
+ * used. A retry is verified against that state before the tool runs, and
+ * only then do its answers reach the tool: those the state carries, and
+ * those the retry gives for the keys the state left pending. Any other
+ * `inputResponses` member is ignored, and so are the `inputResponses` of
+ * a call carrying no state. The caller is the request scope's registered
+ * CurrentUserInterface, or the anonymous caller when there is none, which
+ * is every stdio call.
  * A failed validation keeps its real violations, which is the argument
  * feedback an agent retries on. Any other exception gets a fixed message and
  * the real exception goes to the logger; its text can carry SQL, a path
@@ -56,6 +72,7 @@ final readonly class KinetisMcpApplication implements McpApplication
         private McpRegistry $registry,
         private McpDispatcher $dispatcher,
         private LoggerInterface $logger = new NullLogger(),
+        private RequestStateSigner $stateSigner = new RequestStateSigner(null),
     ) {}
 
     /**
@@ -98,7 +115,7 @@ final readonly class KinetisMcpApplication implements McpApplication
         ProgressEmitter $progress,
         ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult {
+    ): ToolResult|InputRequiredResult {
         $tool = $this->registry->findTool($name);
 
         if ($tool === null) {
@@ -109,12 +126,17 @@ final readonly class KinetisMcpApplication implements McpApplication
             throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
         }
 
+        $digest = self::argumentsDigest($arguments);
+        $principal = self::principal($context);
+        $state = $this->retryState($name, $digest, $principal, $protocol);
+
         try {
             $result = $this->dispatcher->callTool(
                 $tool,
                 self::hydrationArguments($arguments),
                 new ProgressReporter($progress),
                 self::container($context),
+                new Elicitation($state['answers']),
             );
 
             return $result instanceof ToolResult
@@ -126,6 +148,8 @@ final readonly class KinetisMcpApplication implements McpApplication
             // The client cancelled the call, so the tool did not fail and
             // no result of it will be read.
             throw $e;
+        } catch (ElicitationInterrupt $e) {
+            return $this->inputRequired($e, $name, $digest, $principal, $state['round'], $protocol);
         } catch (Throwable $e) {
             $this->logSafely('Tool "{tool}" threw: {message}', [
                 'tool' => $name,
@@ -135,6 +159,139 @@ final readonly class KinetisMcpApplication implements McpApplication
 
             return ToolResult::error('Tool execution failed.');
         }
+    }
+
+    /**
+     * The round and the answers a retry brings, once its state is
+     * verified; round 0 and no answers for a call carrying no state, and
+     * for every legacy call, whose revision has no retry.
+     *
+     * @return array{round: int, answers: array<string, mixed>}
+     * @throws JsonRpcException
+     */
+    private function retryState(string $tool, string $digest, string $principal, ProtocolContext $protocol): array
+    {
+        if (!$protocol->modern || $protocol->requestState === null) {
+            return ['round' => 0, 'answers' => []];
+        }
+
+        $this->requireStateKey();
+        $verified = $this->stateSigner->verify($protocol->requestState, $tool, $digest, $principal);
+        $answers = $verified['answers'];
+
+        foreach ($verified['pending'] as $key) {
+            if ($protocol->inputResponses !== null && property_exists($protocol->inputResponses, $key)) {
+                $answers[$key] = $protocol->inputResponses->{$key};
+            }
+        }
+
+        return ['round' => $verified['round'], 'answers' => $answers];
+    }
+
+    /**
+     * What a call stopped by elicit() answers. An invalid answer is the
+     * -32602 it raised. A question is asked of a modern client that
+     * declared form elicitation, under a new signed state; a client
+     * without that capability is refused with -32021 before any state is
+     * issued, and a legacy call gets no state, since the server turns its
+     * input-required result into an error result.
+     *
+     * @throws JsonRpcException
+     */
+    private function inputRequired(
+        ElicitationInterrupt $interrupt,
+        string $tool,
+        string $digest,
+        string $principal,
+        int $round,
+        ProtocolContext $protocol,
+    ): InputRequiredResult {
+        if ($interrupt->refusal !== null) {
+            throw $interrupt->refusal;
+        }
+
+        /** @var non-empty-array<string, \Kinetis\McpProtocol\ElicitationRequest> $requests */
+        $requests = [(string) $interrupt->key => $interrupt->request];
+
+        if (!$protocol->modern) {
+            return new InputRequiredResult($requests, null);
+        }
+
+        if (!$protocol->supportsFormElicitation()) {
+            throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+        }
+
+        $this->requireStateKey();
+
+        return new InputRequiredResult($requests, $this->stateSigner->issue(
+            $tool,
+            $digest,
+            $principal,
+            $round + 1,
+            $interrupt->answers,
+            [(string) $interrupt->key],
+        ));
+    }
+
+    /**
+     * Fails closed: without a key no state is issued or accepted, and the
+     * call is a generic internal error. The reason goes to the logger
+     * rather than the client.
+     *
+     * @throws JsonRpcException
+     */
+    private function requireStateKey(): void
+    {
+        if (!$this->stateSigner->configured()) {
+            $this->logSafely('A tool asked for user input, but MCP_STATE_KEY is unset or shorter than {bytes} bytes.', [
+                'bytes' => RequestStateSigner::MIN_KEY_BYTES,
+            ]);
+
+            throw JsonRpcException::internalError();
+        }
+    }
+
+    /**
+     * A digest of the call's arguments in a canonical form: object members
+     * sorted at every depth, so the same arguments in another order are the
+     * same call, while an object and a list stay different values.
+     */
+    private static function argumentsDigest(stdClass $arguments): string
+    {
+        return hash('sha256', json_encode(
+            self::canonical($arguments),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+    }
+
+    private static function canonical(mixed $node): mixed
+    {
+        if ($node instanceof stdClass) {
+            $members = get_object_vars($node);
+            ksort($members, SORT_STRING);
+
+            return (object) array_map(self::canonical(...), $members);
+        }
+
+        return is_array($node) ? array_map(self::canonical(...), $node) : $node;
+    }
+
+    /**
+     * Who is calling: the request scope's registered CurrentUserInterface,
+     * by its id with its type kept (`7` and `"7"` are different callers),
+     * or the anonymous caller.
+     */
+    private static function principal(?object $context): string
+    {
+        if ($context instanceof RequestScope && $context->isRegistered(CurrentUserInterface::class)) {
+            $user = $context->get(CurrentUserInterface::class);
+
+            if ($user instanceof CurrentUserInterface) {
+                return 'user:' . json_encode($user->id(), JSON_THROW_ON_ERROR);
+            }
+        }
+
+        return 'anonymous';
     }
 
     #[\Override]

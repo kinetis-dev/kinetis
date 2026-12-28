@@ -14,7 +14,9 @@ use Kinetis\Mcp\Http\McpOriginMiddleware;
 use Kinetis\Mcp\KinetisMcpApplication;
 use Kinetis\Mcp\McpDispatcher;
 use Kinetis\Mcp\McpRegistry;
+use Kinetis\Mcp\RequestStateSigner;
 use Kinetis\Mcp\Tests\Fixtures\AccountController;
+use Kinetis\Mcp\Tests\Fixtures\ApprovalToolController;
 use Kinetis\Mcp\Tests\Fixtures\CancellableProgressController;
 use Kinetis\Mcp\Tests\Fixtures\ConcurrentProgressController;
 use Kinetis\Mcp\Tests\Fixtures\DisposalFailingToolController;
@@ -746,6 +748,54 @@ final class McpControllerTest extends TestCase
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame(-32601, json_decode((string) $response->getBody(), true)['error']['code']);
+    }
+
+    /**
+     * A tool that asks the user, called by a client that declared no
+     * elicitation: the -32021 its call raises is a 400.
+     */
+    public function test_a_tool_needing_a_capability_the_client_lacks_is_a_400(): void
+    {
+        $response = $this->kernelWith(ApprovalToolController::class)->handle(
+            $this->modernRequest('tools/call', ['name' => 'delete_order', 'arguments' => ['orderId' => 7]]),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        $error = json_decode((string) $response->getBody(), true)['error'];
+        self::assertSame(-32021, $error['code']);
+        self::assertSame(['requiredCapabilities' => ['elicitation' => ['form' => []]]], $error['data']);
+    }
+
+    /**
+     * Asked for input over HTTP, the call is an ordinary 200 carrying the
+     * input-required result; the key is only needed to sign its state.
+     */
+    public function test_a_tool_asking_the_user_answers_input_required_over_http(): void
+    {
+        $app = new AppScope();
+        $app->instance(Config::class, new Config([]));
+        $registry = new McpRegistry();
+        $registry->register(ApprovalToolController::class);
+        $app->instance(McpServer::class, new McpServer(
+            new ServerInfo('Kinetis', '1.0.0'),
+            new KinetisMcpApplication($registry, new McpDispatcher($app), stateSigner: new RequestStateSigner(str_repeat('k', 32))),
+        ));
+        $app->boot();
+        $request = $this->modernRequest('tools/call', ['name' => 'delete_order', 'arguments' => ['orderId' => 7]]);
+        $body = (string) $request->getBody();
+        $request = $request->withBody(\Nyholm\Psr7\Stream::create(str_replace(
+            '"io.modelcontextprotocol\/clientCapabilities":{}',
+            '"io.modelcontextprotocol\/clientCapabilities":{"elicitation":{}}',
+            $body,
+        )));
+
+        $response = $this->kernelFor($app)->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        $result = json_decode((string) $response->getBody(), true)['result'];
+        self::assertSame('input_required', $result['resultType']);
+        self::assertArrayHasKey('confirm', $result['inputRequests']);
+        self::assertIsString($result['requestState']);
     }
 
     public function test_a_modern_notification_is_accepted_without_headers(): void
