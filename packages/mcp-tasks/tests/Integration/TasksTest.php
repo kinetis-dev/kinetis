@@ -240,7 +240,11 @@ final class TasksTest extends TestCase
         $id = $this->start('approve_refund', ['orderId' => 7]);
         $this->work();
 
-        self::assertSame('failed', $this->get($id)['status']);
+        $task = $this->get($id);
+        self::assertSame('failed', $task['status']);
+        self::assertSame(-32021, $task['error']['code'], 'the call inline is answered the same way');
+        self::assertEquals(['requiredCapabilities' => ['elicitation' => ['form' => []]]], $task['error']['data']);
+        self::assertSame([], $this->errors, 'the client lacking a capability is not a tool failure');
     }
 
     /**

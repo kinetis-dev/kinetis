@@ -647,6 +647,7 @@ methods.
 | Running, a question outstanding and no cancellation requested | `input_required` |
 | Completed with the tool's result | `completed` |
 | Completed after the tool threw | `failed`, `-32603` |
+| Completed after the tool asked a client that did not declare form elicitation | `failed`, `-32021` with `data.requiredCapabilities` `{"elicitation": {"form": {}}}` |
 | Failed, cancelled | `cancelled` |
 | Failed otherwise (the caller could not be restored, the tool is not registered) | `failed`, `-32603` |
 

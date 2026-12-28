@@ -43,8 +43,9 @@ use Throwable;
  * caller cannot be restored fails before any tool code runs. A task
  * started anonymously runs anonymously.
  *
- * The run returns the tool's result, or that the tool failed; the task's
- * last update is recorded with it.
+ * The run returns the tool's result, that the tool failed, or that it
+ * asked a client that cannot answer a form; the task's last update is
+ * recorded with it.
  */
 #[Workflow('kinetis.mcp.task')]
 final readonly class McpToolTask
@@ -57,7 +58,7 @@ final readonly class McpToolTask
     ) {}
 
     /**
-     * @return array{result: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}}|array{failed: true}
+     * @return array{result: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}}|array{failed: true}|array{formsRequired: true}
      */
     public function run(WorkflowContext $wf, string $taskId): array
     {
@@ -85,9 +86,14 @@ final readonly class McpToolTask
                 throw $e;
             }
         };
-        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task, $throughContext): mixed {
+        // A client that cannot answer a form is never asked: the task
+        // ends as failed with the -32021 the same call inline answers.
+        $refusal = null;
+        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task, $throughContext, &$stop, &$refusal): mixed {
             if (!$task['elicitation']) {
-                throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+                $stop = $refusal = JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+
+                throw $refusal;
             }
 
             /** @var array{answer: string} $signal */
@@ -126,6 +132,11 @@ final readonly class McpToolTask
             // lease, throws that again at the next call, here: only a
             // failure of the tool itself is recorded as one.
             $this->finish($wf, $taskId);
+
+            if ($e === $refusal) {
+                return ['formsRequired' => true];
+            }
+
             $this->logger->error('MCP task {task} tool "{tool}" threw: {message}', [
                 'task' => $taskId,
                 'tool' => $task['tool'],

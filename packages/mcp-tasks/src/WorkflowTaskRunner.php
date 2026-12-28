@@ -34,7 +34,9 @@ use stdClass;
  * so its id is the only secret guarding it.
  *
  * Status follows the run: completed with the tool's result, failed with
- * a generic -32603 when the tool threw or the task could not run at all,
+ * -32021 naming form elicitation when the tool asked a client that cannot
+ * answer, failed with a generic -32603 when the tool threw or the task
+ * could not run at all,
  * cancelled once a cancellation reached it, and while it runs,
  * input_required when it waits on a request and working otherwise. A
  * requested cancellation drops the outstanding requests, so the task
@@ -99,12 +101,18 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
         $task = static fn (TaskStatus $status, ...$detail): Task => new Task($taskId, $status, $created, $updated, $ttlMs, ...$detail);
 
         if ($status->state === WorkflowState::Completed) {
-            /** @var array{result?: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}} $result */
+            /** @var array{result?: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}, formsRequired?: true} $result */
             $result = $status->result;
 
-            return isset($result['result'])
-                ? $task(TaskStatus::Completed, result: self::toolResult($result['result']))
-                : $task(TaskStatus::Failed, statusMessage: 'Tool execution failed.', error: JsonRpcException::internalError());
+            return match (true) {
+                isset($result['result']) => $task(TaskStatus::Completed, result: self::toolResult($result['result'])),
+                isset($result['formsRequired']) => $task(
+                    TaskStatus::Failed,
+                    statusMessage: 'The tool asked for input the client cannot give.',
+                    error: JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]),
+                ),
+                default => $task(TaskStatus::Failed, statusMessage: 'Tool execution failed.', error: JsonRpcException::internalError()),
+            };
         }
 
         if ($status->state === WorkflowState::Failed) {

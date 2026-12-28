@@ -95,7 +95,7 @@ per task: a key answered once is not asked again.
 | `working` | The task is queued or running and asking nothing, or its cancellation was requested and has not settled yet, even if it was waiting on a question. |
 | `input_required` | The tool is waiting for the answer to its `inputRequests`, and no cancellation was requested. |
 | `completed` | The tool returned. `result` is its tool result, `isError: true` included: a tool that refuses still completes. |
-| `failed` | The tool threw, or the task could not run (see [The caller](#the-caller)). `error` is `-32603 Internal error.`; the exception goes to the application's logger and never to the client. |
+| `failed` | The tool threw, or the task could not run (see [The caller](#the-caller)). `error` is `-32603 Internal error.`; the exception goes to the application's logger and never to the client. A tool that asked a client unable to answer a form fails with `-32021` instead (see below). |
 | `cancelled` | A cancellation reached the tool. |
 
 `tasks/cancel` acknowledges at once and asks the run to stop. It drops
@@ -107,8 +107,10 @@ that ran its action before the cancellation arrived has still run it.
 
 A task asks only a client that can answer. Its questions are form
 elicitations, so a task started by a client that did not declare form
-elicitation fails when its tool asks, and `tasks/get` shows an
-`input_required` task only to a request declaring it.
+elicitation fails when its tool asks, with the `-32021` naming
+`{"elicitation": {"form": {}}}` that the same call inline answers, and
+`tasks/get` shows an `input_required` task only to a request declaring
+it.
 
 ## The caller
 
