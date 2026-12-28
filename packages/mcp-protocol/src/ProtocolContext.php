@@ -24,6 +24,11 @@ use stdClass;
  * and they hold for that request only. A legacy client declares them once,
  * in `initialize`, which this stateless server does not keep, so a legacy
  * context carries an empty capability object.
+ *
+ * A modern `tools/call` that retries an {@see InputRequiredResult} also
+ * carries the client's `inputResponses` and the `requestState` it echoes;
+ * both are null on every other call. `requestState` is exactly the string
+ * the client sent, unverified: verifying it is the consumer's job.
  */
 final readonly class ProtocolContext
 {
@@ -35,7 +40,39 @@ final readonly class ProtocolContext
         public bool $modern,
         public string $protocolVersion,
         public stdClass $clientCapabilities,
+        public ?stdClass $inputResponses = null,
+        public ?string $requestState = null,
     ) {}
+
+    /**
+     * This context carrying a retry's `inputResponses` and `requestState`.
+     */
+    public function withInput(?stdClass $inputResponses, ?string $requestState): self
+    {
+        return new self(
+            $this->modern,
+            $this->protocolVersion,
+            $this->clientCapabilities,
+            $inputResponses,
+            $requestState,
+        );
+    }
+
+    /**
+     * Whether the request declared form-mode elicitation: an
+     * `elicitation` object that is empty, which the revision reads as
+     * form mode, or that carries `form`.
+     */
+    public function supportsFormElicitation(): bool
+    {
+        $elicitation = $this->clientCapabilities->elicitation ?? null;
+
+        if (!$elicitation instanceof stdClass) {
+            return false;
+        }
+
+        return get_object_vars($elicitation) === [] || ($elicitation->form ?? null) instanceof stdClass;
+    }
 
     /**
      * The context of a legacy message, and of a call made in-process

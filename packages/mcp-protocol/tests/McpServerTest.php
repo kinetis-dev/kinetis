@@ -150,7 +150,7 @@ final class McpServerTest extends TestCase
         $response = self::server()->handle(self::request('tools/list'));
 
         self::assertNotNull($response);
-        self::assertCount(14, $response['result']['tools']);
+        self::assertCount(15, $response['result']['tools']);
     }
 
     public function test_tools_list_publishes_schemas_as_objects_and_annotations_only_where_declared(): void
@@ -836,6 +836,132 @@ final class McpServerTest extends TestCase
         self::assertSame('not cancelled', $response['result']['content'][0]['text']);
     }
 
+    // --- Multi round-trip requests (2026-07-28). ---
+
+    public function test_a_call_needing_input_answers_input_required_with_its_requests_and_state(): void
+    {
+        $response = self::server()->handle(self::modern('tools/call', ['name' => 'needs_input'], capabilities: self::formElicitation()));
+
+        self::assertNotNull($response);
+        $result = $response['result'];
+        self::assertSame('input_required', $result['resultType']);
+        self::assertSame('opaque-state', $result['requestState']);
+        self::assertSame(
+            '{"approve":{"method":"elicitation/create","params":{"mode":"form","message":"Proceed?","requestedSchema":{"type":"object","properties":{}}}}}',
+            json_encode($result['inputRequests'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+        );
+        self::assertArrayNotHasKey('content', $result);
+        self::assertArrayNotHasKey('isError', $result);
+    }
+
+    public function test_a_retry_reaches_the_consumer_with_its_responses_and_state(): void
+    {
+        $application = new ProbeApplication();
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), $application);
+
+        $response = $server->handle(self::modern('tools/call', [
+            'name' => 'needs_input',
+            'inputResponses' => new JsonObject(['approve' => new JsonObject(['action' => 'decline'])]),
+            'requestState' => 'opaque-state',
+        ], capabilities: self::formElicitation()));
+
+        self::assertNotNull($response);
+        self::assertSame('complete', $response['result']['resultType']);
+        self::assertSame('decline', $response['result']['content'][0]['text']);
+        $protocol = $application->calls[0]['protocol'];
+        self::assertSame('opaque-state', $protocol->requestState);
+        self::assertSame('{"approve":{"action":"decline"}}', json_encode($protocol->inputResponses, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool}>
+     */
+    public static function elicitationCapabilities(): iterable
+    {
+        yield 'none' => [[], false];
+        yield 'url mode only' => [['elicitation' => new JsonObject(['url' => new JsonObject()])], false];
+        yield 'an empty object, which means form mode' => [['elicitation' => new JsonObject()], true];
+        yield 'form mode' => [self::formElicitation(), true];
+    }
+
+    /**
+     * @param array<string, mixed> $capabilities
+     */
+    #[DataProvider('elicitationCapabilities')]
+    public function test_input_is_requested_only_from_a_client_declaring_form_elicitation(array $capabilities, bool $asked): void
+    {
+        $response = self::server()->handle(self::modern('tools/call', ['name' => 'needs_input'], capabilities: $capabilities));
+
+        self::assertNotNull($response);
+
+        if ($asked) {
+            self::assertSame('input_required', $response['result']['resultType']);
+
+            return;
+        }
+
+        self::assertSame(-32021, $response['error']['code']);
+        self::assertSame(
+            '{"requiredCapabilities":{"elicitation":{"form":{}}}}',
+            json_encode($response['error']['data'], JSON_THROW_ON_ERROR),
+        );
+    }
+
+    public function test_a_legacy_call_needing_input_is_an_error_result_saying_why(): void
+    {
+        $response = self::server()->handle(self::request('tools/call', ['name' => 'needs_input']));
+
+        self::assertNotNull($response);
+        self::assertTrue($response['result']['isError']);
+        self::assertStringContainsString('2026-07-28', $response['result']['content'][0]['text']);
+        self::assertArrayNotHasKey('resultType', $response['result']);
+    }
+
+    public function test_a_legacy_call_ignores_input_members_it_does_not_define(): void
+    {
+        $application = new ProbeApplication();
+        $server = new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), $application);
+
+        $response = $server->handle(self::request('tools/call', ['name' => 'echo', 'inputResponses' => [1], 'requestState' => 7]));
+
+        self::assertNotNull($response);
+        self::assertFalse($response['result']['isError']);
+        self::assertNull($application->calls[0]['protocol']->inputResponses);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function malformedInput(): iterable
+    {
+        yield 'inputResponses that are a list' => [['inputResponses' => ['approve']]];
+        yield 'a requestState that is not a string' => [['requestState' => 7]];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('malformedInput')]
+    public function test_malformed_retry_input_is_invalid_params(array $input): void
+    {
+        $response = self::server()->handle(self::modern('tools/call', ['name' => 'needs_input', ...$input], capabilities: self::formElicitation()));
+
+        self::assertNotNull($response);
+        self::assertSame(-32602, $response['error']['code']);
+    }
+
+    public function test_a_response_the_request_does_not_admit_is_invalid_params(): void
+    {
+        $response = self::server()->handle(self::modern('tools/call', [
+            'name' => 'needs_input',
+            'inputResponses' => new JsonObject(['approve' => new JsonObject(['action' => 'maybe'])]),
+            'requestState' => 'opaque-state',
+        ], capabilities: self::formElicitation()));
+
+        self::assertNotNull($response);
+        self::assertSame(-32602, $response['error']['code']);
+    }
+
     private static function server(): McpServer
     {
         return new McpServer(new ServerInfo('kinetis-probe', '9.9.9'), new ProbeApplication());
@@ -902,5 +1028,13 @@ final class McpServerTest extends TestCase
             ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28',
             ProtocolContext::CLIENT_CAPABILITIES_KEY => new JsonObject(),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function formElicitation(): array
+    {
+        return ['elicitation' => new JsonObject(['form' => new JsonObject()])];
     }
 }

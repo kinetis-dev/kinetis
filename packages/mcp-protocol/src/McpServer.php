@@ -79,6 +79,9 @@ final readonly class McpServer implements MessageHandler
 
     private const string SUBSCRIPTION_ID_KEY = 'io.modelcontextprotocol/subscriptionId';
 
+    private const string LEGACY_INPUT_REQUIRED = 'This tool needs input from the user, which this server can ask for only '
+        . 'from a client speaking MCP 2026-07-28.';
+
     public function __construct(
         private ServerInfo $serverInfo,
         private McpApplication $application,
@@ -479,6 +482,10 @@ final readonly class McpServer implements MessageHandler
 
         $token = $this->progressToken($params);
 
+        if ($protocol->modern) {
+            $protocol = $protocol->withInput(self::inputResponses($params), self::requestState($params));
+        }
+
         foreach ($this->application->tools() as $tool) {
             if ($tool->name !== $name) {
                 continue;
@@ -494,6 +501,10 @@ final readonly class McpServer implements MessageHandler
                 $context,
             );
 
+            if ($result instanceof InputRequiredResult) {
+                return self::inputRequired($result, $protocol);
+            }
+
             return [
                 'content' => [['type' => 'text', 'text' => $result->text]],
                 'isError' => $result->isError,
@@ -508,6 +519,80 @@ final readonly class McpServer implements MessageHandler
         }
 
         throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
+    }
+
+    /**
+     * An input-required outcome as the call's era can carry it.
+     *
+     * A modern client is asked only for what it declared it can answer:
+     * without the form `elicitation` capability the call is refused with
+     * -32021 naming it, rather than sent a request the client cannot
+     * fulfil. A legacy client cannot be asked at all, because revision
+     * 2025-06-18 asks through a server-to-client request that needs a
+     * session, and this server keeps none. The call then ends as an
+     * error result, which is what the model reads, saying why.
+     *
+     * @return array<string, mixed>
+     */
+    private static function inputRequired(InputRequiredResult $result, ProtocolContext $protocol): array
+    {
+        if (!$protocol->modern) {
+            return [
+                'content' => [['type' => 'text', 'text' => self::LEGACY_INPUT_REQUIRED]],
+                'isError' => true,
+            ];
+        }
+
+        if (!$protocol->supportsFormElicitation()) {
+            throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
+        }
+
+        return [
+            'resultType' => 'input_required',
+            'inputRequests' => array_map(
+                static fn (ElicitationRequest $request): array => $request->toWire(),
+                $result->inputRequests,
+            ),
+            ...($result->requestState !== null ? ['requestState' => $result->requestState] : []),
+        ];
+    }
+
+    /**
+     * A retry's `inputResponses`, or null on a call that carries none.
+     */
+    private static function inputResponses(mixed $params): ?stdClass
+    {
+        if (!JsonRpcCodec::objectHas($params, 'inputResponses')) {
+            return null;
+        }
+
+        $responses = JsonRpcCodec::objectGet($params, 'inputResponses');
+
+        if (!JsonRpcCodec::isJsonObject($responses)) {
+            throw JsonRpcException::invalidParams('The "inputResponses" member must be an object.');
+        }
+
+        /** @var stdClass */
+        return JsonRpcCodec::toObjectTree($responses);
+    }
+
+    /**
+     * A retry's `requestState`, exactly as sent, or null on a call that
+     * carries none.
+     */
+    private static function requestState(mixed $params): ?string
+    {
+        if (!JsonRpcCodec::objectHas($params, 'requestState')) {
+            return null;
+        }
+
+        $state = JsonRpcCodec::objectGet($params, 'requestState');
+
+        if (!is_string($state)) {
+            throw JsonRpcException::invalidParams('The "requestState" member must be a string.');
+        }
+
+        return $state;
     }
 
     /**

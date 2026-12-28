@@ -64,6 +64,10 @@ interface McpApplication
      *
      * A call that needs a client capability $protocol does not declare
      * throws {@see JsonRpcException::missingRequiredClientCapability()}.
+     *
+     * A call that cannot finish without the user returns an
+     * {@see InputRequiredResult}; the client retries it with the answers
+     * in $protocol's `inputResponses` and the state in its `requestState`.
      */
     public function callTool(
         string $name,
@@ -71,7 +75,7 @@ interface McpApplication
         ProgressEmitter $progress,
         ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult;
+    ): ToolResult|InputRequiredResult;
 
     /**
      * $uri is always one of {@see resources()}'s own URIs. Failure

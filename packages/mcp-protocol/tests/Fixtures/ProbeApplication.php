@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Kinetis\McpProtocol\Tests\Fixtures;
 
+use Kinetis\McpProtocol\ElicitationRequest;
+use Kinetis\McpProtocol\ElicitationResponse;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
+use Kinetis\McpProtocol\InputRequiredResult;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
 use Kinetis\McpProtocol\ProtocolContext;
@@ -61,6 +64,7 @@ final class ProbeApplication implements McpApplication
             new ToolDescription('protocol_failure', 'Raises a protocol error.', []),
             new ToolDescription('needs_elicitation', 'Needs a client capability.', []),
             new ToolDescription('cancellable', 'Reports progress until cancelled.', []),
+            new ToolDescription('needs_input', 'Asks the user to approve, then reports the answer.', []),
             new ToolDescription('explode', 'Throws something unexpected.', []),
             new ToolDescription('unencodable', 'Returns bytes JSON cannot carry.', []),
             new ToolDescription('unencodable_error', 'Raises a protocol error JSON cannot carry.', []),
@@ -94,7 +98,7 @@ final class ProbeApplication implements McpApplication
         ProgressEmitter $progress,
         ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult {
+    ): ToolResult|InputRequiredResult {
         $this->calls[] = ['name' => $name, 'arguments' => $arguments, 'protocol' => $protocol, 'context' => $context];
 
         return match ($name) {
@@ -103,6 +107,7 @@ final class ProbeApplication implements McpApplication
             'protocol_failure' => throw JsonRpcException::invalidParams('The tool says these params are wrong.'),
             'needs_elicitation' => throw JsonRpcException::missingRequiredClientCapability(['elicitation' => new stdClass()]),
             'cancellable' => $this->untilCancelled($progress),
+            'needs_input' => self::approval($protocol),
             'explode' => throw new RuntimeException('A secret path: /etc/passwd'),
             // Valid PHP strings that json_encode() refuses: a consumer
             // chooses these bytes, and the protocol boundary has to
@@ -153,6 +158,22 @@ final class ProbeApplication implements McpApplication
         $progress->report(1);
 
         return ToolResult::text('not cancelled');
+    }
+
+    /**
+     * Asks for approval under the key `approve`, then answers with the
+     * action the retry carried.
+     */
+    private static function approval(ProtocolContext $protocol): ToolResult|InputRequiredResult
+    {
+        $request = new ElicitationRequest('Proceed?', ['type' => 'object', 'properties' => []]);
+        $answer = $protocol->inputResponses?->approve ?? null;
+
+        if ($answer === null) {
+            return new InputRequiredResult(['approve' => $request], 'opaque-state');
+        }
+
+        return ToolResult::text(ElicitationResponse::fromWire($answer, $request, 'approve')->action->value);
     }
 
     private function reportProgress(ProgressEmitter $progress): ToolResult
