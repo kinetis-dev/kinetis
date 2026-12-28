@@ -1040,6 +1040,35 @@
                 "bootstrap": "Kinetis\\McpTasks\\PackageBootstrap"
             }
         },
+        "webhooks": {
+            "name": "kinetis/webhooks",
+            "description": "Standard Webhooks for Kinetis: signed outbound deliveries as queue jobs, retried on the Standard Webhooks schedule through receiver outages, sent through a connector that refuses private and metadata addresses; and a verifier and route middleware for inbound Standard Webhooks signatures.",
+            "namespace": "Kinetis\\Webhooks\\",
+            "testNamespace": "Kinetis\\Webhooks\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "queue",
+                "revolt-http-client"
+            ],
+            "require": {
+                "amphp/amp": "^3.1.3",
+                "amphp/dns": "^2.4.2",
+                "amphp/http-client": "^5.3.8",
+                "amphp/socket": "^2.4.2",
+                "nyholm/psr7": "^1.8.3",
+                "psr/http-message": "^2.0",
+                "psr/http-server-middleware": "^1.0.2",
+                "psr/log": "^3.0.2",
+                "symfony/http-client-contracts": "^3.8.1"
+            },
+            "requireDevExtra": {
+                "amphp/http-server": "^3.4.10"
+            },
+            "kinetis": {
+                "bootstrap": "Kinetis\\Webhooks\\PackageBootstrap"
+            }
+        },
         "process-supervisor": {
             "name": "kinetis/process-supervisor",
             "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",
