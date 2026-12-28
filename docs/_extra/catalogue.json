@@ -322,7 +322,7 @@
         {
             "path": "mcp-tasks.md",
             "title": "MCP Tasks",
-            "description": "kinetis/mcp-tasks: run a #[McpTool(task: true)] tool as an MCP task, answered with a handle at once and executed by queue workers as a durable workflow, asking the user through tasks/update",
+            "description": "kinetis/mcp-tasks: run a #[McpTool(task: TaskSupport::Optional)] tool as an MCP task, answered with a handle at once and executed by queue workers as a durable workflow, asking the user through tasks/update",
             "package": "kinetis/mcp-tasks"
         },
         {
