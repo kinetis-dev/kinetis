@@ -443,6 +443,8 @@ package.
 |---|---|---|
 | `MCP_ALLOWED_ORIGINS` | *(empty)* | Comma-separated exact `Origin` values allowed on `/mcp`, trimmed. Empty rejects with `403` any request that sends an `Origin` header at all; requests without one (CLI clients, server-to-server) always pass. |
 | `MCP_HTTP_PUBLIC` | `false` | Serves `/mcp` to unauthenticated callers. Left at `false`, a request no `mcp`-group middleware registered a `CurrentUserInterface` for is answered `401` before anything is dispatched (see {doc}`mcp`'s "Securing the HTTP transport"). |
+| `MCP_STATE_KEY` | *(unset)* | The HMAC-SHA256 key that signs the `requestState` of a tool asking the user for input (see {doc}`mcp`'s "Ask the user"). Required only by tools that call `Elicitation::elicit()`, and at least 32 bytes; generate one with `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'` and keep it secret. Unset or shorter, no state is issued or accepted: such a call fails with `-32603 Internal error.`, and the reason is logged. Changing the key invalidates every state already issued: a retry carrying one is refused with `-32602`, and the client starts the call again. |
+| `MCP_TASK_TTL_SECONDS` | `86400` | Read by `kinetis/mcp-tasks`: how long a task lives after its last update (see {doc}`mcp-tasks`). An expired task reads as no task, and `mcp-tasks:prune` deletes it. At least 1. |
 
 ### Internationalisation (`kinetis/i18n`)
 

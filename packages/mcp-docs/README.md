@@ -66,7 +66,7 @@ php vendor/bin/kinetis-mcp-docs
 The binary speaks JSON-RPC over stdin and stdout, one message per line:
 `initialize`, `notifications/initialized`, `ping`, `tools/list`,
 `tools/call`, `resources/list` and `resources/read`, on MCP
-`2025-06-18`. Register that command with any MCP client that launches a
+`2026-07-28` and `2025-06-18`. Register that command with any MCP client that launches a
 server as a subprocess. Read `kinetis://docs/agent-workflow` first: the
 entry point and routing table for the rest of the catalogue.
 

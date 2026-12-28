@@ -94,7 +94,7 @@ is the only one that writes to the project, and only with `--apply`.
 vendor/bin/kinetis-orbitron-mcp
 ```
 
-A stdio MCP server speaking `2025-06-18`. Register it as a stdio server
+A stdio MCP server speaking `2026-07-28` and `2025-06-18`. Register it as a stdio server
 named `orbitron`; it takes no argument. A launcher that runs it in a
 container sets `KINETIS_ORBITRON_CHECKOUT_ROOT` to the checkout's
 absolute host path, which `orbitron_inspect` reports as `checkoutRoot`;

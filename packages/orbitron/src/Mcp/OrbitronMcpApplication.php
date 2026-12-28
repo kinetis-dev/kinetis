@@ -9,6 +9,7 @@ use Kinetis\McpDocs\DocsApplication;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ServerInfo;
@@ -475,6 +476,7 @@ final readonly class OrbitronMcpApplication implements McpApplication
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
     ): ToolResult {
         // The four tools that take arguments validate their whole
@@ -514,7 +516,7 @@ final readonly class OrbitronMcpApplication implements McpApplication
         // catalogue and its fetch. Nothing about the call is read or
         // rewritten on the way through.
         if ($name === DocsApplication::READ_TOOL || $name === DocsApplication::SEARCH_TOOL) {
-            return $this->docs->callTool($name, $arguments, $progress, $context);
+            return $this->docs->callTool($name, $arguments, $progress, $protocol, $context);
         }
 
         // Every other tool publishes a closed, empty schema, so an

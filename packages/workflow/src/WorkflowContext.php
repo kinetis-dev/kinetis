@@ -41,9 +41,9 @@ use Throwable;
  * Calls run on the job's own Fiber. A call inside a step() or
  * transaction() closure throws LogicException.
  *
- * Once the run parks at a wait, loses its lease or settles, the call
- * that found it throws, and so does every later call: run() must let
- * that exception propagate.
+ * Once the run parks at a wait, loses its lease, settles, or stops at
+ * stopIfCancelled(), the call that found it throws, and so does every
+ * later call: run() must let that exception propagate.
  */
 final class WorkflowContext
 {
@@ -290,6 +290,38 @@ final class WorkflowContext
     }
 
     /**
+     * Stops the run when its cancellation has been requested: throws
+     * WorkflowCancelled, and the run settles as cancelled wherever it is,
+     * even before it has replayed its recorded calls. Otherwise returns.
+     * One read of the run's row, and nothing recorded, so work that
+     * makes no context call for a long time can call it often.
+     *
+     * The stop is final, unlike the cancellation a context call
+     * delivers: every later call throws it again, and the run settles as
+     * cancelled however run() ends. A run that catches a delivered
+     * cancellation to clean up does not call this.
+     */
+    public function stopIfCancelled(): void
+    {
+        if ($this->halt !== null) {
+            throw $this->halt;
+        }
+
+        if ($this->current !== null) {
+            throw new LogicException('stopIfCancelled() cannot run inside a step() or transaction() closure.');
+        }
+
+        if (!$this->cancelRequested && !$this->store->cancelRequested($this->lease->runId)) {
+            return;
+        }
+
+        $this->cancelRequested = true;
+        $this->halt = new WorkflowCancelled($this->lease->runId);
+
+        throw $this->halt;
+    }
+
+    /**
      * The run id and the position of the step whose closure is running,
      * as `<run id>:<position>`: the same on every attempt and every
      * replay of that step, and different for every other step. Only
@@ -306,8 +338,9 @@ final class WorkflowContext
 
     /**
      * Why the run stopped short of returning, when it did: a Suspension,
-     * a LeaseLost, a NondeterministicWorkflow it was settled with, or a
-     * failure of the engine's own writes.
+     * a LeaseLost, a NondeterministicWorkflow it was settled with, the
+     * WorkflowCancelled stopIfCancelled() stopped it with, or a failure of
+     * the engine's own writes.
      *
      * @internal Read by WorkflowEngine once run() returns or throws.
      */

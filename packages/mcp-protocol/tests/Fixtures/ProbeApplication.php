@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Kinetis\McpProtocol\Tests\Fixtures;
 
+use Kinetis\McpProtocol\ElicitationRequest;
+use Kinetis\McpProtocol\ElicitationResponse;
 use Kinetis\McpProtocol\Exception\JsonRpcException;
+use Kinetis\McpProtocol\InputRequiredResult;
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ToolAnnotations;
@@ -29,11 +33,13 @@ use stdClass;
  */
 final class ProbeApplication implements McpApplication
 {
-    /** @var list<array{name: string, arguments: stdClass, context: ?object}> */
+    /** @var list<array{name: string, arguments: stdClass, protocol: ProtocolContext, context: ?object}> */
     public array $calls = [];
 
     /** @var list<array{uri: string, context: ?object}> */
     public array $reads = [];
+
+    public ?bool $cancellationSeen = null;
 
     /**
      * @param list<ToolDescription>|null $tools
@@ -56,6 +62,9 @@ final class ProbeApplication implements McpApplication
             new ToolDescription('progress', 'Reports progress, then finishes.', []),
             new ToolDescription('refuse', 'Runs and refuses.', []),
             new ToolDescription('protocol_failure', 'Raises a protocol error.', []),
+            new ToolDescription('needs_elicitation', 'Needs a client capability.', []),
+            new ToolDescription('cancellable', 'Reports progress until cancelled.', []),
+            new ToolDescription('needs_input', 'Asks the user to approve, then reports the answer.', []),
             new ToolDescription('explode', 'Throws something unexpected.', []),
             new ToolDescription('unencodable', 'Returns bytes JSON cannot carry.', []),
             new ToolDescription('unencodable_error', 'Raises a protocol error JSON cannot carry.', []),
@@ -87,14 +96,18 @@ final class ProbeApplication implements McpApplication
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult {
-        $this->calls[] = ['name' => $name, 'arguments' => $arguments, 'context' => $context];
+    ): ToolResult|InputRequiredResult {
+        $this->calls[] = ['name' => $name, 'arguments' => $arguments, 'protocol' => $protocol, 'context' => $context];
 
         return match ($name) {
             'progress' => $this->reportProgress($progress),
             'refuse' => ToolResult::error('Refused.'),
             'protocol_failure' => throw JsonRpcException::invalidParams('The tool says these params are wrong.'),
+            'needs_elicitation' => throw JsonRpcException::missingRequiredClientCapability(['elicitation' => new stdClass()]),
+            'cancellable' => $this->untilCancelled($progress),
+            'needs_input' => self::approval($protocol),
             'explode' => throw new RuntimeException('A secret path: /etc/passwd'),
             // Valid PHP strings that json_encode() refuses: a consumer
             // chooses these bytes, and the protocol boundary has to
@@ -133,6 +146,34 @@ final class ProbeApplication implements McpApplication
         }
 
         return new ResourceResult($uri, 'text/markdown', "# Probe\n");
+    }
+
+    /**
+     * Records whether it saw the cancellation before reporting, then
+     * reports, which throws once the call is cancelled.
+     */
+    private function untilCancelled(ProgressEmitter $progress): ToolResult
+    {
+        $this->cancellationSeen = $progress->isCancelled();
+        $progress->report(1);
+
+        return ToolResult::text('not cancelled');
+    }
+
+    /**
+     * Asks for approval under the key `approve`, then answers with the
+     * action the retry carried.
+     */
+    private static function approval(ProtocolContext $protocol): ToolResult|InputRequiredResult
+    {
+        $request = new ElicitationRequest('Proceed?', ['type' => 'object', 'properties' => []]);
+        $answer = $protocol->inputResponses?->approve ?? null;
+
+        if ($answer === null) {
+            return new InputRequiredResult(['approve' => $request], 'opaque-state');
+        }
+
+        return ToolResult::text(ElicitationResponse::fromWire($answer, $request, 'approve')->action->value);
     }
 
     private function reportProgress(ProgressEmitter $progress): ToolResult

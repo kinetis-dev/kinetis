@@ -33,8 +33,12 @@ final class RecordingHandler implements MessageHandler
      * @return array<string, mixed>|null
      */
     #[\Override]
-    public function handle(array $message, ?Closure $emit = null, ?object $context = null): ?array
-    {
+    public function handle(
+        array $message,
+        ?Closure $emit = null,
+        ?object $context = null,
+        ?Closure $cancelled = null,
+    ): ?array {
         $this->messages[] = $message;
 
         if ($emit !== null) {

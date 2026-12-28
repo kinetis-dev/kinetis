@@ -23,6 +23,10 @@ use stdClass;
  * it, or requires it to be anything: a consumer that needs a per-message
  * container, scope or unit of work supplies its own and knows its own
  * type back.
+ *
+ * $protocol is the call's own {@see ProtocolContext}: the era and version
+ * the request speaks and the client capabilities it declared, which hold
+ * for this call only.
  */
 interface McpApplication
 {
@@ -57,13 +61,25 @@ interface McpApplication
      * encoded is answered as that same generic internal error rather than
      * repaired: altered content under a successful result would be a
      * worse answer than an honest failure.
+     *
+     * A call that needs a client capability $protocol does not declare
+     * throws {@see JsonRpcException::missingRequiredClientCapability()}.
+     *
+     * A call that cannot finish without the user returns an
+     * {@see InputRequiredResult}; the client retries it with the answers
+     * in $protocol's `inputResponses` and the state in its `requestState`.
+     *
+     * An implementation of {@see McpTasks} may return a {@see Task}
+     * instead, once the task exists, but only when $protocol declares the
+     * tasks extension.
      */
     public function callTool(
         string $name,
         stdClass $arguments,
         ProgressEmitter $progress,
+        ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult;
+    ): ToolResult|InputRequiredResult|Task;
 
     /**
      * $uri is always one of {@see resources()}'s own URIs. Failure

@@ -72,7 +72,7 @@ final class JsonRpcCodec
         if (!self::isJsonObject($message)) {
             // A bare scalar, null, or a top-level array, which object
             // mode has already made a plain PHP array, so this one check
-            // covers a batch too. Batching is not part of this revision,
+            // covers a batch too. Batching is part of neither revision,
             // and a batch carries no id to answer under regardless.
             return self::invalid(null);
         }
@@ -149,7 +149,7 @@ final class JsonRpcCodec
 
     /**
      * The id to answer an invalid request under: the message's own when
-     * it is one this revision admits, and null otherwise.
+     * it is one this server admits, and null otherwise.
      */
     private static function safeId(mixed $message): string|int|null
     {
@@ -159,9 +159,9 @@ final class JsonRpcCodec
     }
 
     /**
-     * The JSON-RPC id domain MCP 2025-06-18 admits: a string or an
-     * integer. Null is excluded (the revision states an id MUST NOT be
-     * null), and so are booleans, floats and structured values, which are
+     * The JSON-RPC id domain this server admits in both eras: a string or
+     * an integer. Null is excluded (neither revision admits a null request
+     * id), and so are booleans, floats and structured values, which are
      * rejected rather than coerced.
      *
      * @phpstan-assert-if-true string|int $value

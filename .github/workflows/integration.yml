@@ -507,7 +507,7 @@ jobs:
           POSTGRES_HOST: 127.0.0.1
 
   workflow:
-    name: workflow (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
+    name: workflow and mcp-tasks (${{ matrix.mysql.name }} + Postgres, PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -563,6 +563,19 @@ jobs:
         # ci.yml run of the same suite stays database-free. The crash
         # tests end worker processes of their own mid-step.
         working-directory: packages/workflow
+        run: vendor/bin/phpunit
+        env:
+          MYSQL_HOST: 127.0.0.1
+          POSTGRES_HOST: 127.0.0.1
+
+      # kinetis/mcp-tasks runs its tasks as these workflows, on the same
+      # servers: each test recreates the workflow, queue and task tables.
+      - name: Install mcp-tasks dependencies
+        working-directory: packages/mcp-tasks
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Env-gated mcp-tasks integration suite
+        working-directory: packages/mcp-tasks
         run: vendor/bin/phpunit
         env:
           MYSQL_HOST: 127.0.0.1
@@ -1754,3 +1767,128 @@ jobs:
         env:
           SEARCH_OPENSEARCH_SECURE_HOST: https://127.0.0.1:9201
           SEARCH_OPENSEARCH_PASSWORD: Kinetis-CI-Verify-2026!
+
+  mcp-conformance:
+    name: MCP conformance suite (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    # Reports without gating: the suite is an external yardstick, and a new
+    # release of it must not block a merge. A scenario that newly fails, or
+    # a baselined one that starts passing, still fails the job so the result
+    # shows in the run.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # A spec revision, or the io.modelcontextprotocol/tasks extension's
+        # scenarios; each has baseline-<suite>.yml beside the fixture.
+        suite: ['2026-07-28', '2025-06-18', 'tasks']
+    services:
+      # kinetis/mcp-tasks keeps its tasks with their workflow runs and
+      # queue jobs on this database.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    env:
+      # Pinned: the baselines name scenarios and check ids of this release.
+      CONFORMANCE_VERSION: 0.2.0
+      APP_ENV: development
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_NAME: testdb
+      DB_USER: testuser
+      DB_PASSWORD: testpass
+      QUEUE_CONNECTION: sql
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install the fixture application
+        working-directory: packages/mcp/tests/Conformance
+        run: composer install --no-interaction --prefer-dist
+
+      # The tables come from the installed packages' Postgres stubs, as an
+      # application copies them. Each worker runs one task at a time, and a
+      # scenario's 60-second slow_compute holds its worker until it is
+      # cancelled or, when a scenario leaves it running, ends.
+      - name: Migrate and start the queue workers
+        working-directory: packages/mcp/tests/Conformance
+        run: |
+          mkdir migrations
+          cp vendor/kinetis/workflow/resources/migrations/create_kinetis_workflow_tables.pgsql.php.stub \
+            migrations/20260101000000_create_kinetis_workflow_tables.php
+          cp vendor/kinetis/queue-sql/resources/migrations/create_kinetis_queue_jobs_table.pgsql.php.stub \
+            migrations/20260101000001_create_kinetis_queue_jobs_table.php
+          cp vendor/kinetis/mcp-tasks/resources/migrations/create_kinetis_mcp_tasks_table.pgsql.php.stub \
+            migrations/20260101000002_create_kinetis_mcp_tasks_table.php
+          vendor/bin/kinetis migrate
+          for worker in 1 2 3 4 5 6 7 8; do
+            vendor/bin/kinetis queue:work > "$RUNNER_TEMP/worker-$worker.log" 2>&1 &
+          done
+
+      # php -S is the SAPI the suite is pointed at: opcache off so the
+      # fixture is read as written, and enable_post_data_reading=0 as the
+      # framework requires. The origin allow-list is what the suite's
+      # DNS-rebinding scenarios need besides a localhost URL.
+      - name: Start the fixture server
+        working-directory: packages/mcp/tests/Conformance
+        env:
+          MCP_HTTP_PUBLIC: 'true'
+          MCP_ALLOWED_ORIGINS: http://localhost:8080
+        run: |
+          MCP_STATE_KEY=$(openssl rand -hex 32)
+          export MCP_STATE_KEY
+          php -d opcache.enable=0 -d enable_post_data_reading=0 \
+            -S localhost:8080 -t public public/index.php > "$RUNNER_TEMP/server.log" 2>&1 &
+          timeout 30 bash -c 'until curl -s -o /dev/null http://localhost:8080/mcp; do sleep 0.5; done'
+
+      - name: Run the conformance suite
+        if: matrix.suite != 'tasks'
+        run: >-
+          npx --yes "@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}" server
+          --url http://localhost:8080/mcp
+          --spec-version "${{ matrix.suite }}"
+          --expected-failures "packages/mcp/tests/Conformance/baseline-${{ matrix.suite }}.yml"
+
+      # One scenario at a time: a suite run without --spec-version adds
+      # every extension's scenarios to the 2026-07-28 ones, and none
+      # selects a single extension.
+      - name: Run the tasks extension scenarios
+        if: matrix.suite == 'tasks'
+        run: |
+          status=0
+          for scenario in tasks-lifecycle tasks-capability-negotiation tasks-wire-fields \
+            tasks-request-state-removal tasks-mrtr-input tasks-request-headers \
+            tasks-dispatch-and-envelope tasks-status-notifications \
+            tasks-required-task-error tasks-mrtr-composition; do
+            npx --yes "@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}" server \
+              --url http://localhost:8080/mcp --scenario "$scenario" \
+              --expected-failures packages/mcp/tests/Conformance/baseline-tasks.yml || status=1
+          done
+          exit "$status"
+
+      - name: Server and worker logs
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP"/server.log "$RUNNER_TEMP"/worker-*.log

@@ -33,6 +33,29 @@ final class StdioLoopTest extends TestCase
         ], $frames);
     }
 
+    /**
+     * The era is chosen per line, never per process: a modern discover, a
+     * legacy handshake and a legacy list in the same process are each
+     * answered in their own era, and a later modern line is not affected
+     * by the handshake before it.
+     */
+    public function test_both_eras_are_served_line_by_line_by_the_same_process(): void
+    {
+        $meta = '"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}';
+        $frames = self::framesFor(
+            '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{' . $meta . '}}' . "\n"
+            . '{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0"}}}' . "\n"
+            . '{"jsonrpc":"2.0","id":3,"method":"ping"}' . "\n"
+            . '{"jsonrpc":"2.0","id":4,"method":"ping","params":{' . $meta . '}}' . "\n",
+        );
+
+        self::assertCount(4, $frames);
+        self::assertStringContainsString('"supportedVersions":["2026-07-28"]', $frames[0]);
+        self::assertStringContainsString('"protocolVersion":"2025-06-18"', $frames[1]);
+        self::assertSame('{"jsonrpc":"2.0","id":3,"result":{}}', $frames[2]);
+        self::assertStringContainsString('"code":-32601', $frames[3]);
+    }
+
     public function test_a_final_line_at_eof_without_a_terminator_is_a_complete_message(): void
     {
         self::assertSame(

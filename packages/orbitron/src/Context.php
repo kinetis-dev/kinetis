@@ -92,7 +92,7 @@ final readonly class Context
     /** @var array{binary: string, protocolVersion: string, tools: list<array{name: string, effect: string}>, resources: list<array{uri: string, effect: string}>} */
     private const array MCP = [
         'binary' => 'vendor/bin/kinetis-orbitron-mcp',
-        'protocolVersion' => '2025-06-18',
+        'protocolVersion' => '2026-07-28 and 2025-06-18',
         'tools' => [
             [
                 'name' => 'orbitron_inspect',

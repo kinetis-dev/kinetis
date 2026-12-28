@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kinetis\Neuron\Tests\Fixtures\Tools;
 
 use Kinetis\Mcp\Attributes\McpTool;
+use Kinetis\Mcp\Elicitation;
 use Kinetis\McpProtocol\ToolResult;
 use Kinetis\Validation\Constraints\GreaterThan;
 use Kinetis\Validation\ObjectMap;
@@ -61,6 +62,15 @@ final readonly class SupportToolController
     public function whoAmI(): string
     {
         return $this->caller->name;
+    }
+
+    /** @return array<string, mixed> */
+    #[McpTool(name: 'confirm_refund', description: 'Refund an order once the user approves')]
+    public function confirmRefund(int $orderId, Elicitation $elicitation): array
+    {
+        $answer = $elicitation->elicit('approve', "Refund order {$orderId}?", ['type' => 'object', 'properties' => []]);
+
+        return ['refunded' => $answer->accepted()];
     }
 
     #[McpTool(name: 'refuse', description: 'Refuse with a reason')]

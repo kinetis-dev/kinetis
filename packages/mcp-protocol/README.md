@@ -5,7 +5,7 @@
 <p align="center">
   <strong>kinetis/mcp-protocol</strong>
   <br>
-  <strong>MCP 2025-06-18 over JSON-RPC, as a framework-agnostic library</strong>
+  <strong>MCP 2026-07-28 and 2025-06-18 over JSON-RPC, as a framework-agnostic library</strong>
 </p>
 
 <p align="center">
@@ -23,9 +23,10 @@ API-first applications, developed in the
 [kinetis-dev/kinetis](https://github.com/kinetis-dev/kinetis) monorepo.
 
 The [Model Context Protocol](https://modelcontextprotocol.io) mechanics
-three Kinetis servers share: JSON-RPC 2.0 envelopes, one MCP revision,
-typed tool and resource descriptions, progress notifications, and a
-checked newline-delimited stdio loop. It requires PHP and nothing else.
+three Kinetis servers share: JSON-RPC 2.0 envelopes, both MCP eras,
+typed tool and resource descriptions, progress notifications,
+cooperative cancellation, and a checked newline-delimited stdio loop. It
+requires PHP and nothing else.
 
 ## Install
 
@@ -35,20 +36,52 @@ composer require kinetis/mcp-protocol
 
 ## What it owns
 
-- **One revision, `2025-06-18`.** `initialize` always selects it,
-  whichever revision the client asks for. The specification's rule is
-  that a server answers with a version it supports and the client decides
-  whether to continue.
+- **Two eras, chosen per message.** A request whose
+  `_meta["io.modelcontextprotocol/protocolVersion"]` names a version is
+  served as revision `2026-07-28`; a version this server does not
+  implement is refused with -32022. Every message without that key is
+  served as revision `2025-06-18`, which `initialize` always selects,
+  whichever revision the client asks for. Nothing about a message's era
+  is remembered for the next one.
+- **Modern results.** Every `2026-07-28` result carries
+  `resultType: "complete"` and the server's identity in `_meta`. The
+  `server/discover`, list and read results carry `ttlMs: 0` and a
+  `cacheScope`: `public` for discovery and the lists, `private` for a
+  read. A modern resource not found is -32602; a legacy one keeps -32002.
 - **Envelope validation.** One decode and structural-validation path for
   every transport, preserving JSON object-versus-array identity so `{}`
   and `[]` stay distinct all the way to a tool's arguments.
-- **`initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-  `resources/read`**, and the notification rules around them.
+- **Methods.** `tools/list`, `tools/call`, `resources/list` and
+  `resources/read` in both eras; `server/discover` and
+  `subscriptions/listen` in the modern era; `initialize` and `ping` in
+  the legacy era. `subscriptions/listen` grants no notification type: it
+  acknowledges an empty filter and completes at once.
+- **Per-request protocol context.** `callTool()` receives a
+  `ProtocolContext`: the era, the version and the client capabilities
+  that request declared. A legacy request carries none, because a legacy
+  client declares them once, in `initialize`, and nothing is kept.
 - **Tool results.** One text content block and `isError`.
   `ToolResult::structured($text, $document, $isError)` also sends the
   associative array that text encodes as `structuredContent`, always a
   JSON object, for clients that read structured output; the text block
   stays for every other client. No output schema is published.
+- **Elicitation.** `callTool()` may return an `InputRequiredResult` of
+  keyed form-mode `ElicitationRequest`s and an opaque `requestState`,
+  which a modern client answers by retrying the call with
+  `inputResponses`; `ElicitationResponse::fromWire()` checks each answer
+  against its schema. A client that did not declare form elicitation is
+  refused with -32021, and a legacy call gets an error result instead.
+  The package treats `requestState` as opaque: the consumer signs and
+  verifies it.
+- **Tasks.** An application that also implements `McpTasks` serves the
+  `io.modelcontextprotocol/tasks` extension: its `callTool()` may return
+  a `Task`, sent as `resultType: "task"`, and it answers `tasks/get`,
+  `tasks/update` and `tasks/cancel`. The server advertises the extension
+  and refuses a request that does not declare it with -32021.
+- **Cancellation.** A transport that observes a cancelled call passes a
+  signal to `MessageHandler::handle()`; `ProgressEmitter::isCancelled()`
+  then answers true and `report()` throws `RequestCancelledException`.
+  The stdio loop handles one message at a time, so it never observes one.
 - **Stdio framing.** Bounded reads, a 2 MiB payload cap, checked partial
   writes, and progress notifications ordered before the final response.
 
@@ -68,6 +101,7 @@ A consumer implements `McpApplication` and hands it to `McpServer`:
 use Kinetis\McpProtocol\McpApplication;
 use Kinetis\McpProtocol\McpServer;
 use Kinetis\McpProtocol\ProgressEmitter;
+use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
 use Kinetis\McpProtocol\ServerInfo;
@@ -91,7 +125,13 @@ final class Clock implements McpApplication
         return [];
     }
 
-    public function callTool(string $name, stdClass $arguments, ProgressEmitter $progress, ?object $context): ToolResult
+    public function callTool(
+        string $name,
+        stdClass $arguments,
+        ProgressEmitter $progress,
+        ProtocolContext $protocol,
+        ?object $context,
+    ): ToolResult
     {
         return ToolResult::text(new DateTimeImmutable('now', new DateTimeZone('UTC'))->format(DATE_ATOM));
     }

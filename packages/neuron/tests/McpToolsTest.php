@@ -13,6 +13,7 @@ use Kinetis\Mcp\McpRegistry;
 use Kinetis\McpProtocol\McpServer;
 use Kinetis\McpProtocol\ServerInfo;
 use Kinetis\Neuron\McpTools;
+use Kinetis\Neuron\ScopedMcpTool;
 use Kinetis\Neuron\Tests\Fixtures\Tools\Caller;
 use Kinetis\Neuron\Tests\Fixtures\Tools\SupportToolController;
 use NeuronAI\Agent\Agent;
@@ -141,6 +142,28 @@ final class McpToolsTest extends TestCase
         self::assertInstanceOf(ToolOutput::class, $output);
         self::assertTrue($output->isError());
         self::assertSame('Refunds need a manager.', $output->getText());
+    }
+
+    public function test_a_tool_that_asks_the_user_returns_an_error_and_the_run_carries_on(): void
+    {
+        $output = $this->execute('confirm_refund', '{"orderId":7}');
+
+        self::assertInstanceOf(ToolOutput::class, $output);
+        self::assertTrue($output->isError());
+        self::assertSame(ScopedMcpTool::CANNOT_ASK, $output->getText());
+
+        $provider = new FakeAIProvider(
+            new ToolCallMessage(null, [new ToolCall('confirm_refund', 'call-1', ['orderId' => 7])]),
+            new AssistantMessage('I cannot refund it without your approval.'),
+        );
+        $agent = Agent::make()
+            ->setAiProvider($provider)
+            ->setThreadId('thread-1')
+            ->addTool(new McpTools($this->registry, $this->requestScope())->select('confirm_refund'));
+
+        $agent->chat(new UserMessage('Refund order 7'));
+
+        self::assertSame(2, $provider->getCallCount(), 'the tool result went back to the model');
     }
 
     public function test_any_other_failure_propagates_out_of_the_agent_run(): void

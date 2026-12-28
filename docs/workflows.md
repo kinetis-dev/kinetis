@@ -249,7 +249,12 @@ final readonly class OrderController
   At its next context call the run sees `WorkflowCancelled`, once, so a
   `catch` can compensate. A run that lets it escape settles as failed;
   one that catches it and returns completes. `cancel()` returns false
-  for a run that does not exist or has settled.
+  for a run that does not exist or has settled. Work that makes no
+  context call for a long time calls `$wf->stopIfCancelled()` between
+  its pieces: it reads whether the run was cancelled, records nothing,
+  and when it was, throws `WorkflowCancelled` for good. Every later call
+  throws it again, and the run settles as failed with it however
+  `run()` ends, even before it has replayed its recorded calls.
 - `status()` returns the run's state, `Running`, `Completed` or
   `Failed`, what `run()` returned, and the class and message of what
   escaped it, or null for an unknown id.
@@ -281,6 +286,8 @@ position, the run settles as failed with `NondeterministicWorkflow`
 before any closure of the changed code runs. Removing a recorded call
 fails the run the same way: a `run()` that returns or throws before
 reaching every recorded call settles as failed, not with its outcome.
+The one exception is a run stopped by `stopIfCancelled()`, which settles
+as failed with `WorkflowCancelled` wherever it stopped.
 
 That makes the deploy rule:
 

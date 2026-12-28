@@ -298,6 +298,7 @@ neuron-durable
 :hidden:
 
 mcp
+mcp-tasks
 mcp-docs
 orbitron
 ```
