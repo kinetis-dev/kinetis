@@ -237,7 +237,10 @@ check last; {doc}`appendix-mcp`'s "The `mcp` middleware group" gives the
 priorities and exact responses. A deployment that pre-warms
 `.kinetis-cache/` runs `kinetis build` whenever the group's members
 change, including a `kinetis/mcp` upgrade (see "Compiled group
-membership" there).
+membership" there). An artifact an older `kinetis/mcp` built is
+rejected with `InvalidCacheArtifactException`; the boot that rejects it
+compiles live and publishes a new one, which `kinetis build` in the
+upgrade deploy does ahead of time.
 
 ## Each message is its own request
 

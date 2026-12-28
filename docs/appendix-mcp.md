@@ -745,7 +745,12 @@ that changes the group's members (adding an authentication middleware,
 or upgrading `kinetis/mcp`), or it keeps serving `/mcp` with the
 membership it was built with. Development's live discovery, and a
 production deployment that compiles lazily against an empty
-`.kinetis-cache/`, pick up the change with nothing extra to do.
+`.kinetis-cache/`, pick up the change with nothing extra to do. An
+artifact built by a `kinetis/mcp` older than 1.13, whose tools carry no
+task mode, is rejected with
+`Kinetis\Cache\Exception\InvalidCacheArtifactException`, and the boot
+that rejects it compiles live and publishes a new one, so the upgrade
+deploy runs `kinetis build` to spare its workers that compile.
 
 ## Request scope and disposal
 
