@@ -70,7 +70,16 @@ final readonly class McpToolTask
      */
     public function run(WorkflowContext $wf, string $taskId): array
     {
-        $task = $this->store->find($taskId) ?? throw new LogicException("MCP task {$taskId} has no record, or it expired.");
+        $task = $this->store->find($taskId);
+
+        if ($task === null) {
+            // Pruned: its run was cancelled with the row's deletion, and
+            // ends as that cancellation before anything is replayed.
+            $wf->stopIfCancelled();
+
+            throw new LogicException("MCP task {$taskId} has no record, or it expired.");
+        }
+
         $user = $this->restoreUser($taskId, $task['principal_class'], $task['principal_id']);
 
         if ($user !== null) {

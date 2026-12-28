@@ -209,7 +209,8 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
      * question an expired task asked, so without the cancellation its run
      * would wait for that answer forever and `workflow:prune` would never
      * delete it. The cancelled run's continuation no longer finds the
-     * task, so the run settles as failed and `workflow:prune` deletes it.
+     * task and stops there, before replaying anything, so the run settles
+     * as cancelled and `workflow:prune` deletes it.
      * A run that has already settled is left as it is.
      *
      * @return int the tasks deleted

@@ -32,6 +32,7 @@ use Kinetis\Persistence\SqlConnectionFactory;
 use Kinetis\Queue\QueueInterface;
 use Kinetis\Queue\QueueWorker;
 use Kinetis\QueueSql\SqlQueue;
+use Kinetis\Workflow\Exception\WorkflowCancelled;
 use Kinetis\Workflow\WorkflowEngine;
 use Kinetis\Workflow\WorkflowRegistry;
 use Kinetis\Workflow\WorkflowState;
@@ -350,7 +351,7 @@ final class TasksTest extends TestCase
 
     /**
      * A task left waiting on a question nobody answers: pruning it cancels
-     * its run, which settles, so workflow:prune can delete it.
+     * its run, which settles as cancelled, so workflow:prune can delete it.
      *
      * @param 'mysql'|'pgsql' $dialect
      */
@@ -371,6 +372,7 @@ final class TasksTest extends TestCase
         $status = $workflows->status("mcp-task:{$id}");
         self::assertNotNull($status);
         self::assertSame(WorkflowState::Failed, $status->state, 'the run settles instead of waiting forever');
+        self::assertSame(WorkflowCancelled::class, $status->failureClass, 'as its cancellation, not as a replay short of its records');
         self::assertSame(['approve_refund before asking'], TaskToolRuns::$runs, 'the tool does not run again without its task');
         self::assertSame([], $this->errors);
 
