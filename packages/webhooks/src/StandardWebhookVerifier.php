@@ -36,6 +36,7 @@ final readonly class StandardWebhookVerifier
         #[SensitiveParameter] array $secrets,
         private int $toleranceSeconds = 300,
     ) {
+        // @phpstan-ignore function.alreadyNarrowedType (PHP does not enforce the list type)
         if ($secrets === [] || !array_is_list($secrets)) {
             throw new InvalidArgumentException('A webhook verifier needs a non-empty list of secrets.');
         }

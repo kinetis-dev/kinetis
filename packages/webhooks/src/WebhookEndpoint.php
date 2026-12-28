@@ -40,6 +40,7 @@ final readonly class WebhookEndpoint
             throw new InvalidArgumentException('A webhook endpoint URL must be an absolute http or https URL with a host and no userinfo.');
         }
 
+        // @phpstan-ignore function.alreadyNarrowedType, identical.alwaysFalse, booleanOr.alwaysFalse (PHP does not enforce the non-empty list type)
         if ($secrets === [] || !array_is_list($secrets)) {
             throw new InvalidArgumentException('A webhook endpoint needs a non-empty list of secrets.');
         }

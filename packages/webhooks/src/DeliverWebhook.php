@@ -165,7 +165,7 @@ final readonly class DeliverWebhook implements Job
         $id = 'msg_';
 
         for ($i = 0; $i < 26 * 5; $i += 5) {
-            $id .= self::ID_ALPHABET[bindec(substr($bits, $i, 5))];
+            $id .= self::ID_ALPHABET[(int) bindec(substr($bits, $i, 5))];
         }
 
         return $id;

@@ -73,8 +73,6 @@ final readonly class GuardedSocketConnector implements SocketConnector
             }
         }
 
-        \assert($failure !== null);
-
         throw $failure;
     }
 
