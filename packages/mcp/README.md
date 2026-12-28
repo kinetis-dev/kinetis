@@ -51,7 +51,11 @@ everything after it in 2025-06-18. The server keeps no session state, so
 one instance serves a persistent stdio process and a stateless HTTP
 route alike. A 2026-07-28 tool call streamed over HTTP is cancelled when
 its client closes the stream: `ProgressReporter::isCancelled()` turns
-true and the next `report()` throws. Every message is its own
+true and the next `report()` throws. A tool can ask the user for an
+approval or a value through an injected `Elicitation`: the call returns
+the question, the client retries it with the answer, and the tool runs
+again from the start, so its action must be idempotent on its arguments.
+The answers travel in a `requestState` signed with `MCP_STATE_KEY`. Every message is its own
 unit of work: a fresh request scope,
 transaction rollback for anything a tool leaves open, disposal once the
 response is written. The `mcp` middleware group authenticates the HTTP
@@ -92,6 +96,7 @@ Read from the environment (or `.env`) via `Kinetis\Config`:
 | --- | --- | --- |
 | `MCP_ALLOWED_ORIGINS` | *(empty)* | Comma-separated exact `Origin` values allowed on `/mcp`. Empty rejects any request that sends an `Origin` header at all; requests without one (CLI clients, server-to-server) always pass. |
 | `MCP_HTTP_PUBLIC` | `false` | Serves `/mcp` to unauthenticated callers. Left at `false`, a request no `mcp`-group middleware registered a `CurrentUserInterface` for is answered `401` before anything is dispatched; see the "Securing the HTTP transport" section at [kinetis.dev/docs/mcp.html](https://kinetis.dev/docs/mcp.html). |
+| `MCP_STATE_KEY` | *(unset)* | The key, at least 32 bytes, that signs the state of a tool asking the user for input; generate one with `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`. Unset, such a call fails with an internal error and nothing is issued or accepted. Needed only by tools that call `Elicitation::elicit()`. |
 | `MCP_DISCOVERY_PATHS` | *(unset)* | Comma-separated sub-paths (relative to each PSR-4 base directory) restricting tool/resource discovery, for a large application that wants a bounded scan. |
 
 ## Installation

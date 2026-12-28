@@ -304,6 +304,74 @@ cannot be cancelled while it runs: stdio handles one message at a time,
 so a `notifications/cancelled` is read only after the call it names has
 been answered.
 
+## Ask the user
+
+A tool that must not act without a person's go-ahead, or that needs a
+value only they can give, asks for it with `Elicitation`, which the
+server injects by type like `ProgressReporter`:
+
+```{code-block} php
+use Kinetis\Mcp\Attributes\McpTool;
+use Kinetis\Mcp\Elicitation;
+
+// A method on a tool class whose constructor injects $orders.
+#[McpTool(name: 'refund_order', description: 'Refund an order once the user approves')]
+public function refund(int $orderId, Elicitation $elicitation): array
+{
+    $order = $this->orders->find($orderId);
+
+    $answer = $elicitation->elicit('approve', "Refund {$order->total} EUR for order {$orderId}?", [
+        'type' => 'object',
+        'properties' => ['reason' => ['type' => 'string', 'maxLength' => 200]],
+    ]);
+
+    if (!$answer->accepted()) {
+        return ['refunded' => false, 'action' => $answer->action->value];
+    }
+
+    $this->orders->refund($orderId, $answer->content['reason'] ?? null);
+
+    return ['refunded' => true];
+}
+```
+
+`elicit()` takes a key naming the question, the message the user sees,
+and the form as a flat JSON Schema object: strings, numbers, integers,
+booleans and enums, with `'properties' => []` asking for approval
+alone. The answer is an `ElicitationResponse`: its `action` is
+`Accept`, `Decline` or `Cancel`, and an accepted answer's `content` holds
+the submitted values, already checked against the schema.
+
+The call does not wait for the answer. Revision `2026-07-28` asks
+through the client: the first time the tool reaches `elicit()` for a
+key, the call stops and the client receives the question. Once the user
+answers, the client calls the tool again with the same arguments and
+the answer, and the tool runs from the start; this time `elicit()`
+returns the answer. A tool asking two things stops twice, and the first
+answer comes back on the third run as well. So:
+
+- Everything before the last `elicit()` runs on every round. Read
+  first, ask, and only then change anything.
+- Make the action idempotent on the tool's arguments. An answer is not
+  single-use: the client can repeat the final call within the answer's
+  ten-minute lifetime and run the action again. A tool that must act at
+  most once records that it has, keyed on its arguments.
+- Let the exception `elicit()` throws while it waits propagate. It is
+  how the call stops, and it is not logged as a failure.
+
+The answers travel through the client in a `requestState` the server
+signs with `MCP_STATE_KEY` (see {doc}`appendix-configuration`), which
+must be set before any tool asks: without it, the call fails with
+`Internal error.`. The state is bound to the tool, its arguments and the
+caller, so it cannot be replayed for another call or by another user.
+
+Only a client that declares form elicitation can be asked; any other
+`2026-07-28` client gets `-32021`, an HTTP `400`. A `2025-06-18` client
+cannot be asked at all, because that revision asks through a session
+this server does not keep: the call ends as an error result saying the
+tool needs a `2026-07-28` client. {doc}`appendix-mcp`'s "Elicitation"
+has the wire shapes, the schema subset and every refusal.
+
 ## Error handling
 
 A tool that runs and fails returns an ordinary result with
@@ -362,7 +430,8 @@ public function publish(int $id): array|ToolResult
 
 Problems with the request itself (invalid JSON, an unknown method, an
 unregistered tool name or resource URI, a malformed parameter, an
-unsupported protocol version) are JSON-RPC error responses. {doc}`appendix-mcp`'s "Error catalogue" lists
+unsupported protocol version, an answer or a `requestState` the server
+cannot accept) are JSON-RPC error responses. {doc}`appendix-mcp`'s "Error catalogue" lists
 each code, and "HTTP status codes" its status.
 
 ## See also

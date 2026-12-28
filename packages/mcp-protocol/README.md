@@ -65,6 +65,14 @@ composer require kinetis/mcp-protocol
   associative array that text encodes as `structuredContent`, always a
   JSON object, for clients that read structured output; the text block
   stays for every other client. No output schema is published.
+- **Elicitation.** `callTool()` may return an `InputRequiredResult` of
+  keyed form-mode `ElicitationRequest`s and an opaque `requestState`,
+  which a modern client answers by retrying the call with
+  `inputResponses`; `ElicitationResponse::fromWire()` checks each answer
+  against its schema. A client that did not declare form elicitation is
+  refused with -32021, and a legacy call gets an error result instead.
+  The package treats `requestState` as opaque: the consumer signs and
+  verifies it.
 - **Cancellation.** A transport that observes a cancelled call passes a
   signal to `MessageHandler::handle()`; `ProgressEmitter::isCancelled()`
   then answers true and `report()` throws `RequestCancelledException`.

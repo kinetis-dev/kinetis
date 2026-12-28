@@ -71,7 +71,9 @@ inferred from an earlier request. A consumer whose tool needs a
 capability the request did not declare throws
 `JsonRpcException::missingRequiredClientCapability()`, which answers
 `-32021` with `data.requiredCapabilities` in the `ClientCapabilities`
-shape, for example `{"elicitation": {}}`. `kinetis/mcp` requires none.
+shape, for example `{"elicitation": {"form": {}}}`. In `kinetis/mcp` that
+is a tool asking the user without the client declaring form elicitation
+(see "Elicitation").
 
 `server/discover` answers:
 
@@ -320,12 +322,12 @@ consumer code.
 | `-32700` | `Parse error.` | The body or line is not valid JSON, or a stdio line exceeded the payload cap. |
 | `-32600` | `Invalid Request.` | The envelope is malformed, including a top-level array. HTTP also uses it, with its own message, for a missing or unsupported legacy `MCP-Protocol-Version`. |
 | `-32601` | `Method not found: "…".` | The method is not one this server answers in the request's era (see "Protocol revisions"). |
-| `-32602` | varies | A named object has the wrong shape; `name`, `uri`, `protocolVersion`, `capabilities`, `clientInfo`, the modern `_meta` version or capabilities, or listen's `notifications` is missing or malformed; `progressToken` has the wrong type; a `cursor` was sent; the tool name is not registered; or, in the modern era, `resources/read` names a URI the consumer does not publish, with `error.data.uri`. |
+| `-32602` | varies | A named object has the wrong shape; `name`, `uri`, `protocolVersion`, `capabilities`, `clientInfo`, the modern `_meta` version or capabilities, or listen's `notifications` is missing or malformed; `progressToken` has the wrong type; a `cursor` was sent; the tool name is not registered; in the modern era, `resources/read` names a URI the consumer does not publish, with `error.data.uri`; `inputResponses` is not an object, `requestState` not a string, an answer does not match its question, or a `requestState` is refused (see "Elicitation"). |
 | `-32002` | `Resource not found: "…".` | Legacy only: `resources/read` names a URI the consumer does not publish; `error.data.uri` carries it. |
 | `-32020` | varies | HTTP, modern only: a required header is missing or malformed, or differs from the body. |
 | `-32021` | `Missing required client capability.` | Modern only: the consumer needs a capability the request did not declare; `error.data.requiredCapabilities` names it. |
 | `-32022` | `Unsupported protocol version.` | Modern only: `_meta` names a version other than `2026-07-28`; `error.data` carries `supported` and `requested`. |
-| `-32603` | `Internal error.` | An unexpected exception outside a tool call, including a resource method that throws, or a response the consumer made unencodable. |
+| `-32603` | `Internal error.` | An unexpected exception outside a tool call, including a resource method that throws, a response the consumer made unencodable, or a tool asking the user while `MCP_STATE_KEY` is unset. |
 
 A tool that runs and fails is not in this table.
 `KinetisMcpApplication::callTool()` catches it and returns a result with
@@ -433,6 +435,137 @@ to its end. Nothing else is cancelled while it runs: not a buffered JSON
 call, not a legacy call, whose revision does not treat a disconnect as
 cancellation, and not a stdio call, because the stdio loop reads the
 next line only after the current call has been answered.
+
+## Elicitation
+
+A tool asks the user through a `Kinetis\Mcp\Elicitation`-typed
+parameter, injected by type like `ProgressReporter` and likewise
+excluded from `inputSchema`; an argument of that name is
+`unexpected_field`. Revision `2026-07-28` carries the question as a
+multi round-trip request: the call is answered with an input-required
+result, and the client retries the same `tools/call` with the answers.
+Only `tools/call` asks; a resource read never does.
+
+### The rounds
+
+The first time a run reaches `elicit($key, $message, $schema)` for a key
+it has no answer to, the call stops and is answered:
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 1, "result": {"resultType": "input_required", "inputRequests": {"approve": {"method": "elicitation/create", "params": {"mode": "form", "message": "Refund 40 EUR for order 7?", "requestedSchema": {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 200}}}}}}, "requestState": "eyJ2Ijox….Qm9n…", "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "Kinetis", "version": "1.13.0"}}}}
+```
+
+The client retries with the same `name` and `arguments`, a new id, the
+answers keyed as asked, and `requestState` unchanged:
+
+```{code-block} json
+{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "refund_order", "arguments": {"orderId": 7}, "inputResponses": {"approve": {"action": "accept", "content": {"reason": "damaged"}}}, "requestState": "eyJ2Ijox….Qm9n…", "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}}}}
+```
+
+The tool runs again from the start. Each round asks one question: a
+run stops at the first key it has no answer to, so a tool asking two
+things takes three runs, and the second state carries the first answer
+forward. A retry that leaves the pending key unanswered is asked again
+under a new state. A member of `inputResponses` the state did not ask
+for is ignored, and so are the `inputResponses` of a call carrying no
+`requestState`: answers reach a tool only under a verified state.
+
+Over HTTP the input-required result is an ordinary `200`, streamed in
+the final event when the call carried a progress token.
+
+### What may be asked
+
+`requestedSchema` is the revision's restricted subset, checked when the
+tool calls `elicit()`: `type: "object"`, `properties`, an optional
+`required` naming them and an optional `$schema`, and nothing else. Each
+property is one of:
+
+| Kind | Schema |
+|---|---|
+| String | `type: "string"`, optional `minLength`, `maxLength`, `format` (`email`, `uri`, `date`, `date-time`), `default` |
+| Number | `type: "number"` or `"integer"`, optional `minimum`, `maximum`, `default` |
+| Boolean | `type: "boolean"`, optional `default` |
+| Single-select enum | `type: "string"` with `enum` (optionally `enumNames`), or `oneOf` of `const`/`title` pairs |
+| Multi-select enum | `type: "array"`, `items` of `type: "string"` with `enum`, or of `anyOf` `const`/`title` pairs, optional `minItems`, `maxItems`, `default` |
+
+Every property may carry `title` and `description`. A nested object, an
+array of anything else, or any other keyword throws
+`InvalidArgumentException`, which fails the tool like any exception:
+`Tool execution failed.`, logged.
+
+### What is accepted
+
+An answer is `{"action": "accept" | "decline" | "cancel", "content": {…}}`.
+A declined or cancelled answer reaches the tool with no content. An
+accepted one must answer only the schema's properties, include every
+required one, and give each a value of its kind: a string within its
+length bounds (counted in characters) and among its enum values, a
+number within its range (an integer for `integer`; `5.0` counts as
+`5`), a boolean, or a list of the enum's strings within its item
+bounds. `format` is a hint for the client's form and is not checked.
+Any other answer is `-32602` naming its key, and the property when one is at fault.
+
+### The request state
+
+`requestState` is `<payload>.<signature>`, both base64url without
+padding. The payload is JSON:
+
+| Member | Meaning |
+|---|---|
+| `v` | The format version, `1` |
+| `tool` | The tool name |
+| `args` | SHA-256 of the call's `arguments`, with object members sorted at every depth |
+| `sub` | The caller: `user:` and the JSON-encoded id of the request scope's registered `CurrentUserInterface`, or `anonymous` (every stdio call) |
+| `exp` | Unix time the state expires: ten minutes after it was issued |
+| `nonce` | 16 random bytes |
+| `round` | How many times this call has asked, from `1` |
+| `answers` | The checked answers used so far, as `action` and `content` only |
+| `pending` | The keys the retry is to answer |
+
+The signature is HMAC-SHA256 under `MCP_STATE_KEY` (at least 32 bytes)
+over a fixed context string and the encoded payload, compared with
+`hash_equals()`. The state is signed, not encrypted: the client can read
+it, and it holds only the client's own answers and digests. A retry
+presenting a state is verified before the tool runs:
+
+| Refusal | Code | Message |
+|---|---|---|
+| Over 16384 bytes | `-32602` | `The "requestState" member exceeds 16384 bytes.` |
+| A bad signature or a payload of another shape | `-32602` | `The "requestState" member failed verification.` |
+| Past `exp` | `-32602` | `The "requestState" member has expired.` |
+| Another `sub` | `-32602` | `The "requestState" member was issued to another caller.` |
+| Another `tool` or `args` | `-32602` | `The "requestState" member was issued for another call.` |
+| A `round` outside 1 to 8 | `-32602` | `The "requestState" member carries more rounds than a call may take.` |
+
+Issuing is bounded too: a call asking a ninth time is `-32602` (`The
+call asked for input more than 8 times.`), and so is a state that would
+exceed 16384 bytes. Without a key no state is issued or accepted: the
+call is `-32603 Internal error.` and the missing key is logged.
+
+A state is not single-use. Within its ten minutes the client can present
+it again, with the same answers, and the tool runs again. A tool whose
+action must happen at most once records that it has, keyed on its
+arguments.
+
+### Who can be asked
+
+A `2026-07-28` request is asked only when its `clientCapabilities`
+declare form elicitation: `{"elicitation": {}}` or
+`{"elicitation": {"form": {}}}`. Otherwise the call is `-32021` with
+`data.requiredCapabilities` `{"elicitation": {"form": {}}}`, an HTTP
+`400`, and no state is issued. A `2025-06-18` request cannot be asked:
+that revision sends the question as a server-to-client request over a
+session, and this server keeps none. Its `inputResponses` and
+`requestState` are not read, and a tool that asks ends with
+`isError: true` and the text `This tool needs input from the user, which
+this server can ask for only from a client speaking MCP 2026-07-28.`
+
+A tool called in process through `McpDispatcher` (as `kinetis/neuron`
+calls one) has nobody to ask: `elicit()` throws
+`Kinetis\Mcp\Exception\ElicitationInterrupt` to the caller.
+
+A tool's telemetry span ends without a failure when the call stops to
+ask, and when the client cancelled it.
 
 ## The `mcp` middleware group
 
