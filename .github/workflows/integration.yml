@@ -1754,3 +1754,68 @@ jobs:
         env:
           SEARCH_OPENSEARCH_SECURE_HOST: https://127.0.0.1:9201
           SEARCH_OPENSEARCH_PASSWORD: Kinetis-CI-Verify-2026!
+
+  mcp-conformance:
+    name: MCP conformance suite (${{ matrix.spec-version }})
+    runs-on: ubuntu-latest
+    # Reports without gating: the suite is an external yardstick, and a new
+    # release of it must not block a merge. A scenario that newly fails, or
+    # a baselined one that starts passing, still fails the job so the result
+    # shows in the run.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        spec-version: ['2026-07-28', '2025-06-18']
+    env:
+      # Pinned: the baselines name scenarios and check ids of this release.
+      CONFORMANCE_VERSION: 0.2.0
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install the fixture application
+        working-directory: packages/mcp/tests/Conformance
+        run: composer install --no-interaction --prefer-dist
+
+      # php -S is the SAPI the suite is pointed at: opcache off so the
+      # fixture is read as written, and enable_post_data_reading=0 as the
+      # framework requires. The origin allow-list is what the suite's
+      # DNS-rebinding scenarios need besides a localhost URL.
+      - name: Start the fixture server
+        working-directory: packages/mcp/tests/Conformance
+        env:
+          APP_ENV: development
+          MCP_HTTP_PUBLIC: 'true'
+          MCP_ALLOWED_ORIGINS: http://localhost:8080
+        run: |
+          MCP_STATE_KEY=$(openssl rand -hex 32)
+          export MCP_STATE_KEY
+          php -d opcache.enable=0 -d enable_post_data_reading=0 \
+            -S localhost:8080 -t public public/index.php > "$RUNNER_TEMP/server.log" 2>&1 &
+          timeout 30 bash -c 'until curl -s -o /dev/null http://localhost:8080/mcp; do sleep 0.5; done'
+
+      - name: Run the conformance suite
+        run: >-
+          npx --yes "@modelcontextprotocol/conformance@${CONFORMANCE_VERSION}" server
+          --url http://localhost:8080/mcp
+          --spec-version "${{ matrix.spec-version }}"
+          --expected-failures "packages/mcp/tests/Conformance/baseline-${{ matrix.spec-version }}.yml"
+
+      - name: Server log
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/server.log"

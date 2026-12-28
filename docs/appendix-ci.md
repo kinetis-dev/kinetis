@@ -360,6 +360,16 @@ than through a nested `docker run` the way every other job here invokes
 them, since a job container has no Docker-in-Docker socket available by
 default.
 
+`mcp-conformance` is the one job that does not gate a merge
+(`continue-on-error`). It serves the reference tools and resources in
+`packages/mcp/tests/Conformance/` with `php -S` and runs the pinned
+`@modelcontextprotocol/conformance` suite against them, once per MCP
+revision. Each revision has an expected-failures baseline beside the
+fixture, `baseline-<revision>.yml`, naming every scenario the server
+does not serve, with the reason. A scenario that newly fails, or one in
+the baseline that starts passing, fails the run. Run it locally by
+following the job's steps.
+
 ## `infection.yml`: mutation testing
 
 Mutates source code (flipping a comparison, removing a statement,
