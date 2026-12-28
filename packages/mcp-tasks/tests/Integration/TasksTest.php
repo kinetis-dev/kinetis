@@ -8,6 +8,9 @@ use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\CurrentUserInterface;
+use Kinetis\Instrumentation\NullTelemetry;
+use Kinetis\Instrumentation\Telemetry;
+use Kinetis\Instrumentation\TelemetryInterface;
 use Kinetis\Mcp\McpRegistry;
 use Kinetis\McpProtocol\JsonObject;
 use Kinetis\McpProtocol\McpServer;
@@ -37,6 +40,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * MCP tasks end to end on a real database and a real SQL queue worker:
@@ -191,6 +195,39 @@ final class TasksTest extends TestCase
             'approve_refund before asking',
             'approve_refund after the answer',
         ], TaskToolRuns::$runs);
+    }
+
+    /**
+     * Parking for an answer and being cancelled stop the tool; neither is
+     * the tool failing, so its span ends without a failure.
+     *
+     * @param 'mysql'|'pgsql' $dialect
+     */
+    #[DataProvider('dialects')]
+    public function test_a_tool_parked_or_cancelled_in_its_task_ends_its_span_without_a_failure(string $dialect): void
+    {
+        $ended = [];
+        $backend = $this->createStub(TelemetryInterface::class);
+        $backend->method('toolCallStarted')->willReturn('span');
+        $backend->method('toolCallEnded')->willReturnCallback(static function (mixed $token, ?Throwable $failure) use (&$ended): void {
+            $ended[] = $failure;
+        });
+        Telemetry::global()->swap($backend);
+
+        try {
+            $this->boot($dialect);
+            $id = $this->start('approve_refund', ['orderId' => 7], self::TASKS_AND_FORMS);
+            $this->work();
+            self::assertSame('input_required', $this->get($id)['status']);
+
+            $this->call('tasks/cancel', ['taskId' => $id], self::TASKS);
+            $this->work();
+            self::assertSame('cancelled', $this->get($id)['status']);
+        } finally {
+            Telemetry::global()->swap(new NullTelemetry());
+        }
+
+        self::assertSame([null, null], $ended, 'one span for the run that parked, one for the run the cancellation stopped');
     }
 
     /**

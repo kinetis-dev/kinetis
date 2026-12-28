@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Mcp;
 
+use Closure;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Mcp\Exception\ElicitationInterrupt;
 use Kinetis\McpProtocol\Exception\RequestCancelledException;
@@ -90,9 +91,13 @@ final class McpDispatcher
      *
      * The tool's span ends without a failure when the call stops because
      * the client cancelled it or because it is waiting for the user: the
-     * server did not fail in either case.
+     * server did not fail in either case. $stops tells the caller's own
+     * stops apart the same way: a task runner's, whose wait for an answer
+     * or cancellation is thrown through the tool by its elicit().
      *
      * @param array<string, mixed> $arguments
+     * @param (Closure(Throwable): bool)|null $stops whether a throwable
+     *        leaving the tool is the caller stopping the call
      * @throws ValidationException
      */
     public function callTool(
@@ -101,6 +106,7 @@ final class McpDispatcher
         ?ProgressReporter $progress = null,
         ?ContainerInterface $scope = null,
         ?Elicitation $elicitation = null,
+        ?Closure $stops = null,
     ): mixed {
         $controller = ($scope ?? $this->container)->get($tool->controllerClass);
         $key = "{$tool->controllerClass}::{$tool->controllerMethod}";
@@ -120,7 +126,9 @@ final class McpDispatcher
 
             return $result;
         } catch (Throwable $e) {
-            $stopped = $e instanceof RequestCancelledException || $e instanceof ElicitationInterrupt;
+            $stopped = $e instanceof RequestCancelledException
+                || $e instanceof ElicitationInterrupt
+                || ($stops !== null && $stops($e));
             $telemetry->toolCallEnded($token, $stopped ? null : $e);
 
             throw $e;

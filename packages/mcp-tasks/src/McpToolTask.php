@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\McpTasks;
 
+use Closure;
 use Kinetis\Container\RequestScope;
 use Kinetis\Http\CurrentUserInterface;
 use Kinetis\Mcp\Elicitation;
@@ -71,20 +72,36 @@ final readonly class McpToolTask
             ?? throw new LogicException("MCP task {$taskId}'s tool \"{$task['tool']}\" is not registered in this worker.");
         /** @var stdClass $arguments */
         $arguments = json_decode($task['arguments'], flags: JSON_THROW_ON_ERROR);
-        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task): mixed {
+        // What a context call throws through the tool (the run parking
+        // for an answer, its cancellation, a lost lease) stops the call:
+        // the tool did not fail, and its span says so.
+        $stop = null;
+        $throughContext = static function (Closure $call) use (&$stop): mixed {
+            try {
+                return $call();
+            } catch (Throwable $e) {
+                $stop = $e;
+
+                throw $e;
+            }
+        };
+        $ask = function (string $key, ElicitationRequest $request) use ($wf, $taskId, $task, $throughContext): mixed {
             if (!$task['elicitation']) {
                 throw JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
             }
 
-            $wf->transaction("request:{$key}", function (SqlTransaction $tx) use ($taskId, $key, $request): bool {
-                $outstanding = $this->outstanding($taskId, $tx);
-                $outstanding[$key] = $request->toWire();
-                $this->store->setInputRequests($tx, $taskId, $outstanding);
-
-                return true;
-            });
             /** @var array{answer: string} $signal */
-            $signal = $wf->awaitSignal("input:{$key}");
+            $signal = $throughContext(function () use ($wf, $taskId, $key, $request): ?array {
+                $wf->transaction("request:{$key}", function (SqlTransaction $tx) use ($taskId, $key, $request): bool {
+                    $outstanding = $this->outstanding($taskId, $tx);
+                    $outstanding[$key] = $request->toWire();
+                    $this->store->setInputRequests($tx, $taskId, $outstanding);
+
+                    return true;
+                });
+
+                return $wf->awaitSignal("input:{$key}");
+            });
 
             return json_decode($signal['answer'], flags: JSON_THROW_ON_ERROR);
         };
@@ -96,6 +113,9 @@ final readonly class McpToolTask
                 null,
                 $this->scope,
                 new Elicitation([], $ask),
+                static function (Throwable $e) use (&$stop): bool {
+                    return $e === $stop;
+                },
             ));
         } catch (ValidationException $e) {
             $result = ToolResult::error(KinetisMcpApplication::validationFeedback($e));

@@ -566,7 +566,8 @@ calls one) has nobody to ask: `elicit()` throws
 `Kinetis\Mcp\Exception\ElicitationInterrupt` to the caller.
 
 A tool's telemetry span ends without a failure when the call stops to
-ask, and when the client cancelled it.
+ask, inline or as a task parking for its answer, and when it was
+cancelled, by the client or through `tasks/cancel`.
 
 ## Tasks
 
