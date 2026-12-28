@@ -51,6 +51,7 @@ final class RedisSimpleCache implements
     CacheInterface,
     AtomicCounterInterface,
     AtomicConsumeInterface,
+    AtomicAddInterface,
     DisposableCacheInterface
 {
     /**
@@ -228,6 +229,28 @@ final class RedisSimpleCache implements
             'EX',
             $ttlSeconds,
             'XX',
+        )) !== null;
+    }
+
+    /**
+     * `SET key value NX EX ttl`: one round trip that writes only if the
+     * key is absent, and reports false when it is there. Redis answers a
+     * refused NX write with a null reply, the same reply replace() reads
+     * for a refused XX write.
+     */
+    #[\Override]
+    public function add(string $key, mixed $value, int $ttlSeconds): bool
+    {
+        $physical = $this->physical($key);
+
+        return $this->guard('add', fn (): mixed => $this->client->executeKeyed(
+            $physical,
+            'SET',
+            $physical,
+            $this->serializer->serialize($value),
+            'EX',
+            $ttlSeconds,
+            'NX',
         )) !== null;
     }
 

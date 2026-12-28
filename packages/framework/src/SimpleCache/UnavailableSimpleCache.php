@@ -26,7 +26,7 @@ use Psr\SimpleCache\CacheInterface;
  * at construction rather than having the container refuse to boot
  * without Redis.
  */
-final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInterface, AtomicConsumeInterface
+final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInterface, AtomicConsumeInterface, AtomicAddInterface
 {
     public function __construct(private readonly string $package = 'kinetis/cache-redis') {}
 
@@ -60,6 +60,17 @@ final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInter
      */
     #[\Override]
     public function consume(string $key, mixed $default = null): mixed
+    {
+        throw $this->unavailable();
+    }
+
+    /**
+     * Implemented so IdempotencyMiddleware accepts this cache at
+     * construction and fails on first use, naming the package to install
+     * rather than complaining that the cache cannot add atomically.
+     */
+    #[\Override]
+    public function add(string $key, mixed $value, int $ttlSeconds): bool
     {
         throw $this->unavailable();
     }

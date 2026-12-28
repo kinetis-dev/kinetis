@@ -148,6 +148,24 @@ final class RedisSimpleCacheTest extends TestCase
         }
     }
 
+    public function test_add_reports_a_value_it_cannot_encode(): void
+    {
+        try {
+            $this->cache()->add('unencodable', static fn (): int => 1, 60);
+            self::fail('add() accepted a value the serializer cannot encode');
+        } catch (CacheException $e) {
+            self::assertStringContainsString('Redis "add" failed', $e->getMessage());
+            self::assertInstanceOf(SerializationException::class, $e->getPrevious());
+        }
+    }
+
+    public function test_add_rejects_an_invalid_key_before_touching_the_network(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache()->add('a:b', 'value', 60);
+    }
+
     public function test_a_supplied_disposer_runs_exactly_once(): void
     {
         $closes = 0;

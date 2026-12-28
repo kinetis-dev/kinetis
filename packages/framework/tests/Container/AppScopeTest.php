@@ -28,6 +28,7 @@ use Kinetis\Tests\Container\Fixtures\WithOptionalUnresolvableDependency;
 use Kinetis\Tests\Container\Fixtures\WithRequestScopeDependency;
 use Kinetis\Tests\Container\Fixtures\WithRequiredUnresolvableDependency;
 use Kinetis\SimpleCache\Exception\SimpleCacheUnavailableException;
+use Kinetis\SimpleCache\AtomicAddInterface;
 use Kinetis\SimpleCache\AtomicConsumeInterface;
 use Kinetis\SimpleCache\AtomicCounterInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
@@ -461,6 +462,7 @@ final class AppScopeTest extends TestCase
         yield 'increment' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicCounterInterface ? $c->increment('k', 60) : null];
         yield 'count' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicCounterInterface ? $c->count('k') : null];
         yield 'consume' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicConsumeInterface ? $c->consume('k') : null];
+        yield 'add' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicAddInterface ? $c->add('k', 'v', 60) : null];
     }
 
     /**

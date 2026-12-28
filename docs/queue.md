@@ -336,6 +336,59 @@ A stored message that cannot be decoded (hand-edited, or written by
 another producer) is deleted and logged as a warning instead of being
 retried ([malformed messages](appendix-queue.md#malformed-stored-messages)).
 
+### Choose the retry delay in the handler
+
+A handler that knows when a retry can succeed throws
+`Kinetis\Queue\Exception\RetryLater` with the delay in seconds, and the
+worker releases the job for exactly that long instead of the computed
+backoff. Type-hint `Kinetis\Queue\JobAttempt` in `handle()` to learn
+which attempt is running (`$number`, 1-indexed) and whether a throw from
+it is final (`$last`):
+
+```{code-block} php
+use Kinetis\Queue\Exception\RetryLater;
+use Kinetis\Queue\Job;
+use Kinetis\Queue\JobAttempt;
+
+final readonly class SyncInventory implements Job
+{
+    private const array SCHEDULE = [60, 600, 3600];
+
+    public function __construct(public int $warehouseId) {}
+
+    public function handle(InventoryClient $client, JobAttempt $attempt): void
+    {
+        if (!$client->sync($this->warehouseId)) {
+            $delay = self::SCHEDULE[min($attempt->number, \count(self::SCHEDULE)) - 1];
+
+            throw new RetryLater($delay, "Warehouse {$this->warehouseId} is unavailable.");
+        }
+    }
+}
+```
+
+`RetryLater` is a failure like any other: it spends an attempt, and on
+the final attempt the job is failed and the delay is unused. The message
+is what the worker's failure line reports. The delay is not capped at
+900 seconds; `RetryLater` refuses one below `0` or above
+`RetryLater::MAX_SECONDS` (36,000 seconds, ten hours) when it is
+constructed. `SyncQueue` reports its one inline attempt as the last.
+
+Each backend holds a released job its own way, and the ceiling is the
+narrowest of them:
+
+| Backend | How a release waits | Longest release delay |
+| --- | --- | --- |
+| SQL | `available_at` moves to now plus the delay | No limit of its own |
+| Redis | A due score in the `:delayed` sorted set | No limit of its own |
+| RabbitMQ | A delay-ladder publication | 4,194,303 seconds; longer is refused before publishing |
+| SQS | `ChangeMessageVisibility` on the received message | 43,200 seconds, and never past twelve hours from when the message was received |
+
+SQS refuses a visibility timeout beyond what is left of the received
+message's twelve hours, and a refused `release()` stops the worker with
+nothing settled. Ten hours leaves the handler's own run time room under
+that limit.
+
 ### Delayed jobs
 
 `delaySeconds` is a floor: the job cannot be popped before the delay

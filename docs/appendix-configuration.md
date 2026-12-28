@@ -206,6 +206,17 @@ invalid value. See {doc}`middleware`.
 A header already present on the response is never replaced, so one route
 can set its own policy and keep it.
 
+### Idempotency keys (core)
+
+Read by `IdempotencyMiddleware` when a route registers it; each must be
+a positive integer. See {doc}`middleware`'s "Idempotency keys".
+
+| Key | Default | Purpose |
+|---|---|---|
+| `IDEMPOTENCY_TTL_SECONDS` | `86400` | How long a completed response is kept and replayed. |
+| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a pending claim holds the key; must exceed the longest handler. |
+| `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body stored for replay. |
+
 ### Discovery restriction
 
 All optional; comma-separated sub-paths relative to each PSR-4 base
@@ -398,6 +409,13 @@ The gate below is on the unscoped `MAILER_DSN`; both keys are scoped when
 |---|---|---|
 | `MAILER_DSN` | *(unset: no mailer)* | Symfony Mailer transport DSN (`smtp://...`, `sendgrid+api://...`, ...). |
 | `MAILER_TIMEOUT` | `30` | Seconds per API send: idle and total. Must be positive. SMTP ignores it; Symfony instead inherits PHP's per-operation `default_socket_timeout`, which is not a total-send deadline. |
+
+### Webhooks (`kinetis/webhooks`)
+
+| Key | Default | Purpose |
+|---|---|---|
+| `WEBHOOKS_TIMEOUT_SECONDS` | `15` | The budget for one outbound delivery attempt, in seconds; must be positive. A non-positive value fails at worker boot. |
+| `WEBHOOKS_ALLOW_PRIVATE_NETWORKS` | `false` | Admits `http` endpoint URLs and internal addresses past the SSRF guard. Development and tests only. See {doc}`webhooks`. |
 
 ### Search (`kinetis/search-opensearch`, `kinetis/search-elasticsearch`): scoped
 

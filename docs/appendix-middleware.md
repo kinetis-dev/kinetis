@@ -593,6 +593,52 @@ the old workers are gone and the old key's TTL expires.
 scope holds a `CurrentUserInterface`, and falls back to the base class's
 IP identifier otherwise. It counts through the same atomic primitive.
 
+## `IdempotencyMiddleware`
+
+### Keys and records
+
+The cache key is `idem.` followed by sha256 over the principal's
+`CurrentUserInterface::id()`, a NUL byte, and the unescaped header
+value, so neither the key nor the user identifier reaches the cache as
+written, and PSR-16's reserved characters never appear in it.
+
+The request fingerprint is sha256 over the method, the URI path and
+query, the `Content-Type` header line and the body bytes. The body is
+the seekable stream `RequestBodyMiddleware` staged; the middleware
+rewinds it before and after reading, so the handler reads it from the
+start.
+
+A key moves through one record:
+
+1. `AtomicAddInterface::add()` writes a pending record carrying the
+   fingerprint, expiring after `IDEMPOTENCY_LOCK_SECONDS`. Only the
+   caller whose `add()` wrote it runs the handler; any other reads the
+   record and answers from it.
+2. A stored outcome overwrites it with `set()` for
+   `IDEMPOTENCY_TTL_SECONDS`: the status, reason phrase, headers other
+   than `Set-Cookie`, and body, or a marker without the body for a
+   streamed or oversized response.
+3. A released outcome removes it with `delete()`.
+
+Neither write checks who holds the record, so the lock TTL is the only
+fencing; see {doc}`middleware`'s "Failure windows".
+
+### Why the claim must be atomic
+
+The given cache must implement `Kinetis\SimpleCache\AtomicAddInterface`
+(`RedisSimpleCache` does, with `SET NX EX`), and construction throws
+`Exception\IdempotencyUnavailableException` for any cache that does
+not, `NullSimpleCache` included. A claim built from `has()` then `set()`
+lets every request that checks before the first one writes find the key
+absent, so concurrent retries, the case a client's timeout produces,
+all run the handler. `IDEMPOTENCY_TTL_SECONDS`,
+`IDEMPOTENCY_LOCK_SECONDS` and `IDEMPOTENCY_MAX_RESPONSE_BYTES` below 1
+throw `InvalidArgumentException` at construction.
+
+The middleware holds no request state in its properties. It is resolved
+from the route's `RequestScope`, which supplies the scope it reads the
+current user from, so register it as route middleware only.
+
 ## See also
 
 - {doc}`middleware`: the task guide this page supports.
