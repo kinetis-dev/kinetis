@@ -305,7 +305,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../../mcp-tasks",
-                "reference": "c266968fae84cdda0d09310c24cf6de0fa2a67dc"
+                "reference": "a28d5ee2ccdce5931cb44a31f8ba705f103217ca"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -351,7 +351,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "MCP tasks for Kinetis on kinetis/workflow: a #[McpTool(task: true)] call from a client declaring the io.modelcontextprotocol/tasks extension returns a task handle at once, and a queue worker runs the tool as a durable workflow, asking the user through tasks/update, as the caller who started it.",
+            "description": "MCP tasks for Kinetis on kinetis/workflow: a #[McpTool(task: TaskSupport::Optional)] call from a client declaring the io.modelcontextprotocol/tasks extension returns a task handle at once, and a queue worker runs the tool as a durable workflow, asking the user through tasks/update, as the caller who started it.",
             "transport-options": {
                 "relative": true
             }
