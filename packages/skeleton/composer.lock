@@ -3362,7 +3362,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orbitron",
-                "reference": "8e68c4ba103cceeb003606d64d87a2130f3954b3"
+                "reference": "0f2a12dfc63cbdf228d6a652765bd8798ef7ecbd"
             },
             "require": {
                 "composer-runtime-api": "^2.0",
@@ -3404,7 +3404,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "A development-only application construction harness for Kinetis: a CLI and a standalone MCP server that hand any coding agent a portable Kinetis context document, the Kinetis documentation pages as MCP resources, as bounded line windows and through a literal search of one page, the installed kinetis/* package inventory, a bounded live read of one installed package's own source, a literal search inside one such file or across a bounded directory tree of such a package, a listing of one directory of such a package, and the application's discovered structure from the framework's app:inspect (MCP only), a deterministic verification of the project's Composer layout, and one previewable health-endpoint scaffold, with no model of its own.",
+            "description": "A development-only application construction harness for Kinetis: a CLI and a standalone MCP server that hand any coding agent a portable Kinetis context document, the Kinetis documentation pages as MCP resources, as bounded line windows and through a literal search of one page, the installed kinetis/* package inventory, a bounded live read of one installed package's own source, a literal search inside one such file or across a bounded directory tree of such a package, a listing of one directory of such a package, and the application's discovered structure from the framework's app:inspect (MCP only), and a deterministic verification of the project's Composer layout, with no model of its own.",
             "transport-options": {
                 "relative": true
             }
