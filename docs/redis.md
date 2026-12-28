@@ -56,8 +56,9 @@ final readonly class ArticleSummaries
   connect timeout. {doc}`config` lists every key.
 - **Without Redis.** With none of `REDIS_URL`, `REDIS_HOST` and
   `REDIS_CLUSTER` set, `CacheInterface` is `NullSimpleCache`, which
-  always misses and never stores. `RateLimitMiddleware` (see
-  {doc}`middleware`) and `kinetis/auth-jwt`'s `RevocationStore` (see
+  always misses and never stores. `RateLimitMiddleware` and
+  `IdempotencyMiddleware` (see {doc}`middleware`) and
+  `kinetis/auth-jwt`'s `RevocationStore` (see
   {doc}`auth-jwt`) refuse it at construction, since a cache that stores
   nothing enforces nothing.
 - **Redis configured, package missing.** The binding is a cache whose

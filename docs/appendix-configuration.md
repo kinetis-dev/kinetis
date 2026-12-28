@@ -206,6 +206,17 @@ invalid value. See {doc}`middleware`.
 A header already present on the response is never replaced, so one route
 can set its own policy and keep it.
 
+### Idempotency keys (core)
+
+Read by `IdempotencyMiddleware` when a route registers it; each must be
+a positive integer. See {doc}`middleware`'s "Idempotency keys".
+
+| Key | Default | Purpose |
+|---|---|---|
+| `IDEMPOTENCY_TTL_SECONDS` | `86400` | How long a completed response is kept and replayed. |
+| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a pending claim holds the key; must exceed the longest handler. |
+| `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body stored for replay. |
+
 ### Discovery restriction
 
 All optional; comma-separated sub-paths relative to each PSR-4 base

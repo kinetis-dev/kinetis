@@ -277,9 +277,9 @@ other $app->middleware() entries   in registration order
       controller
 ```
 
-`CorsMiddleware`, `RateLimitMiddleware` and
-`AuthenticatedRateLimitMiddleware` are opt-in, each configured with your
-own policy.
+`CorsMiddleware`, `RateLimitMiddleware`,
+`AuthenticatedRateLimitMiddleware` and `IdempotencyMiddleware` are
+opt-in, each configured with your own policy.
 
 ## Error responses
 
@@ -695,6 +695,174 @@ which global middleware cannot have, and an `AppScope` factory that
 resolves `RequestScope` throws `DisconnectedRequestScopeException`. The
 subclass above needs no binding.
 ```
+
+## Idempotency keys
+
+`IdempotencyMiddleware` makes a retried `POST` or `PATCH` safe to send.
+The client puts the same `Idempotency-Key` header on every attempt of
+one operation; the first attempt runs the handler, and a retry receives
+the stored response instead of charging a card or placing an order a
+second time. It follows
+[draft-ietf-httpapi-idempotency-key-header-08](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/08/).
+
+It needs a cache that can write a key only when it is absent
+(`RedisSimpleCache`, bound when `REDIS_URL` or `REDIS_HOST` is
+configured; see {doc}`redis`) and throws at construction otherwise,
+rather than running every retry while appearing to deduplicate them.
+
+A key belongs to the authenticated user, so register the middleware
+after the one that registers `CurrentUserInterface`:
+
+```{code-block} php
+use Kinetis\Http\Attributes\{Middleware, Post};
+use Kinetis\Http\Middleware\IdempotencyMiddleware;
+
+final readonly class OrderController
+{
+    #[Post('/orders')]
+    #[Middleware(AuthMiddleware::class)]        // registers CurrentUserInterface
+    #[Middleware(IdempotencyMiddleware::class)] // then scopes keys to that user
+    public function create(): array { /* ... */ }
+}
+```
+
+Two users sending the same key never meet. A `POST` or `PATCH` that
+reaches the middleware with no current user throws a `LogicException`,
+answered with a `500`: it is a wiring error, not a request to run
+without protection. Every other method passes through untouched.
+
+A request without the header runs normally. To refuse one with `400`,
+register a subclass that overrides `required()`:
+
+```{code-block} php
+use Kinetis\Http\Middleware\IdempotencyMiddleware;
+
+final class RequireIdempotencyKey extends IdempotencyMiddleware
+{
+    protected function required(): bool
+    {
+        return true;
+    }
+}
+```
+
+The header is a Structured Field string, quoted, of 1 to 255 printable
+ASCII characters:
+
+```{code-block} text
+Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"
+```
+
+The draft sets no length; the 255-character bound is Kinetis's. An
+unquoted value, a list, a value with parameters, or more than one
+`Idempotency-Key` field line is answered with `400`.
+
+### Outcomes
+
+A retry is the **same request** when its method, path and query,
+`Content-Type` and body bytes all match the first attempt. The body is
+compared byte for byte: JSON re-serialized with its members in another
+order is a different request.
+
+| The request | The response |
+|---|---|
+| No key, not required | The handler runs; nothing is stored. |
+| No key, required | `400` |
+| A malformed key | `400` |
+| A new key | The handler runs. |
+| The same request while the first attempt runs | `409` with `Retry-After: 1` |
+| The same request after the first attempt completed | The stored status, headers and body, with `Idempotent-Replayed: true` |
+| A different request with a used key | `422`, {ref}`key reused <idempotency-key-reused>` |
+| The same request after an unstored response | `422`, {ref}`not replayable <idempotency-response-not-replayable>` |
+| The cache cannot be reached | `503`; the handler does not run. |
+
+Every one of these error responses is an RFC 9457
+`application/problem+json` document. The two `422`s carry their own
+`type`, a link to the section below that explains it; the others carry
+`about:blank`. `Idempotent-Replayed` is a Kinetis extension, not part of
+the draft, so a client can tell a replay from a first answer.
+
+### What is stored and what is released
+
+The response the handler **returns** decides what a retry receives:
+
+- A status below `500` is stored for `IDEMPOTENCY_TTL_SECONDS` and
+  replayed to every retry, without its `Set-Cookie` headers. A returned
+  `4xx` is final: the retry receives the same refusal.
+- A returned `5xx` releases the key, so the retry runs the handler
+  again.
+- Anything the handler **throws** releases the key too, including an
+  `HttpStatusExceptionInterface` with a `4xx` status and a
+  `ValidationException`. `ExceptionHandlerMiddleware` turns those into
+  responses outside the route pipeline, after this middleware has seen
+  the exception.
+
+So a handler that charges a card and then throws runs again, and
+charges again, on the retry. Make the operation the retry must not
+repeat the last step that can fail, and return a `4xx` response, rather
+than throwing, for a refusal that should stand.
+
+The response the handler returned always reaches the client unchanged.
+
+(idempotency-response-not-replayable)=
+### Responses that cannot be replayed
+
+A streamed response, or one whose body is larger than
+`IDEMPOTENCY_MAX_RESPONSE_BYTES`, is recorded as completed without its
+body. A retry with that key receives a `422` whose `type` is
+`https://kinetis.dev/docs/middleware.html#idempotency-response-not-replayable`:
+the operation ran, and the client fetches its result another way, such
+as the resource the response pointed to.
+
+(idempotency-key-reused)=
+### A key reused for a different request
+
+A key sent with a request other than the one it was first used with,
+while that request runs or after it completed, receives a `422` whose
+`type` is `https://kinetis.dev/docs/middleware.html#idempotency-key-reused`.
+The client must send a new key for a new operation.
+
+### Failure windows
+
+```{warning}
+`IDEMPOTENCY_LOCK_SECONDS` must exceed the longest time the handler can
+run. The pending record expires after it, and that expiry is the only
+fencing: a retry arriving later claims the key and runs the handler a
+second time while the first is still running, and whichever finishes
+last overwrites the other's stored response.
+```
+
+- **The cache fails while claiming.** The client receives `503` and the
+  handler does not run, so a retry is safe.
+- **The cache fails while storing or releasing.** The real response
+  still goes out and a warning is logged through the bound
+  `Psr\Log\LoggerInterface`. The pending record stays until
+  `IDEMPOTENCY_LOCK_SECONDS` passes: retries receive `409` until then,
+  and the next one after it runs the handler again.
+- **Request-scope disposal fails after the response was stored.** The
+  response is stored when the route pipeline returns it. The request
+  scope is disposed after that, and a disposal failure (a handler that
+  left a transaction open, for one) turns the response the client
+  receives into a `500`, while a retry receives the stored response.
+  Commit or roll back inside the handler.
+
+### Redis
+
+A record evicted early is a request run twice: an evicted pending
+record lets a concurrent retry run the handler, and an evicted stored
+response lets a later retry run it again. Run the cache on a Redis
+whose `maxmemory-policy` is `noeviction`, and keep it on a database
+that nothing else flushes or clears.
+
+### Configuration
+
+| Key | Default | Purpose |
+|---|---|---|
+| `IDEMPOTENCY_TTL_SECONDS` | `86400` | How long a completed response is kept and replayed. |
+| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a pending claim holds the key; must exceed the longest handler. |
+| `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body stored for replay. |
+
+Each must be a positive integer; construction throws otherwise.
 
 ## See also
 

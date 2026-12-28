@@ -56,6 +56,13 @@ constructed directly around your own executor borrows it and closes
 nothing. Ownership in full:
 [kinetis.dev/docs/appendix-redis.html#redis-reference-cache-ownership](https://kinetis.dev/docs/appendix-redis.html#redis-reference-cache-ownership).
 
+Beside PSR-16 it implements core's atomic capabilities, each one Redis
+operation: `increment()`/`count()` (`AtomicCounterInterface`, for
+`RateLimitMiddleware` and `AttemptThrottle`), `consume()`
+(`AtomicConsumeInterface`, for single-use tokens), and `add()`
+(`AtomicAddInterface`, `SET NX EX`, for `IdempotencyMiddleware`).
+`replace()` writes only over an existing key.
+
 Redis transport and serialization failures arrive as
 `Kinetis\SimpleCache\Exception\CacheException`, which implements
 `Psr\SimpleCache\CacheException` and names the operation, never the key.
