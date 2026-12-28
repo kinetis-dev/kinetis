@@ -211,9 +211,13 @@ final class TasksTest extends TestCase
         $this->boot($dialect);
         $id = $this->start('approve_refund', ['orderId' => 7], self::TASKS_AND_FORMS);
         $this->work();
+        self::assertSame('input_required', $this->get($id)['status']);
 
         $ack = $this->call('tasks/cancel', ['taskId' => $id], self::TASKS);
         self::assertSame('complete', $ack['result']['resultType']);
+        $pending = $this->get($id);
+        self::assertSame('working', $pending['status'], 'a requested cancellation drops the question nobody will act on');
+        self::assertArrayNotHasKey('inputRequests', $pending);
         $this->work();
 
         self::assertSame('cancelled', $this->get($id)['status']);

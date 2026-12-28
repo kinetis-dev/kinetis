@@ -628,8 +628,10 @@ elicitation; any other is `-32021` naming it. `tasks/update` checks
 every answer to an outstanding key against its request before it
 delivers any: one that does not match is `-32602` and none of the
 update's answers is delivered. An answer for a key that is not
-outstanding is ignored. `tasks/cancel` acknowledges and requests
-cancellation; the task may still complete.
+outstanding is ignored. `tasks/cancel` acknowledges, requests
+cancellation and drops the task's outstanding questions, so the task
+reads as `working` until the cancellation settles and a later answer is
+ignored; the task may still complete.
 
 A task id that does not exist, has expired, or belongs to another caller
 is `-32602` with `Failed to retrieve task: Task not found` from all three
@@ -639,8 +641,9 @@ methods.
 
 | Run | Status |
 |---|---|
-| Running, no question outstanding (a requested cancellation included) | `working` |
-| Running, a question outstanding | `input_required` |
+| Running, no question outstanding | `working` |
+| Running, cancellation requested (a question it was waiting on included: `tasks/cancel` drops it) | `working` |
+| Running, a question outstanding and no cancellation requested | `input_required` |
 | Completed with the tool's result | `completed` |
 | Completed after the tool threw | `failed`, `-32603` |
 | Failed, cancelled | `cancelled` |

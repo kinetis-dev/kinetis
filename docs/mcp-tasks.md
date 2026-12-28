@@ -92,15 +92,17 @@ per task: a key answered once is not asked again.
 
 | Status | When |
 |---|---|
-| `working` | The task is queued or running, and asking nothing. |
-| `input_required` | The tool is waiting for the answer to its `inputRequests`. |
+| `working` | The task is queued or running and asking nothing, or its cancellation was requested and has not settled yet, even if it was waiting on a question. |
+| `input_required` | The tool is waiting for the answer to its `inputRequests`, and no cancellation was requested. |
 | `completed` | The tool returned. `result` is its tool result, `isError: true` included: a tool that refuses still completes. |
 | `failed` | The tool threw, or the task could not run (see [The caller](#the-caller)). `error` is `-32603 Internal error.`; the exception goes to the application's logger and never to the client. |
 | `cancelled` | A cancellation reached the tool. |
 
-`tasks/cancel` acknowledges at once and asks the run to stop; the tool
-sees the cancellation at its next `elicit()`, or when it returns, and
-the task then reads as `cancelled`. Cancellation is cooperative: a tool
+`tasks/cancel` acknowledges at once and asks the run to stop. It drops
+any question the task was waiting on, so the task reads as `working`
+until the cancellation settles, and an answer sent after it is ignored.
+The tool sees the cancellation at its next `elicit()`, or when it
+returns, and the task then reads as `cancelled`. Cancellation is cooperative: a tool
 that ran its action before the cancellation arrived has still run it.
 
 A task asks only a client that can answer. Its questions are form

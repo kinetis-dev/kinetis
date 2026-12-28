@@ -36,7 +36,9 @@ use stdClass;
  * Status follows the run: completed with the tool's result, failed with
  * a generic -32603 when the tool threw or the task could not run at all,
  * cancelled once a cancellation reached it, and while it runs,
- * input_required when it waits on a request and working otherwise.
+ * input_required when it waits on a request and working otherwise. A
+ * requested cancellation drops the outstanding requests, so the task
+ * reads as working until the cancellation settles.
  *
  * Application-scoped and request-neutral.
  */
@@ -181,8 +183,12 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
 
         $this->store->transaction(function (SqlTransaction $tx) use ($taskId): void {
             // False for a run that has already settled: nothing to cancel.
+            // A cancelled run answers no question, so its outstanding ones
+            // are dropped: the task reads as working until the
+            // cancellation settles, and a later answer is ignored as not
+            // outstanding.
             if ($this->workflows->cancel(self::runId($taskId), $tx)) {
-                $this->store->touch($tx, $taskId);
+                $this->store->setInputRequests($tx, $taskId, []);
             }
         });
 
