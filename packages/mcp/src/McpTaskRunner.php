@@ -10,10 +10,11 @@ use Kinetis\McpProtocol\Task;
 use stdClass;
 
 /**
- * Runs `#[McpTool(task: true)]` tools as tasks of the
- * `io.modelcontextprotocol/tasks` extension. `kinetis/mcp-tasks` binds
- * the implementation; with none bound, every tool runs inline and the
- * extension is not advertised.
+ * Runs tools declared TaskSupport::Optional or TaskSupport::Required as
+ * tasks of the `io.modelcontextprotocol/tasks` extension.
+ * `kinetis/mcp-tasks` binds the implementation; with none bound, the
+ * extension is not advertised, optional task tools run inline, and
+ * required ones are refused with -32021.
  *
  * Each task belongs to the caller that started it: $user is the request
  * scope's registered CurrentUserInterface, or null for an anonymous

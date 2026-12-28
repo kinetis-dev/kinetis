@@ -1015,7 +1015,7 @@
         },
         "mcp-tasks": {
             "name": "kinetis/mcp-tasks",
-            "description": "MCP tasks for Kinetis on kinetis/workflow: a #[McpTool(task: true)] call from a client declaring the io.modelcontextprotocol/tasks extension returns a task handle at once, and a queue worker runs the tool as a durable workflow, asking the user through tasks/update, as the caller who started it.",
+            "description": "MCP tasks for Kinetis on kinetis/workflow: a #[McpTool(task: TaskSupport::Optional)] call from a client declaring the io.modelcontextprotocol/tasks extension returns a task handle at once, and a queue worker runs the tool as a durable workflow, asking the user through tasks/update, as the caller who started it.",
             "namespace": "Kinetis\\McpTasks\\",
             "testNamespace": "Kinetis\\McpTasks\\Tests\\",
             "version": "1.0.0",

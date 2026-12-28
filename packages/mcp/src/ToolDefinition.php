@@ -13,6 +13,6 @@ final class ToolDefinition
         public readonly string $controllerMethod,
         /** @var array<string, mixed> */
         public readonly array $inputSchema,
-        public readonly bool $task = false,
+        public readonly TaskSupport $task = TaskSupport::Forbidden,
     ) {}
 }

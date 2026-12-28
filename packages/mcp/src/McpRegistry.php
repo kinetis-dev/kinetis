@@ -273,7 +273,7 @@ final class McpRegistry implements CacheableDiscoveryInterface
             'controllerClass' => $tool->controllerClass,
             'controllerMethod' => $tool->controllerMethod,
             'inputSchemaJson' => self::encodeSchema($tool->inputSchema),
-            'task' => $tool->task,
+            'task' => $tool->task->value,
         ];
     }
 
@@ -368,7 +368,8 @@ final class McpRegistry implements CacheableDiscoveryInterface
                 controllerClass: $controllerClass,
                 controllerMethod: ArtifactValidation::string($tool, self::TOOL_ARTIFACT_COMPONENT, 'controllerMethod'),
                 inputSchema: self::decodeSchema($inputSchemaJson),
-                task: ArtifactValidation::bool($tool, self::TOOL_ARTIFACT_COMPONENT, 'task'),
+                task: TaskSupport::tryFrom(ArtifactValidation::string($tool, self::TOOL_ARTIFACT_COMPONENT, 'task'))
+                    ?? throw InvalidCacheArtifactException::wrongFieldType(self::TOOL_ARTIFACT_COMPONENT, 'task', '"forbidden", "optional" or "required"'),
             );
 
             /** @var class-string $controllerClass */

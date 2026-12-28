@@ -6,6 +6,7 @@ namespace Kinetis\McpTasks\Tests\Fixtures;
 
 use Kinetis\Http\CurrentUserInterface;
 use Kinetis\Mcp\Attributes\McpTool;
+use Kinetis\Mcp\TaskSupport;
 
 /**
  * Reports the caller it runs as: the CurrentUserInterface its scope
@@ -15,7 +16,7 @@ final readonly class WhoAmITool
 {
     public function __construct(private CurrentUserInterface $user) {}
 
-    #[McpTool(name: 'whoami', description: 'Reports the caller it runs as', task: true)]
+    #[McpTool(name: 'whoami', description: 'Reports the caller it runs as', task: TaskSupport::Optional)]
     public function whoami(): array
     {
         TaskToolRuns::$runs[] = 'whoami';

@@ -376,11 +376,15 @@ has the wire shapes, the schema subset and every refusal.
 
 A tool that takes longer than a client waits on one request, or that
 waits for a person, can run as a task of the MCP tasks extension:
-declare it `#[McpTool(name: …, description: …, task: true)]` and install
-{doc}`mcp-tasks`. A client declaring the extension then gets a task
-handle at once and polls for the result while a queue worker runs the
-tool; every other client calls it inline as before. Without
-`kinetis/mcp-tasks` installed the flag changes nothing.
+declare it `#[McpTool(name: …, description: …, task: TaskSupport::Optional)]`
+(`Kinetis\Mcp\TaskSupport`) and install {doc}`mcp-tasks`. A client
+declaring the extension then gets a task handle at once and polls for
+the result while a queue worker runs the tool; every other client calls
+it inline as before. `TaskSupport::Required` declares a tool that runs
+only as a task: a call that cannot become one, from a client without the
+extension, a `2025-06-18` client, or with `kinetis/mcp-tasks` not
+installed, is refused with `-32021` naming the extension. The default,
+`TaskSupport::Forbidden`, always runs inline.
 
 ## Error handling
 

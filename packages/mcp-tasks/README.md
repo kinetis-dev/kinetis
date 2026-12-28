@@ -33,8 +33,9 @@ the client polls `tasks/get`, answers the tool's questions with
 ```php
 use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\Elicitation;
+use Kinetis\Mcp\TaskSupport;
 
-#[McpTool(name: 'refund_order', description: 'Refund an order once the user approves', task: true)]
+#[McpTool(name: 'refund_order', description: 'Refund an order once the user approves', task: TaskSupport::Optional)]
 public function refund(int $orderId, Elicitation $elicitation): array
 {
     $answer = $elicitation->elicit('approve', "Refund order {$orderId}?", ['type' => 'object', 'properties' => []]);
@@ -49,7 +50,8 @@ public function refund(int $orderId, Elicitation $elicitation): array
 }
 ```
 
-The same tool runs inline for a client without the extension. In a task,
+The same tool runs inline for a client without the extension; declared
+`TaskSupport::Required`, it is refused with `-32021` instead. In a task,
 `elicit()` parks the task as `input_required` until `tasks/update`
 answers it, and every continuation replays the tool from the top, so
 everything before its last `elicit()` runs more than once.

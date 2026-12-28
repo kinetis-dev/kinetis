@@ -12,6 +12,7 @@ use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\Exception\RequestCancelledException;
 use Kinetis\McpProtocol\InputRequiredResult;
 use Kinetis\McpProtocol\McpApplication;
+use Kinetis\McpProtocol\McpServer;
 use Kinetis\McpProtocol\McpTasks;
 use Kinetis\McpProtocol\ProgressEmitter;
 use Kinetis\McpProtocol\ProtocolContext;
@@ -69,11 +70,12 @@ use Throwable;
  * or a credential, the same client-facing/logged split
  * ExceptionHandlerMiddleware applies to an HTTP 500.
  *
- * With an McpTaskRunner bound, a `#[McpTool(task: true)]` call from a
- * modern client declaring the tasks extension is checked, started as a
- * task, and answered with its handle; `tasks/*` reach that runner with
- * the caller the request scope identifies. Without a runner, or for any
- * other call, the tool runs inline.
+ * With an McpTaskRunner bound, a call to a tool declared
+ * TaskSupport::Optional or TaskSupport::Required from a modern client
+ * declaring the tasks extension is checked, started as a task, and
+ * answered with its handle; `tasks/*` reach that runner with the caller
+ * the request scope identifies. Any other call to a required one is
+ * -32021 naming the extension, and to an optional one runs inline.
  */
 final readonly class KinetisMcpApplication implements McpApplication, McpTasks
 {
@@ -136,8 +138,14 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
             throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
         }
 
-        if ($tool->task && $this->tasks !== null && $protocol->modern && $protocol->supportsTasks()) {
+        if ($tool->task !== TaskSupport::Forbidden && $this->tasks !== null && $protocol->modern && $protocol->supportsTasks()) {
             return $this->startTask($tool, $arguments, $protocol, $context);
+        }
+
+        if ($tool->task === TaskSupport::Required) {
+            // Never run inline, whatever was missing: the extension on
+            // the request, a 2026-07-28 request, or a task runner.
+            throw McpServer::missingTasksCapability();
         }
 
         $digest = self::argumentsDigest($arguments);
@@ -329,7 +337,7 @@ final readonly class KinetisMcpApplication implements McpApplication, McpTasks
     }
 
     /**
-     * A `#[McpTool(task: true)]` call from a client declaring the tasks
+     * A task tool's call from a client declaring the tasks
      * extension. The arguments are bound first, without running the tool,
      * so a call that could never run is answered with its argument
      * feedback rather than turned into a task; only a task that could

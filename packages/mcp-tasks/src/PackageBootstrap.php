@@ -16,8 +16,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Declared via `extra.kinetis`: binds the McpTaskRunner kinetis/mcp looks
- * for, so installing this package is what lets `#[McpTool(task: true)]`
- * tools run as tasks.
+ * for, so installing this package is what lets a tool declared
+ * `#[McpTool(task: TaskSupport::Optional)]` or `TaskSupport::Required`
+ * run as a task.
  *
  * The tasks' table sits on the connection kinetis/workflow keeps its runs
  * on, `WORKFLOW_DB_CONNECTION_NAME` (the default connection when unset),

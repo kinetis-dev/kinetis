@@ -16,6 +16,7 @@ use Kinetis\Mcp\KinetisMcpApplication;
 use Kinetis\Mcp\McpDispatcher;
 use Kinetis\Mcp\McpRegistry;
 use Kinetis\Mcp\RequestStateSigner;
+use Kinetis\Mcp\TaskSupport;
 use Kinetis\Mcp\Tests\Fixtures\InMemoryTaskRunner;
 use Kinetis\Mcp\Tests\Fixtures\TaskToolController;
 use Kinetis\McpProtocol\ElicitationRequest;
@@ -33,9 +34,10 @@ use RuntimeException;
 use stdClass;
 
 /**
- * `#[McpTool(task: true)]` through the Kinetis adapter: when a call
- * becomes a task and when it runs inline, the argument check that comes
- * first, the caller a task belongs to, and the HTTP headers of `tasks/*`.
+ * `#[McpTool(task: …)]` through the Kinetis adapter: when a call becomes
+ * a task, when it runs inline and when it is refused, the argument check
+ * that comes first, the caller a task belongs to, and the HTTP headers of
+ * `tasks/*`.
  */
 final class TasksTest extends TestCase
 {
@@ -87,6 +89,39 @@ final class TasksTest extends TestCase
         self::assertFalse($result['isError']);
         self::assertSame(1, TaskToolController::$runs);
         self::assertSame([], $this->runner->started);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool, bool}>
+     */
+    public static function callsThatCannotBeATask(): iterable
+    {
+        yield 'a client without the extension' => [[], true, false];
+        yield 'a 2025-06-18 client' => [self::TASKS, true, true];
+        yield 'no runner bound' => [self::TASKS, false, false];
+    }
+
+    /**
+     * @param array<string, mixed> $capabilities
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('callsThatCannotBeATask')]
+    public function test_a_tool_that_runs_only_as_a_task_refuses_a_call_that_cannot_be_one(array $capabilities, bool $runner, bool $legacy): void
+    {
+        $response = $this->call($this->server($runner), 'tools/call', ['name' => 'nightly_export', 'arguments' => []], $capabilities, legacy: $legacy);
+
+        self::assertSame(-32021, $response['error']['code']);
+        self::assertSame(['requiredCapabilities' => ['extensions' => ['io.modelcontextprotocol/tasks' => []]]], $response['error']['data']);
+        self::assertSame(0, TaskToolController::$runs);
+        self::assertSame([], $this->runner->started);
+    }
+
+    public function test_a_tool_that_runs_only_as_a_task_is_started_as_one(): void
+    {
+        $result = $this->call($this->server(), 'tools/call', ['name' => 'nightly_export', 'arguments' => []], self::TASKS)['result'];
+
+        self::assertSame('task', $result['resultType']);
+        self::assertSame('nightly_export', $this->runner->started['task-1']['tool']);
+        self::assertSame(0, TaskToolController::$runs);
     }
 
     public function test_arguments_are_checked_before_a_task_is_started(): void
@@ -228,15 +263,16 @@ final class TasksTest extends TestCase
         self::assertSame(0, $logger->records);
     }
 
-    public function test_the_task_flag_survives_the_compiled_registry(): void
+    public function test_the_task_mode_survives_the_compiled_registry(): void
     {
         $live = new McpRegistry();
         $live->register(TaskToolController::class);
 
         $reloaded = McpRegistry::fromArray($live->toArray());
 
-        self::assertTrue($reloaded->findTool('build_report')?->task);
-        self::assertFalse($reloaded->findTool('quick_check')?->task);
+        self::assertSame(TaskSupport::Optional, $reloaded->findTool('build_report')?->task);
+        self::assertSame(TaskSupport::Required, $reloaded->findTool('nightly_export')?->task);
+        self::assertSame(TaskSupport::Forbidden, $reloaded->findTool('quick_check')?->task);
     }
 
     public function test_an_elicitation_with_a_way_to_ask_returns_its_answer(): void
@@ -328,14 +364,14 @@ final class TasksTest extends TestCase
      * @param array<string, mixed> $capabilities
      * @return array<string, mixed>
      */
-    private function call(McpServer $server, string $method, array $params, array $capabilities = [], ?RequestScope $scope = null): array
+    private function call(McpServer $server, string $method, array $params, array $capabilities = [], ?RequestScope $scope = null, bool $legacy = false): array
     {
         $response = $server->handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => new JsonObject([
             ...array_map(self::objects(...), $params),
-            '_meta' => new JsonObject([
+            ...($legacy ? [] : ['_meta' => new JsonObject([
                 ProtocolContext::PROTOCOL_VERSION_KEY => '2026-07-28',
                 ProtocolContext::CLIENT_CAPABILITIES_KEY => self::objects($capabilities),
-            ]),
+            ])]),
         ])], null, $scope ?? $this->app->createRequestScope());
         self::assertNotNull($response);
 

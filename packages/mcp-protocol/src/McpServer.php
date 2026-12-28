@@ -614,7 +614,13 @@ final readonly class McpServer implements MessageHandler
         return self::taskWire($task, true);
     }
 
-    private static function missingTasksCapability(): JsonRpcException
+    /**
+     * The -32021 for a request that needs the tasks extension:
+     * `data.requiredCapabilities.extensions` names it. Public so an
+     * application refusing a tool that runs only as a task answers the
+     * same way.
+     */
+    public static function missingTasksCapability(): JsonRpcException
     {
         return JsonRpcException::missingRequiredClientCapability(['extensions' => [self::TASKS_EXTENSION => new stdClass()]]);
     }

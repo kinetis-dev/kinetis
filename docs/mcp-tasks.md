@@ -26,9 +26,10 @@ package.
 ```{code-block} php
 use Kinetis\Mcp\Attributes\McpTool;
 use Kinetis\Mcp\Elicitation;
+use Kinetis\Mcp\TaskSupport;
 
 // A method on a tool class whose constructor injects $orders.
-#[McpTool(name: 'refund_order', description: 'Refund an order once the user approves', task: true)]
+#[McpTool(name: 'refund_order', description: 'Refund an order once the user approves', task: TaskSupport::Optional)]
 public function refund(int $orderId, Elicitation $elicitation): array
 {
     $order = $this->orders->find($orderId);
@@ -48,8 +49,11 @@ public function refund(int $orderId, Elicitation $elicitation): array
 }
 ```
 
-`task: true` is the whole opt-in. When the request declares the
-extension, the call's arguments are checked against the tool's schema
+`task: TaskSupport::Optional` is the whole opt-in: a client without the
+extension calls the tool inline. `TaskSupport::Required` runs it only as
+a task, and refuses any other call with `-32021` naming the extension.
+When the request declares the extension, the call's arguments are
+checked against the tool's schema
 first: a call that could never run is answered at once with its argument
 feedback, as an inline call is, and no task is created. Otherwise the
 task is recorded, committed, and its handle returned:

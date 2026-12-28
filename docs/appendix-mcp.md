@@ -580,15 +580,16 @@ The `io.modelcontextprotocol/tasks` extension is served when an
 ```
 
 Without a runner the extension is not advertised, every
-`#[McpTool(task: true)]` tool runs inline, and `tasks/*` are unknown
-methods. The protocol side is `Kinetis\McpProtocol\McpTasks`, which an
+`TaskSupport::Optional` tool runs inline, every `TaskSupport::Required`
+one is refused as below, and `tasks/*` are unknown methods. The protocol side is `Kinetis\McpProtocol\McpTasks`, which an
 `McpApplication` implements to serve them; `Task` and `TaskStatus` are
 its wire types.
 
 ### Creating a task
 
-A `tools/call` for a tool declared `task: true`, from a modern request
-whose `clientCapabilities.extensions` carries
+A `tools/call` for a tool declared `task: TaskSupport::Optional` or
+`TaskSupport::Required`, from a modern request whose
+`clientCapabilities.extensions` carries
 `io.modelcontextprotocol/tasks`, binds its arguments first. Argument
 feedback is answered as an ordinary `isError: true` result, and no task
 is created. Otherwise the call answers a `CreateTaskResult` once the
@@ -598,7 +599,13 @@ task is committed:
 {"resultType": "task", "taskId": "6f1d9e0c4b2a…", "status": "working", "createdAt": "2026-12-28T10:00:00Z", "lastUpdatedAt": "2026-12-28T10:00:00Z", "ttlMs": 86400000}
 ```
 
-Any other call to the same tool runs it inline. A task handle is never
+Any other call to an optional tool runs it inline. Any other call to a
+required one (a request without the extension, a `2025-06-18` request,
+or no runner bound) is `-32021` with `data.requiredCapabilities`
+`{"extensions": {"io.modelcontextprotocol/tasks": {}}}`, an HTTP `400`
+for a modern request, and the tool does not run. `tools/list` describes
+every tool the same way, whatever its task mode: the extension defines
+no tool-level field for it. A task handle is never
 sent to a request that did not declare the extension: an application
 returning one anyway is answered `-32021`.
 
