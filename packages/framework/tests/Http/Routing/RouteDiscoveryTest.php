@@ -13,16 +13,17 @@ use PHPUnit\Framework\TestCase;
 final class RouteDiscoveryTest extends TestCase
 {
     /**
-     * A project contributing nothing still gets the framework's own two
-     * routes, which is what makes /openapi.json and /docs ordinary
-     * discovered routes rather than something Kernel intercepts.
+     * A project contributing nothing still gets the framework's own
+     * routes, which is what makes /openapi.json, /openapi and
+     * /__kinetis/ready ordinary discovered routes rather than something
+     * Kernel intercepts.
      */
     public function test_discovers_only_the_frameworks_own_routes_when_the_project_root_does_not_exist(): void
     {
         $router = RouteDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 2) . '/Cache/Fixtures/does-not-exist'));
 
         self::assertSame(
-            ['/openapi', '/openapi.json'],
+            ['/__kinetis/ready', '/openapi', '/openapi.json'],
             self::sortedPaths($router),
         );
     }
@@ -95,18 +96,15 @@ final class RouteDiscoveryTest extends TestCase
     {
         // Same overlap CommandDiscoveryTest's identical regression test
         // covers: project root and framework root are the same repository
-        // when developing Kinetis itself. Router::register() has no
-        // duplicate-name check either, so core having zero route-attributed
-        // classes today means this can only prove "runs without error and
-        // finds nothing extra" (not duplicate-row counting), but it's the
-        // exact call CommandDiscoveryTest's own regression would have
-        // crashed on, run here against the sibling discovery class.
+        // when developing Kinetis itself, the exact call
+        // CommandDiscoveryTest's own regression would have crashed on, run
+        // here against the sibling discovery class.
         $router = RouteDiscovery::discover(new DiscoveryContext(dirname(__DIR__, 3)));
 
         // Exactly one row each: the framework root and the project root
         // are the same repository here, so a missing cross-pass dedupe
-        // would register DocumentationController's routes twice.
-        self::assertSame(['/openapi', '/openapi.json'], self::sortedPaths($router));
+        // would register the framework's controllers twice.
+        self::assertSame(['/__kinetis/ready', '/openapi', '/openapi.json'], self::sortedPaths($router));
     }
 
     public function test_global_middleware_is_threaded_through_to_every_discovered_controller(): void

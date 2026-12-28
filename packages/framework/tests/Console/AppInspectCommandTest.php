@@ -25,6 +25,14 @@ final class AppInspectCommandTest extends TestCase
             "routes": [
                 {
                     "method": "GET",
+                    "path": "/__kinetis/ready",
+                    "where": {},
+                    "status": 200,
+                    "controller": "Kinetis\\Http\\Readiness\\ReadinessController::ready",
+                    "middleware": []
+                },
+                {
+                    "method": "GET",
                     "path": "/openapi",
                     "where": {},
                     "status": 200,

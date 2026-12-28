@@ -10,6 +10,7 @@ use Kinetis\Config\Config;
 use Kinetis\Console\CommandRegistry;
 use Kinetis\Container\AppScope;
 use Kinetis\Events\EventListenerRegistry;
+use Kinetis\Http\Readiness\ReadinessChecks;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Runtime\ProjectRoot;
 
@@ -45,7 +46,9 @@ use Kinetis\Runtime\ProjectRoot;
  *
  * `$projectRoot` is bound on `AppScope` as a {@see ProjectRoot} first, so
  * every package bootstrap, the application's `bootstrap.php` and every
- * command sees the exact root this entry point resolved.
+ * command sees the exact root this entry point resolved. An empty
+ * {@see ReadinessChecks} is bound beside it, so a bootstrap adds its
+ * readiness checks to the instance `GET /__kinetis/ready` probes.
  *
  * `$runBootstrap` exists only for `bin/kinetis`'s `#[Command(bootstrap:
  * false)]` commands. `false` skips `RoutesFile::loadBootstrap()`
@@ -55,9 +58,9 @@ use Kinetis\Runtime\ProjectRoot;
  * operating only on the project's static shape must not require the
  * configuration any of those registrations might demand (a database
  * connection factory a package binds, say). `PluginDiscovery::
- * bindInstances()`, $listenerRegistry and the ProjectRoot are
- * unconditional regardless: they always bind, `$runBootstrap` only
- * gates the bootstrap chain on top of them. Every other caller leaves
+ * bindInstances()`, $listenerRegistry, the ProjectRoot and the readiness
+ * checks are unconditional regardless: they always bind, `$runBootstrap`
+ * only gates the bootstrap chain on top of them. Every other caller leaves
  * this at its default, `true`, running package bootstraps first and the
  * application's own `bootstrap.php` last.
  *
@@ -84,6 +87,7 @@ final class BootSequence
         bool $runBootstrap = true,
     ): void {
         $app->instance(ProjectRoot::class, new ProjectRoot($projectRoot));
+        $app->instance(ReadinessChecks::class, new ReadinessChecks());
         PluginDiscovery::bindInstances($app, $pluginInstances);
         $app->instance(EventListenerRegistry::class, $listenerRegistry);
 

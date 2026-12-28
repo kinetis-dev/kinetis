@@ -9,10 +9,10 @@ use Kinetis\Cache\DiscoveryContext;
 /**
  * Builds a Router from every class found in a project (no namespace/
  * directory convention required), plus every class found under
- * Kinetis\Http specifically (framework internals only; none carry a
- * route attribute today, kept for symmetry with CommandDiscovery/
- * McpDiscovery), rather than requiring an explicit routes.php
- * registration file. A discovered class with no #[Get]/#[Post]/...
+ * Kinetis\Http specifically (the framework's own controllers: the
+ * OpenAPI document and UI, and the readiness probe), rather than
+ * requiring an explicit routes.php registration file. A discovered
+ * class with no #[Get]/#[Post]/...
  * attributed method is a harmless no-op, the same as Router::register()
  * already is for any other class.
  *
