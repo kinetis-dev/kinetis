@@ -364,11 +364,15 @@ default.
 (`continue-on-error`). It serves the reference tools and resources in
 `packages/mcp/tests/Conformance/` with `php -S` and runs the pinned
 `@modelcontextprotocol/conformance` suite against them, once per MCP
-revision. Each revision has an expected-failures baseline beside the
-fixture, `baseline-<revision>.yml`, naming every scenario the server
-does not serve, with the reason. A scenario that newly fails, or one in
-the baseline that starts passing, fails the run. Run it locally by
-following the job's steps.
+revision and once for the `io.modelcontextprotocol/tasks` extension's
+scenarios, each run on its own with `--scenario`. The fixture's task
+tools run through `kinetis/mcp-tasks` on a Postgres service, migrated
+from the installed packages' stubs, with queue workers started beside
+the server. Each matrix entry has an expected-failures baseline beside
+the fixture, `baseline-<suite>.yml`, naming every scenario or check the
+server fails by design, with the reason. A scenario that newly fails, or
+one in the baseline that starts passing, fails the run. Run it locally
+by following the job's steps.
 
 ## `infection.yml`: mutation testing
 
