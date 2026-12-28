@@ -11,8 +11,9 @@ use RuntimeException;
 
 /**
  * The reference tools the suite's `io.modelcontextprotocol/tasks`
- * scenarios call by name. Every task tool runs on a queue worker through
- * kinetis/mcp-tasks; `greet` always runs inline.
+ * scenarios call by name. A task tool runs on a queue worker through
+ * kinetis/mcp-tasks when the client declares the extension, and inline
+ * otherwise; `greet` always runs inline.
  *
  * `slow_compute` sleeps on its worker the way CPU-bound work would hold
  * it. `multi_input` asks its two questions one after the other, since a
