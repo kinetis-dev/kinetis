@@ -195,7 +195,7 @@ final readonly class RequestStateSigner
         }
 
         /** @var object{exp: int, sub: string, tool: string, args: string, round: int, answers: stdClass, pending: list<string>} */
-        return $payload;
+        return $payload; // @phpstan-ignore varTag.nativeType (the checks above prove the shape)
     }
 
     private static function rejected(string $reason): JsonRpcException
