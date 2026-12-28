@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Mcp;
 
+use Closure;
 use InvalidArgumentException;
 use Kinetis\Mcp\Exception\ElicitationInterrupt;
 use Kinetis\McpProtocol\ElicitationRequest;
@@ -25,6 +26,11 @@ use Kinetis\McpProtocol\Exception\JsonRpcException;
  * runs more than once, and a tool that changes anything does it after
  * its last answer.
  *
+ * In a task (see McpTaskRunner) the call does wait: the runner supplies
+ * $ask, which records the question, parks the task until the client
+ * answers it through `tasks/update`, and returns that answer. The tool
+ * still runs from the start on every continuation, as it does inline.
+ *
  * One instance per call, holding that call's answers and nothing else.
  */
 final class Elicitation
@@ -35,8 +41,14 @@ final class Elicitation
     /**
      * @param array<string, mixed> $answers the call's answers by key, still
      *        as the client sent them
+     * @param (Closure(string, ElicitationRequest): mixed)|null $ask obtains
+     *        the answer to a key the call has none for, as the client sent
+     *        it; without it, the call stops to ask
      */
-    public function __construct(private readonly array $answers = []) {}
+    public function __construct(
+        private readonly array $answers = [],
+        private readonly ?Closure $ask = null,
+    ) {}
 
     /**
      * The user's answer to $message under $key, checked against
@@ -59,12 +71,16 @@ final class Elicitation
     {
         $request = new ElicitationRequest($message, $requestedSchema);
 
-        if (!array_key_exists($key, $this->answers)) {
+        if (array_key_exists($key, $this->answers)) {
+            $answer = $this->answers[$key];
+        } elseif ($this->ask !== null) {
+            $answer = ($this->ask)($key, $request);
+        } else {
             throw ElicitationInterrupt::inputRequired($key, $request, $this->used);
         }
 
         try {
-            $response = ElicitationResponse::fromWire($this->answers[$key], $request, $key);
+            $response = ElicitationResponse::fromWire($answer, $request, $key);
         } catch (JsonRpcException $refusal) {
             throw ElicitationInterrupt::invalidAnswer($refusal);
         }

@@ -44,6 +44,9 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
             $logger = $container->get(LoggerInterface::class);
             /** @var Config $config */
             $config = $container->get(Config::class);
+            // Bound by kinetis/mcp-tasks; without it every tool runs inline.
+            $tasks = $container->has(McpTaskRunner::class) ? $container->get(McpTaskRunner::class) : null;
+            \assert($tasks === null || $tasks instanceof McpTaskRunner);
 
             return new McpServer(
                 new ServerInfo('Kinetis', self::version()),
@@ -52,6 +55,7 @@ final readonly class PackageBootstrap implements PackageBootstrapInterface
                     new McpDispatcher($container),
                     $logger,
                     new RequestStateSigner($config->get('MCP_STATE_KEY')),
+                    $tasks,
                 ),
             );
         });

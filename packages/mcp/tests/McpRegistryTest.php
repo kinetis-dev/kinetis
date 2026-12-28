@@ -459,6 +459,7 @@ final class McpRegistryTest extends TestCase
                 'controllerClass' => 'App\\C',
                 'controllerMethod' => 'ping',
                 'inputSchemaJson' => '{"type":"object"}',
+                'task' => false,
                 'bogus' => 'unexpected',
             ]],
             'resources' => [],
@@ -506,6 +507,7 @@ final class McpRegistryTest extends TestCase
                 'controllerClass' => 'App\\C',
                 'controllerMethod' => 'run',
                 'inputSchemaJson' => $inputSchemaJson,
+                'task' => false,
             ]],
             'resources' => [],
         ];
@@ -808,8 +810,8 @@ final class McpRegistryTest extends TestCase
 
         McpRegistry::fromArray([
             'tools' => [
-                ['name' => 'ping', 'description' => 'first', 'controllerClass' => 'App\\A', 'controllerMethod' => 'ping', 'inputSchemaJson' => '{}'],
-                ['name' => 'ping', 'description' => 'second', 'controllerClass' => 'App\\B', 'controllerMethod' => 'ping', 'inputSchemaJson' => '{}'],
+                ['name' => 'ping', 'description' => 'first', 'controllerClass' => 'App\\A', 'controllerMethod' => 'ping', 'inputSchemaJson' => '{}', 'task' => false],
+                ['name' => 'ping', 'description' => 'second', 'controllerClass' => 'App\\B', 'controllerMethod' => 'ping', 'inputSchemaJson' => '{}', 'task' => false],
             ],
             'resources' => [],
         ]);

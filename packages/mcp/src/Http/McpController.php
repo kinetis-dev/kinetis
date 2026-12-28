@@ -184,9 +184,9 @@ final readonly class McpController
     /**
      * Why a modern request's headers do not mirror its body, or null when
      * they do. Header names are case-insensitive and values are compared
-     * exactly. `Mcp-Name` mirrors the tool name or the resource URI, and
-     * is base64-decoded first when the client sent it in the
-     * `=?base64?…?=` form.
+     * exactly. `Mcp-Name` mirrors the tool name, the resource URI, or a
+     * `tasks/*` request's task id, and is base64-decoded first when the
+     * client sent it in the `=?base64?…?=` form.
      *
      * @param array<string, mixed> $message
      */
@@ -215,6 +215,7 @@ final readonly class McpController
         $member = match ($message['method']) {
             'tools/call' => 'name',
             'resources/read' => 'uri',
+            'tasks/get', 'tasks/update', 'tasks/cancel' => 'taskId',
             default => null,
         };
 

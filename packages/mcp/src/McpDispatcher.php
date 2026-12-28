@@ -128,6 +128,22 @@ final class McpDispatcher
     }
 
     /**
+     * Binds $arguments as callTool() would, without resolving the tool's
+     * controller or invoking it: what a task checks before it is started.
+     *
+     * @param array<string, mixed> $arguments
+     * @throws ValidationException
+     */
+    public function validateArguments(ToolDefinition $tool, array $arguments): void
+    {
+        $key = "{$tool->controllerClass}::{$tool->controllerMethod}";
+        $plan = $this->bindingPlans[$key]
+            ?? self::derivePlan(new ReflectionMethod($tool->controllerClass, $tool->controllerMethod));
+
+        $this->resolveFromPlan($plan, $arguments, null, null);
+    }
+
+    /**
      * $scope: see callTool().
      */
     public function readResource(ResourceDefinition $resource, ?ContainerInterface $scope = null): mixed

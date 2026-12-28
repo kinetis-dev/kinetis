@@ -11,10 +11,12 @@ use Kinetis\McpProtocol\Exception\JsonRpcException;
 use Kinetis\McpProtocol\Exception\RequestCancelledException;
 use Kinetis\McpProtocol\InputRequiredResult;
 use Kinetis\McpProtocol\McpApplication;
+use Kinetis\McpProtocol\McpTasks;
 use Kinetis\McpProtocol\ProgressEmitter;
 use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\ResourceDescription;
 use Kinetis\McpProtocol\ResourceResult;
+use Kinetis\McpProtocol\Task;
 use Kinetis\McpProtocol\ToolDescription;
 use Kinetis\McpProtocol\ToolResult;
 use Kinetis\Validation\Exception\ValidationException;
@@ -65,14 +67,21 @@ use Throwable;
  * the real exception goes to the logger; its text can carry SQL, a path
  * or a credential, the same client-facing/logged split
  * ExceptionHandlerMiddleware applies to an HTTP 500.
+ *
+ * With an McpTaskRunner bound, a `#[McpTool(task: true)]` call from a
+ * modern client declaring the tasks extension is checked, started as a
+ * task, and answered with its handle; `tasks/*` reach that runner with
+ * the caller the request scope identifies. Without a runner, or for any
+ * other call, the tool runs inline.
  */
-final readonly class KinetisMcpApplication implements McpApplication
+final readonly class KinetisMcpApplication implements McpApplication, McpTasks
 {
     public function __construct(
         private McpRegistry $registry,
         private McpDispatcher $dispatcher,
         private LoggerInterface $logger = new NullLogger(),
         private RequestStateSigner $stateSigner = new RequestStateSigner(null),
+        private ?McpTaskRunner $tasks = null,
     ) {}
 
     /**
@@ -115,7 +124,7 @@ final readonly class KinetisMcpApplication implements McpApplication
         ProgressEmitter $progress,
         ProtocolContext $protocol,
         ?object $context,
-    ): ToolResult|InputRequiredResult {
+    ): ToolResult|InputRequiredResult|Task {
         $tool = $this->registry->findTool($name);
 
         if ($tool === null) {
@@ -124,6 +133,10 @@ final readonly class KinetisMcpApplication implements McpApplication
             // one message. Answered in the server's own vocabulary rather
             // than left to become a generic internal error.
             throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
+        }
+
+        if ($tool->task && $this->tasks !== null && $protocol->modern && $protocol->supportsTasks()) {
+            return $this->startTask($tool, $arguments, $protocol, $context);
         }
 
         $digest = self::argumentsDigest($arguments);
@@ -139,9 +152,7 @@ final readonly class KinetisMcpApplication implements McpApplication
                 new Elicitation($state['answers']),
             );
 
-            return $result instanceof ToolResult
-                ? $result
-                : ToolResult::text(json_encode($result, JSON_THROW_ON_ERROR));
+            return self::toolResult($result);
         } catch (ValidationException $e) {
             return ToolResult::error(self::validationFeedback($e));
         } catch (RequestCancelledException $e) {
@@ -283,15 +294,100 @@ final readonly class KinetisMcpApplication implements McpApplication
      */
     private static function principal(?object $context): string
     {
+        $user = self::currentUser($context);
+
+        return $user === null ? 'anonymous' : 'user:' . json_encode($user->id(), JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * The request scope's registered CurrentUserInterface, or null for an
+     * anonymous caller, which is every stdio call.
+     */
+    private static function currentUser(?object $context): ?CurrentUserInterface
+    {
         if ($context instanceof RequestScope && $context->isRegistered(CurrentUserInterface::class)) {
             $user = $context->get(CurrentUserInterface::class);
 
-            if ($user instanceof CurrentUserInterface) {
-                return 'user:' . json_encode($user->id(), JSON_THROW_ON_ERROR);
-            }
+            return $user instanceof CurrentUserInterface ? $user : null;
         }
 
-        return 'anonymous';
+        return null;
+    }
+
+    /**
+     * What a tool's return value is as a result: a ToolResult as the tool
+     * built it, anything else JSON-encoded as a successful text result.
+     * Public so a task runner reports a task's result exactly as an
+     * inline call does.
+     */
+    public static function toolResult(mixed $returned): ToolResult
+    {
+        return $returned instanceof ToolResult
+            ? $returned
+            : ToolResult::text(json_encode($returned, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * A `#[McpTool(task: true)]` call from a client declaring the tasks
+     * extension. The arguments are bound first, without running the tool,
+     * so a call that could never run is answered with its argument
+     * feedback rather than turned into a task; only a task that could
+     * have run is started.
+     *
+     * @throws JsonRpcException
+     */
+    private function startTask(ToolDefinition $tool, stdClass $arguments, ProtocolContext $protocol, ?object $context): ToolResult|Task
+    {
+        try {
+            $this->dispatcher->validateArguments($tool, self::hydrationArguments($arguments));
+        } catch (ValidationException $e) {
+            return ToolResult::error(self::validationFeedback($e));
+        }
+
+        return $this->runner()->start($tool->name, $arguments, self::currentUser($context), $protocol->supportsFormElicitation());
+    }
+
+    #[\Override]
+    public function tasksEnabled(): bool
+    {
+        return $this->tasks !== null;
+    }
+
+    #[\Override]
+    public function getTask(string $taskId, ProtocolContext $protocol, ?object $context): Task
+    {
+        return $this->runner()->find($taskId, self::currentUser($context)) ?? throw self::unknownTask();
+    }
+
+    #[\Override]
+    public function updateTask(string $taskId, stdClass $inputResponses, ProtocolContext $protocol, ?object $context): void
+    {
+        if (!$this->runner()->update($taskId, self::currentUser($context), $inputResponses)) {
+            throw self::unknownTask();
+        }
+    }
+
+    #[\Override]
+    public function cancelTask(string $taskId, ProtocolContext $protocol, ?object $context): void
+    {
+        if (!$this->runner()->cancel($taskId, self::currentUser($context))) {
+            throw self::unknownTask();
+        }
+    }
+
+    private function runner(): McpTaskRunner
+    {
+        return $this->tasks ?? throw JsonRpcException::methodNotFound('tasks');
+    }
+
+    /**
+     * The extension's answer for a task id that is unknown, expired, or
+     * another caller's: one message for all three, so none can be told
+     * apart.
+     */
+    private static function unknownTask(): JsonRpcException
+    {
+        return JsonRpcException::invalidParams('Failed to retrieve task: Task not found');
     }
 
     #[\Override]
