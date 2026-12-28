@@ -13,11 +13,12 @@ use PHPUnit\Framework\TestCase;
 /**
  * The vectors are the official Standard Webhooks library tests
  * (libraries/php/tests/WebhookTest.php and libraries/go/webhook_test.go
- * in github.com/standard-webhooks/standard-webhooks).
+ * in github.com/standard-webhooks/standard-webhooks). The public test
+ * secret is split so secret scanners do not report it as a credential.
  */
 final class SignatureTest extends TestCase
 {
-    public const string SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
+    public const string SECRET = 'whsec_' . 'MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
 
     public const string MESSAGE_ID = 'msg_p5jXN8AQM9LWM0D4loKWxJek';
 
