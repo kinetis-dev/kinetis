@@ -83,12 +83,12 @@ it runs from `vendor/`.
 
 ## Protocol
 
-The server speaks MCP `2025-06-18` and no other revision, over
-`kinetis/mcp-protocol`; {doc}`appendix-mcp`'s "Protocol revision" and
+The server speaks MCP `2026-07-28` and `2025-06-18` over
+`kinetis/mcp-protocol`; {doc}`appendix-mcp`'s "Protocol revisions" and
 "Stdio framing" are the wire contract, shared with the application MCP
-server. `initialize` always answers with `2025-06-18`, whichever revision
-the client asked for. Its result declares empty `tools` and `resources`
-capabilities (no `listChanged` and no `subscribe`) names the server
+server; {doc}`mcp`'s "Protocol revisions" explains how each message's
+revision is chosen. The legacy `initialize` result declares empty `tools`
+and `resources` capabilities (no `listChanged` and no `subscribe`) names the server
 `kinetis-mcp-docs` at the version Composer records for the installed
 `kinetis/mcp-docs` package, and carries `instructions`
 telling the agent to read these pages rather than answer from memory,
@@ -101,7 +101,7 @@ than the client's installed release. No method depends on an earlier
 
 | Method | Behavior |
 |---|---|
-| `initialize` | Selects `2025-06-18` and declares the `tools` and `resources` capabilities. |
+| `initialize` | Legacy era only. Selects `2025-06-18` and declares the `tools` and `resources` capabilities. |
 | `notifications/initialized` | Accepted and answered with nothing, as every notification is. |
 | `ping` | An empty result. |
 | `tools/list` | The two tools, `kinetis_read_doc` then `kinetis_search_doc`, with their schemas and annotations. No cursor is ever issued, and a request carrying `cursor` is `-32602`. |
@@ -119,7 +119,7 @@ There are two tools and no prompts or subscriptions.
 | `-32600` | The JSON is not an object (a top-level array, a batch included), or `jsonrpc` is not `"2.0"`, `method` is missing or empty, or `id` is not a string or an integer. |
 | `-32601` | The method is not in the table, including `notifications/initialized` sent with an `id`. |
 | `-32602` | `params` is present and not an object (an array, a scalar or `null`), or `initialize` lacks a valid `protocolVersion`, `capabilities` or `clientInfo`, `resources/read` lacks `uri`, `tools/call` names an unknown tool or arguments outside that tool's schema, or a list request carries `cursor`. |
-| `-32002` | `resources/read` names a URI outside the catalogue; `error.data.uri` carries it. No fetch is made. |
+| `-32002` | Legacy era only: `resources/read` names a URI outside the catalogue; `error.data.uri` carries it. No fetch is made. The modern era answers `-32602`. |
 | `-32603` | The page could not be served or is not valid UTF-8. The message is `Could not read "<uri>": ` followed by the URL and the reason (GitHub's `Retry-After` included when it sent one) and the same goes to stderr. |
 
 A window or a search the tool ran and refused is not an error code: it

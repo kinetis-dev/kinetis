@@ -513,7 +513,8 @@ directory under `vendor/<vendor>/<package>` when one is that large.
 vendor/bin/kinetis-orbitron-mcp
 ```
 
-A stdio MCP server speaking `2025-06-18`, for any client that launches a
+A stdio MCP server speaking `2026-07-28` and `2025-06-18` (see
+{doc}`mcp`), for any client that launches a
 server as a subprocess. Register the launcher as a stdio server named
 `orbitron`, the way that client registers any other: the server takes no
 argument and reads nothing from the registration but the command to
