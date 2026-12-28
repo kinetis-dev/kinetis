@@ -99,7 +99,7 @@ final class InferenceTelemetry
         }
 
         $this->inFlight[$event->message] = [
-            $this->telemetry->inferenceStarted(self::system($provider), $provider->getModel()),
+            $this->telemetry->inferenceStarted(self::providerName($provider), $provider->getModel()),
         ];
     }
 
@@ -135,27 +135,28 @@ final class InferenceTelemetry
     }
 
     /**
-     * The provider in OpenTelemetry's `gen_ai.system` vocabulary, matched
-     * on the exact class: a subclass, such as `OpenAILike`, may reach any
-     * service. An `InlineReasoningProvider` is named by the provider it wraps.
+     * The provider in OpenTelemetry's `gen_ai.provider.name` vocabulary,
+     * matched on the exact class: a subclass, such as `OpenAILike`, may
+     * reach any service. An `InlineReasoningProvider` is named by the
+     * provider it wraps.
      */
-    private static function system(AIProviderInterface $provider): string
+    private static function providerName(AIProviderInterface $provider): string
     {
         if ($provider instanceof InlineReasoningProvider) {
-            return self::system($provider->provider());
+            return self::providerName($provider->provider());
         }
 
         return match ($provider::class) {
             OpenAI::class, OpenAIResponses::class => 'openai',
-            AzureOpenAI::class => 'az.ai.openai',
+            AzureOpenAI::class => 'azure.ai.openai',
             Anthropic::class => 'anthropic',
             AnthropicVertex::class, GeminiVertex::class => 'gcp.vertex_ai',
             Gemini::class => 'gcp.gemini',
             BedrockRuntime::class, BedrockProvider::class => 'aws.bedrock',
             Cohere::class => 'cohere',
             Deepseek::class => 'deepseek',
-            Mistral::class => 'mistral_ai',
-            Grok::class => 'xai',
+            Mistral::class => 'mistral',
+            Grok::class => 'x_ai',
             DashScopeOpenAI::class => 'alibaba',
             HuggingFace::class => 'huggingface',
             Ollama::class => 'ollama',

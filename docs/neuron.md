@@ -652,7 +652,7 @@ carrying the provider, the model and the token usage
 - **Tool calls.** An `McpTools` tool already has its tool-call span, so
   `observe()` adds no tool span.
 - **Provider names.** Neuron's provider classes map to OpenTelemetry's
-  `gen_ai.system` names: `OpenAI` to `openai`, `Anthropic` to
+  `gen_ai.provider.name` values: `OpenAI` to `openai`, `Anthropic` to
   `anthropic`, `Gemini` to `gcp.gemini`, `BedrockProvider` to
   `aws.bedrock`, and so on. A subclass such as
   `OpenAILike` can reach any service and reports `_OTHER`. An

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Neuron\Tests;
 
+use Closure;
 use Kinetis\Container\AppScope;
 use Kinetis\Instrumentation\NullTelemetry;
 use Kinetis\Instrumentation\Telemetry;
@@ -29,9 +30,14 @@ use NeuronAI\Chat\Messages\UserMessage;
 use NeuronAI\Exceptions\HttpException;
 use NeuronAI\Exceptions\ProviderException;
 use NeuronAI\Exceptions\WorkflowException;
+use NeuronAI\Providers\AIProviderInterface;
+use NeuronAI\Providers\Mistral\Mistral;
+use NeuronAI\Providers\OpenAI\AzureOpenAI;
 use NeuronAI\Providers\OpenAI\OpenAI;
+use NeuronAI\Providers\XAI\Grok;
 use NeuronAI\Testing\FakeAIProvider;
 use NeuronAI\Tools\ToolCall;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
@@ -144,21 +150,36 @@ final class InferenceTelemetryTest extends TestCase
         ], $this->calls);
     }
 
-    public function test_a_known_provider_is_named_in_the_gen_ai_vocabulary(): void
+    /**
+     * @return iterable<string, array{Closure(NeuronHttpClient): AIProviderInterface, string}>
+     */
+    public static function knownProviders(): iterable
     {
-        // The client is pinned to another origin, so OpenAI's request is
-        // refused before anything is sent.
+        yield 'OpenAI' => [static fn (NeuronHttpClient $client) => new OpenAI('key', 'gpt-4o-mini', httpClient: $client), 'openai'];
+        yield 'AzureOpenAI' => [static fn (NeuronHttpClient $client) => new AzureOpenAI('key', 'example.openai.azure.com', 'gpt-4o-mini', httpClient: $client), 'azure.ai.openai'];
+        yield 'Mistral' => [static fn (NeuronHttpClient $client) => new Mistral('key', 'gpt-4o-mini', httpClient: $client), 'mistral'];
+        yield 'Grok' => [static fn (NeuronHttpClient $client) => new Grok('key', 'gpt-4o-mini', httpClient: $client), 'x_ai'];
+    }
+
+    /**
+     * @param Closure(NeuronHttpClient): AIProviderInterface $provider
+     */
+    #[DataProvider('knownProviders')]
+    public function test_a_known_provider_is_named_in_the_gen_ai_provider_vocabulary(Closure $provider, string $name): void
+    {
+        // The client is pinned to another origin, so the provider's request
+        // is refused before anything is sent.
         $client = new NeuronHttpClient(new Http(AmpHttpClientFactory::create()), 'http://127.0.0.1:9/v1');
 
-        $failure = self::failure(static function () use ($client): void {
+        $failure = self::failure(static function () use ($provider, $client): void {
             InferenceTelemetry::observe(Agent::make())
-                ->setAiProvider(new OpenAI('key', 'gpt-4o-mini', httpClient: $client))
+                ->setAiProvider($provider($client))
                 ->setThreadId('thread-1')
                 ->chat(new UserMessage('ping'));
         });
 
         self::assertInstanceOf(HttpException::class, $failure);
-        self::assertSame(['inferenceStarted', ['openai', 'gpt-4o-mini', 1]], $this->calls[0]);
+        self::assertSame(['inferenceStarted', [$name, 'gpt-4o-mini', 1]], $this->calls[0]);
         self::assertCount(2, $this->calls);
     }
 
