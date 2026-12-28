@@ -727,7 +727,8 @@ final readonly class OrderController
 ```
 
 Two users sending the same key never meet. A `POST` or `PATCH` that
-reaches the middleware with no current user throws a `LogicException`,
+carries a key but reaches the middleware with no current user throws a
+`LogicException`,
 answered with a `500`: it is a wiring error, not a request to run
 without protection. Every other method passes through untouched.
 

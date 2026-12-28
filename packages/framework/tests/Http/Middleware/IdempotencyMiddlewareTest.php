@@ -406,6 +406,16 @@ final class IdempotencyMiddlewareTest extends TestCase
         $this->middleware(scope: $app->createRequestScope())->process($this->request(), $this->handler());
     }
 
+    public function test_a_request_without_a_key_or_a_current_user_runs_the_handler(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+
+        $response = $this->middleware(scope: $app->createRequestScope())->process($this->request(key: null), $this->handler());
+
+        self::assertSame(201, $response->getStatusCode());
+    }
+
     public function test_null_simple_cache_is_refused(): void
     {
         $this->expectException(IdempotencyUnavailableException::class);

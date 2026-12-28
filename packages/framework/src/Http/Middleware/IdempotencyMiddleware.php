@@ -139,7 +139,6 @@ class IdempotencyMiddleware implements MiddlewareInterface
             return $handler->handle($request);
         }
 
-        $principal = $this->principal();
         $lines = $request->getHeader(self::HEADER);
 
         if ($lines === []) {
@@ -147,6 +146,8 @@ class IdempotencyMiddleware implements MiddlewareInterface
                 ? self::problem(400, 'about:blank', 'Bad Request', 'This operation requires an Idempotency-Key header.')
                 : $handler->handle($request);
         }
+
+        $principal = $this->principal();
 
         $key = count($lines) === 1 ? self::parseKey($lines[0]) : null;
 

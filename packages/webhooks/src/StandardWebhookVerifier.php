@@ -44,7 +44,15 @@ final readonly class StandardWebhookVerifier
             throw new InvalidArgumentException("The timestamp tolerance must not be negative, got {$toleranceSeconds}.");
         }
 
-        $this->keys = array_map(Signature::key(...), $secrets);
+        // A loop, not array_map(): array_map's frame would carry the secrets
+        // in the exception trace when Signature::key() rejects one.
+        $keys = [];
+
+        foreach ($secrets as $secret) {
+            $keys[] = Signature::key($secret);
+        }
+
+        $this->keys = $keys;
     }
 
     /**

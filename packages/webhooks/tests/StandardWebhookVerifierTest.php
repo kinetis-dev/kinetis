@@ -127,7 +127,9 @@ final class StandardWebhookVerifierTest extends TestCase
         yield 'missing webhook-timestamp' => [self::PAYLOAD, null, ['webhook-timestamp' => ''], 'headers are required'];
         yield 'missing webhook-signature' => [self::PAYLOAD, null, ['webhook-signature' => ''], 'headers are required'];
         yield 'timestamp too old' => [self::PAYLOAD, time() - 301, [], 'outside the accepted tolerance'];
-        yield 'timestamp too new' => [self::PAYLOAD, time() + 301, [], 'outside the accepted tolerance'];
+        // Providers run before the tests, so a future timestamp needs a margin
+        // that the elapsed time cannot bring back inside the tolerance.
+        yield 'timestamp too new' => [self::PAYLOAD, time() + 600, [], 'outside the accepted tolerance'];
         yield 'fractional timestamp' => [self::PAYLOAD, null, ['webhook-timestamp' => '161426533.0'], 'not a Unix timestamp'];
         yield 'negative timestamp' => [self::PAYLOAD, null, ['webhook-timestamp' => '-161426533'], 'not a Unix timestamp'];
     }
