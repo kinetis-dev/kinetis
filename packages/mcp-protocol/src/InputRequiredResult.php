@@ -27,8 +27,8 @@ use InvalidArgumentException;
 final readonly class InputRequiredResult
 {
     /**
-     * @param non-empty-array<string, ElicitationRequest> $inputRequests keyed
-     *        by the identifiers the retry's `inputResponses` answers under
+     * @param array<string, ElicitationRequest> $inputRequests at least one,
+     *        keyed by the identifiers the retry's `inputResponses` answers under
      */
     public function __construct(
         public array $inputRequests,
