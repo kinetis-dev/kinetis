@@ -16,14 +16,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class AppInspectionTest extends TestCase
 {
-    private ScaffoldProject $project;
+    private AdmittedProject $project;
 
     /**
      * @throws JsonException
      */
     protected function setUp(): void
     {
-        $this->project = new ScaffoldProject();
+        $this->project = new AdmittedProject();
     }
 
     protected function tearDown(): void

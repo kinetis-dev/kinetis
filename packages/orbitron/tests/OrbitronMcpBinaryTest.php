@@ -8,7 +8,6 @@ use Composer\InstalledVersions;
 use JsonException;
 use Kinetis\McpDocs\DocsApplication;
 use Kinetis\McpDocs\DocsCache;
-use Kinetis\Orbitron\HealthScaffold;
 use Kinetis\Orbitron\Mcp\OrbitronMcpApplication;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -36,7 +35,7 @@ final class OrbitronMcpBinaryTest extends TestCase
     /** A server that never reached EOF would otherwise hang the suite outright. */
     private const int TIMEOUT_SECONDS = 30;
 
-    private ScaffoldProject $project;
+    private AdmittedProject $project;
 
     /**
      * @throws JsonException
@@ -47,7 +46,7 @@ final class OrbitronMcpBinaryTest extends TestCase
             self::markTestSkipped('The package has no vendor/autoload.php to hand the binary.');
         }
 
-        $this->project = new ScaffoldProject();
+        $this->project = new AdmittedProject();
         $this->writeBinProxy();
         $this->writeInventory();
         $this->seedDocsCache();
@@ -59,11 +58,11 @@ final class OrbitronMcpBinaryTest extends TestCase
     }
 
     /**
-     * The whole session an agent runs: initialize, the notification that
-     * follows it, both lists, the context resource, a plan, an apply, and
-     * a second apply that refuses because the targets now exist.
+     * The whole session an agent opens with: initialize, the notification
+     * that follows it, both lists, the context resource and a
+     * verification of the project's layout.
      */
-    public function test_a_real_session_lists_reads_plans_applies_and_then_refuses(): void
+    public function test_a_real_session_lists_reads_and_verifies(): void
     {
         $frames = $this->session([
             '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25",'
@@ -73,13 +72,11 @@ final class OrbitronMcpBinaryTest extends TestCase
             '{"jsonrpc":"2.0","id":2,"method":"resources/list"}',
             '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"'
             . OrbitronMcpApplication::CONTEXT_URI . '"}}',
-            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"orbitron_scaffold_plan"}}',
-            '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"orbitron_scaffold_apply"}}',
-            '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"orbitron_scaffold_apply"}}',
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"orbitron_verify"}}',
         ]);
 
-        // Seven requests, one notification answered with nothing.
-        self::assertSame([0, 1, 2, 3, 4, 5, 6], array_column($frames, 'id'));
+        // Five requests, one notification answered with nothing.
+        self::assertSame([0, 1, 2, 3, 4], array_column($frames, 'id'));
 
         self::assertSame('2025-06-18', $frames[0]['result']['protocolVersion']);
         self::assertSame(OrbitronMcpApplication::SERVER_NAME, $frames[0]['result']['serverInfo']['name']);
@@ -88,8 +85,6 @@ final class OrbitronMcpBinaryTest extends TestCase
             [
                 'orbitron_inspect',
                 'orbitron_verify',
-                'orbitron_scaffold_plan',
-                'orbitron_scaffold_apply',
                 OrbitronMcpApplication::SOURCE_TOOL,
                 OrbitronMcpApplication::SEARCH_TOOL,
                 OrbitronMcpApplication::TREE_SEARCH_TOOL,
@@ -112,22 +107,8 @@ final class OrbitronMcpBinaryTest extends TestCase
         self::assertSame($resources, array_column($frames[2]['result']['resources'], 'uri'));
         self::assertStringContainsString('# Orbitron', $frames[3]['result']['contents'][0]['text']);
 
-        self::assertSame('ready', $this->document($frames[4])['status']);
-        self::assertSame('created', $this->document($frames[5])['status']);
-        self::assertTrue($frames[6]['result']['isError']);
-        self::assertSame(['target_exists'], $this->document($frames[6])['codes']);
-
-        // The real files, in the real project, under the project's own
-        // namespaces, and importing nothing from Orbitron.
-        foreach (HealthScaffold::TARGETS as $target) {
-            self::assertFileExists($this->project->path($target));
-            self::assertStringNotContainsString('Orbitron', $this->project->contents($target));
-        }
-
-        self::assertStringContainsString(
-            'namespace ' . rtrim($this->project->production, '\\') . '\\Http;',
-            $this->project->contents(HealthScaffold::TARGETS[0]),
-        );
+        self::assertFalse($frames[4]['result']['isError']);
+        self::assertSame('pass', $this->document($frames[4])['status']);
     }
 
     /**

@@ -99,7 +99,7 @@ when you need them, and the framework depends on none of them.
   HTTP routes: one definition, two audiences.
 - Orbitron (`kinetis/orbitron`), the development-only harness that hands
   your own coding agent this project's Kinetis context, its installed
-  package inventory, a layout verification and one previewable scaffold,
+  package inventory and a layout verification,
   from a shell or, over MCP, also the exact source of any package this
   project has installed. See {doc}`orbitron`.
 - These docs as MCP resources, whole, as bounded line windows or through
@@ -176,8 +176,8 @@ one request, instead of one after another.
 
 Kinetis does not force every application through a generic dashboard or
 prebuilt scaffold. Orbitron instead equips the MCP-capable coding agent
-you already use with Kinetis context, project inspection, verification,
-controlled scaffolding and this documentation: one server to register,
+you already use with Kinetis context, project inspection, verification
+and this documentation: one server to register,
 so it builds against the packages and versions actually installed.
 Orbitron contains no model: you bring the agent.
 ```

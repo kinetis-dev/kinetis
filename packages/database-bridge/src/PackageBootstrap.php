@@ -10,6 +10,7 @@ use Kinetis\Container\AppScope;
 use Kinetis\Container\PackageBootstrapInterface;
 use Kinetis\Container\RequestScope;
 use Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException;
+use Kinetis\Http\Readiness\ReadinessChecks;
 use Kinetis\Orm\EntityManager;
 use Kinetis\Orm\EntityManagerRegistry;
 use Kinetis\Orm\OrmFactory;
@@ -43,6 +44,10 @@ use Psr\Log\LoggerInterface;
  * opens them, after every bootstrap and before the first unit of work.
  * Any other configured connection opens on its first resolution.
  *
+ * Every eager connection adds a {@see SqlLinkReadinessCheck} named by
+ * its binding id, so `GET /__kinetis/ready` runs `SELECT 1` on it. A
+ * lazy connection has no check, and the probe never opens one.
+ *
  * With DB_CONNECTION set, its value names the default connection's
  * dialect, and the dialect contract (MysqlLink or PostgresLink) and
  * SqlLink are unshared aliases resolving "db.default" on every lookup,
@@ -73,6 +78,9 @@ final class PackageBootstrap implements PackageBootstrapInterface
             $entityConnections = $compiled->registry()->connections();
         }
 
+        /** @var ReadinessChecks $readiness */
+        $readiness = $app->get(ReadinessChecks::class);
+
         foreach ($config->scopes('DB_CONNECTION') as $connection) {
             if ($connection === 'app') {
                 throw new LogicException(
@@ -81,8 +89,11 @@ final class PackageBootstrap implements PackageBootstrapInterface
                 );
             }
 
+            $id = "db.{$connection}";
+            $eager = $connection === 'default' || \in_array($connection, $entityConnections, true);
+
             $app->bind(
-                "db.{$connection}",
+                $id,
                 static function (AppScope $app) use ($config, $connection): MysqlLink|PostgresLink {
                     $link = ConnectionFactory::fromConfig($config, $connection);
                     // This package built it, so this package closes it; an
@@ -91,8 +102,12 @@ final class PackageBootstrap implements PackageBootstrapInterface
 
                     return $link;
                 },
-                eager: $connection === 'default' || \in_array($connection, $entityConnections, true),
+                eager: $eager,
             );
+
+            if ($eager) {
+                $readiness->add(new SqlLinkReadinessCheck($app, $id));
+            }
         }
 
         $dialect = $config->get('DB_CONNECTION');

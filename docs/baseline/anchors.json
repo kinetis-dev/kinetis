@@ -290,7 +290,6 @@
   "orbitron-inspect",
   "orbitron-list-package-source",
   "orbitron-read-package-source",
-  "orbitron-scaffold",
   "orbitron-search-package-source",
   "orbitron-search-package-source-tree",
   "orbitron-trust-boundary",

@@ -80,8 +80,7 @@ Neither documentation server reads application code itself. `mcp-docs` has no
 file access at all: its two tools read a window of, or search, the same
 published page its resources serve. Orbitron's `orbitron_inspect` and
 `orbitron_verify` report only Composer's installed metadata and the
-project's `composer.json`; its two scaffold tools additionally read the
-fixed scaffold paths, and `orbitron_scaffold_apply` writes them.
+project's `composer.json`, and no Orbitron tool writes to the project.
 `orbitron_read_package_source` reads one bounded window of one real
 installed, non-root package's own source,
 `orbitron_search_package_source` searches one such file for a literal

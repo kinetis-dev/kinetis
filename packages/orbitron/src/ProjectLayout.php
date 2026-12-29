@@ -13,9 +13,8 @@ use JsonException;
  * `tests/` under `autoload-dev`.
  *
  * That is the layout the Kinetis skeleton has, and it is deliberately
- * narrower than anything the framework itself demands: a fixed pair of
- * namespaces is what lets a later scaffold place a class without
- * guessing. `Kinetis\Cache\NamespaceScanner` asks for far less: it
+ * narrower than anything the framework itself demands.
+ * `Kinetis\Cache\NamespaceScanner` asks for far less: it
  * walks every string prefix under `autoload.psr-4`, at any directory,
  * accepting array-valued mappings, and it never reads `autoload-dev` at
  * all. So a layout rejected here can still be an application whose

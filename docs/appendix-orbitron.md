@@ -1,6 +1,6 @@
 # Appendix: Orbitron
 
-The complete `kinetis/orbitron` contract behind {doc}`orbitron`: the four
+The complete `kinetis/orbitron` contract behind {doc}`orbitron`: the three
 commands and their document schemas, the four installed-source tools,
 the full MCP tool and resource catalogue, wiring an existing project,
 the launcher, trust and approval, diagnostics, exit codes, and the
@@ -165,9 +165,7 @@ claimed either way.
 
 **What it proves, and what it does not.** It proves one thing: that
 this project's Composer layout is the narrow one Orbitron supports. It
-is narrower than anything Kinetis itself demands, and a deliberate
-prerequisite for the scaffolding built on it, since a fixed pair of
-namespaces is what lets a generated class be placed without guessing.
+is narrower than anything Kinetis itself demands.
 
 Discovery asks for much less. `Kinetis\Cache\NamespaceScanner` walks
 every string prefix under `autoload.psr-4`, at any directory, accepting
@@ -186,112 +184,6 @@ It proves nothing else: not request isolation, not non-blocking I/O,
 not security, not route uniqueness, not the correctness of any
 application code. {doc}`agent-correctness` and the project's own test
 suite are what address those.
-
-(orbitron-scaffold)=
-### `orbitron:scaffold`
-
-```console
-vendor/bin/kinetis orbitron:scaffold
-vendor/bin/kinetis orbitron:scaffold --apply
-```
-
-JSON only, for the same reason as the two commands above. Without
-`--apply` this is a preview: every precondition is read and the plan is
-written, with nothing touched on disk.
-
-```json
-{
-    "schemaVersion": 1,
-    "orbitronVersion": "1.1.0",
-    "mode": "preview",
-    "status": "ready",
-    "codes": ["scaffold_ready"],
-    "targets": [
-        "src/Http/HealthController.php",
-        "tests/Http/HealthControllerTest.php"
-    ],
-    "remainingFiles": []
-}
-```
-
-`mode` is `preview` or `apply`. `status` is `ready`, `created`,
-`refused` or `failed`. `codes` are the stable machine values to branch
-on, in a fixed order, and they name outcomes only, never a file's
-contents, an exception message, or an absolute path. `targets` is the
-complete write set, always both paths and always in this order.
-`remainingFiles` is empty unless a rollback could not put the project
-back.
-
-**The two files.** Nothing about them is configurable: no scaffold
-name, custom path, template, source body, saved plan or plugin registry:
-
-- `src/Http/HealthController.php`, under the production namespace the
-  layout check found, declaring `#[Get('/health')]` and returning
-  `['status' => 'ok']`. The dispatcher encodes an array return as JSON
-  with the route's status, so the response is `{"status":"ok"}` (see
-  {doc}`routing-validation`).
-- `tests/Http/HealthControllerTest.php`, under the test namespace,
-  extending `Kinetis\Testing\ApplicationTestCase` and issuing two
-  sequential `GET /health` requests against one booted application,
-  asserting the same success response both times; the second request
-  is the point: a persistent worker answers it from whatever the first
-  left behind. See {doc}`testing`.
-
-Neither file names Orbitron. They import the framework and its testing
-API only, so `composer remove --dev kinetis/orbitron` leaves them
-working.
-
-**What must already be true:**
-
-- the layout above, with both namespaces valid;
-- `src`, `src/Http`, `tests` and `tests/Http` present as real
-  directories, none of them a symlink, each resolving inside the project
-  root;
-- neither target occupied. A regular file, a directory, a symlink and a
-  symlink pointing at nothing all count as occupied: `file_exists()`
-  answers `false` for the last of those, and the path is taken all the
-  same.
-
-Orbitron creates no directory: a project without `src/Http` is refused,
-not filled in.
-
-| Status | Code | Meaning |
-|---|---|---|
-| `ready` | `scaffold_ready` | The preview holds: both files can be created. |
-| `created` | `scaffold_created` | Both files exist, every byte written, flushed and closed. |
-| `refused` | the layout codes above, `manifest_unusable` included | The layout is not the admitted one, reported by the same reader `orbitron:verify` uses. |
-| `refused` | `directory_missing` | One of the four fixed directories is absent, or is not a directory. |
-| `refused` | `directory_outside_project` | One of them resolves outside the project root. |
-| `refused` | `directory_symlinked` | One of them is a symlink. |
-| `refused` | `target_exists` | One of the two targets is occupied. |
-| `failed` | `write_failed` with `rolled_back` | A file could not be created or written, and everything this invocation created was removed. |
-| `failed` | `write_failed` with `rollback_failed` | The removal failed too. `remainingFiles` names exactly the paths that may still be there. |
-
-**Preview, then apply.** `--apply` is the only mutation request, and it
-does not consume the preview that came before it: it re-reads the
-manifest, the four directories, their symlink state and both targets
-immediately before it writes, so a file that appeared in between is a
-refusal rather than an overwrite. `--apply` carries no value:
-`--apply=yes` is a rejected invocation, like an unsupported `--format`.
-
-Each file is created with `fopen($path, 'x+b')` (a create that fails
-rather than truncating whatever is already there) and every byte goes
-out in a loop that treats a failed write, or one that accepts nothing,
-as the end of the attempt. A flush and a close that fail are failures
-too; the handle closes on every path out. When the second file cannot
-be created or finished, every file this invocation created is removed,
-the incomplete one included; a file that was already there is never
-removed, and a removal that fails is itself reported, with exactly the
-project-relative paths that may remain.
-
-**What it cannot tell you:** whether this project already routes `GET
-/health` somewhere else. The scaffold reads no application source and
-runs no discovery, so a conflicting route does not stop the plan or the
-apply. Over MCP, {ref}`orbitron_app_inspect <orbitron-app-inspect>`
-lists the discovered routes before you apply. The generated test also
-surfaces the conflict: route discovery refuses two controllers claiming
-one path, and the first run of the suite after the scaffold says so. See
-{doc}`routing-validation`.
 
 ## Installed-source tools
 
@@ -529,8 +421,6 @@ configuration paths and discovery differences are.
 |---|---|
 | `orbitron_inspect` | The `orbitron:inspect` document. Read-only. |
 | `orbitron_verify` | The `orbitron:verify` document. Read-only; an error document comes back as an MCP error result still carrying the document. |
-| `orbitron_scaffold_plan` | The `orbitron:scaffold` preview document. Read-only. |
-| `orbitron_scaffold_apply` | The `orbitron:scaffold --apply` document, and creates the two files. |
 | `orbitron_read_package_source` | See {ref}`orbitron_read_package_source <read-installed-package-source>`. Read-only. |
 | `orbitron_search_package_source` | See {ref}`orbitron_search_package_source <search-installed-package-source>`. Read-only. |
 | `orbitron_search_package_source_tree` | See {ref}`orbitron_search_package_source_tree <search-installed-package-tree>`. Read-only. |
@@ -541,15 +431,9 @@ configuration paths and discovery differences are.
 | `kinetis://orbitron/context` | The `orbitron:context` document, as Markdown. |
 | `kinetis://docs/<page>` | One page of this documentation, as Markdown. `resources/list` names every page; `kinetis://docs/agent-workflow` is where a task starts. |
 
-```{warning}
-`orbitron_scaffold_apply` writes to the project. Selecting it *is* the
-mutation request: it takes no argument, and your MCP client's own
-approval policy is what decides whether it runs. It is annotated
-`destructiveHint: true` and `idempotentHint: false`: a second apply
-refuses, because the targets exist by then.
-```
+No tool writes to the project.
 
-Five tools publish a closed, empty input schema and refuse a call that
+Three tools publish a closed, empty input schema and refuse a call that
 carries any argument at all. `orbitron_read_package_source`,
 `orbitron_search_package_source`, `orbitron_search_package_source_tree`
 and `orbitron_list_package_source` take `package`, `path` (optional
@@ -846,10 +730,6 @@ edited. A mismatch means the session is reading another checkout: stop,
 launch the MCP client and its server from the intended checkout, and
 rerun context, inspect and verify.
 
-Require an `orbitron_scaffold_plan` call before any
-`orbitron_scaffold_apply`, and require explicit user intent for the
-apply. It is the only tool that writes.
-
 ### 4. The imports
 
 ```{code-block} markdown
@@ -1011,14 +891,13 @@ container and the server are all fine.
 
 ### Without MCP
 
-The four commands are the same documents, so a project whose agent
+The three commands are the same documents, so a project whose agent
 cannot speak MCP loses none of them:
 
 ```console
 docker compose exec app vendor/bin/kinetis orbitron:context
 docker compose exec app vendor/bin/kinetis orbitron:inspect
 docker compose exec app vendor/bin/kinetis orbitron:verify
-docker compose exec app vendor/bin/kinetis orbitron:scaffold
 ```
 
 Write the same handshake into `AGENTS.md` in terms of those commands and
@@ -1033,15 +912,15 @@ Kinetis version.
 
 | Exit | Meaning |
 |---|---|
-| `0` | The document was written; the verification reports no error, and the scaffold preview is ready or its apply completed. |
-| `2` | An unsupported `--format`, a bare `--format` naming nothing, an `--apply` carrying a value, or a positional argument. STDERR names the accepted invocation; STDOUT stays empty. |
-| `3` | `orbitron:verify` and `orbitron:scaffold` only: the operation completed, and the document it wrote reports an error, a refusal, or a failed write. |
+| `0` | The document was written, and the verification reports no error. |
+| `2` | An unsupported `--format`, a bare `--format` naming nothing, or a positional argument. STDERR names the accepted invocation; STDOUT stays empty. |
+| `3` | `orbitron:verify` only: the verification completed, and the document it wrote reports an error. |
 | `1` | A launcher or uncaught failure, from `vendor/bin/kinetis` itself (see {doc}`cli`). |
 | `70` | The command finished and disposing the request scope afterwards failed, which is the framework binary's own behavior, not Orbitron's. |
 
-The MCP server reports the same outcomes differently: a refusal or a
-failed write is an MCP result with `isError: true` still carrying the
-document, and the binary itself exits `0` at end of input and `1` when a
+The MCP server reports the same outcomes differently: a failed
+verification or a refused source read is an MCP result with `isError:
+true` still carrying the document, and the binary itself exits `0` at end of input and `1` when a
 write to stdout fails. Every tool result carries its document twice: as
 the JSON text content every client reads, and as the same object in
 `structuredContent` for a client that reads structured output. No
@@ -1055,10 +934,9 @@ changed to reject one.
 (orbitron-trust-boundary)=
 ## Trust boundary
 
-Orbitron reads three things on this machine: Composer's
-installed-package metadata, the project's own `composer.json`, and, for
-`orbitron:scaffold`, the existence and symlink state of four fixed
-directories and two fixed paths. Over MCP only, it also reads a bounded
+Orbitron reads two things on this machine: Composer's
+installed-package metadata and the project's own `composer.json`. Over
+MCP only, it also reads a bounded
 line window of any file under one real installed, non-root package's
 install root, searches one such file or one bounded directory tree
 under that root for a literal string, and lists any directory under
@@ -1071,13 +949,7 @@ credentials. The one process it starts is
 framework's own discovery, reads the application source and reports its
 structure, never its configuration or environment.
 
-It writes two files: the scaffold's fixed targets, only on
-`orbitron:scaffold --apply` or `orbitron_scaffold_apply`, each through a
-create that refuses an occupied path and never truncates one. That is the
-whole write set. Neither a command line nor an MCP message supplies a
-path to either write target (the root comes from
-`Kinetis\Runtime\ProjectRoot::detect()` and every name below it is a
-constant) and nothing creates a directory.
+It writes nothing to the project and creates no directory.
 `orbitron_read_package_source`, `orbitron_search_package_source`,
 `orbitron_search_package_source_tree` and `orbitron_list_package_source`
 are the only calls that take a caller-supplied path, and only for
@@ -1094,8 +966,8 @@ described in
 {ref}`The documentation resources <the-documentation-resources>`. It
 carries no
 credential, sends nothing about the project, and no message can redirect
-it: the URL is built from that package's own constants. The four
-commands and Orbitron's own nine tools reach no network at all.
+it: the URL is built from that package's own constants. The three
+commands and Orbitron's own seven tools reach no network at all.
 
 The MCP server is a local process the client launches, so that process
 and your filesystem permissions are the authority boundary. It has no
@@ -1125,9 +997,8 @@ than quoting the file or its path.
 
 Every command declares `bootstrap: false`, so neither the package
 bootstrap chain nor the application's `bootstrap.php` runs, and the MCP
-binary boots no application at all. Nothing here runs discovery: the
-scaffold's generated test is what does that, on the project's own next
-test run.
+binary boots no application at all. Nothing in this process runs
+discovery: `orbitron_app_inspect` runs it in its child.
 
 A command invocation as a whole is still not side-effect-free, and what
 remains belongs to the framework launcher rather than to Orbitron (the

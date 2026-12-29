@@ -16,7 +16,6 @@ use Kinetis\McpProtocol\ProtocolContext;
 use Kinetis\McpProtocol\StdioLoop;
 use Kinetis\Orbitron\Console\InspectCommand;
 use Kinetis\Orbitron\Documents;
-use Kinetis\Orbitron\HealthScaffold;
 use Kinetis\Orbitron\InstalledPackages;
 use Kinetis\Orbitron\Mcp\OrbitronMcpApplication;
 use Kinetis\Orbitron\PackageSourceReader;
@@ -49,8 +48,6 @@ final class OrbitronMcpApplicationTest extends TestCase
     private const array TOOLS = [
         'orbitron_inspect',
         'orbitron_verify',
-        'orbitron_scaffold_plan',
-        'orbitron_scaffold_apply',
         OrbitronMcpApplication::SOURCE_TOOL,
         OrbitronMcpApplication::SEARCH_TOOL,
         OrbitronMcpApplication::TREE_SEARCH_TOOL,
@@ -63,7 +60,7 @@ final class OrbitronMcpApplicationTest extends TestCase
     /** The one package the fixture project installs beyond Orbitron and the framework. */
     private const string PACKAGE = 'kinetis/fixture';
 
-    private ScaffoldProject $project;
+    private AdmittedProject $project;
 
     /** @var list<MockResponse> what the composed documentation server's client answers with, in order */
     private array $responses = [];
@@ -86,7 +83,7 @@ final class OrbitronMcpApplicationTest extends TestCase
      */
     protected function setUp(): void
     {
-        $this->project = new ScaffoldProject();
+        $this->project = new AdmittedProject();
         $this->packageRoot = $this->project->root;
         $this->writeInventory();
         $this->responses = [];
@@ -179,7 +176,7 @@ final class OrbitronMcpApplicationTest extends TestCase
 
         self::assertSame(self::TOOLS, array_column($tools, 'name'));
 
-        foreach (array_slice($tools, 0, 4) as $tool) {
+        foreach (array_slice($tools, 0, 2) as $tool) {
             self::assertSame(
                 ['type' => 'object', 'properties' => [], 'additionalProperties' => false],
                 $tool['inputSchema'],
@@ -196,7 +193,7 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_the_source_tool_publishes_a_closed_schema_with_its_bounds(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
-        $schema = $tools[4]['inputSchema'];
+        $schema = $tools[2]['inputSchema'];
 
         self::assertSame(['package', 'path'], $schema['required']);
         self::assertFalse($schema['additionalProperties']);
@@ -207,8 +204,8 @@ final class OrbitronMcpApplicationTest extends TestCase
         self::assertSame('integer', $schema['properties']['startLine']['type']);
         self::assertSame(1, $schema['properties']['startLine']['minimum']);
         self::assertSame(1, $schema['properties']['startLine']['default']);
-        self::assertStringContainsString('2048 UTF-8 bytes', $tools[5]['description']);
-        self::assertStringContainsString('"truncated": true', $tools[5]['description']);
+        self::assertStringContainsString('2048 UTF-8 bytes', $tools[3]['description']);
+        self::assertStringContainsString('"truncated": true', $tools[3]['description']);
         self::assertSame(1, $schema['properties']['lineCount']['minimum']);
         self::assertSame(200, $schema['properties']['lineCount']['maximum']);
         self::assertSame(200, $schema['properties']['lineCount']['default']);
@@ -222,9 +219,9 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_the_search_tool_publishes_a_closed_schema_with_its_bounds(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
-        $schema = $tools[5]['inputSchema'];
+        $schema = $tools[3]['inputSchema'];
 
-        self::assertSame(OrbitronMcpApplication::SEARCH_TOOL, $tools[5]['name']);
+        self::assertSame(OrbitronMcpApplication::SEARCH_TOOL, $tools[3]['name']);
         self::assertSame(['package', 'path', 'query'], $schema['required']);
         self::assertFalse($schema['additionalProperties']);
         self::assertSame(['package', 'path', 'query', 'startLine'], array_keys($schema['properties']));
@@ -245,16 +242,16 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_the_listing_tool_publishes_a_closed_schema_of_a_package_and_a_path(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
-        $schema = $tools[7]['inputSchema'];
+        $schema = $tools[5]['inputSchema'];
 
-        self::assertSame(OrbitronMcpApplication::LIST_TOOL, $tools[7]['name']);
+        self::assertSame(OrbitronMcpApplication::LIST_TOOL, $tools[5]['name']);
         self::assertSame(['package', 'path'], $schema['required']);
         self::assertFalse($schema['additionalProperties']);
         self::assertSame(['package', 'path'], array_keys($schema['properties']));
         self::assertSame(1, $schema['properties']['package']['minLength']);
         self::assertSame(1, $schema['properties']['path']['minLength']);
         self::assertSame(256, $schema['properties']['path']['maxLength']);
-        self::assertStringContainsString('200', $tools[7]['description']);
+        self::assertStringContainsString('200', $tools[5]['description']);
     }
 
     /**
@@ -266,7 +263,7 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_the_tree_search_tool_publishes_a_closed_schema_with_an_optional_path(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
-        $tool = $tools[6];
+        $tool = $tools[4];
         $schema = $tool['inputSchema'];
 
         self::assertSame(OrbitronMcpApplication::TREE_SEARCH_TOOL, $tool['name']);
@@ -332,7 +329,7 @@ final class OrbitronMcpApplicationTest extends TestCase
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
 
-        foreach ([4, 5, 6, 7] as $index) {
+        foreach ([2, 3, 4, 5] as $index) {
             $name = $tools[$index]['name'];
             $package = $tools[$index]['inputSchema']['properties']['package']['description'];
 
@@ -360,26 +357,14 @@ final class OrbitronMcpApplicationTest extends TestCase
     }
 
     /**
-     * Every reading tool says so, and the one that writes says that,
-     * without claiming an idempotence a second apply does not have.
+     * Every tool this package authors reads and never writes.
      */
-    public function test_the_annotations_name_exactly_one_mutating_tool(): void
+    public function test_every_orbitron_tool_is_annotated_read_only(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
         $annotations = array_combine(array_column($tools, 'name'), array_column($tools, 'annotations'));
 
-        $reading = [
-            'orbitron_inspect',
-            'orbitron_verify',
-            'orbitron_scaffold_plan',
-            self::TOOLS[4],
-            self::TOOLS[5],
-            self::TOOLS[6],
-            self::TOOLS[7],
-            self::TOOLS[8],
-        ];
-
-        foreach ($reading as $name) {
+        foreach (array_slice(self::TOOLS, 0, 7) as $name) {
             self::assertSame([
                 'readOnlyHint' => true,
                 'destructiveHint' => false,
@@ -387,13 +372,6 @@ final class OrbitronMcpApplicationTest extends TestCase
                 'openWorldHint' => false,
             ], $annotations[$name], $name);
         }
-
-        self::assertSame([
-            'readOnlyHint' => false,
-            'destructiveHint' => true,
-            'idempotentHint' => false,
-            'openWorldHint' => false,
-        ], $annotations['orbitron_scaffold_apply']);
 
         // The two tools that reach the network, and the only ones whose
         // annotations this package does not author.
@@ -574,7 +552,7 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_the_documentation_tools_are_published_as_the_documentation_server_authors_them(): void
     {
         $tools = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/list"}'])[0]['result']['tools'];
-        $published = array_slice($tools, 9);
+        $published = array_slice($tools, 7);
 
         self::assertCount(2, $published);
 
@@ -834,74 +812,19 @@ final class OrbitronMcpApplicationTest extends TestCase
     }
 
     /**
-     * The whole loop an agent runs: plan, apply, observe the real files,
-     * and see the second apply refuse rather than overwrite.
-     */
-    public function test_a_plan_then_an_apply_creates_the_real_files_and_a_second_apply_refuses(): void
-    {
-        $before = $this->project->tree();
-
-        $frames = $this->frames([
-            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"orbitron_scaffold_plan"}}',
-            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"orbitron_scaffold_apply"}}',
-            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"orbitron_scaffold_apply"}}',
-        ]);
-
-        $plan = json_decode($frames[0]['result']['content'][0]['text'], true);
-        self::assertFalse($frames[0]['result']['isError']);
-        self::assertSame('preview', $plan['mode']);
-        self::assertSame('ready', $plan['status']);
-        self::assertSame(HealthScaffold::TARGETS, $plan['targets']);
-
-        $applied = json_decode($frames[1]['result']['content'][0]['text'], true);
-        self::assertFalse($frames[1]['result']['isError']);
-        self::assertSame('apply', $applied['mode']);
-        self::assertSame('created', $applied['status']);
-
-        foreach (HealthScaffold::TARGETS as $target) {
-            self::assertFileExists($this->project->path($target));
-        }
-
-        self::assertStringContainsString(
-            'namespace ' . rtrim($this->project->production, '\\') . '\\Http;',
-            $this->project->contents(HealthScaffold::TARGETS[0]),
-        );
-        self::assertStringNotContainsString('Orbitron', $this->project->contents(HealthScaffold::TARGETS[0]));
-
-        $again = json_decode($frames[2]['result']['content'][0]['text'], true);
-        self::assertTrue($frames[2]['result']['isError'], 'a second apply refuses rather than overwriting');
-        self::assertSame('refused', $again['status']);
-        self::assertSame(['target_exists'], $again['codes']);
-
-        self::assertSame(
-            self::sorted([...$before, 'src/Http/HealthController.php', 'tests/Http/HealthControllerTest.php']),
-            self::sorted($this->project->tree()),
-        );
-    }
-
-    public function test_a_plan_writes_nothing(): void
-    {
-        $before = $this->project->tree();
-
-        $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"orbitron_scaffold_plan"}}']);
-
-        self::assertSame($before, $this->project->tree());
-    }
-
-    /**
      * Every tool publishes a closed, empty schema, so an argument is a
      * call the tool has no reading of, and no message can widen the read
-     * or write set by naming a path, a source body or a URL.
+     * set by naming a path, a source body or a URL.
      */
     public function test_any_argument_at_all_is_refused_before_the_tool_runs(): void
     {
         $before = $this->project->tree();
 
         $frames = $this->frames([
-            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"orbitron_scaffold_apply",'
+            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"' . OrbitronMcpApplication::APP_INSPECT_TOOL . '",'
             . '"arguments":{"projectRoot":"/etc"}}}',
             '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"orbitron_verify",'
-            . '"arguments":{"apply":true}}}',
+            . '"arguments":{"projectRoot":"/etc"}}}',
             '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"orbitron_inspect",'
             . '"arguments":{"projectRoot":"/etc"}}}',
         ]);
@@ -965,18 +888,18 @@ final class OrbitronMcpApplicationTest extends TestCase
     public function test_each_call_re_reads_the_project(): void
     {
         $first = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":'
-            . '{"name":"orbitron_scaffold_plan"}}'])[0];
+            . '{"name":"orbitron_verify"}}'])[0];
         self::assertFalse($first['result']['isError']);
 
         $this->project->writeManifest('{"autoload":{"psr-4":{}}}');
 
         $second = $this->frames(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":'
-            . '{"name":"orbitron_scaffold_plan"}}'])[0];
+            . '{"name":"orbitron_verify"}}'])[0];
 
         self::assertTrue($second['result']['isError']);
         self::assertSame(
             'path_unmapped',
-            json_decode($second['result']['content'][0]['text'], true)['codes'][0],
+            json_decode($second['result']['content'][0]['text'], true)['checks'][1]['code'],
         );
     }
 
@@ -1587,7 +1510,6 @@ final class OrbitronMcpApplicationTest extends TestCase
         $calls = [
             'orbitron_inspect' => '{}',
             'orbitron_verify' => '{}',
-            'orbitron_scaffold_plan' => '{}',
             OrbitronMcpApplication::SOURCE_TOOL => '{"package":"' . self::PACKAGE
                 . '","path":"src/Http/Controller.php"}',
             OrbitronMcpApplication::SEARCH_TOOL => '{"package":"' . self::PACKAGE
@@ -1625,14 +1547,14 @@ final class OrbitronMcpApplicationTest extends TestCase
      */
     public static function documentToolProvider(): iterable
     {
-        foreach (array_slice(self::TOOLS, 0, 4) as $name) {
+        foreach (array_slice(self::TOOLS, 0, 2) as $name) {
             yield $name => [$name];
         }
     }
 
     /**
-     * The four tools that take arguments must not have loosened the
-     * other four: each of them still refuses any argument at all.
+     * The four tools that take arguments must not have loosened the two
+     * document tools: each of them still refuses any argument at all.
      */
     #[DataProvider('documentToolProvider')]
     public function test_the_document_tools_still_take_no_arguments(string $name): void
@@ -1862,16 +1784,5 @@ final class OrbitronMcpApplicationTest extends TestCase
             explode("\n", (string) stream_get_contents($output)),
             static fn (string $line): bool => $line !== '',
         ));
-    }
-
-    /**
-     * @param list<string> $paths
-     * @return list<string>
-     */
-    private static function sorted(array $paths): array
-    {
-        sort($paths, SORT_STRING);
-
-        return $paths;
     }
 }

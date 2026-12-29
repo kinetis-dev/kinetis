@@ -334,6 +334,11 @@ connection is ready. The supervisor binds the socket before any process
 boots, so a TCP connect succeeds before anything is ready: probe the
 health route, not the port.
 
+`GET /__kinetis/ready` is the readiness probe: it runs the
+application's dependency checks and answers `503` while one fails. See
+{ref}`runtime-adapters-readiness` for its contract and a Kubernetes
+example.
+
 ## Graceful shutdown
 
 `SIGTERM` or `SIGINT` to the supervisor stops the server:

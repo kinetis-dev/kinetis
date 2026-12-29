@@ -93,7 +93,7 @@
   },
   "appendix-orbitron.html": {
    "canonical": "https://kinetis.dev/docs/appendix-orbitron.html",
-   "description": "The complete kinetis/orbitron contract behind Orbitron: the four commands and their document schemas, the four installed-source tools, the full MCP tool and resource catalogue, wiring an existing p...",
+   "description": "The complete kinetis/orbitron contract behind Orbitron: the three commands and their document schemas, the four installed-source tools, the full MCP tool and resource catalogue, wiring an existing ...",
    "og:image": "https://kinetis.dev/docs/_static/og-image.png",
    "og:url": "https://kinetis.dev/docs/appendix-orbitron.html",
    "title": "Appendix: Orbitron - Kinetis"

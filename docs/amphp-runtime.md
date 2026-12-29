@@ -94,6 +94,11 @@ connect succeeds before anything is ready: the connection waits in the
 backlog until a process that serves asks for it. Probe the health
 route, not the port.
 
+`GET /__kinetis/ready` is the readiness probe: it runs the
+application's dependency checks and answers `503` while one fails. See
+{ref}`runtime-adapters-readiness` for its contract and a Kubernetes
+example.
+
 ## Signals, draining and restarts
 
 `SIGTERM` or `SIGINT` to the supervisor stops the server:

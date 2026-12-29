@@ -94,6 +94,10 @@ Under PHP-FPM the same budget exists with different names: one PDO
 connection per FPM worker, so `pm.max_children` *is* your connection
 count. An FPM pool of 128 static workers is 128 connections.
 
+A pool that stays saturated past two seconds also fails the readiness
+probe, because its check waits for a connection like any query; see
+{ref}`runtime-adapters-readiness`.
+
 ## The server runtime
 
 The Kinetis HTTP server ({doc}`kinetis-http-server`) is the runtime to

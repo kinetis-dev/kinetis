@@ -28,11 +28,9 @@ final readonly class Context
         'This document is reference material, not evidence. It does not establish that an application preserves request isolation, non-blocking I/O, or any other invariant; the guides below state the rules, and the project\'s own tests and review are what settle compliance.',
         'The package facts below describe what is installed in this project. They say nothing about the current state of Kinetis main. The MCP server serves each documentation page at the release installed here (the monorepo tag of the page\'s package) and falls back to main, saying so, when that release is not installed, not a stable version or does not carry the page. A page served from main can describe behavior newer than these versions, so the versions below and the installed source are the authority for anything version-sensitive.',
         'Orbitron is a require-dev package. No production code depends on it, and removing it changes nothing an application does.',
-        'Orbitron reads Composer\'s installed-package metadata and, for verification and scaffolding, the project\'s own `composer.json` through a bounded read. Over MCP, `orbitron_app_inspect` also reports the application\'s discovered structure by running the framework\'s own `vendor/bin/kinetis app:inspect` in a child process. Orbitron itself reads no other application source, no configuration and no credentials. The two files an applied scaffold creates are everything it writes.',
+        'Orbitron reads Composer\'s installed-package metadata and, for verification, the project\'s own `composer.json` through a bounded read. Over MCP, `orbitron_app_inspect` also reports the application\'s discovered structure by running the framework\'s own `vendor/bin/kinetis app:inspect` in a child process. Orbitron itself reads no other application source, no configuration and no credentials, and writes nothing to the project.',
         'Over MCP, Orbitron also reads one bounded line window of one real installed, non-root package\'s own source, searches one such file or one bounded directory tree of such a package for a literal string, and lists the direct children of one directory of such a package: any file under that package\'s install root for the window and the file search, and any directory under it (or `.` for the root itself) for the tree search and the listing, all read live on every call. The install root is the whole boundary, because a package keeps its production source where its own autoload map says: at the package root for a root-mapped namespace, and under `src/`, `lib/` or a generated directory otherwise. A hidden name such as `.git` or `.env`, and the package\'s own top-level `vendor/`, are not served, and a symlink resolving onto one of those or out of the package is refused rather than followed. Any package this project really installed is reachable that way, not only `kinetis/*`, because an exact installed dependency is the authority for its own behavior; `orbitron_inspect` names the `kinetis/*` ones, and the project\'s own `composer.lock` names every other. The window and the file search name one file and the listing one directory; only the tree search descends, and it refuses a tree of more than 512 files or 8 MiB of searchable files whole. It does not read the application\'s own source, tests, configuration or credentials, and the Composer root project is not a readable package.',
         'Reading a documentation page (one window of it with ' . DocsApplication::READ_TOOL . ', a search of it with ' . DocsApplication::SEARCH_TOOL . ', or whole as a `kinetis://docs/*` resource) is the one operation that leaves this machine. kinetis/mcp-docs fetches that page over HTTPS from one fixed origin, with TLS verified, no redirect followed, a 10-second idle timeout, a 30-second deadline and a 4 MiB response cap, and keeps it under `.kinetis-cache/docs/`: a release-tag copy is final, a main copy is fetched again after ten minutes, and a cached copy is served with a note when the origin answers 429 or 5xx. A fetch that fails is an MCP error naming the URL and the reason, Retry-After included when GitHub sent one. No message chooses the origin, the ref or the page path, and the commands reach no network at all.',
-        'The scaffold builds one fixed thing: `src/Http/HealthController.php` and `tests/Http/HealthControllerTest.php`, a `GET /health` route returning `{"status":"ok"}`, and a framework test that asserts that same response on two sequential requests. There is no name, path, template or other input, it creates no directory, and it writes only when `--apply` is given.',
-        'The scaffold plan does not consult the application\'s routes, so it does not refuse when the project already routes `GET /health` somewhere else. Over MCP, `orbitron_app_inspect` lists the discovered routes before you apply; the generated test also surfaces that conflict through the framework\'s own route discovery, on the first run after the scaffold is applied.',
         'Verification answers one narrow question: whether this project\'s Composer layout is the fixed one Orbitron supports. That layout is narrower than anything Kinetis itself requires, so an error means the project is outside what Orbitron assumes, not that route, command or listener discovery is broken. It establishes nothing else either: not request isolation, not non-blocking I/O, not security, not route uniqueness, not the correctness of any application code.',
         'The MCP server reads this project\'s generated Composer inventory again for each operation that reports or uses installed package facts, so a completed `composer require` or `composer remove` is visible to the next such call without restarting or reconnecting anything. One operation reads it once, so the versions a document reports and the installed source a read opens always come from the same inventory. Every other document is re-read on each call too.',
     ];
@@ -51,7 +49,6 @@ final readonly class Context
         'Run `vendor/bin/kinetis orbitron:context` once per task to read this document.',
         'Run `vendor/bin/kinetis orbitron:inspect` to read the physical project root, the checkout identity and the installed Kinetis packages and their versions as JSON. The command sees only its own process view, so it reports the path it reads as both `projectRoot` and `checkoutRoot`; inside a container, the container path. Before editing in an MCP session, compare the `checkoutRoot` `orbitron_inspect` reports with `pwd -P` in the checkout you edit; on a mismatch, stop, launch the MCP client and server from the intended checkout, and rerun context, inspect and verify.',
         'Run `vendor/bin/kinetis orbitron:verify` to read whether this project\'s Composer layout is the one Orbitron supports; exit 3 means the document reports an error.',
-        'Run `vendor/bin/kinetis orbitron:scaffold` to read the health-endpoint scaffold plan, and add `--apply` to create its two files; exit 3 means the document reports a refusal or a failed write.',
         'An agent that speaks MCP can register `vendor/bin/kinetis-orbitron-mcp` instead and call the same documents as tools, with the Kinetis documentation served from that one connection: as bounded line windows through ' . DocsApplication::READ_TOOL . ', as a literal search of one page through ' . DocsApplication::SEARCH_TOOL . ', and as whole-page resources. There is no second server to configure.',
         'Route the task through Agent Workflow (over MCP, the `kinetis://docs/agent-workflow` page), then follow the matching recipe, reading each guide for the versions orbitron:inspect reports, not for main.',
         'Read a guide with ' . DocsApplication::READ_TOOL . ' from line 1 and take the next window only while the section the recipe named, or a named unknown, is still unresolved. To locate a named unknown in a page you already know, call ' . DocsApplication::SEARCH_TOOL . ' with that page and the literal term, then read a window around a line it reports; read the whole page as a `kinetis://docs/*` resource only when the complete page is what you need. Once the recipe\'s required contracts and the installed versions are established, implement; any further read must answer a named unknown.',
@@ -82,11 +79,6 @@ final readonly class Context
             'formats' => ['json'],
             'effect' => 'Renders the project-layout verification to STDOUT. Reads Composer\'s installed-package records and the project\'s own composer.json through a bounded read, and changes nothing else: writes no file, opens no socket, starts no process. Exits 3 when the verification completed and the document reports an error.',
         ],
-        [
-            'name' => 'orbitron:scaffold',
-            'formats' => ['json'],
-            'effect' => 'Renders the health-endpoint scaffold plan to STDOUT. Without --apply it reads the project\'s composer.json, the four fixed directories and both targets, and changes nothing. With --apply it re-reads all of that and then creates exactly the two files it names, each through an exclusive create that never overwrites; if the second one cannot be finished, every file this invocation created is removed. It creates no directory, opens no socket and starts no process. Exits 3 when the completed operation refused or failed.',
-        ],
     ];
 
     /** @var array{binary: string, protocolVersion: string, tools: list<array{name: string, effect: string}>, resources: list<array{uri: string, effect: string}>} */
@@ -101,14 +93,6 @@ final readonly class Context
             [
                 'name' => 'orbitron_verify',
                 'effect' => 'Returns the same document as `orbitron:verify`. Read-only; an error document comes back as an MCP error result.',
-            ],
-            [
-                'name' => 'orbitron_scaffold_plan',
-                'effect' => 'Returns the same document as `orbitron:scaffold` without `--apply`. Read-only.',
-            ],
-            [
-                'name' => 'orbitron_scaffold_apply',
-                'effect' => 'Returns the same document as `orbitron:scaffold --apply`, and creates the two files. This is the only tool that writes; selecting it is the whole mutation request, so it takes no argument, and your MCP client\'s configured approval policy controls whether it runs.',
             ],
             [
                 'name' => 'orbitron_read_package_source',
@@ -153,7 +137,7 @@ final readonly class Context
 
     private const string SERVER = 'The MCP server speaks one protocol revision and serves the same documents the '
         . 'commands print, plus the documentation catalogue. It never boots the Kinetis application and accepts no '
-        . 'URL, origin, ref or command from a message. Five tools take no argument; the four that reach installed '
+        . 'URL, origin, ref or command from a message. Three tools take no argument; the four that reach installed '
         . 'source, orbitron_read_package_source, orbitron_search_package_source, '
         . 'orbitron_search_package_source_tree and orbitron_list_package_source, take only a package name, a '
         . 'relative path and (except for the listing) an optional line window or a literal query, each '
@@ -164,7 +148,7 @@ final readonly class Context
         . 'search take a page URI from that fixed catalogue and an optional line window or a literal query, '
         . 'validated the same way by kinetis/mcp-docs, which owns both tools whole. It is a local '
         . 'process your client launches, so that process and your filesystem permissions are the trust boundary '
-        . 'for everything it reads and writes here; the one thing it reaches beyond them is the fixed documentation '
+        . 'for everything it reads here; the one thing it reaches beyond them is the fixed documentation '
         . 'origin named above.';
 
     private const string LAUNCHER = 'An invocation changes more than the command itself does, and the rest is not '
@@ -196,8 +180,8 @@ final readonly class Context
             'harness' => [
                 'name' => 'Orbitron',
                 'role' => 'A development-only construction harness for Kinetis applications. It gives any shell-capable '
-                    . 'coding agent portable Kinetis context, a stable installed-package inventory, a deterministic '
-                    . 'layout verification and one previewable health-endpoint scaffold, reachable from a shell or '
+                    . 'coding agent portable Kinetis context, a stable installed-package inventory and a '
+                    . 'deterministic layout verification, reachable from a shell or '
                     . 'through its own MCP server.',
                 'limits' => self::LIMITS,
             ],

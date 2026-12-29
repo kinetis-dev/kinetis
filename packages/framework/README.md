@@ -70,6 +70,10 @@ baked into the framework itself.
   `vendor/bin/kinetis-amphp` does the same on AMPHP's HTTP server. The same `public/index.php`
   runs unmodified under FrankenPHP, RoadRunner, PHP-FPM, or AWS Lambda;
   `RuntimeDetector` picks the right adapter with zero configuration.
+- **A readiness probe on every runtime**: `GET /__kinetis/ready` runs
+  the dependency checks packages and your `bootstrap.php` register and
+  answers `200` or `503`. See [Liveness and
+  readiness](https://kinetis.dev/docs/runtime-adapters.html#liveness-and-readiness).
 - **A two-tier container** (`AppScope` + `RequestScope`) that makes
   request-scope isolation an enforced guarantee, not a convention, backed
   by a PHPStan rule that bans stray `static` state.

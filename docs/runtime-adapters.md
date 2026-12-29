@@ -688,6 +688,128 @@ credentials, so the role needs `logs:CreateLogStream` and
 `logs:PutLogEvents`, plus `logs:CreateLogGroup` for
 `awslogs-create-group`.
 
+(runtime-adapters-readiness)=
+## Liveness and readiness
+
+Two probes answer different questions:
+
+- **Liveness**, `GET /__kinetis/health`: the process is up and serving.
+  The Kinetis HTTP server and the AMPHP runtime answer it with `204`
+  before the request reaches the application. No other runtime has it.
+- **Readiness**, `GET /__kinetis/ready`: the dependencies the
+  application registered checks for answer. It is an ordinary
+  discovered route, served under every runtime.
+
+### The readiness contract
+
+When every check passes, or none is registered:
+
+```{code-block} json
+{"status": "ready"}
+```
+
+with status `200`. When any check fails:
+
+```{code-block} json
+{"status": "unready", "failed": ["db.default"]}
+```
+
+with status `503`. `failed` lists check names in registration order and
+nothing else; each failure's message is logged at warning level through
+`LoggerInterface` with the check's name, never sent to the client. Both
+responses carry `Cache-Control: no-store`. Probe it with `GET`.
+
+The route reaches the application like any other request, so global
+middleware runs for it. A global middleware that rejects an
+unauthenticated request rejects the probe too; see {doc}`auth` for why
+authentication belongs on routes. The route is `#[Hidden]` from the
+OpenAPI document, and `routes:list` and `app:inspect` show it.
+
+A probe runs every check at once, each in its own Fiber, under one
+deadline of 2 seconds. A check that has not returned by then fails. It is
+abandoned, not cancelled, and finishes on its own; until it does, a later
+probe reports it failed without starting it again, so a stuck dependency
+holds at most one Fiber per check. Probes that arrive while a run is in
+flight share that run, and a probe within 1 second of the last outcome
+returns that outcome. None of this is configurable.
+
+### What is checked
+
+With `kinetis/database-bridge`, each eager connection is checked:
+`db.default` and every connection an entity names. The check runs
+`SELECT 1` on the root link bound under that id, outside any
+transaction, and reports under the id (`db.default`, `db.reporting`).
+A lazy named connection has no check and a probe never opens one.
+
+The SQL check waits for a pooled connection like any other query. When
+every connection stays busy past the deadline, the probe reports
+`unready`. That is the signal to send traffic elsewhere, so choose the
+failure threshold with it in mind: three consecutive failures at a
+5-second period remove a pod after 15 seconds of sustained saturation,
+not after one slow burst.
+
+A check's blocking call runs to completion before the deadline can
+fire. Under FrankenPHP and PHP-FPM, every PDO probe blocks its worker
+for one round trip, and a connection the driver has to open blocks
+until `DB_CONNECT_TIMEOUT` (see {doc}`appendix-database`). With
+`kinetis/telemetry` installed, each probe produces a request span.
+
+### Add a check
+
+A check implements `Kinetis\Http\Readiness\ReadinessCheck`: `name()`
+returns the name a failure is reported under, unique among the checks,
+and `check()` returns when the dependency answers and throws when it does
+not. `check()` must wait through Revolt rather than block. Because an
+abandoned check outlives the probe that started it, it resolves what it
+needs from `AppScope` when it runs and never touches a `RequestScope`,
+an `EntityManager` or a `TransactionGuard`.
+
+Add checks to the `ReadinessChecks` instance on `AppScope` from
+`bootstrap.php` or a package bootstrap. Adding one does no I/O. This
+makes a lazy named connection part of readiness, at the cost of opening
+it on the first probe:
+
+```{code-block} php
+:caption: bootstrap.php
+
+use Kinetis\Config\Config;
+use Kinetis\Container\AppScope;
+use Kinetis\DatabaseBridge\SqlLinkReadinessCheck;
+use Kinetis\Http\Readiness\ReadinessChecks;
+
+return static function (AppScope $app, Config $config): void {
+    /** @var ReadinessChecks $checks */
+    $checks = $app->get(ReadinessChecks::class);
+    $checks->add(new SqlLinkReadinessCheck($app, 'db.reports'));
+};
+```
+
+### Kubernetes
+
+Point the readiness probe at `/__kinetis/ready`, and liveness at
+`/__kinetis/health` under the Kinetis HTTP server or AMPHP. Never use
+the readiness route for liveness: a database outage would restart every
+pod instead of taking them out of rotation.
+
+```{code-block} yaml
+readinessProbe:
+  httpGet:
+    path: /__kinetis/ready
+    port: 8080
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+livenessProbe:
+  httpGet:
+    path: /__kinetis/health
+    port: 8080
+  periodSeconds: 10
+  failureThreshold: 3
+```
+
+`timeoutSeconds` stays above the 2-second deadline, so a probe that
+reaches its deadline still returns its `503` rather than timing out.
+
 ## Recycling persistent workers
 
 Kinetis disposes request state at request end and never restarts a

@@ -26,11 +26,13 @@ use SplQueue;
  * worker terminates normally and its stack is freed.
  *
  * Jobs must not let exceptions escape: a throw would unwind the
- * resident worker loop itself. concurrently() wraps every task in its
- * own try/catch before submitting, which is why submit() can keep that
- * as a contract instead of paying for a second guard here.
+ * resident worker loop itself. concurrently() and ReadinessChecks wrap
+ * every task in their own try/catch before submitting, which is why
+ * submit() can keep that as a contract instead of paying for a second
+ * guard here.
  *
- * @internal Only {@see concurrently()} should submit jobs.
+ * @internal Only {@see concurrently()} and
+ *     {@see \Kinetis\Http\Readiness\ReadinessChecks} should submit jobs.
  */
 final class FiberPool
 {
