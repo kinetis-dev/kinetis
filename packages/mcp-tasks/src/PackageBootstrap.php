@@ -62,10 +62,8 @@ final class PackageBootstrap implements PackageBootstrapInterface
         });
 
         $app->bind(McpTaskRunner::class, static function (AppScope $app): McpTaskRunner {
-            /** @var WorkflowTaskRunner $runner */
-            $runner = $app->get(WorkflowTaskRunner::class);
-
-            return $runner;
+            /** @var WorkflowTaskRunner */
+            return $app->get(WorkflowTaskRunner::class);
         });
     }
 }

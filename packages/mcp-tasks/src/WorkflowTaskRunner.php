@@ -153,33 +153,44 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
         }
 
         $this->store->transaction(function (SqlTransaction $tx) use ($taskId, $answers): void {
-            $current = $this->store->find($taskId, $tx);
-            /** @var array<string, array<string, mixed>> $remaining */
-            $remaining = $current === null ? [] : json_decode($current['input_requests'], true, flags: JSON_THROW_ON_ERROR);
-
-            foreach ($answers as $key => $response) {
-                if (!isset($remaining[$key])) {
-                    continue;
-                }
-
-                $answer = json_encode([
-                    'action' => $response->action->value,
-                    ...($response->accepted() ? ['content' => (object) $response->content] : []),
-                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-                try {
-                    $this->workflows->signal(self::runId($taskId), "input:{$key}", ['answer' => $answer], $tx);
-                } catch (WorkflowNotRunning) {
-                    // Settled since it was read: nothing is waiting.
-                }
-
-                unset($remaining[$key]);
-            }
-
-            $this->store->setInputRequests($tx, $taskId, $remaining);
+            $this->deliver($tx, $taskId, $answers);
         });
 
         return true;
+    }
+
+    /**
+     * Signals each answer whose request is still outstanding, as read in
+     * $tx, and drops it from the outstanding requests.
+     *
+     * @param array<string, ElicitationResponse> $answers
+     */
+    private function deliver(SqlTransaction $tx, string $taskId, array $answers): void
+    {
+        $current = $this->store->find($taskId, $tx);
+        /** @var array<string, array<string, mixed>> $remaining */
+        $remaining = $current === null ? [] : json_decode($current['input_requests'], true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($answers as $key => $response) {
+            if (!isset($remaining[$key])) {
+                continue;
+            }
+
+            $answer = json_encode([
+                'action' => $response->action->value,
+                ...($response->accepted() ? ['content' => (object) $response->content] : []),
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+            try {
+                $this->workflows->signal(self::runId($taskId), "input:{$key}", ['answer' => $answer], $tx);
+            } catch (WorkflowNotRunning) {
+                // Settled since it was read: nothing is waiting.
+            }
+
+            unset($remaining[$key]);
+        }
+
+        $this->store->setInputRequests($tx, $taskId, $remaining);
     }
 
     #[\Override]

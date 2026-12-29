@@ -116,26 +116,7 @@ final readonly class McpToolTask
 
             /** @var array<string, array{answer: string}> $signals */
             $signals = $throughContext(function () use ($wf, $taskId, $requests): array {
-                // One step for every question asked together, so they
-                // become outstanding at once.
-                $wf->transaction('request:' . implode(',', array_keys($requests)), function (SqlTransaction $tx) use ($taskId, $requests): bool {
-                    $outstanding = $this->outstanding($taskId, $tx);
-
-                    foreach ($requests as $key => $request) {
-                        $outstanding[$key] = $request->toWire();
-                    }
-
-                    $this->store->setInputRequests($tx, $taskId, $outstanding);
-
-                    return true;
-                });
-                $signals = [];
-
-                foreach (array_keys($requests) as $key) {
-                    $signals[$key] = $wf->awaitSignal("input:{$key}");
-                }
-
-                return $signals;
+                return $this->awaitAnswers($wf, $taskId, $requests);
             });
 
             return array_map(static fn (array $signal): mixed => json_decode($signal['answer'], flags: JSON_THROW_ON_ERROR), $signals);
@@ -189,6 +170,37 @@ final readonly class McpToolTask
             'isError' => $result->isError,
             'structuredContent' => $result->structuredContent,
         ]];
+    }
+
+    /**
+     * Records $requests as outstanding and waits for each one's answer
+     * signal, keyed as $requests is.
+     *
+     * @param non-empty-array<string, ElicitationRequest> $requests
+     * @return array<string, ?array<array-key, mixed>>
+     */
+    private function awaitAnswers(WorkflowContext $wf, string $taskId, array $requests): array
+    {
+        // One step for every question asked together, so they become
+        // outstanding at once.
+        $wf->transaction('request:' . implode(',', array_keys($requests)), function (SqlTransaction $tx) use ($taskId, $requests): bool {
+            $outstanding = $this->outstanding($taskId, $tx);
+
+            foreach ($requests as $key => $request) {
+                $outstanding[$key] = $request->toWire();
+            }
+
+            $this->store->setInputRequests($tx, $taskId, $outstanding);
+
+            return true;
+        });
+        $signals = [];
+
+        foreach (array_keys($requests) as $key) {
+            $signals[$key] = $wf->awaitSignal("input:{$key}");
+        }
+
+        return $signals;
     }
 
     private function finish(WorkflowContext $wf, string $taskId): void
