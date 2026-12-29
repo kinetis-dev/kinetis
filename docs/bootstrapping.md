@@ -120,6 +120,9 @@ return static function (AppScope $app, Config $config): void {
 };
 ```
 
+`CrossOriginProtectionMiddleware` registers the same way, bound with its
+trusted origins; see {doc}`middleware`'s "Cross-origin protection".
+
 Middleware you write yourself, with no per-application configuration,
 should reach for `#[AsGlobalMiddleware]` instead (see
 {doc}`middleware`'s "Discoverable global middleware"): nothing to

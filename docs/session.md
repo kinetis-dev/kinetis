@@ -125,6 +125,15 @@ throws leaves the stored session and the cookie unchanged.
 
 ## CSRF in a browser form
 
+The primary defence against cross-site request forgery is the
+framework's `CrossOriginProtectionMiddleware`, registered globally: it
+refuses a state-changing request another origin's page sends, from
+headers browsers attach, with no token in any form or script. See
+{doc}`middleware`'s "Cross-origin protection". Add the token below when
+the application must also protect users of browsers that send neither
+`Sec-Fetch-Site` nor `Origin`, or wants a check bound to the session
+itself.
+
 The controller passes the token as ordinary view data, and the view
 renders it, escaped, into a hidden `_token` field of a `POST` form:
 

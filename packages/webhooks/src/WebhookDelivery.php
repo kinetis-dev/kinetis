@@ -80,7 +80,7 @@ final readonly class WebhookDelivery
     {
         $timeout = $config->float('WEBHOOKS_TIMEOUT_SECONDS', self::DEFAULT_TIMEOUT_SECONDS);
 
-        if (!($timeout > 0.0)) {
+        if ($timeout <= 0.0) {
             throw new InvalidArgumentException('WEBHOOKS_TIMEOUT_SECONDS must be a positive number of seconds.');
         }
 

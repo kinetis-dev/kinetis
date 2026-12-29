@@ -72,7 +72,10 @@ directly: {doc}`routing-validation`, {doc}`session`,
 - **Lifecycle/I-O**: the session is request-scoped through
   `SessionMiddleware`; see {doc}`container` when a value needs to
   outlive one request some other way.
-- **Security/integrity**: `CsrfMiddleware` runs after `SessionMiddleware`
+- **Security/integrity**: `CrossOriginProtectionMiddleware`, bound and
+  registered globally in `bootstrap.php` per {doc}`middleware`'s
+  "Cross-origin protection", refuses a cross-origin form submission
+  before routing. `CsrfMiddleware` runs after `SessionMiddleware`
   in the pipeline; every state-changing form carries `csrfToken()`, and
   a missing or mismatched token is refused before the controller runs.
   A valid submission with an invalid field gets the default `422`
@@ -80,8 +83,9 @@ directly: {doc}`routing-validation`, {doc}`session`,
   HTML redirect or a re-rendered form instead must implement and bind
   its own `ValidationExceptionRendererInterface`, per {doc}`middleware`'s
   "Rendering validation failures".
-- **Verification**: a `TestClient` submission with a missing or wrong
-  token asserting the refusal, one with a valid token and an invalid
+- **Verification**: a `TestClient` submission with
+  `Sec-Fetch-Site: cross-site` asserting the `403`, one with a missing
+  or wrong token asserting the refusal, one with a valid token and an invalid
   field asserting the default `422` problem document, and (only when
   the application installs a custom renderer) a test of that renderer's
   own response instead of assuming automatic form rendering.

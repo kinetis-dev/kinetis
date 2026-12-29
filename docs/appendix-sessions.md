@@ -109,6 +109,10 @@ answers `500` naming the declaration-order mistake. A missing or
 mismatched token answers `403` with the body
 `{"error": "CSRF token mismatch."}`.
 
+The header-based check without a token, `CrossOriginProtectionMiddleware`,
+is framework middleware independent of the session; its contract is in
+{doc}`appendix-middleware`.
+
 The comparison goes through `Session::verifyCsrfToken()`, which is
 constant-time via `hash_equals()` and never generates a token. A session
 that never had `csrfToken()` called holds no token, so every submitted

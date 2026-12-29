@@ -505,6 +505,42 @@ nothing and deny every origin it was written to allow. A policy beyond
 pattern matching, such as a per-tenant allow-list, is an application
 middleware.
 
+## `CrossOriginProtectionMiddleware`
+
+`new CrossOriginProtectionMiddleware(array $trustedOrigins = [])` takes
+a `list<string>` of origins. Each entry is parsed with Nyholm's `Uri`
+and must have a scheme and a host and no userinfo, path, query or
+fragment; `https://partner.example/` fails for its path. Any other entry
+throws `InvalidArgumentException` naming it. Each entry is stored as
+`scheme://authority` in the form `Uri` renders it, lowercase with the
+scheme's default port dropped, and a request's `Origin` is rendered the
+same way before the lookup. An `Origin` that does not parse is not
+trusted; request headers never make the middleware throw. The instance
+holds only that set, so one instance serves every request of a worker.
+
+`process()` decides from the method, `Sec-Fetch-Site` and `Origin`, in
+this order:
+
+| Request | Result |
+|---|---|
+| `GET`, `HEAD` or `OPTIONS` | passes |
+| `Sec-Fetch-Site: same-origin` or `none` | passes |
+| any other `Sec-Fetch-Site` value | passes from a trusted `Origin`, else `403` |
+| no `Sec-Fetch-Site`, no `Origin` | passes |
+| no `Sec-Fetch-Site`, `Origin` authority equal to the request URI's `getAuthority()` | passes |
+| no `Sec-Fetch-Site`, any other `Origin` | passes when trusted, else `403` |
+
+The authority comparison is `host[:port]` without the scheme, and an
+empty authority on either side never matches, so `Origin: null` and a
+request URI with no host fall through to the trusted lookup.
+`Sec-Fetch-Site` values compare exactly, so a value other than the
+lowercase tokens browsers send is refused.
+
+A refusal is
+`ErrorResponse::create(403, 'Cross-origin request rejected.')`: a
+`403` with `Content-Type: application/json` and the body
+`{"error":"Cross-origin request rejected."}`. The handler is not called.
+
 ## `RateLimitMiddleware`
 
 ### Counters and keys
