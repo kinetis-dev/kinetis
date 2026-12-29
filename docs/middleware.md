@@ -576,7 +576,8 @@ order:
 - Without `Sec-Fetch-Site`, a request without `Origin` passes, and one
   whose `Origin` has the request's own host and port passes whatever
   its scheme, which keeps an application behind a TLS-terminating proxy
-  working. `Origin: null` never matches.
+  working when the proxy forwards the browser's `Host` header.
+  `Origin: null` never matches.
 - Every other request is refused with a `403`, and the handler never
   runs:
 
