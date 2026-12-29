@@ -41,9 +41,10 @@ mechanics and the built-in middleware contracts.
 | May depend on | worker-lifetime services | anything, `RequestScope` included |
 
 Use global middleware for what every request needs, including requests
-that match no route: request IDs, logging, CORS, an API-wide rate limit.
-Use route middleware for what particular routes need: authentication,
-authorization, a stricter limit on a login route.
+that match no route: request IDs, logging, CORS, cross-origin
+protection, an API-wide rate limit. Use route middleware for what
+particular routes need: authentication, authorization, a stricter limit
+on a login route.
 
 ```{warning}
 A global middleware is built once and serves every request its worker
@@ -270,16 +271,17 @@ SecurityHeadersMiddleware          always
 CorsMiddleware                     when registered with $app->middleware()
 ExceptionHandlerMiddleware         always
 RequestBodyMiddleware              always
-other $app->middleware() entries   in registration order
+other $app->middleware() entries   in registration order, CrossOriginProtectionMiddleware included
 #[AsGlobalMiddleware] classes      by priority
   routing
     route middleware               class-level, then method-level
       controller
 ```
 
-`CorsMiddleware`, `RateLimitMiddleware`,
-`AuthenticatedRateLimitMiddleware` and `IdempotencyMiddleware` are
-opt-in, each configured with your own policy.
+`CorsMiddleware`, `CrossOriginProtectionMiddleware`,
+`RateLimitMiddleware`, `AuthenticatedRateLimitMiddleware` and
+`IdempotencyMiddleware` are opt-in, each configured with your own
+policy.
 
 ## Error responses
 
@@ -559,6 +561,73 @@ new CorsMiddleware(
 
 Every CORS response carries the `Vary` tokens a shared cache needs; see
 {ref}`Response caching and Vary <cors-caching>`.
+
+## Cross-origin protection
+
+`CrossOriginProtectionMiddleware` refuses a state-changing request that a
+browser sends on behalf of another origin. It needs no token; it reads
+the `Sec-Fetch-Site` and `Origin` headers browsers attach, in this
+order:
+
+- `GET`, `HEAD` and `OPTIONS` pass, so keep them free of side effects.
+- A request with `Sec-Fetch-Site: same-origin`, or `none` for one the
+  user started from the address bar or a bookmark, passes. Any other
+  value, `same-site` included, passes only from a trusted origin.
+- Without `Sec-Fetch-Site`, a request without `Origin` passes, and one
+  whose `Origin` has the request's own host and port passes whatever
+  its scheme, which keeps an application behind a TLS-terminating proxy
+  working. `Origin: null` never matches.
+- Every other request is refused with a `403`, and the handler never
+  runs:
+
+```{code-block} json
+{
+    "error": "Cross-origin request rejected."
+}
+```
+
+Trusted origins are other origins whose pages may send such requests,
+such as an admin front end on a sibling subdomain. Each is
+`scheme://host[:port]` and compares in lowercase with the default port
+dropped, so `https://Admin.example.com:443` and
+`https://admin.example.com` are one origin. An entry without a scheme or
+host, or with userinfo, a path (`/` included), a query or a fragment,
+fails construction with `InvalidArgumentException`. A page on an origin
+`CorsMiddleware` allows is still refused here unless it is also trusted.
+
+Register it globally; that is the primary defence, covering every route
+including those added later. Bind it with its trusted origins in
+`bootstrap.php`:
+
+```{code-block} php
+:caption: bootstrap.php
+
+use Kinetis\Http\Middleware\CrossOriginProtectionMiddleware;
+
+return static function (AppScope $app, Config $config): void {
+    $app->bind(CrossOriginProtectionMiddleware::class, static fn (): CrossOriginProtectionMiddleware => new CrossOriginProtectionMiddleware(
+        trustedOrigins: ['https://admin.example.com'],
+    ));
+    $app->middleware(CrossOriginProtectionMiddleware::class);
+};
+```
+
+Without trusted origins, the `middleware()` line alone is enough. It
+runs inside `ExceptionHandlerMiddleware` and `RequestBodyMiddleware`, in
+registration order with your other `$app->middleware()` entries, and a
+registered `CorsMiddleware` still adds its headers to the `403`.
+
+To protect only some routes, put
+`#[Middleware(CrossOriginProtectionMiddleware::class)]` on a controller or
+method instead. The attribute names only the class: the instance comes
+from the container, so the `AppScope` binding above supplies its trusted
+origins, and without a binding it trusts none.
+
+The check protects users of browsers that send these headers. It does
+not authenticate clients other than browsers, which can send any header,
+and it passes a request from a browser that sends neither
+`Sec-Fetch-Site` nor `Origin`. Where those browsers must be covered, use
+the session token as well; see {doc}`session`.
 
 ## Rate limiting
 

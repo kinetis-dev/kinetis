@@ -27,7 +27,7 @@ tutorial, then read whichever section you have reached.
 - [Configuration](https://kinetis.dev/docs/config.html): Set environment keys and inject typed Config values.
 - [Bootstrapping](https://kinetis.dev/docs/bootstrapping.html): Register application services and global middleware before the container locks.
 - [Routing & Validation](https://kinetis.dev/docs/routing-validation.html): Attribute-based routes, typed DTOs, constraint validation, and zero-config OpenAPI.
-- [Middleware](https://kinetis.dev/docs/middleware.html): The PSR-15 middleware pipeline: global vs. route, plus the built-in ExceptionHandlerMiddleware/CorsMiddleware/RateLimitMiddleware.
+- [Middleware](https://kinetis.dev/docs/middleware.html): The PSR-15 middleware pipeline: global vs. route, plus the built-in ExceptionHandlerMiddleware/CorsMiddleware/CrossOriginProtectionMiddleware/RateLimitMiddleware.
 - [Events](https://kinetis.dev/docs/events.html): A PSR-14 event dispatcher with attribute-driven listener registration, plus ShouldQueue for deferring a listener to a queue.
 - [CLI](https://kinetis.dev/docs/cli.html): The kinetis CLI: built-in commands, application commands via #[Command], commands from installed packages, and restricting discovery.
 - [Testing](https://kinetis.dev/docs/testing.html): TestClient, for exercising a Kernel end-to-end in a consumer's own test suite.

@@ -40,7 +40,7 @@
         {
             "path": "middleware.md",
             "title": "Middleware",
-            "description": "The PSR-15 middleware pipeline: global vs. route, plus the built-in ExceptionHandlerMiddleware/CorsMiddleware/RateLimitMiddleware",
+            "description": "The PSR-15 middleware pipeline: global vs. route, plus the built-in ExceptionHandlerMiddleware/CorsMiddleware/CrossOriginProtectionMiddleware/RateLimitMiddleware",
             "package": "kinetis/framework"
         },
         {
