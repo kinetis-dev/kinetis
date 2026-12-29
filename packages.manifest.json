@@ -1045,7 +1045,7 @@
             "description": "Standard Webhooks for Kinetis: signed outbound deliveries as queue jobs, retried on the Standard Webhooks schedule through receiver outages, sent through a connector that refuses private and metadata addresses; and a verifier and route middleware for inbound Standard Webhooks signatures.",
             "namespace": "Kinetis\\Webhooks\\",
             "testNamespace": "Kinetis\\Webhooks\\Tests\\",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "requires": [
                 "framework",
                 "queue",
