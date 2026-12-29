@@ -176,7 +176,7 @@ final readonly class McpToolTask
      * Records $requests as outstanding and waits for each one's answer
      * signal, keyed as $requests is.
      *
-     * @param non-empty-array<string, ElicitationRequest> $requests
+     * @param array<string, ElicitationRequest> $requests
      * @return array<string, ?array<array-key, mixed>>
      */
     private function awaitAnswers(WorkflowContext $wf, string $taskId, array $requests): array
