@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kinetis\Http\Readiness;
 
 use Kinetis\Async\FiberPool;
+use Kinetis\Logging\SafeLogger;
 use LogicException;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
 use Throwable;
@@ -29,8 +31,10 @@ use Throwable;
  * an earlier run is not started again and fails the new run, so at most
  * one abandoned Fiber exists per check.
  *
- * Failures are logged at warning level with the check name and message;
- * the outcome names only the failed checks.
+ * Failures are logged at warning level with the check name and message,
+ * through SafeLogger: these calls run inside pool Fibers and the
+ * deadline callback, where a throwing logger must not escape. The
+ * outcome names only the failed checks.
  */
 final class ReadinessChecks
 {
@@ -116,7 +120,7 @@ final class ReadinessChecks
         foreach ($this->checks as $name => $check) {
             if (isset($this->outstanding[$name])) {
                 $this->failures[$name] = true;
-                $logger->warning('Readiness check "{check}" is still running from an earlier probe.', ['check' => $name]);
+                SafeLogger::log($logger, LogLevel::WARNING, 'Readiness check "{check}" is still running from an earlier probe.', ['check' => $name]);
             } else {
                 $this->pending[$name] = true;
             }
@@ -154,7 +158,7 @@ final class ReadinessChecks
                 unset($this->outstanding[$name]);
 
                 if ($failure !== null) {
-                    $logger->warning('Readiness check "{check}" failed: {message}', [
+                    SafeLogger::log($logger, LogLevel::WARNING, 'Readiness check "{check}" failed: {message}', [
                         'check' => $name,
                         'message' => $failure->getMessage(),
                         'exception' => $failure,
@@ -190,7 +194,7 @@ final class ReadinessChecks
 
         foreach (array_keys($this->checks) as $name) {
             if (isset($this->pending[$name])) {
-                $logger->warning('Readiness check "{check}" did not finish within {deadline} s.', [
+                SafeLogger::log($logger, LogLevel::WARNING, 'Readiness check "{check}" did not finish within {deadline} s.', [
                     'check' => $name,
                     'deadline' => self::DEADLINE,
                 ]);

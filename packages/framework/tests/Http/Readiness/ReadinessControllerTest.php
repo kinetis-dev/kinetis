@@ -15,11 +15,13 @@ use Kinetis\Http\Readiness\ReadinessController;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Runtime\AppEnvironment;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
+use Kinetis\Tests\Fixtures\ThrowingLogger;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Revolt\EventLoop;
+use RuntimeException;
 
 /**
  * Through a real Kernel over an AppScope assembled by BootSequence, the
@@ -135,5 +137,56 @@ final class ReadinessControllerTest extends TestCase
 
         self::assertSame($before, EventLoop::getIdentifiers());
         self::assertSame(0, $started->starts);
+    }
+
+    /**
+     * Every warning this probe logs (a throwing check, a check that misses
+     * the deadline, and that check still outstanding on the next probe)
+     * goes to a logger that throws. The pool Fibers and the deadline
+     * callback must contain it: the probe still answers 503 naming both,
+     * and nothing escapes the event loop.
+     */
+    public function test_a_throwing_logger_changes_no_outcome_and_escapes_nothing(): void
+    {
+        $logger = new ThrowingLogger();
+        $app = new AppScope();
+        $app->instance(Config::class, new Config([]));
+        $app->instance(AppEnvironment::class, AppEnvironment::Production);
+        $app->instance(LoggerInterface::class, $logger);
+        BootSequence::run($app, __DIR__, new Config([]), new EventListenerRegistry(), [], []);
+        /** @var ReadinessChecks $checks */
+        $checks = $app->get(ReadinessChecks::class);
+        $checks->add(new CallbackCheck('broken', static function (): void {
+            throw new RuntimeException('down');
+        }));
+        $checks->add(new CallbackCheck('hung', static function (): void {
+            EventLoop::getSuspension()->suspend();
+        }));
+        $app->boot();
+
+        $first = self::get($app);
+
+        self::assertSame(503, $first->getStatusCode());
+        self::assertSame(['status' => 'unready', 'failed' => ['broken', 'hung']], self::body($first));
+
+        $suspension = EventLoop::getSuspension();
+        EventLoop::delay(ReadinessChecks::REUSE + 0.1, static function () use ($suspension): void {
+            $suspension->resume();
+        });
+        $suspension->suspend();
+
+        $second = self::get($app);
+
+        self::assertSame(503, $second->getStatusCode());
+        self::assertSame(['status' => 'unready', 'failed' => ['broken', 'hung']], self::body($second));
+        self::assertSame(
+            [
+                'Readiness check "{check}" failed: {message}',
+                'Readiness check "{check}" did not finish within {deadline} s.',
+                'Readiness check "{check}" is still running from an earlier probe.',
+                'Readiness check "{check}" failed: {message}',
+            ],
+            array_column($logger->entries, 'message'),
+        );
     }
 }
