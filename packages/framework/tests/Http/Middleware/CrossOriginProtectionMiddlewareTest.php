@@ -170,6 +170,14 @@ final class CrossOriginProtectionMiddlewareTest extends TestCase
     }
 
     /**
+     * Two empty authorities are not a match.
+     */
+    public function test_origin_null_against_a_request_without_an_authority_is_refused(): void
+    {
+        self::assertRejected(self::process('POST', ['Origin' => 'null'], uri: '/submit'));
+    }
+
+    /**
      * A request URI with no authority has nothing to compare against,
      * so an Origin is accepted only when trusted.
      */
