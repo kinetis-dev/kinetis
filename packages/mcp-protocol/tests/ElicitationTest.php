@@ -66,6 +66,9 @@ final class ElicitationTest extends TestCase
             'host' => ['type' => 'string', 'format' => 'hostname'],
         ]]];
         yield 'a required name that is not a property' => [['type' => 'object', 'properties' => [], 'required' => ['name']]];
+        yield 'a required member that is not a list' => [['type' => 'object', 'properties' => [
+            'name' => ['type' => 'string'],
+        ], 'required' => ['first' => 'name']]];
         yield 'a $ref' => [['type' => 'object', 'properties' => ['name' => ['$ref' => '#/definitions/name']]]];
     }
 

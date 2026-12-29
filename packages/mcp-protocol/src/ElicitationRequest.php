@@ -113,16 +113,22 @@ final readonly class ElicitationRequest
         }
 
         if (array_key_exists('required', $schema)) {
-            $required = $schema['required'];
+            self::checkRequired($schema['required'], $properties);
+        }
+    }
 
-            if (!is_array($required) || !array_is_list($required)) {
-                throw new InvalidArgumentException('An elicitation requestedSchema "required" must be a list of property names.');
-            }
+    /**
+     * @param array<array-key, mixed> $properties
+     */
+    private static function checkRequired(mixed $required, array $properties): void
+    {
+        if (!is_array($required) || !array_is_list($required)) {
+            throw new InvalidArgumentException('An elicitation requestedSchema "required" must be a list of property names.');
+        }
 
-            foreach ($required as $name) {
-                if (!is_string($name) || !array_key_exists($name, $properties)) {
-                    throw new InvalidArgumentException('An elicitation requestedSchema "required" may name only its own properties.');
-                }
+        foreach ($required as $name) {
+            if (!is_string($name) || !array_key_exists($name, $properties)) {
+                throw new InvalidArgumentException('An elicitation requestedSchema "required" may name only its own properties.');
             }
         }
     }

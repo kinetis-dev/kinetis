@@ -513,24 +513,34 @@ final readonly class McpServer implements MessageHandler
                 $context,
             );
 
-            if ($result instanceof InputRequiredResult) {
-                return self::inputRequired($result, $protocol);
-            }
-
-            if ($result instanceof Task) {
-                // The extension forbids a task handle to a client that did
-                // not declare it on this request.
-                if (!$protocol->supportsTasks()) {
-                    throw self::missingTasksCapability();
-                }
-
-                return ['resultType' => 'task', ...self::taskWire($result, false)];
-            }
-
-            return self::toolResultWire($result);
+            return self::toolCallWire($result, $protocol);
         }
 
         throw JsonRpcException::invalidParams("Unknown tool: \"{$name}\".");
+    }
+
+    /**
+     * A tool's outcome as the `tools/call` response carries it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function toolCallWire(ToolResult|InputRequiredResult|Task $result, ProtocolContext $protocol): array
+    {
+        if ($result instanceof InputRequiredResult) {
+            return self::inputRequired($result, $protocol);
+        }
+
+        if ($result instanceof Task) {
+            // The extension forbids a task handle to a client that did
+            // not declare it on this request.
+            if (!$protocol->supportsTasks()) {
+                throw self::missingTasksCapability();
+            }
+
+            return ['resultType' => 'task', ...self::taskWire($result, false)];
+        }
+
+        return self::toolResultWire($result);
     }
 
     /**

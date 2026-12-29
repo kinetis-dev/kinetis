@@ -274,7 +274,7 @@
             "description": "Model Context Protocol over JSON-RPC 2.0 in both eras, revision 2026-07-28 and revision 2025-06-18: envelope validation, typed tool and resource contracts, progress notifications, cooperative cancellation, and checked newline-delimited stdio framing. Requires PHP only.",
             "namespace": "Kinetis\\McpProtocol\\",
             "testNamespace": "Kinetis\\McpProtocol\\Tests\\",
-            "version": "1.3.0"
+            "version": "1.3.1"
         },
         "mcp": {
             "name": "kinetis/mcp",
