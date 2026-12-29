@@ -966,7 +966,7 @@ described in
 {ref}`The documentation resources <the-documentation-resources>`. It
 carries no
 credential, sends nothing about the project, and no message can redirect
-it: the URL is built from that package's own constants. The four
+it: the URL is built from that package's own constants. The three
 commands and Orbitron's own seven tools reach no network at all.
 
 The MCP server is a local process the client launches, so that process
