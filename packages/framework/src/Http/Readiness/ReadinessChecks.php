@@ -147,39 +147,48 @@ final class ReadinessChecks
             $this->outstanding[$name] = true;
 
             $pool->submit(function () use ($check, $name, $run, $logger): void {
-                $failure = null;
-
-                try {
-                    $check->check();
-                } catch (Throwable $e) {
-                    $failure = $e;
-                }
-
-                unset($this->outstanding[$name]);
-
-                if ($failure !== null) {
-                    SafeLogger::log($logger, LogLevel::WARNING, 'Readiness check "{check}" failed: {message}', [
-                        'check' => $name,
-                        'message' => $failure->getMessage(),
-                        'exception' => $failure,
-                    ]);
-                }
-
-                // A check abandoned by an earlier run reports to nobody.
-                if (!$this->running || $this->run !== $run) {
-                    return;
-                }
-
-                unset($this->pending[$name]);
-
-                if ($failure !== null) {
-                    $this->failures[$name] = true;
-                }
-
-                if ($this->pending === []) {
-                    $this->finish($logger);
-                }
+                $this->runCheck($check, $name, $run, $logger);
             });
+        }
+    }
+
+    /**
+     * The body of one check's pool Fiber: runs the check, then reports its
+     * outcome to run $run if that run is still the one in flight.
+     */
+    private function runCheck(ReadinessCheck $check, string $name, int $run, LoggerInterface $logger): void
+    {
+        $failure = null;
+
+        try {
+            $check->check();
+        } catch (Throwable $e) {
+            $failure = $e;
+        }
+
+        unset($this->outstanding[$name]);
+
+        if ($failure !== null) {
+            SafeLogger::log($logger, LogLevel::WARNING, 'Readiness check "{check}" failed: {message}', [
+                'check' => $name,
+                'message' => $failure->getMessage(),
+                'exception' => $failure,
+            ]);
+        }
+
+        // A check abandoned by an earlier run reports to nobody.
+        if (!$this->running || $this->run !== $run) {
+            return;
+        }
+
+        unset($this->pending[$name]);
+
+        if ($failure !== null) {
+            $this->failures[$name] = true;
+        }
+
+        if ($this->pending === []) {
+            $this->finish($logger);
         }
     }
 
