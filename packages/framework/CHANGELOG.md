@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.42.0
+
+### Added
+
+- `Kinetis\Http\Middleware\CrossOriginProtectionMiddleware`, opt-in protection against cross-origin request forgery without a token. A non-`GET`/`HEAD`/`OPTIONS` request whose `Sec-Fetch-Site` is not `same-origin` or `none`, or, without `Sec-Fetch-Site`, whose `Origin` authority differs from the request's, answers `403` unless its `Origin` is one of the constructor's trusted origins.
+
 ## 1.37.0
 
 ### Added
