@@ -87,11 +87,24 @@ Installing this package auto-registers, via `extra.kinetis`:
   equivalent for the `file` and `sql` drivers. The `redis` driver needs
   no collection: the key's own TTL expires it.
 
-Nothing else. Both middlewares are explicit opt-ins attached per route
-or controller: `SessionMiddleware` registers the request's `Session`
-on the request scope, `CsrfMiddleware` (stacked after it) enforces a
-synchronizer token on state-changing methods via `X-CSRF-Token` or a
-form's `_token` field, with `hash_equals()` comparison.
+Nothing else. The three middlewares are explicit opt-ins attached per
+route or controller: `SessionMiddleware` registers the request's
+`Session` on the request scope, `CsrfMiddleware` (stacked after it)
+enforces a synchronizer token on state-changing methods via
+`X-CSRF-Token` or a form's `_token` field, with `hash_equals()`
+comparison, and `SessionAuthMiddleware` (also after it) registers the
+signed-in user as `CurrentUserInterface`.
+
+## Sign-in
+
+`Session::signIn($userId)` regenerates the session and records the user;
+`userId()` and `authenticatedAt()` read it back, and `destroy()` signs
+out. Bind a `SessionUserProviderInterface` and declare
+`SessionAuthMiddleware` after `SessionMiddleware` on a guarded route: it
+answers `401` when nobody is signed in, and signs out a session whose
+user is gone or whose sign-in is older than `SESSION_AUTH_LIFETIME`.
+[`kinetis/passkeys`](https://github.com/kinetis-dev/passkeys) signs a
+session in with a passkey.
 
 ## Configuration
 
@@ -104,6 +117,7 @@ form's `_token` field, with `hash_equals()` comparison.
 | `SESSION_SECURE` | `true` | Cookie `Secure` attribute; `false` only for non-TLS local dev. |
 | `SESSION_FILES_DIR` | system temp | The `file` driver's directory. |
 | `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection, the name in its `DB_<NAME>_CONNECTION` key. |
+| `SESSION_AUTH_LIFETIME` | `43200` | Seconds a sign-in stays valid, read by `SessionAuthMiddleware`. |
 
 ## Installation
 

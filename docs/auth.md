@@ -400,6 +400,15 @@ never arms. Parallel attempts are the normal shape of the attack this
 class exists to stop.
 ```
 
+## Browser sign-in
+
+`kinetis/auth` authenticates API clients that send a token. A browser
+application signs the user into a cookie session instead:
+`Session::signIn()` and `SessionAuthMiddleware` from `kinetis/session`
+register the same `CurrentUserInterface`; see
+[Sign in](session.md#sign-in). For sign-in with no password at all, see
+{doc}`passkeys`.
+
 ## See also
 
 - {doc}`middleware`: `CurrentUserInterface`, the global-vs-route
@@ -410,3 +419,4 @@ class exists to stop.
   storage of your own to implement; the signed claims carry the
   identity, and only optional per-token revocation touches a store.
 - {doc}`appendix-authentication`: the accepted `Authorization` header.
+- {doc}`session` and {doc}`passkeys`: cookie-session sign-in for browsers.

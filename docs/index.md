@@ -83,8 +83,8 @@ when you need them, and the framework depends on none of them.
 - **Background work**: queues on Redis, SQL, Amazon SQS, or RabbitMQ,
   with retries, delays, priorities, graceful shutdown, and failed jobs
   kept for retry.
-- **Auth**: bearer tokens or JWT, refresh tokens, and per-token
-  revocation.
+- **Auth**: bearer tokens or JWT, refresh tokens, per-token
+  revocation, and passkey sign-in into a cookie session.
 - **Web essentials**: sessions with CSRF protection, cross-origin request
   protection, rate limiting, CORS, security headers, and a body-size cap,
   all opt-in middleware.
@@ -248,6 +248,7 @@ workflows
 auth
 auth-jwt
 session
+passkeys
 authorization
 encryption
 ```
