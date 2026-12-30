@@ -22,10 +22,9 @@ php vendor/bin/kinetis encryption:key
 
 The command prints one `ENCRYPTION_KEY=` line and writes nothing. Put
 the line in the environment the same way as any other secret. A key is
-32 random bytes in base64url without padding: 43 characters, the form
-the command prints.
-The command runs without the application bootstrap, so it works while
-the configured key is missing or malformed.
+32 random bytes in base64url without padding, 43 characters. The command
+runs without the application bootstrap, so it works while the configured
+key is missing or malformed.
 
 With `ENCRYPTION_KEY` set, the package binds one `Encrypter` for the
 process at boot. A key that is not base64url without padding, or does
@@ -68,9 +67,10 @@ it after a successful `decrypt()`.
 
 The purpose is authenticated with the value, so a value made for one
 purpose decrypts to `null` under any other. Give each use its own
-purpose: `token:github` and `token:slack` for stored tokens, `'cookie:'
-. $name` for a cookie. A client then cannot copy one cookie's value into
-another cookie, or a stored token into a cookie, and have it accepted.
+purpose: `token:github` and `token:slack` for stored tokens,
+`'cookie:' . $name` for a cookie. A client then cannot copy one cookie's
+value into another cookie, or a stored token into a cookie, and have it
+accepted.
 
 A purpose must not be empty. An empty one is a programming error, and
 both methods throw `InvalidArgumentException` for it.
@@ -131,8 +131,8 @@ final readonly class FiltersController
 ```
 
 Encryption hides and authenticates the value; it does not stop a client
-from sending back an older value it was once given. Keep anything that
-must not be replayed on the server, in a session or the database. The
+from sending back an older value it was once given. State that must not
+be replayed belongs on the server, in a session or the database. The
 `__Host-` prefix and the attribute rules are the same as for the session
 cookie; see [Cookie security](session.md#cookie-security). A browser
 keeps about 4 KB per cookie; a value is 57 characters plus four thirds
