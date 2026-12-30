@@ -1069,6 +1069,23 @@
                 "bootstrap": "Kinetis\\Webhooks\\PackageBootstrap"
             }
         },
+        "encryption": {
+            "name": "kinetis/encryption",
+            "description": "Authenticated string encryption for Kinetis: XChaCha20-Poly1305 through ext-sodium, each value bound to a purpose, with previous keys kept for decryption so the key rotates without invalidating stored values.",
+            "namespace": "Kinetis\\Encryption\\",
+            "testNamespace": "Kinetis\\Encryption\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework"
+            ],
+            "require": {
+                "ext-sodium": "*"
+            },
+            "kinetis": {
+                "scan": "Kinetis\\Encryption\\Console\\",
+                "bootstrap": "Kinetis\\Encryption\\PackageBootstrap"
+            }
+        },
         "process-supervisor": {
             "name": "kinetis/process-supervisor",
             "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",
