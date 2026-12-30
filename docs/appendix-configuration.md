@@ -417,6 +417,13 @@ The gate below is on the unscoped `MAILER_DSN`; both keys are scoped when
 | `WEBHOOKS_TIMEOUT_SECONDS` | `15` | The budget for one outbound delivery attempt, in seconds; must be positive. A non-positive value fails at worker boot. |
 | `WEBHOOKS_ALLOW_PRIVATE_NETWORKS` | `false` | Admits `http` endpoint URLs and internal addresses past the SSRF guard. Development and tests only. See {doc}`webhooks`. |
 
+### Encryption (`kinetis/encryption`)
+
+| Key | Default | Purpose |
+|---|---|---|
+| `ENCRYPTION_KEY` | *(unset: no encrypter)* | 32 bytes in base64url without padding, as `encryption:key` prints. Encrypts and decrypts. A malformed value fails at boot. |
+| `ENCRYPTION_PREVIOUS_KEYS` | | Comma-separated older keys in the same encoding; decrypt only, tried in order after `ENCRYPTION_KEY`. An empty or malformed entry, or any value without `ENCRYPTION_KEY`, fails at boot. See {doc}`encryption`. |
+
 ### Search (`kinetis/search-opensearch`, `kinetis/search-elasticsearch`): scoped
 
 Both engine packages read the same keys under their own prefix:

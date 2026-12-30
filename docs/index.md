@@ -89,8 +89,9 @@ when you need them, and the framework depends on none of them.
   protection, rate limiting, CORS, security headers, and a body-size cap,
   all opt-in middleware.
 - **Infrastructure**: file storage on local disk or S3, mail, signed
-  webhooks with retries and an SSRF guard, OpenSearch, AWS request
-  signing, and OpenTelemetry tracing that spans your queue workers too.
+  webhooks with retries and an SSRF guard, string encryption with key
+  rotation, OpenSearch, AWS request signing, and OpenTelemetry tracing
+  that spans your queue workers too.
 
 **Built for agents, not adapted for them**
 
@@ -248,6 +249,7 @@ auth
 auth-jwt
 session
 authorization
+encryption
 ```
 
 ```{toctree}

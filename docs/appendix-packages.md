@@ -790,6 +790,15 @@ Separate Composer package, not part of `kinetis/framework` core.
 - `Kinetis\AuthJwt\Base64Url`: `@internal`. `encode(string): string` is RFC 4648 §5 base64url without padding; `decode(string): ?string` accepts the one spelling of any byte string and answers `null` for every other.
 - Depends on `kinetis/framework` (via a `path` repository to this monorepo's root), `firebase/php-jwt` (`^7.1`: `6.10`/`6.11` are excluded by an open security advisory), `psr/simple-cache` (`RevocationStore`/`RefreshTokenStore`), `ext-openssl` (`JwkSet`), `nyholm/psr7`, `psr/http-message`, `psr/http-server-middleware`. Own `composer.json`/`phpunit.xml`/`phpstan.neon`.
 
+## `packages/encryption` (`kinetis/encryption`)
+
+Separate Composer package, not part of `kinetis/framework` core, so core does not require `ext-sodium`. Participates in `extra.kinetis` with a `PackageBootstrap` plus a scan root covering `Kinetis\Encryption\Console` (the `encryption:key` command). See {doc}`encryption`.
+
+- `Kinetis\Encryption\Encrypter`: final readonly, `(#[SensitiveParameter] string $key, #[SensitiveParameter] list<string> $previousKeys = [])` with 32 raw bytes per key, refusing any other length. `encrypt(#[SensitiveParameter] string $plaintext, string $purpose): string` seals with `sodium_crypto_aead_xchacha20poly1305_ietf_encrypt()` under `$key`, a fresh `random_bytes()` 24-byte nonce and `$purpose` as associated data, and returns `v1.` plus `sodium_bin2base64(nonce . ciphertext_with_tag, SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING)`. `decrypt(string $ciphertext, string $purpose): ?string` returns null for a missing prefix, a payload `sodium_base642bin()` refuses, one shorter than nonce plus tag, or one no key authenticates, trying `$key` and then each previous key in order. An empty `$purpose` throws `InvalidArgumentException` in both. `fromConfig(Config)` returns null without `ENCRYPTION_KEY` and otherwise decodes `ENCRYPTION_KEY` and the trimmed comma-separated `ENCRYPTION_PREVIOUS_KEYS` entries, throwing `InvalidArgumentException` naming the variable, never the value, for an empty entry, an encoding other than base64url without padding, a length other than 32 bytes, or previous keys without a current key. `generateKey()` returns a `sodium_crypto_aead_xchacha20poly1305_ietf_keygen()` key in that encoding.
+- `Kinetis\Encryption\Console\KeyCommand`: `encryption:key`, `bootstrap: false`; prints `ENCRYPTION_KEY=` and a generated key on stdout and writes no file.
+- `Kinetis\Encryption\PackageBootstrap`: binds the `Encrypter` instance `fromConfig()` returns at registration, or nothing when it returns null.
+- Depends on `kinetis/framework` (via a `path` repository) and `ext-sodium`. Own `composer.json`/`phpunit.xml`/`phpstan.neon`.
+
 ## `packages/session` (`kinetis/session`)
 
 Separate Composer package, not part of `kinetis/framework` core.
@@ -879,7 +888,8 @@ vendor dependencies out of core.
   {doc}`aws-sigv4`, {doc}`neuron`, {doc}`mailer`, {doc}`search-engines`,
   {doc}`search-opensearch`, {doc}`search-elasticsearch`,
   {doc}`broadcasting`, {doc}`webhooks`, {doc}`telemetry`, {doc}`auth`, {doc}`auth-jwt`,
-  {doc}`session`, {doc}`authorization`, {doc}`mcp`, {doc}`mcp-docs`,
+  {doc}`session`, {doc}`authorization`, {doc}`encryption`, {doc}`mcp`,
+  {doc}`mcp-docs`,
   {doc}`orbitron`,
   {doc}`runtime-adapters`: the task-oriented page for each package
   above.
