@@ -1086,6 +1086,30 @@
                 "bootstrap": "Kinetis\\Encryption\\PackageBootstrap"
             }
         },
+        "passkeys": {
+            "name": "kinetis/passkeys",
+            "description": "WebAuthn passkey registration and sign-in for Kinetis: single-use challenges held in the kinetis/session session, user verification and discoverable credentials required, and credentials stored in a kinetis_passkeys table over kinetis/persistence.",
+            "namespace": "Kinetis\\Passkeys\\",
+            "testNamespace": "Kinetis\\Passkeys\\Tests\\",
+            "version": "1.0.0",
+            "requires": [
+                "framework",
+                "session",
+                "persistence"
+            ],
+            "requiresDev": [
+                "database-bridge",
+                "migrations"
+            ],
+            "require": {
+                "psr/log": "^3.0.2",
+                "symfony/serializer": "^8.2.2",
+                "web-auth/webauthn-lib": "^6.0.0"
+            },
+            "kinetis": {
+                "bootstrap": "Kinetis\\Passkeys\\PackageBootstrap"
+            }
+        },
         "process-supervisor": {
             "name": "kinetis/process-supervisor",
             "description": "Runtime-neutral pre-fork supervisor for Kinetis server adapters: the parent binds one listening socket, forks the server processes, and hands each accepted connection to the least-loaded one as a file descriptor over a Unix socket.",
