@@ -59,7 +59,9 @@ tutorial, then read whichever section you have reached.
 - [Authentication](https://kinetis.dev/docs/auth.html): kinetis/auth: opaque Bearer-token authentication middleware.
 - [JWT Authentication](https://kinetis.dev/docs/auth-jwt.html): kinetis/auth-jwt: stateless JWT authentication (HS256/RS256), with optional per-token revocation.
 - [Sessions & CSRF](https://kinetis.dev/docs/session.html): Choose a session store, pass a CSRF token to a view and submit it through a form or request header.
+- [Passkeys](https://kinetis.dev/docs/passkeys.html): kinetis/passkeys: WebAuthn passkey registration and sign-in into a kinetis/session session, with user verification and discoverable credentials required, single-use challenges and a SQL credential store.
 - [Authorization](https://kinetis.dev/docs/authorization.html): kinetis/authorization: ability-based authorization; Gate wraps any callable Policy check, with no attribute, registry, or type-based dispatch.
+- [Encryption](https://kinetis.dev/docs/encryption.html): kinetis/encryption: authenticated string encryption with XChaCha20-Poly1305, each value bound to a purpose, with previous keys kept for decryption so the key rotates.
 
 ## Runtime and performance
 

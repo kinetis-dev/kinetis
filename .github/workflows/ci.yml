@@ -147,6 +147,8 @@ jobs:
           - { name: workflow, dir: packages/workflow, phpunit: true }
           - { name: mcp-tasks, dir: packages/mcp-tasks, phpunit: true }
           - { name: webhooks, dir: packages/webhooks, phpunit: true }
+          - { name: encryption, dir: packages/encryption, phpunit: true }
+          - { name: passkeys, dir: packages/passkeys, phpunit: true }
           # ext-intl is a hard `require` the stock Alpine images lack.
           # Composer's platform check is bypassed for the install. PHPUnit
           # and Psalm compile the extension, since Psalm's intl stub lacks

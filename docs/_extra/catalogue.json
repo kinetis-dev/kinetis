@@ -164,10 +164,22 @@
             "package": "kinetis/authorization"
         },
         {
+            "path": "encryption.md",
+            "title": "Encryption",
+            "description": "kinetis/encryption: authenticated string encryption with XChaCha20-Poly1305, each value bound to a purpose, with previous keys kept for decryption so the key rotates",
+            "package": "kinetis/encryption"
+        },
+        {
             "path": "session.md",
             "title": "Sessions & CSRF",
             "description": "Configure sessions, pass a CSRF token to a view and protect forms or JSON actions",
             "package": "kinetis/session"
+        },
+        {
+            "path": "passkeys.md",
+            "title": "Passkeys",
+            "description": "kinetis/passkeys: WebAuthn passkey registration and sign-in into a kinetis/session session, with user verification and discoverable credentials required, single-use challenges and a SQL credential store",
+            "package": "kinetis/passkeys"
         },
         {
             "path": "runtime-adapters.md",

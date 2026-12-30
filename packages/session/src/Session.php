@@ -48,6 +48,11 @@ namespace Kinetis\Session;
  * accessor happens to touch it too; see verifyCsrfToken()'s own
  * docblock for exactly how.
  *
+ * `signIn()` records who the session belongs to, after a regenerate();
+ * `userId()` and `authenticatedAt()` read it back, and `destroy()` is
+ * the sign-out. {@see Middleware\SessionAuthMiddleware} turns it into a
+ * current user.
+ *
  * Flash data (`flash()`) survives exactly one subsequent request: set
  * during this one, readable during the next, gone after that. The
  * classic post-redirect-get companion.
@@ -73,6 +78,11 @@ final class Session
     private const string FLASH_NEW = '_flash.new';
 
     private const string FLASH_OLD = '_flash.old';
+
+    private const string AUTH = '_auth';
+
+    /** The prefix of the pending passkey ceremony keys signIn() clears. */
+    private const string PASSKEYS_PREFIX = '_passkeys.';
 
     /** @var ?array<string, mixed> */
     private ?array $data = null;
@@ -149,7 +159,7 @@ final class Session
     {
         $this->load();
         $data = $this->data ?? [];
-        unset($data[self::FLASH_NEW], $data[self::FLASH_OLD], $data['_csrf']);
+        unset($data[self::FLASH_NEW], $data[self::FLASH_OLD], $data['_csrf'], $data[self::AUTH]);
 
         return $data;
     }
@@ -274,6 +284,37 @@ final class Session
         unset($this->data['_csrf']);
         $this->id = self::generateId();
         $this->dirty = true;
+    }
+
+    /**
+     * Signs $userId in: regenerate() first, so neither the pre-sign-in id
+     * nor its CSRF token carries over, then records the user and the
+     * sign-in time and drops every pending `_passkeys.*` ceremony. The
+     * sign-out is destroy().
+     */
+    public function signIn(string|int $userId): void
+    {
+        $this->regenerate();
+
+        foreach (\array_keys($this->data ?? []) as $key) {
+            if (\str_starts_with((string) $key, self::PASSKEYS_PREFIX)) {
+                unset($this->data[$key]);
+            }
+        }
+
+        $this->data[self::AUTH] = ['id' => $userId, 'at' => \time()];
+    }
+
+    /** The signed-in user's id, or null when nobody is signed in. */
+    public function userId(): string|int|null
+    {
+        return $this->signedIn()['id'] ?? null;
+    }
+
+    /** The Unix time of the sign-in, or null when nobody is signed in. */
+    public function authenticatedAt(): ?int
+    {
+        return $this->signedIn()['at'] ?? null;
     }
 
     /**
@@ -471,6 +512,29 @@ final class Session
         if (isset($this->data[self::FLASH_OLD]) || isset($this->data[self::FLASH_NEW])) {
             $this->dirty = true;
         }
+    }
+
+    /**
+     * @return ?array{id: string|int, at: int} null unless `_auth` holds
+     *     both fields with the types signIn() wrote
+     */
+    private function signedIn(): ?array
+    {
+        $this->load();
+        $auth = $this->data[self::AUTH] ?? null;
+
+        if (!\is_array($auth)) {
+            return null;
+        }
+
+        $id = $auth['id'] ?? null;
+        $at = $auth['at'] ?? null;
+
+        if (!(\is_string($id) || \is_int($id)) || !\is_int($at)) {
+            return null;
+        }
+
+        return ['id' => $id, 'at' => $at];
     }
 
     private static function generateId(): string

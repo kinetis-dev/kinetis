@@ -417,6 +417,13 @@ The gate below is on the unscoped `MAILER_DSN`; both keys are scoped when
 | `WEBHOOKS_TIMEOUT_SECONDS` | `15` | The budget for one outbound delivery attempt, in seconds; must be positive. A non-positive value fails at worker boot. |
 | `WEBHOOKS_ALLOW_PRIVATE_NETWORKS` | `false` | Admits `http` endpoint URLs and internal addresses past the SSRF guard. Development and tests only. See {doc}`webhooks`. |
 
+### Encryption (`kinetis/encryption`)
+
+| Key | Default | Purpose |
+|---|---|---|
+| `ENCRYPTION_KEY` | *(unset: no encrypter)* | 32 bytes in base64url without padding, as `encryption:key` prints. Encrypts and decrypts. A malformed value fails at boot. |
+| `ENCRYPTION_PREVIOUS_KEYS` | | Comma-separated older keys in the same encoding; decrypt only, tried in order after `ENCRYPTION_KEY`. An empty or malformed entry, or any value without `ENCRYPTION_KEY`, fails at boot. See {doc}`encryption`. |
+
 ### Search (`kinetis/search-opensearch`, `kinetis/search-elasticsearch`): scoped
 
 Both engine packages read the same keys under their own prefix:
@@ -447,10 +454,24 @@ the engine's `fromConfig()` is called for a named connection.
 | `SESSION_SECURE` | `true` | Cookie `Secure` attribute: `false` only for non-TLS local development. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
 | `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection, bound as `db.<name>` (see {doc}`session`). |
+| `SESSION_AUTH_LIFETIME` | `43200` | Seconds a `Session::signIn()` stays valid, read by `SessionAuthMiddleware`; must be a positive integer, checked when the middleware is constructed. |
 
 The `redis` and `sql` drivers each need their own package installed and
 configured, and say which when they are not; {doc}`session` lists what
 each one requires.
+
+### Passkeys (`kinetis/passkeys`)
+
+Read once at boot; without `PASSKEY_RP_ID` the package is inert, and any
+other invalid value fails the boot. See {doc}`passkeys`.
+
+| Key | Default | Purpose |
+|---|---|---|
+| `PASSKEY_RP_ID` | *(unset: no passkeys)* | The relying party ID: a lowercase host name with no scheme or port. |
+| `PASSKEY_RP_NAME` | the RP ID | The name sent as `rp.name` in registration options. |
+| `PASSKEY_ORIGINS` | *(required with an RP ID)* | Comma-separated exact `scheme://host[:port]` origins on the RP ID or its subdomains; `https`, or `http://localhost:<port>` when the RP ID is `localhost`. |
+| `PASSKEY_CHALLENGE_TTL` | `300` | Seconds an options response can be answered; must be a positive integer. |
+| `PASSKEY_DB_CONNECTION` | `default` | The connection holding `kinetis_passkeys`, bound as `db.<name>`. |
 
 ### MCP (`kinetis/mcp`)
 

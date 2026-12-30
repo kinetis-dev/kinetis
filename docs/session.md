@@ -31,6 +31,7 @@ SESSION_DRIVER=file
 | `SESSION_SECURE` | `true` | The cookie's `Secure` attribute. |
 | `SESSION_FILES_DIR` | `<system temp>/kinetis-sessions` | The `file` driver's directory. |
 | `SESSION_DB_CONNECTION` | `default` | The `sql` driver's connection: the name in its `DB_<NAME>_CONNECTION` key. |
+| `SESSION_AUTH_LIFETIME` | `43200` | Seconds a sign-in stays valid from `signIn()`, read by `SessionAuthMiddleware`. See [Sign in](#sign-in). |
 
 - **`file`**: one JSON file per session and no backing service, suited
   to local development on one host.
@@ -207,24 +208,114 @@ The same route accepts this request, since `#[Body]` hydrates
 the token in the header only: the middleware reads `_token` from
 form-encoded and multipart bodies, never from a JSON document.
 
-## Regenerate on privilege change
+## Sign in
 
-Call `regenerate()` on login and on every other privilege change, then
-redirect:
+`signIn($userId)` makes the session belong to a user, once your code has
+established who they are: {doc}`passkeys` calls it after a verified
+passkey, and any check of your own can call it too. It calls `regenerate()`, records
+the user ID and the time, and drops any passkey ceremony still pending
+in the session. `userId()` and `authenticatedAt()` read the sign-in
+back, and `null` from either means nobody is signed in. `all()` leaves
+the record out. `destroy()` signs out.
 
 ```{code-block} php
-$this->session->regenerate();
-$this->session->set('userId', $user->id);
+$this->session->signIn($user->id);
 
 return RedirectResponse::to('/dashboard', 303);
 ```
 
+`SessionAuthMiddleware` turns the signed-in session into the request's
+`CurrentUserInterface`, the same interface `BearerAuthMiddleware`
+registers, so a controller reads the user the same way under either.
+Declare it after `SessionMiddleware`, and bind a
+`SessionUserProviderInterface` that finds a user by ID:
+
+```{code-block} php
+use Kinetis\Http\CurrentUserInterface;
+use Kinetis\Session\SessionUserProviderInterface;
+
+final readonly class DatabaseSessionUsers implements SessionUserProviderInterface
+{
+    public function __construct(private UserRepository $users) {}
+
+    public function findById(string|int $id): ?CurrentUserInterface
+    {
+        // Null for a user that was deleted or disabled since sign-in.
+        return $this->users->findActive($id);
+    }
+}
+```
+
+```{code-block} php
+:caption: bootstrap.php
+
+use Kinetis\Config\Config;
+use Kinetis\Container\AppScope;
+use Kinetis\Session\SessionUserProviderInterface;
+
+return static function (AppScope $app, Config $config): void {
+    $app->bind(SessionUserProviderInterface::class, DatabaseSessionUsers::class);
+};
+```
+
+```{code-block} php
+use Kinetis\Http\Attributes\Get;
+use Kinetis\Http\Attributes\Middleware;
+use Kinetis\Http\CurrentUserInterface;
+use Kinetis\Session\Middleware\SessionAuthMiddleware;
+use Kinetis\Session\Middleware\SessionMiddleware;
+
+#[Middleware(SessionMiddleware::class)]
+#[Middleware(SessionAuthMiddleware::class)]
+final readonly class DashboardController
+{
+    public function __construct(private CurrentUserInterface $user) {}
+
+    #[Get('/dashboard')]
+    public function show(): array
+    {
+        return ['userId' => $this->user->id()];
+    }
+}
+```
+
+The middleware answers `401` with `{"error":"Unauthenticated."}` and no
+`WWW-Authenticate` header when:
+
+- nobody is signed in;
+- the provider returns `null` for the signed-in ID;
+- the sign-in is older than `SESSION_AUTH_LIFETIME` seconds, `43200`
+  (twelve hours) by default.
+
+The last two also remove the sign-in from the session, and the removal
+is stored because the `401` is a returned response. Without
+`SessionMiddleware` ahead of it, the middleware answers `500`. A
+`SESSION_AUTH_LIFETIME` that is not a positive integer fails when the
+middleware is constructed.
+
+The cap runs from `signIn()`, not from the last request, so an active
+user signs in again at least that often. For an action that warrants a
+fresher sign-in, such as removing a passkey, compare
+`authenticatedAt()` with the current time in the controller.
+
+## Regenerate on privilege change
+
+`signIn()` regenerates for you. Call `regenerate()` yourself on any
+other privilege change, such as entering an administrator mode, then
+redirect:
+
+```{code-block} php
+$this->session->regenerate();
+$this->session->set('adminMode', true);
+
+return RedirectResponse::to('/admin', 303);
+```
+
 It gives the session a fresh id and a fresh CSRF token and keeps the
-application data, so neither an id nor a token planted before login
-carries into the authenticated session. A page rendered before the call
-holds a token that now answers `403`; the redirect renders the new one.
-Call `destroy()` on logout: the stored data is removed and the cookie
-expired.
+application data, so neither an id nor a token planted before the change
+carries over. A page rendered before the call holds a token that now
+answers `403`; the redirect renders the new one. Call `destroy()` on
+sign-out: the stored data is removed and the cookie expired.
 
 ## Cookie security
 
@@ -284,6 +375,7 @@ see {ref}`custom-stores`.
 - {doc}`appendix-sessions`: expiry, cookie prefixes, id verification,
   the CSRF check lifecycle, terminal writes, and custom stores.
 - {doc}`views`: rendering and escaping view data.
+- {doc}`passkeys`: passkey registration and sign-in into a session.
 - {doc}`auth` / {doc}`auth-jwt`: token-based authentication, the
   API-first counterpart to cookie sessions.
 - {doc}`middleware`: how route middleware and middleware groups work.

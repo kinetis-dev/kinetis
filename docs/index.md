@@ -83,14 +83,15 @@ when you need them, and the framework depends on none of them.
 - **Background work**: queues on Redis, SQL, Amazon SQS, or RabbitMQ,
   with retries, delays, priorities, graceful shutdown, and failed jobs
   kept for retry.
-- **Auth**: bearer tokens or JWT, refresh tokens, and per-token
-  revocation.
+- **Auth**: bearer tokens or JWT, refresh tokens, per-token
+  revocation, and passkey sign-in into a cookie session.
 - **Web essentials**: sessions with CSRF protection, cross-origin request
   protection, rate limiting, CORS, security headers, and a body-size cap,
   all opt-in middleware.
 - **Infrastructure**: file storage on local disk or S3, mail, signed
-  webhooks with retries and an SSRF guard, OpenSearch, AWS request
-  signing, and OpenTelemetry tracing that spans your queue workers too.
+  webhooks with retries and an SSRF guard, string encryption with key
+  rotation, OpenSearch, AWS request signing, and OpenTelemetry tracing
+  that spans your queue workers too.
 
 **Built for agents, not adapted for them**
 
@@ -247,7 +248,9 @@ workflows
 auth
 auth-jwt
 session
+passkeys
 authorization
+encryption
 ```
 
 ```{toctree}

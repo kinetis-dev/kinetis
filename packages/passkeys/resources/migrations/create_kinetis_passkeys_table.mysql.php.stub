@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
+use Kinetis\Migrations\Migration;
+
+// MySQL version. Copy this file into your own migrations/ directory (see
+// kinetis/migrations), renaming it with a timestamp prefix, e.g.
+// 20261230090000_create_kinetis_passkeys_table.php.
+// Required by Kinetis\Passkeys\Store\SqlPasskeyStore.
+
+return new class implements Migration {
+    public function up(MysqlLink|PostgresLink $db): void
+    {
+        // id is the hex SHA-256 of the credential ID, which can be up to
+        // 1,023 bytes: too long for an index key under utf8mb4.
+        // created_at and last_used_at are Unix seconds.
+        $db->execute(<<<'SQL'
+            CREATE TABLE kinetis_passkeys (
+                id CHAR(64) PRIMARY KEY,
+                credential_id TEXT NOT NULL,
+                user_id VARCHAR(255) NOT NULL,
+                user_handle VARCHAR(64) NOT NULL,
+                record TEXT NOT NULL,
+                name VARCHAR(255) NOT NULL,
+                created_at BIGINT NOT NULL,
+                last_used_at BIGINT NULL,
+                INDEX kinetis_passkeys_user_id_index (user_id)
+            )
+            SQL);
+    }
+
+    public function down(MysqlLink|PostgresLink $db): void
+    {
+        $db->execute('DROP TABLE IF EXISTS kinetis_passkeys');
+    }
+};

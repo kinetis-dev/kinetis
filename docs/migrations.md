@@ -236,7 +236,7 @@ is not supported.
 (migrations-package-tables)=
 ## Tables packages need
 
-Seven packages keep state in tables you create with a migration. Each
+Nine packages keep state in tables you create with a migration. Each
 ships one stub per dialect in its `resources/migrations/` directory:
 
 | Package | Table | Stub name | Connection |
@@ -247,7 +247,9 @@ ships one stub per dialect in its `resources/migrations/` directory:
 | `kinetis/neuron` | `kinetis_neuron_records`, `kinetis_neuron_messages`, `kinetis_neuron_run_index` | `create_kinetis_neuron_tables` | The connection the application builds `AgentRuns` on ({doc}`neuron-durable`). |
 | `kinetis/scheduler` | `kinetis_schedule_claims` | `create_kinetis_schedule_claims_table` | The default connection ({doc}`scheduler`). |
 | `kinetis/workflow` | `kinetis_workflow_runs`, `kinetis_workflow_steps`, `kinetis_workflow_signals` | `create_kinetis_workflow_tables` | `WORKFLOW_DB_CONNECTION_NAME`, the default connection when unset ({doc}`workflows`). |
+| `kinetis/mcp-tasks` | `kinetis_mcp_tasks` | `create_kinetis_mcp_tasks_table` | The connection holding the workflow tables, so a task and its run commit together ({doc}`mcp-tasks`). |
 | `kinetis/session` | `kinetis_sessions` | `create_kinetis_sessions_table` | `SESSION_DB_CONNECTION`, the default connection when unset ({doc}`session`). |
+| `kinetis/passkeys` | `kinetis_passkeys` | `create_kinetis_passkeys_table` | `PASSKEY_DB_CONNECTION`, the default connection when unset ({doc}`passkeys`). |
 
 A table on the default connection belongs in `migrations/`; a table on a
 named connection belongs in `migrations/<name>/`, as in
