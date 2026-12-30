@@ -11,6 +11,7 @@ use Kinetis\Http\Kernel;
 use Kinetis\Http\Middleware\GlobalMiddlewareDiscovery;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Session\Middleware\CsrfMiddleware;
+use Kinetis\Session\Middleware\SessionAuthMiddleware;
 use Kinetis\Session\Middleware\SessionMiddleware;
 use Kinetis\Session\SessionStoreInterface;
 use Kinetis\Session\Tests\Fixtures\GroupProject\GroupedCsrfMiddleware;
@@ -42,6 +43,11 @@ final class MiddlewareGroupExtensionTest extends TestCase
     public function test_csrf_middleware_is_not_final(): void
     {
         self::assertFalse(new ReflectionClass(CsrfMiddleware::class)->isFinal());
+    }
+
+    public function test_session_auth_middleware_is_not_final(): void
+    {
+        self::assertFalse(new ReflectionClass(SessionAuthMiddleware::class)->isFinal());
     }
 
     /**
