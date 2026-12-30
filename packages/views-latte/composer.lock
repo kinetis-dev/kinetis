@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "865e168cd0980d2d870e08651df00fb2",
+    "content-hash": "4b93743d4720193f7747dfc5b0ac6848",
     "packages": [
         {
             "name": "graham-campbell/result-type",
@@ -184,16 +184,16 @@
         },
         {
             "name": "latte/latte",
-            "version": "v3.1.11",
+            "version": "v3.1.12",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/latte.git",
-                "reference": "72c91b8558ca0deba79ea6119c3c2d7a1d393983"
+                "reference": "585b0d43567740336da1116595c4fcab78fcbd18"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/latte/zipball/72c91b8558ca0deba79ea6119c3c2d7a1d393983",
-                "reference": "72c91b8558ca0deba79ea6119c3c2d7a1d393983",
+                "url": "https://api.github.com/repos/nette/latte/zipball/585b0d43567740336da1116595c4fcab78fcbd18",
+                "reference": "585b0d43567740336da1116595c4fcab78fcbd18",
                 "shasum": ""
             },
             "require": {
@@ -266,10 +266,10 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/latte/issues",
-                "source": "https://github.com/nette/latte/tree/v3.1.11"
+                "source": "https://github.com/nette/latte/tree/v3.1.12"
             },
-            "time": "2026-12-02T15:31:23+00:00",
-            "published-time": "2026-12-02T15:34:09+00:00"
+            "time": "2026-12-29T10:11:21+00:00",
+            "published-time": "2026-12-29T10:14:01+00:00"
         },
         {
             "name": "nyholm/psr7",
