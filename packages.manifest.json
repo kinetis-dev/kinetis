@@ -1102,6 +1102,7 @@
                 "migrations"
             ],
             "require": {
+                "ext-mbstring": "*",
                 "psr/log": "^3.0.2",
                 "symfony/serializer": "^8.2.2",
                 "web-auth/webauthn-lib": "^6.0.0"
