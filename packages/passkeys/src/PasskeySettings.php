@@ -21,17 +21,22 @@ final readonly class PasskeySettings
 
     public string $rpName;
 
+    /** @var non-empty-list<string> */
+    public array $origins;
+
+    /** @var positive-int seconds an options response stays usable */
+    public int $challengeTtl;
+
     /**
-     * @param non-empty-list<string> $origins
-     * @param positive-int $challengeTtl seconds an options response stays usable
+     * @param list<string> $origins
      * @throws InvalidArgumentException for an RP ID that is not a lowercase
      *     host name, an origin outside the rules above, or a TTL below 1
      */
     public function __construct(
         public string $rpId,
-        public array $origins,
+        array $origins,
         ?string $rpName = null,
-        public int $challengeTtl = 300,
+        int $challengeTtl = 300,
     ) {
         if (\preg_match('/^' . self::HOST . '$/D', $rpId) !== 1) {
             throw new InvalidArgumentException("PASSKEY_RP_ID must be a lowercase host name such as example.com, got \"{$rpId}\".");
@@ -49,6 +54,8 @@ final readonly class PasskeySettings
             throw new InvalidArgumentException("PASSKEY_CHALLENGE_TTL must be a positive number of seconds, got {$challengeTtl}.");
         }
 
+        $this->origins = $origins;
+        $this->challengeTtl = $challengeTtl;
         $this->rpName = $rpName ?? $rpId;
     }
 
