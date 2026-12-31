@@ -775,10 +775,16 @@ the stored response instead of charging a card or placing an order a
 second time. It follows
 [draft-ietf-httpapi-idempotency-key-header-08](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/08/).
 
-It needs a cache that can write a key only when it is absent
+It needs a cache that holds token-checked locks and writes a key only
+when it is absent, `AtomicLockInterface` and `AtomicAddInterface`
 (`RedisSimpleCache`, bound when `REDIS_URL` or `REDIS_HOST` is
-configured; see {doc}`redis`) and throws at construction otherwise,
+configured; see {doc}`redis`), and throws at construction otherwise,
 rather than running every retry while appearing to deduplicate them.
+
+Each key has a lock, `idem.lock.<hash>`, and a record of the outcome,
+`idem.<hash>`. The first attempt takes the lock, runs the handler,
+records its response, and releases the lock. An attempt that finds the
+lock taken answers from the record, or with `409` while there is none.
 
 A key belongs to the authenticated user, so register the middleware
 after the one that registers `CurrentUserInterface`:
@@ -841,9 +847,9 @@ order is a different request.
 | No key, required | `400` |
 | A malformed key | `400` |
 | A new key | The handler runs. |
-| The same request while the first attempt runs | `409` with `Retry-After: 1` |
+| Any request with the key while the first attempt runs | `409` with `Retry-After: 1` |
 | The same request after the first attempt completed | The stored status, headers and body, with `Idempotent-Replayed: true` |
-| A different request with a used key | `422`, {ref}`key reused <idempotency-key-reused>` |
+| A different request after the first attempt completed | `422`, {ref}`key reused <idempotency-key-reused>` |
 | The same request after an unstored response | `422`, {ref}`not replayable <idempotency-response-not-replayable>` |
 | The cache cannot be reached | `503`; the handler does not run. |
 
@@ -860,9 +866,9 @@ The response the handler **returns** decides what a retry receives:
 - A status below `500` is stored for `IDEMPOTENCY_TTL_SECONDS` and
   replayed to every retry, without its `Set-Cookie` headers. A returned
   `4xx` is final: the retry receives the same refusal.
-- A returned `5xx` releases the key, so the retry runs the handler
-  again.
-- Anything the handler **throws** releases the key too, including an
+- A returned `5xx` is not recorded, and the lock is released, so the
+  retry runs the handler again.
+- Anything the handler **throws** is not recorded either, including an
   `HttpStatusExceptionInterface` with a `4xx` status and a
   `ValidationException`. `ExceptionHandlerMiddleware` turns those into
   responses outside the route pipeline, after this middleware has seen
@@ -889,27 +895,33 @@ as the resource the response pointed to.
 ### A key reused for a different request
 
 A key sent with a request other than the one it was first used with,
-while that request runs or after it completed, receives a `422` whose
-`type` is `https://kinetis.dev/docs/middleware.html#idempotency-key-reused`.
-The client must send a new key for a new operation.
+after that request completed, receives a `422` whose `type` is
+`https://kinetis.dev/docs/middleware.html#idempotency-key-reused`.
+While the first request runs nothing is recorded to compare against,
+so any request with the key receives the `409`. The client must send a
+new key for a new operation.
 
 ### Failure windows
 
 ```{warning}
 `IDEMPOTENCY_LOCK_SECONDS` must exceed the longest time the handler can
-run. The pending record expires after it, and that expiry is the only
-fencing: a retry arriving later claims the key and runs the handler a
-second time while the first is still running, and whichever finishes
-last overwrites the other's stored response.
+run. The lock expires after it, and a retry arriving later takes the
+lock and runs the handler a second time while the first is still
+running. Neither run disturbs the other's entries: the first response
+recorded is the one kept and replayed, and a release removes only the
+releasing request's own lock.
 ```
 
-- **The cache fails while claiming.** The client receives `503` and the
-  handler does not run, so a retry is safe.
-- **The cache fails while storing or releasing.** The real response
+- **The cache fails while locking or reading the record.** The client
+  receives `503` and the handler does not run, so a retry is safe.
+- **The cache fails while storing the response.** The real response
   still goes out and a warning is logged through the bound
-  `Psr\Log\LoggerInterface`. The pending record stays until
-  `IDEMPOTENCY_LOCK_SECONDS` passes: retries receive `409` until then,
-  and the next one after it runs the handler again.
+  `Psr\Log\LoggerInterface`. Nothing is recorded and the lock is
+  released, so the next retry runs the handler again.
+- **The cache fails while releasing the lock, or the lock expired
+  first.** The handler's response, or its exception, still goes out and
+  a warning is logged. An unreleased lock answers retries that find no
+  record with `409` until `IDEMPOTENCY_LOCK_SECONDS` passes.
 - **Request-scope disposal fails after the response was stored.** The
   response is stored when the route pipeline returns it. The request
   scope is disposed after that, and a disposal failure (a handler that
@@ -919,9 +931,9 @@ last overwrites the other's stored response.
 
 ### Redis
 
-A record evicted early is a request run twice: an evicted pending
-record lets a concurrent retry run the handler, and an evicted stored
-response lets a later retry run it again. Run the cache on a Redis
+An entry evicted early is a request run twice: an evicted lock lets a
+concurrent retry run the handler, and an evicted stored response lets
+a later retry run it again. Run the cache on a Redis
 whose `maxmemory-policy` is `noeviction`, and keep it on a database
 that nothing else flushes or clears.
 
@@ -930,7 +942,7 @@ that nothing else flushes or clears.
 | Key | Default | Purpose |
 |---|---|---|
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | How long a completed response is kept and replayed. |
-| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a pending claim holds the key; must exceed the longest handler. |
+| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a request's lock on its key lasts; must exceed the longest handler. |
 | `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body stored for replay. |
 
 Each must be a positive integer; construction throws otherwise.

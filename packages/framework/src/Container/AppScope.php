@@ -16,6 +16,7 @@ use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Instrumentation\TelemetryInterface;
 use Kinetis\Logging\ErrorLogLogger;
 use Kinetis\Runtime\AppEnvironment;
+use Kinetis\SimpleCache\CacheCoordinator;
 use Kinetis\SimpleCache\DisposableCacheInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\SimpleCache\UnavailableSimpleCache;
@@ -211,6 +212,12 @@ final class AppScope implements ContainerInterface
      *   class for why the failure lands at usage rather than boot. A
      *   default cache implementing `DisposableCacheInterface` has its
      *   dispose() registered on this scope's onDispose().
+     * - `Kinetis\SimpleCache\CacheCoordinator` → one shared instance
+     *   over the bound `CacheInterface` and `LoggerInterface`, built at
+     *   first use. Registered rather than left to autowiring, which
+     *   builds an unregistered class anew on every resolution: the
+     *   coordinator's map of keys being computed must be one per worker
+     *   to deduplicate anything.
      * - `Kinetis\Events\ListenerInvokerInterface` →
      *   `SynchronousListenerInvoker`: a `ShouldQueue` listener with no
      *   real queue package installed still runs, just inline.
@@ -283,6 +290,12 @@ final class AppScope implements ContainerInterface
             }
 
             $this->instance(CacheInterface::class, $cache);
+        }
+
+        // A shared binding, built at first use: boot() resolves neither
+        // the cache nor the logger on the coordinator's behalf.
+        if (!$this->has(CacheCoordinator::class)) {
+            $this->bind(CacheCoordinator::class);
         }
 
         if (!$this->has(ListenerInvokerInterface::class)) {

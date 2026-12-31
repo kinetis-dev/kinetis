@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.42.0",
+            "version": "1.43.0",
             "bin": [
                 "bin/kinetis"
             ],
@@ -143,7 +143,7 @@
             "description": "PSR-16 SimpleCache for Kinetis, backed by Redis (single-node or Cluster) over kinetis/redis: non-blocking, Revolt-native, with TLS support.",
             "namespace": "Kinetis\\SimpleCache\\",
             "testNamespace": "Kinetis\\SimpleCache\\Tests\\",
-            "version": "1.5.0",
+            "version": "1.6.0",
             "requires": [
                 "framework",
                 "redis"

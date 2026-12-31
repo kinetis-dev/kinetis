@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kinetis\Tests\Http\Middleware;
 
+use DateInterval;
 use InvalidArgumentException;
 use Kinetis\Config\Config;
 use Kinetis\Container\AppScope;
@@ -16,6 +17,7 @@ use Kinetis\Http\Middleware\IdempotencyMiddleware;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Http\StreamedResponse;
 use Kinetis\Runtime\ResponseWriter;
+use Kinetis\SimpleCache\AtomicAddInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\Tests\Fixtures\ConfigurableHttpStatusException;
 use Kinetis\Tests\Fixtures\InMemoryLogger;
@@ -24,6 +26,7 @@ use Kinetis\Tests\Fixtures\NonAtomicCache;
 use Kinetis\Tests\Http\Fixtures\FakeCurrentUser;
 use Kinetis\Tests\Http\Fixtures\IdempotentFixtureController;
 use Kinetis\Tests\Http\Fixtures\SuspendingAtomicCache;
+use Kinetis\Tests\SimpleCache\Fixtures\LockingMemoryCache;
 use LogicException;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
@@ -105,6 +108,27 @@ final class IdempotencyMiddlewareTest extends TestCase
         });
     }
 
+    private static function recordKey(string $userId = 'user-1', string $key = 'key-1'): string
+    {
+        return 'idem.' . hash('sha256', $userId . "\0" . $key);
+    }
+
+    private static function lockKey(string $userId = 'user-1', string $key = 'key-1'): string
+    {
+        return 'idem.lock.' . hash('sha256', $userId . "\0" . $key);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function warnings(InMemoryLogger $logger): array
+    {
+        return array_values(array_map(
+            static fn (array $record): string => $record['message'],
+            array_filter($logger->records, static fn (array $record): bool => $record['level'] === LogLevel::WARNING),
+        ));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -123,7 +147,7 @@ final class IdempotencyMiddlewareTest extends TestCase
      * The second request arrives while the first is suspended inside its
      * handler. With a has()-then-set() claim against a cache that suspends
      * on every round trip, both requests find the key absent and both run
-     * the handler; add() lets exactly one claim it.
+     * the handler; acquireLock() lets exactly one hold it.
      */
     public function test_a_concurrent_retry_gets_409_while_the_first_request_runs_once(): void
     {
@@ -158,21 +182,125 @@ final class IdempotencyMiddlewareTest extends TestCase
         self::assertSame('about:blank', self::problem($second)['type']);
     }
 
-    public function test_a_retry_while_pending_with_a_different_request_gets_422(): void
+    /**
+     * Nothing is recorded while the first request runs, so a different
+     * request cannot be told apart from an identical one until it ends.
+     */
+    public function test_a_different_request_gets_409_while_the_first_runs_and_422_after_it_completed(): void
     {
         $middleware = $this->middleware();
-        $inner = null;
+        $inFlight = null;
 
-        $middleware->process($this->request(), $this->handler(function () use ($middleware, &$inner): ResponseInterface {
-            $inner = $middleware->process($this->request(body: '{"amount":999}'), $this->handler());
+        $middleware->process($this->request(), $this->handler(function () use ($middleware, &$inFlight): ResponseInterface {
+            $inFlight = $middleware->process($this->request(body: '{"amount":999}'), $this->handler());
 
             return new Response(201);
         }));
 
-        self::assertInstanceOf(ResponseInterface::class, $inner);
-        self::assertSame(422, $inner->getStatusCode());
-        self::assertSame(IdempotencyMiddleware::KEY_REUSED_TYPE, self::problem($inner)['type']);
+        $completed = $middleware->process($this->request(body: '{"amount":999}'), $this->handler());
+
+        self::assertInstanceOf(ResponseInterface::class, $inFlight);
+        self::assertSame(409, $inFlight->getStatusCode());
+        self::assertSame('1', $inFlight->getHeaderLine('Retry-After'));
+        self::assertSame(422, $completed->getStatusCode());
+        self::assertSame(IdempotencyMiddleware::KEY_REUSED_TYPE, self::problem($completed)['type']);
         self::assertSame(1, $this->calls);
+    }
+
+    /**
+     * The retry takes the free lock and finds the record under it. It
+     * must answer from that record instead of running the handler again.
+     */
+    public function test_a_retry_that_takes_the_lock_replays_the_completed_record(): void
+    {
+        $cache = new SuspendingAtomicCache();
+        $middleware = $this->middleware($cache);
+
+        $middleware->process($this->request(), $this->handler());
+        $cache->calls = [];
+        $replay = $middleware->process($this->request(), $this->handler());
+
+        self::assertSame(1, $this->calls, 'the handler ran again under the lock');
+        self::assertSame(['acquireLock', 'get', 'releaseLock'], $cache->calls);
+        self::assertSame(201, $replay->getStatusCode());
+        self::assertSame('true', $replay->getHeaderLine(IdempotencyMiddleware::REPLAYED_HEADER));
+        self::assertSame([self::recordKey()], $cache->inner->keys());
+    }
+
+    /**
+     * R1 outlives its lock, R2 runs and records its outcome, and a fourth
+     * request holds the lock when R1 fails. R1's release must leave that
+     * lock and R2's record in place.
+     */
+    public function test_a_stale_holder_that_fails_leaves_the_newer_lock_and_record(): void
+    {
+        $cache = new InMemorySimpleCache();
+        $logger = new InMemoryLogger();
+        $middleware = $this->middleware($cache, logger: $logger);
+
+        try {
+            $middleware->process($this->request(), $this->handler(function () use ($cache, $middleware): never {
+                $cache->delete(self::lockKey());
+                $second = $middleware->process($this->request(), $this->handler(static fn (): ResponseInterface => new Response(201, [], 'second')));
+                self::assertSame(201, $second->getStatusCode());
+                self::assertTrue($cache->acquireLock(self::lockKey(), 'newer-holder', 60));
+
+                throw new RuntimeException('first failed late');
+            }));
+            self::fail('the handler exception was swallowed');
+        } catch (RuntimeException $e) {
+            self::assertSame('first failed late', $e->getMessage());
+        }
+
+        self::assertSame('newer-holder', $cache->get(self::lockKey()), 'the stale release removed the newer lock');
+        self::assertSame(['Idempotency lock expired or passed to another request before it was released'], self::warnings($logger));
+
+        $replay = $middleware->process($this->request(), $this->handler());
+
+        self::assertSame('second', (string) $replay->getBody());
+        self::assertSame('true', $replay->getHeaderLine(IdempotencyMiddleware::REPLAYED_HEADER));
+        self::assertSame(2, $this->calls);
+    }
+
+    public function test_a_stale_holder_that_succeeds_does_not_overwrite_the_newer_record(): void
+    {
+        $cache = new InMemorySimpleCache();
+        $logger = new InMemoryLogger();
+        $middleware = $this->middleware($cache, logger: $logger);
+
+        $first = $middleware->process($this->request(), $this->handler(function () use ($cache, $middleware): ResponseInterface {
+            $cache->delete(self::lockKey());
+            $middleware->process($this->request(), $this->handler(static fn (): ResponseInterface => new Response(201, [], 'second')));
+
+            return new Response(201, [], 'first');
+        }));
+
+        $replay = $middleware->process($this->request(), $this->handler());
+
+        self::assertSame('first', (string) $first->getBody(), 'the stale holder\'s own response changed');
+        self::assertSame('second', (string) $replay->getBody(), 'the stale holder overwrote the newer record');
+        self::assertSame(2, $this->calls);
+        self::assertSame([
+            'Idempotency response was not stored: this key already has a recorded outcome, or the cache refused the write',
+            'Idempotency lock expired or passed to another request before it was released',
+        ], self::warnings($logger));
+    }
+
+    public function test_a_failed_release_never_replaces_the_handler_exception(): void
+    {
+        $cache = new SuspendingAtomicCache();
+        $cache->failing = ['releaseLock'];
+        $logger = new InMemoryLogger();
+        $thrown = new RuntimeException('boom');
+
+        try {
+            $this->middleware($cache, logger: $logger)->process($this->request(), $this->handler(static fn (): never => throw $thrown));
+            self::fail('nothing was thrown');
+        } catch (RuntimeException $e) {
+            self::assertSame($thrown, $e);
+        }
+
+        self::assertSame(['Idempotency lock could not be released: {message}'], self::warnings($logger));
     }
 
     public function test_a_completed_key_replays_the_stored_response_byte_for_byte(): void
@@ -205,9 +333,8 @@ final class IdempotencyMiddlewareTest extends TestCase
             array_diff_key($replay->getHeaders(), [IdempotencyMiddleware::REPLAYED_HEADER => true]),
         );
 
-        $key = $cache->keys()[0];
-        self::assertStringStartsWith('idem.', $key);
-        self::assertEqualsWithDelta(time() + 86400, $cache->expiresAt($key), 1);
+        self::assertSame([self::recordKey()], $cache->keys(), 'the lock outlived the request');
+        self::assertEqualsWithDelta(time() + 86400, $cache->expiresAt(self::recordKey()), 1);
     }
 
     public function test_the_handler_reads_the_body_from_the_start(): void
@@ -279,7 +406,7 @@ final class IdempotencyMiddlewareTest extends TestCase
                 // Rethrown unchanged, for ExceptionHandlerMiddleware.
             }
 
-            self::assertSame([], $cache->keys(), 'the claim survived the failed outcome');
+            self::assertSame([], $cache->keys(), 'a lock or record survived the failed outcome');
         }
 
         self::assertSame(2, $this->calls);
@@ -338,10 +465,23 @@ final class IdempotencyMiddlewareTest extends TestCase
         self::assertSame('true', $replay->getHeaderLine(IdempotencyMiddleware::REPLAYED_HEADER));
     }
 
-    public function test_a_cache_failure_while_claiming_answers_503_without_running_the_handler(): void
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function checkFailures(): iterable
+    {
+        yield 'locking' => ['acquireLock', ['acquireLock']];
+        yield 'reading under the lock' => ['get', ['acquireLock', 'get', 'releaseLock']];
+    }
+
+    /**
+     * @param list<string> $calls
+     */
+    #[DataProvider('checkFailures')]
+    public function test_a_cache_failure_while_checking_answers_503_without_running_the_handler(string $failing, array $calls): void
     {
         $cache = new SuspendingAtomicCache();
-        $cache->failing = ['add'];
+        $cache->failing = [$failing];
         $logger = new InMemoryLogger();
 
         $response = $this->middleware($cache, logger: $logger)->process($this->request(), $this->handler());
@@ -350,37 +490,52 @@ final class IdempotencyMiddlewareTest extends TestCase
         self::assertSame(503, $response->getStatusCode());
         self::problem($response);
         self::assertSame(LogLevel::ERROR, $logger->records[0]['level'] ?? null);
+        self::assertSame($calls, $cache->calls);
     }
 
-    public function test_a_cache_failure_while_storing_still_returns_the_real_response_and_logs_a_warning(): void
+    public function test_a_request_locks_reads_records_and_releases_in_that_order(): void
     {
         $cache = new SuspendingAtomicCache();
-        $cache->failing = ['set'];
-        $logger = new InMemoryLogger();
 
-        $response = $this->middleware($cache, logger: $logger)->process($this->request(), $this->handler());
+        $this->middleware($cache)->process($this->request(), $this->handler());
+
+        self::assertSame(['acquireLock', 'get', 'add', 'releaseLock'], $cache->calls);
+    }
+
+    public function test_a_cache_failure_while_storing_returns_the_real_response_and_frees_the_key(): void
+    {
+        $cache = new SuspendingAtomicCache();
+        $cache->failing = ['add'];
+        $logger = new InMemoryLogger();
+        $middleware = $this->middleware($cache, logger: $logger);
+
+        $response = $middleware->process($this->request(), $this->handler());
 
         self::assertSame(1, $this->calls);
         self::assertSame(201, $response->getStatusCode());
         self::assertSame('{"id":1}', (string) $response->getBody());
-        self::assertCount(1, $logger->records);
-        self::assertSame(LogLevel::WARNING, $logger->records[0]['level']);
-        self::assertSame(['add', 'set'], $cache->calls);
+        self::assertSame(['Idempotency response could not be stored: {message}'], self::warnings($logger));
+        self::assertSame([], $cache->inner->keys(), 'a lock or record survived the failed write');
+
+        $middleware->process($this->request(), $this->handler());
+
+        self::assertSame(2, $this->calls, 'the retry did not run the handler again');
     }
 
-    public function test_the_pending_claim_expires_after_the_lock_ttl(): void
+    public function test_the_lock_expires_after_the_lock_ttl_and_the_record_after_the_record_ttl(): void
     {
         $cache = new InMemorySimpleCache();
-        $expiresAt = null;
+        $lockExpiresAt = null;
 
-        $this->middleware($cache, config: ['IDEMPOTENCY_LOCK_SECONDS' => '30'])
-            ->process($this->request(), $this->handler(static function () use ($cache, &$expiresAt): ResponseInterface {
-                $expiresAt = $cache->expiresAt($cache->keys()[0]);
+        $this->middleware($cache, config: ['IDEMPOTENCY_LOCK_SECONDS' => '30', 'IDEMPOTENCY_TTL_SECONDS' => '600'])
+            ->process($this->request(), $this->handler(static function () use ($cache, &$lockExpiresAt): ResponseInterface {
+                $lockExpiresAt = $cache->expiresAt(self::lockKey());
 
                 return new Response(201);
             }));
 
-        self::assertEqualsWithDelta(time() + 30, $expiresAt, 1);
+        self::assertEqualsWithDelta(time() + 30, $lockExpiresAt, 1);
+        self::assertEqualsWithDelta(time() + 600, $cache->expiresAt(self::recordKey()), 1);
     }
 
     public function test_two_principals_with_the_same_key_both_run(): void
@@ -423,11 +578,80 @@ final class IdempotencyMiddlewareTest extends TestCase
         $this->middleware(new NullSimpleCache());
     }
 
-    public function test_a_cache_without_atomic_add_is_refused(): void
+    /**
+     * @return iterable<string, array{CacheInterface}>
+     */
+    public static function incapableCaches(): iterable
+    {
+        yield 'neither' => [new NonAtomicCache()];
+        yield 'locks only' => [new LockingMemoryCache()];
+        yield 'add only' => [new class () implements CacheInterface, AtomicAddInterface {
+            #[\Override]
+            public function add(string $key, mixed $value, int $ttlSeconds): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function get(string $key, mixed $default = null): mixed
+            {
+                return $default;
+            }
+
+            #[\Override]
+            public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function delete(string $key): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function clear(): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function getMultiple(iterable $keys, mixed $default = null): iterable
+            {
+                return [];
+            }
+
+            /**
+             * @param iterable<string, mixed> $values
+             */
+            #[\Override]
+            public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function deleteMultiple(iterable $keys): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function has(string $key): bool
+            {
+                return false;
+            }
+        }];
+    }
+
+    #[DataProvider('incapableCaches')]
+    public function test_a_cache_without_atomic_locks_and_add_is_refused(CacheInterface $cache): void
     {
         $this->expectException(IdempotencyUnavailableException::class);
+        $this->expectExceptionMessage('AtomicLockInterface');
 
-        $this->middleware(new NonAtomicCache());
+        $this->middleware($cache);
     }
 
     public function test_a_non_positive_setting_is_refused(): void

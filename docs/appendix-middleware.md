@@ -633,7 +633,8 @@ IP identifier otherwise. It counts through the same atomic primitive.
 
 ### Keys and records
 
-The cache key is `idem.` followed by sha256 over the principal's
+Each key has two cache entries, the lock `idem.lock.<hash>` and the
+record `idem.<hash>`, where `<hash>` is sha256 over the principal's
 `CurrentUserInterface::id()`, a NUL byte, and the unescaped header
 value, so neither the key nor the user identifier reaches the cache as
 written, and PSR-16's reserved characters never appear in it.
@@ -644,30 +645,41 @@ the seekable stream `RequestBodyMiddleware` staged; the middleware
 rewinds it before and after reading, so the handler reads it from the
 start.
 
-A key moves through one record:
+A request moves through them in one path:
 
-1. `AtomicAddInterface::add()` writes a pending record carrying the
-   fingerprint, expiring after `IDEMPOTENCY_LOCK_SECONDS`. Only the
-   caller whose `add()` wrote it runs the handler; any other reads the
-   record and answers from it.
-2. A stored outcome overwrites it with `set()` for
-   `IDEMPOTENCY_TTL_SECONDS`: the status, reason phrase, headers other
-   than `Set-Cookie`, and body, or a marker without the body for a
-   streamed or oversized response.
-3. A released outcome removes it with `delete()`.
+1. `AtomicLockInterface::acquireLock()` takes the lock under a random
+   token, expiring after `IDEMPOTENCY_LOCK_SECONDS`. A caller that does
+   not take it reads the record and answers from it, or with `409`
+   while there is none.
+2. The holder reads the record again, since a request that completed
+   and released between its attempts has already written one, and
+   answers from it when present.
+3. Otherwise the handler runs. An outcome below `500` is written with
+   `AtomicAddInterface::add()` for `IDEMPOTENCY_TTL_SECONDS`: the
+   fingerprint, status, reason phrase, headers other than `Set-Cookie`,
+   and body, or a marker without the body for a streamed or oversized
+   response. A `5xx` or a thrown exception writes nothing.
+4. `AtomicLockInterface::releaseLock()` deletes the lock only while it
+   holds this request's token, whatever the handler did. A refused or
+   failed release, and a refused or failed `add()`, are logged at
+   warning level and never replace the handler's response or
+   exception.
 
-Neither write checks who holds the record, so the lock TTL is the only
-fencing; see {doc}`middleware`'s "Failure windows".
+A handler that outlives its lock can run a second time beside a later
+retry; `add()` keeps the first outcome recorded and the token keeps
+each release to its own lock. See {doc}`middleware`'s "Failure
+windows".
 
-### Why the claim must be atomic
+### Why the lock must be atomic
 
-The given cache must implement `Kinetis\SimpleCache\AtomicAddInterface`
-(`RedisSimpleCache` does, with `SET NX EX`), and construction throws
-`Exception\IdempotencyUnavailableException` for any cache that does
-not, `NullSimpleCache` included. A claim built from `has()` then `set()`
-lets every request that checks before the first one writes find the key
-absent, so concurrent retries, the case a client's timeout produces,
-all run the handler. `IDEMPOTENCY_TTL_SECONDS`,
+The given cache must implement both `Kinetis\SimpleCache\AtomicLockInterface`
+and `Kinetis\SimpleCache\AtomicAddInterface` (`RedisSimpleCache` does,
+with `SET NX EX` and a token-checking Lua script), and construction
+throws `Exception\IdempotencyUnavailableException` for any cache that
+lacks either, `NullSimpleCache` included. A lock built from `has()` then
+`set()` lets every request that checks before the first one writes find
+the key absent, so concurrent retries, the case a client's timeout
+produces, all run the handler. `IDEMPOTENCY_TTL_SECONDS`,
 `IDEMPOTENCY_LOCK_SECONDS` and `IDEMPOTENCY_MAX_RESPONSE_BYTES` below 1
 throw `InvalidArgumentException` at construction.
 

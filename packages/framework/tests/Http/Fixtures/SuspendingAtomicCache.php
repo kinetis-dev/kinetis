@@ -6,6 +6,7 @@ namespace Kinetis\Tests\Http\Fixtures;
 
 use DateInterval;
 use Kinetis\SimpleCache\AtomicAddInterface;
+use Kinetis\SimpleCache\AtomicLockInterface;
 use Kinetis\SimpleCache\Exception\CacheException;
 use Kinetis\Tests\Fixtures\InMemorySimpleCache;
 use Psr\SimpleCache\CacheInterface;
@@ -16,13 +17,13 @@ use RuntimeException;
  * An InMemorySimpleCache that suspends the calling Fiber before every
  * operation, the way a network round trip does, so two Fibers can
  * interleave between one caller's has() and its set(). Each operation is
- * still applied in one step once it resumes, which keeps add() atomic
- * exactly as Redis `SET NX` is.
+ * still applied in one step once it resumes, which keeps add() and the
+ * lock operations atomic exactly as Redis `SET NX` and a Lua script are.
  *
  * An operation named in $failing throws the CacheException a real
  * backend's transport failure arrives as.
  */
-final class SuspendingAtomicCache implements CacheInterface, AtomicAddInterface
+final class SuspendingAtomicCache implements CacheInterface, AtomicAddInterface, AtomicLockInterface
 {
     public readonly InMemorySimpleCache $inner;
 
@@ -43,6 +44,22 @@ final class SuspendingAtomicCache implements CacheInterface, AtomicAddInterface
         $this->roundTrip('add');
 
         return $this->inner->add($key, $value, $ttlSeconds);
+    }
+
+    #[\Override]
+    public function acquireLock(string $key, string $token, int $ttlSeconds): bool
+    {
+        $this->roundTrip('acquireLock');
+
+        return $this->inner->acquireLock($key, $token, $ttlSeconds);
+    }
+
+    #[\Override]
+    public function releaseLock(string $key, string $token): bool
+    {
+        $this->roundTrip('releaseLock');
+
+        return $this->inner->releaseLock($key, $token);
     }
 
     #[\Override]

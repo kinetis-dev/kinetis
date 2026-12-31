@@ -52,6 +52,7 @@ final class RedisSimpleCache implements
     AtomicCounterInterface,
     AtomicConsumeInterface,
     AtomicAddInterface,
+    AtomicLockInterface,
     DisposableCacheInterface
 {
     /**
@@ -252,6 +253,44 @@ final class RedisSimpleCache implements
             $ttlSeconds,
             'NX',
         )) !== null;
+    }
+
+    /**
+     * `SET key token NX EX ttl`, add()'s command with the token stored
+     * raw rather than serialized, so releaseLock()'s script compares it
+     * byte for byte.
+     */
+    #[\Override]
+    public function acquireLock(string $key, string $token, int $ttlSeconds): bool
+    {
+        $physical = $this->physical($key);
+
+        return $this->guard('acquireLock', fn (): mixed => $this->client->executeKeyed(
+            $physical,
+            'SET',
+            $physical,
+            $token,
+            'EX',
+            $ttlSeconds,
+            'NX',
+        )) !== null;
+    }
+
+    /**
+     * GET, compare and DEL in one script, so a holder whose lock expired
+     * never deletes the key a later holder acquired.
+     */
+    #[\Override]
+    public function releaseLock(string $key, string $token): bool
+    {
+        $physical = $this->physical($key);
+
+        return $this->guard('releaseLock', fn (): mixed => $this->client->script(
+            $physical,
+            "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
+            [$physical],
+            [$token],
+        )) === 1;
     }
 
     #[\Override]

@@ -307,6 +307,19 @@ PHP-FPM a process handles exactly one request at a time, so there is
 nothing to amortize against and every cache operation pays the full
 per-wakeup cost; batching is the lever that matters there.
 
+### Locks
+
+`RedisSimpleCache` implements core's `Kinetis\SimpleCache\AtomicLockInterface`.
+`acquireLock()` is one `SET <key> <token> NX EX <ttl>`, with the token
+stored raw rather than serialized, and reports `false` when Redis
+answers the refused write with a null reply. `releaseLock()` runs one
+Lua script, `if redis.call('GET', KEYS[1]) == ARGV[1] then return
+redis.call('DEL', KEYS[1]) else return 0 end`, so a holder whose lock
+expired never deletes a later holder's. Both carry one key, so each
+runs on the node that owns its slot. `CacheCoordinator` builds
+`lock()` and `remember()`'s cross-worker lock on them; see
+{ref}`redis-locks`.
+
 (redis-reference-cache-ownership)=
 ### Who closes the connection
 

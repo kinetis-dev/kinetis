@@ -59,8 +59,11 @@ nothing. Ownership in full:
 Beside PSR-16 it implements core's atomic capabilities, each one Redis
 operation: `increment()`/`count()` (`AtomicCounterInterface`, for
 `RateLimitMiddleware` and `AttemptThrottle`), `consume()`
-(`AtomicConsumeInterface`, for single-use tokens), and `add()`
-(`AtomicAddInterface`, `SET NX EX`, for `IdempotencyMiddleware`).
+(`AtomicConsumeInterface`, for single-use tokens), `add()`
+(`AtomicAddInterface`, `SET NX EX`, for `IdempotencyMiddleware`'s
+records), and `acquireLock()`/`releaseLock()` (`AtomicLockInterface`,
+`SET NX EX` and a token-checking Lua script, for `CacheCoordinator`'s
+`lock()` and `remember()` and `IdempotencyMiddleware`'s per-key lock).
 `replace()` writes only over an existing key.
 
 Redis transport and serialization failures arrive as

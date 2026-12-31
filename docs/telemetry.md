@@ -231,6 +231,10 @@ The `onDispose()` line closes the Redis connection when the worker ends.
 inner cache, so its disposal is the application's
 ({ref}`redis-reference-cache-ownership`).
 
+`TracingSimpleCache` implements PSR-16 alone, so binding it hides the
+inner cache's atomic capabilities: `CacheCoordinator::lock()` throws and
+`remember()` loses its cross-worker lock ({ref}`redis-locks`).
+
 Each PSR-16 method gets a span named by the operation, carrying a
 `kinetis.cache.key_fingerprint` over the keys it touched and
 `db.operation.batch.size` for the multi-key methods. A cache key is built
