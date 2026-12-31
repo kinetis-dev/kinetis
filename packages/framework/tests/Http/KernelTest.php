@@ -46,6 +46,7 @@ use Kinetis\Tests\Http\Fixtures\EventDispatchingController;
 use Kinetis\Tests\Http\Fixtures\EventLog;
 use Kinetis\Tests\Http\Fixtures\GenericThrowingControllerWithFailingDisposal;
 use Kinetis\Tests\Http\Fixtures\GlobalMiddleware;
+use Kinetis\Tests\Http\Fixtures\HeadResponseController;
 use Kinetis\Tests\Http\Fixtures\HttpStatusThrowingControllerWithFailingDisposal;
 use Kinetis\Tests\Http\Fixtures\InstanceRecordingController;
 use Kinetis\Tests\Http\Fixtures\InvalidUtf8ThrowingController;
@@ -314,6 +315,52 @@ final class KernelTest extends TestCase
         // order; see Route::compareForMatching()'s own content-based
         // tiebreak. HEAD follows GET: a GET route answers HEAD.
         self::assertSame(['GET', 'HEAD', 'POST'], $allowed);
+    }
+
+    /**
+     * HEAD reaches the GET route and every error path, and leaves with
+     * the GET response's status and headers, the length of the body GET
+     * carries, and no body.
+     */
+    public function test_a_head_response_is_the_get_response_without_its_body(): void
+    {
+        $app = new AppScope();
+        $app->instance(LoggerInterface::class, new InMemoryLogger());
+        $app->boot();
+        $router = new Router();
+        $router->register(UserController::class);
+        $router->register(TelemetryThrowingController::class);
+        $kernel = new Kernel($app, $router);
+
+        foreach (['/users/7' => 200, '/users/999/maybe' => 404, '/missing' => 404, '/telemetry-throws' => 500] as $path => $status) {
+            $get = $kernel->handle(new ServerRequest('GET', $path));
+            $head = $kernel->handle(new ServerRequest('HEAD', $path));
+            $body = (string) $get->getBody();
+
+            self::assertSame($status, $get->getStatusCode(), $path);
+            self::assertSame($status, $head->getStatusCode(), $path);
+            self::assertNotSame('', $body, $path);
+            self::assertSame((string) \strlen($body), $head->getHeaderLine('Content-Length'), $path);
+            self::assertSame('', (string) $head->getBody(), $path);
+            self::assertSame($get->withoutHeader('Content-Length')->getHeaders(), $head->withoutHeader('Content-Length')->getHeaders(), $path);
+        }
+    }
+
+    public function test_a_head_response_keeps_a_declared_content_length_and_a_bodiless_status_gets_none(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(HeadResponseController::class);
+        $kernel = new Kernel($app, $router);
+
+        $sized = $kernel->handle(new ServerRequest('HEAD', '/sized'));
+        self::assertSame('11', $sized->getHeaderLine('Content-Length'));
+        self::assertSame('', (string) $sized->getBody());
+
+        $empty = $kernel->handle(new ServerRequest('HEAD', '/no-content'));
+        self::assertSame(204, $empty->getStatusCode());
+        self::assertFalse($empty->hasHeader('Content-Length'));
     }
 
     public function test_each_handled_request_gets_an_independent_request_scope(): void

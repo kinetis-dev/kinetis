@@ -14,6 +14,7 @@ use Kinetis\Http\Middleware\GlobalMiddlewareOrder;
 use Kinetis\Http\Routing\Exception\MethodNotAllowedException;
 use Kinetis\Instrumentation\Telemetry;
 use Kinetis\Http\Routing\Exception\RouteNotFoundException;
+use Kinetis\Http\Responses\BufferedResponse;
 use Kinetis\Http\Responses\ErrorResponse;
 use Kinetis\Http\Routing\Route;
 use Kinetis\Http\Routing\RouteMatch;
@@ -260,11 +261,46 @@ final class Kernel
             throw $e;
         }
 
+        // Outside the pipeline, so every middleware saw the response GET
+        // would get, error responses included.
+        if ($request->getMethod() === 'HEAD') {
+            $response = self::withoutBody($response);
+        }
+
         if ($traced) {
             $telemetry->requestEnded($requestToken, $response);
         }
 
         return $response;
+    }
+
+    /**
+     * The answer to HEAD: $response's status and headers without its
+     * body (RFC 9110 §9.3.2), whichever route produced it.
+     *
+     * A stream is abandoned, so its emitter never runs on any adapter,
+     * and replaced by one that writes nothing: an adapter still frames
+     * it as the stream GET would get, rather than declaring a
+     * `Content-Length: 0` GET would not send. A buffered response whose
+     * status admits content declares the length of the body it drops,
+     * unless its handler declared one.
+     */
+    private static function withoutBody(ResponseInterface $response): ResponseInterface
+    {
+        if ($response instanceof StreamableResponseInterface) {
+            $response->abandon();
+
+            return new StreamedResponse($response, static function (): void {});
+        }
+
+        $status = $response->getStatusCode();
+
+        if ($status >= 200 && $status !== 204 && $status !== 304 && !$response->hasHeader('Content-Length')) {
+            $body = $response instanceof BufferedResponse ? $response->contents() : (string) $response->getBody();
+            $response = $response->withHeader('Content-Length', (string) \strlen($body));
+        }
+
+        return $response->withBody(new StringStream(''));
     }
 
     /**

@@ -913,6 +913,47 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
         self::assertNotNull($outcome->observed, 'the refusal happens when the response is emitted, after the handler ran');
     }
 
+    /**
+     * What {@see \Kinetis\Http\Kernel} hands an adapter for HEAD on a
+     * buffered route: the GET response's headers and the length of its
+     * body, with no body. The environment sends that length and nothing
+     * after the head.
+     */
+    final public function test_a_head_response_keeps_its_declared_length_and_sends_no_body(): void
+    {
+        $spec = ResponseSpec::of(200, [['Content-Type', 'application/json'], ['Content-Length', '11']]);
+        $outcome = $this->dispatch(new WireRequest('HEAD', '/'), $spec);
+
+        $response = $this->wire($outcome);
+        self::assertSame(200, $response->status);
+        self::assertSame(['application/json'], $response->header('Content-Type'));
+        self::assertSame(['11'], $response->header('Content-Length'));
+        self::assertSame('', $response->body);
+    }
+
+    /**
+     * A stream answering HEAD. A streaming environment sends its head
+     * without a body and without declaring a length GET would not
+     * declare; one that cannot stream refuses it as it refuses GET.
+     */
+    final public function test_a_head_stream_sends_its_head_without_a_body_or_is_refused_as_get_is(): void
+    {
+        $spec = ResponseSpec::streaming(200, [['Content-Type', 'application/x-ndjson']], ["{}\n", "{}\n"], delayMs: 0);
+        $outcome = $this->dispatch(new WireRequest('HEAD', '/'), $spec);
+
+        if ($this->driver()->supportsStreaming()) {
+            $response = $this->wire($outcome);
+            self::assertSame(200, $response->status);
+            self::assertSame(['application/x-ndjson'], $response->header('Content-Type'));
+            self::assertNotSame(['0'], $response->header('Content-Length'), 'a HEAD stream declared an empty GET body');
+            self::assertSame('', $response->body);
+
+            return;
+        }
+
+        self::assertInstanceOf(AdapterRejection::class, $outcome->response, 'a non-streaming environment must refuse, not buffer');
+    }
+
     // --- The adapter's own failure path ----------------------------------
 
     /**
