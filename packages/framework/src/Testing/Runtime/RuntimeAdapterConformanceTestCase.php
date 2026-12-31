@@ -934,7 +934,8 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
     /**
      * A stream answering HEAD. A streaming environment sends its head
      * without a body and without declaring a length GET would not
-     * declare; one that cannot stream refuses it as it refuses GET.
+     * declare; one that cannot stream refuses it as it refuses GET,
+     * with a rejection or a bodiless `501`.
      */
     final public function test_a_head_stream_sends_its_head_without_a_body_or_is_refused_as_get_is(): void
     {
@@ -947,6 +948,15 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
             self::assertSame(['application/x-ndjson'], $response->header('Content-Type'));
             self::assertNotSame(['0'], $response->header('Content-Length'), 'a HEAD stream declared an empty GET body');
             self::assertSame('', $response->body);
+
+            return;
+        }
+
+        // An environment that refuses with a `501` response sends it
+        // without the body that would name the refusal, as for any HEAD.
+        if ($outcome->response instanceof WireResponse) {
+            self::assertSame(501, $outcome->response->status, 'a non-streaming environment must refuse, not buffer');
+            self::assertSame('', $outcome->response->body);
 
             return;
         }
