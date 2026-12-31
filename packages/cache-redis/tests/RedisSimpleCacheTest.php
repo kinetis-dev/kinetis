@@ -166,6 +166,20 @@ final class RedisSimpleCacheTest extends TestCase
         $this->cache()->add('a:b', 'value', 60);
     }
 
+    public function test_acquire_lock_rejects_an_invalid_key_before_touching_the_network(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache()->acquireLock('lock.a:b', 'token', 60);
+    }
+
+    public function test_release_lock_rejects_an_invalid_key_before_touching_the_network(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->cache()->releaseLock('lock.a:b', 'token');
+    }
+
     public function test_a_supplied_disposer_runs_exactly_once(): void
     {
         $closes = 0;
