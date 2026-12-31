@@ -92,7 +92,7 @@ which raises `CircularDependencyException` instead of waiting forever:
 
 A non-shared binding is built by each Fiber that asks for it.
 
-`boot()` itself registers nine bindings for you, each only if you
+`boot()` itself registers ten bindings for you, each only if you
 haven't already registered your own: `Kinetis\Runtime\AppEnvironment` →
 the detected environment (`APP_ENV`, defaulting to production);
 `Kinetis\Instrumentation\TelemetryInterface` → the process-wide
@@ -106,6 +106,8 @@ neither of its own (see {doc}`appendix`);
 `Psr\SimpleCache\CacheInterface` → a Redis-backed cache when one's
 configured, whose connection `dispose()` below closes, else a null one
 that always misses (see {doc}`redis`);
+`Kinetis\SimpleCache\CacheCoordinator` → one shared instance over the
+bound cache and logger, built on first use (see {ref}`redis-remember`);
 `Kinetis\Events\ListenerInvokerInterface` → a synchronous invoker (see
 {doc}`events`); and `AppScope::class` → the exact instance that's
 booting. That last one means `$app->get(AppScope::class) === $app` is
