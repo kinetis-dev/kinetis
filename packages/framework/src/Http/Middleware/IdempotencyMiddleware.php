@@ -403,9 +403,6 @@ class IdempotencyMiddleware implements MiddlewareInterface
     }
 
     /**
-     * @param array<string, mixed> $record
-     */
-    /**
      * add(), not set(): a run whose lock expired must not overwrite the
      * outcome a later run already recorded.
      *
