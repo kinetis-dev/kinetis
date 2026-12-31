@@ -9,8 +9,8 @@ reference it links to.
 
 ### Route attributes
 
-`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]` and `#[Delete]` implement one
-`RouteAttribute` interface (`httpMethod()`, `path()`, `status()`,
+`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]`, `#[Delete]`, `#[Head]` and
+`#[QueryMethod]` (HTTP `QUERY`) implement one `RouteAttribute` interface (`httpMethod()`, `path()`, `status()`,
 `where()`). Each takes `(string $path, int $status = 200, array $where =
 [])`; `where` is described in [Route constraints](#route-constraints).
 `Router` finds route attributes through that interface rather than by
@@ -181,6 +181,15 @@ at all. Placeholder names and constraints don't count: `/users/{id}` and
 `/users/{userId}` collide, and so do `/items/{id}` constrained to `\d+`
 and `/items/{slug}` constrained to `[a-z]+`. Constraints decide one
 route's admission; they never choose between routes.
+
+A `HEAD` request is matched against `HEAD` routes first. When none admits
+the path, the `GET` route that a `GET` request for the same path would
+reach answers it, so a `#[Head]` route always wins over a `GET` route,
+even on an identical template, where `GET` ranks first. A `405` lists
+`HEAD` directly after `GET` whenever `GET` is allowed, once. `Kernel`
+removes the body from every response to `HEAD` after the global
+middleware has run, error responses included; see [HEAD and
+QUERY](routing-validation.md#head-and-query).
 
 ### Registering a controller
 

@@ -172,6 +172,9 @@ Every call to `Kernel::handle()` follows the same shape:
 5. The `RequestScope` is disposed: whether the request succeeded,
    threw, or hit a 404/405.
 6. If `$collectsCyclesAfterRequest` is true, `gc_collect_cycles()` runs.
+7. For a `HEAD` request, the response the global pipeline returned
+   loses its body; see [HEAD and
+   QUERY](routing-validation.md#head-and-query).
 
 A response that streams its own body is the one exception to steps 5 and
 6. Its body is written after `handle()` has returned, by an adapter,

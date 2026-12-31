@@ -2,6 +2,22 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.44.0
+
+### Added
+
+- `Kinetis\Http\Attributes\Head`, a route attribute for an explicit `HEAD` route.
+- `Kinetis\Http\Attributes\QueryMethod`, a route attribute for HTTP `QUERY` (RFC 10008). `#[Body]` binds its body; `#[Query]` still binds a query-string value.
+- `Kinetis\Http\Middleware\ConditionalRequestMiddleware`, opt-in. For a `GET`, `HEAD` or `QUERY` request and a buffered `200`, it adds a weak `ETag` hashed from the body when the handler set no `ETag` or `Last-Modified`, and answers `304` to a matching `If-None-Match` or, without one, to an `If-Modified-Since` at or after `Last-Modified`. The `304` drops the body, `Content-Type` and `Content-Length` and keeps every other header.
+- `RuntimeAdapterConformanceTestCase` holds an adapter to a `HEAD` response's declared `Content-Length` and empty body, and to a `HEAD` stream sent without a body or refused as `GET` is.
+
+### Changed
+
+- A `HEAD` request that no `HEAD` route matches runs the `GET` route for its path, and a `405` that allows `GET` allows `HEAD` too.
+- `Kernel` answers every `HEAD` request without a body, after the global middleware: a buffered response declares the `Content-Length` of the body it drops unless it carries one, and a streamed response is abandoned before its emitter runs.
+- `CorsMiddleware` allows `QUERY` by default.
+- The generated OpenAPI document is version `3.2.0`. A `QUERY` route is a `query` operation; a `GET` route answering `HEAD` adds no `head` operation. Swagger UI renders 3.2 from 5.32.0.
+
 ## 1.42.0
 
 ### Added
