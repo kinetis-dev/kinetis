@@ -26,7 +26,7 @@ use Psr\SimpleCache\CacheInterface;
  * at construction rather than having the container refuse to boot
  * without Redis.
  */
-final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInterface, AtomicConsumeInterface, AtomicAddInterface
+final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInterface, AtomicConsumeInterface, AtomicAddInterface, AtomicLockInterface
 {
     public function __construct(private readonly string $package = 'kinetis/cache-redis') {}
 
@@ -71,6 +71,23 @@ final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInter
      */
     #[\Override]
     public function add(string $key, mixed $value, int $ttlSeconds): bool
+    {
+        throw $this->unavailable();
+    }
+
+    /**
+     * Implemented, with releaseLock(), so CacheCoordinator::lock() fails
+     * naming the package to install rather than complaining that the
+     * cache cannot hold locks.
+     */
+    #[\Override]
+    public function acquireLock(string $key, string $token, int $ttlSeconds): bool
+    {
+        throw $this->unavailable();
+    }
+
+    #[\Override]
+    public function releaseLock(string $key, string $token): bool
     {
         throw $this->unavailable();
     }
