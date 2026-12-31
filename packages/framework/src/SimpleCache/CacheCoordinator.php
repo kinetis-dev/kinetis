@@ -71,14 +71,17 @@ final class CacheCoordinator
      * Within this worker, one caller computes a missing key while the
      * others wait and then read the stored value. When the cache
      * implements AtomicLockInterface, a lock keeps other workers from
-     * computing it too: a worker that cannot take it waits up to 10 s
-     * for the value and then computes it without the lock. An exception
-     * from $compute propagates and nothing is stored; a failed store is
-     * logged and the value still returned.
+     * computing it too: a worker that cannot take it polls for the
+     * value, retrying the lock, for up to 10 s and then computes it
+     * without the lock. An exception from $compute propagates and
+     * nothing is stored; a failed store is logged and the value still
+     * returned.
      *
      * @template T
      * @param callable(): T $compute
      * @return T
+     *
+     * @throws CacheException the cache read or lock acquisition failed
      */
     public function remember(string $key, null|int|DateInterval $ttl, callable $compute): mixed
     {
@@ -199,27 +202,19 @@ final class CacheCoordinator
     {
         $lock = "remember.{$key}";
         $token = self::token();
-
-        if ($cache->acquireLock($lock, $token, self::REMEMBER_LOCK_SECONDS)) {
-            try {
-                // Another worker may have stored it between this
-                // worker's miss and the acquisition.
-                $value = $cache->get($key, $this->miss);
-
-                if ($value !== $this->miss) {
-                    /** @var T */
-                    return $value;
-                }
-
-                return $this->computeAndStore($key, $ttl, $compute);
-            } finally {
-                $this->release($cache, $lock, $token, []);
-            }
-        }
-
         $deadline = hrtime(true) + (int) (self::REMEMBER_WAIT_SECONDS * 1e9);
 
-        while (($remaining = ($deadline - hrtime(true)) / 1e9) > 0) {
+        // A holder that fails or stores nothing releases early, so each
+        // poll that misses tries the lock again.
+        while (!$cache->acquireLock($lock, $token, self::REMEMBER_LOCK_SECONDS)) {
+            $remaining = ($deadline - hrtime(true)) / 1e9;
+
+            if ($remaining <= 0) {
+                // The holder is slow or gone: serving the value matters
+                // more than computing it only once.
+                return $this->computeAndStore($key, $ttl, $compute);
+            }
+
             self::pause($remaining);
             $value = $cache->get($key, $this->miss);
 
@@ -229,9 +224,20 @@ final class CacheCoordinator
             }
         }
 
-        // The holder is slow or gone: serving the value matters more
-        // than computing it only once.
-        return $this->computeAndStore($key, $ttl, $compute);
+        try {
+            // Another worker may have stored it between this worker's
+            // miss and the acquisition.
+            $value = $cache->get($key, $this->miss);
+
+            if ($value !== $this->miss) {
+                /** @var T */
+                return $value;
+            }
+
+            return $this->computeAndStore($key, $ttl, $compute);
+        } finally {
+            $this->release($cache, $lock, $token, []);
+        }
     }
 
     /**

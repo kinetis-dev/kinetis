@@ -176,6 +176,34 @@ final class CacheCoordinatorTest extends TestCase
         self::assertSame('from the other worker', $value);
     }
 
+    /**
+     * Another worker's holder fails and releases the lock without
+     * storing anything; this caller takes it on its next poll instead of
+     * waiting out the 10-second deadline.
+     */
+    public function test_remember_takes_a_lock_its_holder_released_without_a_value(): void
+    {
+        self::assertTrue($this->cache->acquireLock('remember.report', 'other-worker', 10));
+        EventLoop::delay(0.2, function (): void {
+            self::assertTrue($this->cache->releaseLock('remember.report', 'other-worker'));
+        });
+        $computed = 0;
+        $compute = static function () use (&$computed): string {
+            ++$computed;
+
+            return 'fresh';
+        };
+
+        $started = hrtime(true);
+        $value = $this->coordinator->remember('report', 60, $compute);
+        $elapsed = (hrtime(true) - $started) / 1e9;
+
+        self::assertSame('fresh', $value);
+        self::assertSame(1, $computed);
+        self::assertLessThan(2.0, $elapsed, 'waited for the deadline instead of retrying the released lock');
+        self::assertSame([], $this->cache->locks);
+    }
+
     public function test_a_store_that_refuses_the_value_is_logged_and_the_value_still_returned(): void
     {
         $this->cache->setResult = false;
