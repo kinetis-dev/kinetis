@@ -76,9 +76,9 @@ final class UnavailableSimpleCache implements CacheInterface, AtomicCounterInter
     }
 
     /**
-     * Implemented, with releaseLock(), so CacheCoordinator::lock() fails
-     * naming the package to install rather than complaining that the
-     * cache cannot hold locks.
+     * Implemented, with releaseLock(), so CacheCoordinator::lock() and
+     * IdempotencyMiddleware fail naming the package to install rather
+     * than complaining that the cache cannot hold locks.
      */
     #[\Override]
     public function acquireLock(string $key, string $token, int $ttlSeconds): bool

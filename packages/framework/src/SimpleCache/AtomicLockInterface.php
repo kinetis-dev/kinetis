@@ -18,6 +18,8 @@ namespace Kinetis\SimpleCache;
  * kinetis/cache-redis does, through `SET NX EX` and a Lua script.
  * {@see CacheCoordinator} requires it for lock() and uses it, when
  * present, to keep remember() computing once across workers.
+ * Kinetis\Http\Middleware\IdempotencyMiddleware requires it to run one
+ * request per Idempotency-Key at a time.
  */
 interface AtomicLockInterface
 {

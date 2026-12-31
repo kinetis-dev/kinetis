@@ -20,10 +20,11 @@ final class IdempotencyUnavailableException extends RuntimeException
     public static function notAtomic(): self
     {
         return new self(
-            'IdempotencyMiddleware requires a cache implementing Kinetis\SimpleCache\AtomicAddInterface: '
-            . 'claiming a key by checking for it and then writing it is not safe across processes, and lets '
-            . 'concurrent retries of one request all run the handler. '
-            . 'Install kinetis/cache-redis for a Redis-backed cache that implements it.',
+            'IdempotencyMiddleware requires a cache implementing both Kinetis\SimpleCache\AtomicLockInterface '
+            . 'and Kinetis\SimpleCache\AtomicAddInterface: locking a key or recording its outcome by checking '
+            . 'for it and then writing it is not safe across processes, and lets concurrent retries of one '
+            . 'request all run the handler. Install kinetis/cache-redis for a Redis-backed cache that '
+            . 'implements both.',
         );
     }
 }

@@ -12,6 +12,7 @@ use Kinetis\Http\Middleware\Exception\IdempotencyUnavailableException;
 use Kinetis\Logging\SafeLogger;
 use Kinetis\Runtime\StreamableResponseInterface;
 use Kinetis\SimpleCache\AtomicAddInterface;
+use Kinetis\SimpleCache\AtomicLockInterface;
 use Kinetis\SimpleCache\NullSimpleCache;
 use LogicException;
 use Nyholm\Psr7\Response;
@@ -24,7 +25,6 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\SimpleCache\CacheException;
 use Psr\SimpleCache\CacheInterface;
-use Throwable;
 
 /**
  * Makes a retried POST or PATCH safe: the first request carrying an
@@ -38,27 +38,35 @@ use Throwable;
  * current user is a wiring error rather than an anonymous key space.
  * Register it after the authentication middleware, as route middleware.
  *
- * The claim is one {@see AtomicAddInterface::add()} of a pending record,
- * so exactly one of any number of concurrent requests with one key runs
- * the handler; the others receive 409 until it finishes. The pending
- * record expires after `IDEMPOTENCY_LOCK_SECONDS`, and that expiry is
- * the only fencing: a handler outliving it can be run a second time by a
- * retry, and the slower of the two writes its record last.
+ * Each key has two cache entries: a lock, `idem.lock.<hash>`, and the
+ * recorded outcome, `idem.<hash>`. A request takes the lock with
+ * {@see AtomicLockInterface::acquireLock()} under a random token, so
+ * exactly one of any number of concurrent requests with one key holds
+ * it; the others receive the recorded outcome, or 409 while there is
+ * none. The holder reads the record again before running the handler,
+ * writes its own with {@see AtomicAddInterface::add()}, and releases the
+ * lock with its token. The lock expires after `IDEMPOTENCY_LOCK_SECONDS`;
+ * a handler outliving it can be run a second time by a retry. Neither
+ * run disturbs the other's entries: a release removes only its own
+ * token, and the first outcome written is the one kept.
  *
  * What is stored follows how the handler ended. A returned response
  * below 500 is the outcome and is kept for `IDEMPOTENCY_TTL_SECONDS`,
  * without `Set-Cookie`. A returned 5xx, or anything thrown (a declared
  * 4xx and a validation failure included, since this runs inside the
- * ExceptionHandlerMiddleware that later renders them), releases the
- * claim so a retry runs the handler again. A streamed response, or a
- * body over `IDEMPOTENCY_MAX_RESPONSE_BYTES`, is recorded without its
- * body, and a retry receives a 422 saying it cannot be replayed. The
- * response the handler returned always goes out unchanged.
+ * ExceptionHandlerMiddleware that later renders them), records nothing,
+ * so a retry runs the handler again once the lock is released. A
+ * streamed response, or a body over `IDEMPOTENCY_MAX_RESPONSE_BYTES`, is
+ * recorded without its body, and a retry receives a 422 saying it
+ * cannot be replayed. The response the handler returned always goes out
+ * unchanged.
  *
- * A cache failure while claiming answers 503 without running the
- * handler. A cache failure while storing or releasing is logged as a
- * warning and the real outcome still goes out; the pending record then
- * answers 409 until the lock expires.
+ * A cache failure while locking or reading the record answers 503
+ * without running the handler. A cache failure while storing or
+ * releasing, and a release that finds the lock expired, is logged as a
+ * warning and never replaces the handler's outcome: an unstored outcome
+ * leaves the key free for a retry to run the handler again, and an
+ * unreleased lock answers 409 until it expires.
  *
  * Holds no request state on `$this`. Not final: `#[Middleware(...)]`
  * carries a class-string and no arguments, so a route that refuses a
@@ -87,13 +95,11 @@ class IdempotencyMiddleware implements MiddlewareInterface
      */
     private const string SF_STRING = '/^ *"((?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\\\["\\\\])*)" *$/D';
 
-    private const string PENDING = 'pending';
-
     private const string COMPLETE = 'complete';
 
     private const string UNREPLAYABLE = 'unreplayable';
 
-    private readonly AtomicAddInterface&CacheInterface $cache;
+    private readonly AtomicAddInterface&AtomicLockInterface&CacheInterface $cache;
 
     private readonly int $ttlSeconds;
 
@@ -111,7 +117,7 @@ class IdempotencyMiddleware implements MiddlewareInterface
             throw IdempotencyUnavailableException::nullCache();
         }
 
-        if (!$cache instanceof AtomicAddInterface) {
+        if (!$cache instanceof AtomicAddInterface || !$cache instanceof AtomicLockInterface) {
             throw IdempotencyUnavailableException::notAtomic();
         }
 
@@ -155,42 +161,64 @@ class IdempotencyMiddleware implements MiddlewareInterface
             return self::problem(400, 'about:blank', 'Bad Request', 'The Idempotency-Key header must be one Structured Field string of 1 to 255 characters.');
         }
 
-        $storeKey = 'idem.' . hash('sha256', $principal . "\0" . $key);
+        $hash = hash('sha256', $principal . "\0" . $key);
+        $lockKey = 'idem.lock.' . $hash;
+        $recordKey = 'idem.' . $hash;
         $fingerprint = self::fingerprint($request);
+        $token = bin2hex(random_bytes(16));
 
         try {
-            $claimed = $this->cache->add($storeKey, ['state' => self::PENDING, 'fingerprint' => $fingerprint], $this->lockSeconds);
-            $existing = $claimed ? null : $this->cache->get($storeKey);
+            $locked = $this->cache->acquireLock($lockKey, $token, $this->lockSeconds);
+            $existing = $locked ? null : $this->cache->get($recordKey);
         } catch (CacheException $e) {
-            SafeLogger::log($this->logger, LogLevel::ERROR, 'Idempotency key could not be claimed: {message}', [
-                'message' => $e->getMessage(),
-                'exception' => $e,
-            ]);
-
-            return self::unavailable();
+            return $this->unchecked($e);
         }
 
-        if (!$claimed) {
+        if (!$locked) {
             return self::answerExisting($existing, $fingerprint);
         }
 
         try {
-            $response = $handler->handle($request);
-        } catch (Throwable $e) {
-            $this->release($storeKey);
+            return $this->runOnce($request, $handler, $recordKey, $fingerprint);
+        } finally {
+            $this->release($lockKey, $token);
+        }
+    }
 
-            throw $e;
+    /**
+     * Under the lock. The record is read again because a request that
+     * completed and released between this one's first attempt and its
+     * lock has already written it.
+     */
+    private function runOnce(ServerRequestInterface $request, RequestHandlerInterface $handler, string $recordKey, string $fingerprint): ResponseInterface
+    {
+        try {
+            $existing = $this->cache->get($recordKey);
+        } catch (CacheException $e) {
+            return $this->unchecked($e);
         }
 
-        if ($response->getStatusCode() >= 500) {
-            $this->release($storeKey);
-
-            return $response;
+        if ($existing !== null) {
+            return self::answerExisting($existing, $fingerprint);
         }
 
-        $this->store($storeKey, $this->record($fingerprint, $response));
+        $response = $handler->handle($request);
+
+        if ($response->getStatusCode() < 500) {
+            $this->store($recordKey, $this->record($fingerprint, $response));
+        }
 
         return $response;
+    }
+
+    private function unchecked(CacheException $e): ResponseInterface
+    {
+        SafeLogger::log($this->logger, LogLevel::ERROR, 'Idempotency key could not be checked: {message}', [
+            'message' => $e->getMessage(),
+            'exception' => $e,
+        ]);
+
+        return self::unavailable();
     }
 
     private function principal(): string
@@ -259,8 +287,8 @@ class IdempotencyMiddleware implements MiddlewareInterface
 
     private static function answerExisting(mixed $record, string $fingerprint): ResponseInterface
     {
-        // Released or expired between the claim and the read: the
-        // client's next attempt claims it.
+        // Another request holds the lock and has recorded nothing yet, or
+        // released it without a record: the client's next attempt runs.
         if ($record === null) {
             return self::outstanding();
         }
@@ -279,7 +307,6 @@ class IdempotencyMiddleware implements MiddlewareInterface
         }
 
         return match ($record['state'] ?? null) {
-            self::PENDING => self::outstanding(),
             self::UNREPLAYABLE => self::problem(
                 422,
                 self::NOT_REPLAYABLE_TYPE,
@@ -378,10 +405,16 @@ class IdempotencyMiddleware implements MiddlewareInterface
     /**
      * @param array<string, mixed> $record
      */
-    private function store(string $storeKey, array $record): void
+    /**
+     * add(), not set(): a run whose lock expired must not overwrite the
+     * outcome a later run already recorded.
+     *
+     * @param array<string, mixed> $record
+     */
+    private function store(string $recordKey, array $record): void
     {
         try {
-            $stored = $this->cache->set($storeKey, $record, $this->ttlSeconds);
+            $stored = $this->cache->add($recordKey, $record, $this->ttlSeconds);
         } catch (CacheException $e) {
             $this->warn('Idempotency response could not be stored: {message}', $e);
 
@@ -389,16 +422,22 @@ class IdempotencyMiddleware implements MiddlewareInterface
         }
 
         if (!$stored) {
-            $this->warn('Idempotency response could not be stored: the cache refused the write', null);
+            $this->warn('Idempotency response was not stored: this key already has a recorded outcome, or the cache refused the write', null);
         }
     }
 
-    private function release(string $storeKey): void
+    private function release(string $lockKey, string $token): void
     {
         try {
-            $this->cache->delete($storeKey);
+            $released = $this->cache->releaseLock($lockKey, $token);
         } catch (CacheException $e) {
-            $this->warn('Idempotency key could not be released: {message}', $e);
+            $this->warn('Idempotency lock could not be released: {message}', $e);
+
+            return;
+        }
+
+        if (!$released) {
+            $this->warn('Idempotency lock expired or passed to another request before it was released', null);
         }
     }
 

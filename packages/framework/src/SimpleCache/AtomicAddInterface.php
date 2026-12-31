@@ -16,8 +16,9 @@ namespace Kinetis\SimpleCache;
  *
  * Implemented alongside CacheInterface by a backend that can do this;
  * kinetis/cache-redis does, through `SET NX`. Kinetis\Http\Middleware\IdempotencyMiddleware
- * requires it and refuses a cache without it, rather than running a
- * retried request twice while appearing to deduplicate it.
+ * records a request's outcome with it, so a run whose lock expired never
+ * overwrites the outcome a later run recorded, and refuses a cache
+ * without it.
  */
 interface AtomicAddInterface
 {

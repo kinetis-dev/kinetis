@@ -8,6 +8,7 @@ use DateInterval;
 use DateTimeImmutable;
 use Kinetis\SimpleCache\AtomicAddInterface;
 use Kinetis\SimpleCache\AtomicCounterInterface;
+use Kinetis\SimpleCache\AtomicLockInterface;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -16,7 +17,7 @@ use Psr\SimpleCache\CacheInterface;
  * stand-in for RedisSimpleCache in tests that need an actually-storing
  * cache, not NullSimpleCache's permanent miss.
  */
-final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterface, AtomicAddInterface
+final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterface, AtomicAddInterface, AtomicLockInterface
 {
     /** @var array<string, array{value: mixed, expiresAt: ?int}> */
     private array $entries = [];
@@ -60,6 +61,27 @@ final class InMemorySimpleCache implements CacheInterface, AtomicCounterInterfac
         }
 
         return $this->set($key, $value, $ttlSeconds);
+    }
+
+    /**
+     * The token is stored as the key's value, expiring like add()'s.
+     */
+    #[\Override]
+    public function acquireLock(string $key, string $token, int $ttlSeconds): bool
+    {
+        return $this->add($key, $token, $ttlSeconds);
+    }
+
+    #[\Override]
+    public function releaseLock(string $key, string $token): bool
+    {
+        if (!$this->has($key) || $this->entries[$key]['value'] !== $token) {
+            return false;
+        }
+
+        unset($this->entries[$key]);
+
+        return true;
     }
 
     public function set(string $key, mixed $value, null|int|DateInterval $ttl = null): bool
