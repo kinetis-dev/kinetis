@@ -133,7 +133,7 @@ consumed; see
 | `MAX_BODY_SIZE` | `2097152` | Request-body cap in bytes, enforced against declared `Content-Length` and actual bytes read, by the Kernel's own `RequestBodyMiddleware` for every request body. One `Kinetis\Http\Form\FormLimits` instance, built from this value once, is what it reads. |
 | `TRUSTED_PROXIES` | none | Comma-separated addresses/CIDR ranges whose `X-Forwarded-Proto`/`X-Forwarded-For` are believed. Empty means no peer is an edge and neither header is read, the safe default for a directly reachable listener. |
 | `IDEMPOTENCY_TTL_SECONDS` | `86400` | How long `IdempotencyMiddleware` keeps and replays a completed response. |
-| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long its pending claim holds a key; must exceed the longest handler. |
+| `IDEMPOTENCY_LOCK_SECONDS` | `60` | How long a request's lock on its key lasts; must exceed the longest handler. |
 | `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body it stores for replay. |
 | `ROUTE_DISCOVERY_PATHS` | none | Restricts the HTTP-controller scan to comma-separated sub-paths, relative to each PSR-4 base directory. |
 | `COMMAND_DISCOVERY_PATHS` | none | The same, for CLI commands. |
