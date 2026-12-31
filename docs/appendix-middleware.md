@@ -670,7 +670,7 @@ retry; `add()` keeps the first outcome recorded and the token keeps
 each release to its own lock. See {doc}`middleware`'s "Failure
 windows".
 
-### Why the claim must be atomic
+### Why the lock must be atomic
 
 The given cache must implement both `Kinetis\SimpleCache\AtomicLockInterface`
 and `Kinetis\SimpleCache\AtomicAddInterface` (`RedisSimpleCache` does,

@@ -114,14 +114,18 @@ constructing one.
   or exception.
 - **Across workers.** On a cache with locks (`RedisSimpleCache`), the
   computing caller also takes a 10-second lock, so another worker that
-  misses waits for the stored value instead of computing it. After
-  10 seconds without a value it computes anyway: serving the request
-  wins over computing only once. A `$compute` that takes longer than
-  that is computed again by every waiting worker; run such work under
-  `lock()` instead.
+  misses waits for the stored value instead of computing it, polling
+  every 50 to 150 ms. After 10 seconds without a value it computes
+  anyway: serving the request wins over computing only once. A
+  `$compute` that takes longer than that is computed again by every
+  waiting worker; run such work under `lock()` instead.
 - **Failures.** An exception from `$compute` propagates and nothing is
   stored, so the next caller computes again. A value the cache fails to
-  store is logged at warning level and still returned.
+  store is logged at warning level and still returned. Either way the
+  holder releases its lock, and a waiting worker takes it on its next
+  poll and computes the value itself. When the cache read or the lock
+  acquisition itself fails, `remember()` throws the cache's
+  `Psr\SimpleCache\CacheException`.
 - **Other caches.** A cache without locks keeps the one-worker sharing
   only. `NullSimpleCache` stores nothing, so `remember()` calls
   `$compute` every time.
