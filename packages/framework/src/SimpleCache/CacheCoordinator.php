@@ -184,6 +184,8 @@ final class CacheCoordinator
                 ? $this->computeAcrossWorkers($cache, $key, $ttl, $compute)
                 : $this->computeAndStore($key, $ttl, $compute);
         } finally {
+            // Waiters appended while $compute suspended this Fiber.
+            /** @var list<Suspension<null>> $waiting */
             $waiting = $this->computing[$key];
             unset($this->computing[$key]);
 
