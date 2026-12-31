@@ -16,6 +16,7 @@ use Kinetis\Tests\Http\Fixtures\OrderController;
 use Kinetis\Tests\Http\Fixtures\OrderItemsController;
 use Kinetis\Tests\Http\Fixtures\PaginatedOrderController;
 use Kinetis\Tests\Http\Fixtures\PlainArrayFieldController;
+use Kinetis\Tests\Http\Fixtures\QueryMethodController;
 use Kinetis\Tests\Http\Fixtures\ResponseBodyController;
 use Kinetis\Tests\Http\Fixtures\RootedBodyController;
 use Kinetis\Tests\Http\Fixtures\SameStatusResponseController;
@@ -66,6 +67,26 @@ final class OpenApiGeneratorTest extends TestCase
             ['$ref' => '#/components/schemas/GlobalNamespaceDto'],
             $spec['paths']['/global-dto']['get']['responses']['200']['content']['application/json']['schema'],
         );
+    }
+
+    /**
+     * OpenAPI 3.2 keys a QUERY operation as `query`. An explicit HEAD
+     * route is a `head` operation; HEAD a GET route answers is not one.
+     */
+    public function test_a_query_route_is_a_query_operation_and_only_an_explicit_head_route_is_a_head_operation(): void
+    {
+        $router = new Router();
+        $router->register(QueryMethodController::class);
+        $spec = (new OpenApiGenerator($router))->generate();
+
+        self::assertSame('3.2.0', $spec['openapi']);
+        self::assertSame(['query'], array_keys($spec['paths']['/users/search']));
+        self::assertSame(
+            ['$ref' => '#/components/schemas/CreateUserRequest'],
+            $spec['paths']['/users/search']['query']['requestBody']['content']['application/json']['schema'],
+        );
+        self::assertEqualsCanonicalizing(['get', 'head'], array_keys($spec['paths']['/reports']));
+        self::assertSame(['get'], array_keys($spec['paths']['/archive']));
     }
 
     public function test_generates_a_path_entry_for_every_registered_route(): void

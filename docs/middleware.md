@@ -529,7 +529,7 @@ request body. Its constructor, with every default:
 ```{code-block} php
 new CorsMiddleware(
     allowedOrigins: [],
-    allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: [],
     allowCredentials: false,

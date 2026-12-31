@@ -27,7 +27,7 @@ use ReflectionUnionType;
 use stdClass;
 
 /**
- * Builds an OpenAPI 3.1 document from a Router's registered routes, with no
+ * Builds an OpenAPI 3.2 document from a Router's registered routes, with no
  * docblocks or separate annotations required. It reflects each route's
  * controller method the same way Dispatcher does at request time: a
  * #[Body] parameter's DTO becomes a requestBody schema (built by
@@ -132,7 +132,7 @@ final class OpenApiGenerator
         }
 
         $document = [
-            'openapi' => '3.1.0',
+            'openapi' => '3.2.0',
             'info' => [
                 'title' => $this->title,
                 'version' => $this->version,

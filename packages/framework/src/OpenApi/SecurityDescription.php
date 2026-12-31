@@ -15,7 +15,7 @@ namespace Kinetis\OpenApi;
  * all is the anonymous alternative: the provider states that it admits a
  * request carrying no credential.
  *
- * `$schemes` are raw OpenAPI 3.1 security-scheme objects, published
+ * `$schemes` are raw OpenAPI 3.2 security-scheme objects, published
  * under `components/securitySchemes` as given. Generation checks that
  * each scheme definition and requirement entry is an array, that the
  * requirements form a list, the scheme name and `type`, that every
@@ -27,7 +27,7 @@ namespace Kinetis\OpenApi;
  */
 final readonly class SecurityDescription
 {
-    /** The scheme types OpenAPI 3.1 defines; a definition's `type` names one of them. */
+    /** The scheme types OpenAPI 3.2 defines; a definition's `type` names one of them. */
     public const array TYPES = ['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect'];
 
     /**

@@ -6,9 +6,11 @@ namespace Kinetis\HttpServer\Tests\Integration\App\Http;
 
 use Fiber;
 use Kinetis\Async\Timer;
+use Kinetis\Http\Attributes\Body;
 use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\Attributes\Head;
 use Kinetis\Http\Attributes\Post;
+use Kinetis\Http\Attributes\QueryMethod;
 use Kinetis\Http\EventStream;
 use Kinetis\Http\Responses\PlainTextResponse;
 use Kinetis\Http\ServerEvent;
@@ -114,6 +116,15 @@ final class ProbeController
     public function sizedHead(): ResponseInterface
     {
         return PlainTextResponse::create('', 200, ['Content-Length' => '11', 'X-Route' => 'head']);
+    }
+
+    /**
+     * @return array{term: string, limit: int}
+     */
+    #[QueryMethod('/search')]
+    public function search(#[Body] SearchCriteria $criteria): array
+    {
+        return ['term' => $criteria->term, 'limit' => $criteria->limit];
     }
 
     /**

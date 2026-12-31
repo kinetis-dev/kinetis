@@ -392,7 +392,7 @@ final class KernelTest extends TestCase
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
 
         $spec = json_decode((string) $response->getBody(), true);
-        self::assertSame('3.1.0', $spec['openapi']);
+        self::assertSame('3.2.0', $spec['openapi']);
         self::assertArrayHasKey('/users', $spec['paths']);
     }
 

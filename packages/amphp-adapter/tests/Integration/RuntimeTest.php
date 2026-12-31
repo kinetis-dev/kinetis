@@ -262,6 +262,14 @@ final class RuntimeTest extends TestCase
         self::assertStringNotContainsString('[debug]', self::server()->output());
     }
 
+    public function test_a_query_request_binds_its_body(): void
+    {
+        $response = Wire::request(self::server()->hostPort, 'QUERY', '/search', [['Content-Type', 'application/json']], '{"term":"kinetis","limit":5}');
+
+        self::assertSame(200, $response->status);
+        self::assertSame(['term' => 'kinetis', 'limit' => 5], json_decode($response->body, true));
+    }
+
     /** No HEAD route declares /hello, so its GET route answers HEAD. */
     public function test_a_head_request_on_a_get_route_gets_the_headers_and_no_body(): void
     {

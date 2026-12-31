@@ -779,10 +779,12 @@ full block holds back events and heartbeats.
 
 ## OpenAPI documentation
 
-Kinetis generates an OpenAPI 3.1 document from the same attributes:
+Kinetis generates an OpenAPI 3.2 document from the same attributes:
 
 - `GET /openapi.json` serves the document;
-- `GET /openapi` serves Swagger UI for it.
+- `GET /openapi` serves Swagger UI for it. The page loads the latest
+  `swagger-ui-dist@5`; Swagger UI renders OpenAPI 3.2 from release
+  5.32.0.
 
 Both are off until you name the environments that serve them:
 
@@ -806,6 +808,10 @@ The document contains:
   under `components/schemas`;
 - the method's return type as the default response, and each
   `#[Response]` as an additional status.
+
+A `#[QueryMethod]` route is a `query` operation and a `#[Head]` route a
+`head` operation. HEAD that a GET route answers is not a separate
+operation.
 
 `#[Regex]`, `#[NotBlank]`, `#[FileSize]`, `#[FileExtension]` and
 `#[FileMediaType]` have no JSON Schema equivalent. They are enforced, but not published, so the
@@ -861,7 +867,7 @@ The method is read without the middleware being constructed, so it must
 be pure: no I/O, no request, no container, no configuration. It
 describes the wire mechanism the class implements, which a deployment's
 own credentials and policy do not change. The definition is a raw
-OpenAPI 3.1 security scheme; its `type` must be one of `apiKey`, `http`,
+OpenAPI 3.2 security scheme; its `type` must be one of `apiKey`, `http`,
 `mutualTLS`, `oauth2` and `openIdConnect`.
 
 Where the middleware runs decides where the requirement lands:

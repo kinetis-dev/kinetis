@@ -295,7 +295,7 @@ curl http://localhost:8080/
 
 That route already documents itself. Open
 `http://localhost:8080/openapi` for a Swagger UI, and
-`http://localhost:8080/openapi.json` for the OpenAPI 3.1 document behind
+`http://localhost:8080/openapi.json` for the OpenAPI 3.2 document behind
 it, both generated from the attributes you just wrote, with nothing to
 annotate or keep in step. Both answer here because `.env` named this
 environment in `OPENAPI_ENVIRONMENTS`; unset, neither is served anywhere.
