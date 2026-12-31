@@ -31,8 +31,12 @@ use Kinetis\SimpleCache\Exception\SimpleCacheUnavailableException;
 use Kinetis\SimpleCache\AtomicAddInterface;
 use Kinetis\SimpleCache\AtomicConsumeInterface;
 use Kinetis\SimpleCache\AtomicCounterInterface;
+use Kinetis\SimpleCache\AtomicLockInterface;
+use Kinetis\SimpleCache\CacheCoordinator;
 use Kinetis\SimpleCache\NullSimpleCache;
 use Kinetis\SimpleCache\UnavailableSimpleCache;
+use Kinetis\Tests\Fixtures\InMemoryLogger;
+use Kinetis\Tests\Fixtures\InMemorySimpleCache;
 use Kinetis\Tests\Http\Fixtures\GlobalMiddleware;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -463,6 +467,8 @@ final class AppScopeTest extends TestCase
         yield 'count' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicCounterInterface ? $c->count('k') : null];
         yield 'consume' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicConsumeInterface ? $c->consume('k') : null];
         yield 'add' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicAddInterface ? $c->add('k', 'v', 60) : null];
+        yield 'acquireLock' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicLockInterface ? $c->acquireLock('k', 't', 60) : null];
+        yield 'releaseLock' => [static fn (CacheInterface $c): mixed => $c instanceof AtomicLockInterface ? $c->releaseLock('k', 't') : null];
     }
 
     /**
@@ -483,6 +489,38 @@ final class AppScopeTest extends TestCase
         $app->boot();
 
         self::assertSame($cache, $app->get(CacheInterface::class));
+    }
+
+    /**
+     * The coordinator deduplicates only through the one map it holds, so
+     * every resolution in the worker must reach the same instance, built
+     * over the cache and logger the scope bound.
+     */
+    public function test_boot_registers_one_cache_coordinator_over_the_bound_cache(): void
+    {
+        $app = new AppScope();
+        $cache = new InMemorySimpleCache();
+        $app->instance(CacheInterface::class, $cache);
+        $app->boot();
+
+        $coordinator = $app->get(CacheCoordinator::class);
+
+        self::assertInstanceOf(CacheCoordinator::class, $coordinator);
+        self::assertSame($coordinator, $app->get(CacheCoordinator::class));
+        self::assertSame($coordinator, $app->createRequestScope()->get(CacheCoordinator::class), 'a request must reach the worker\'s instance');
+
+        $coordinator->remember('bound', null, static fn (): string => 'value');
+        self::assertSame('value', $cache->get('bound'), 'the coordinator must write to the bound cache');
+    }
+
+    public function test_boot_does_not_override_a_consumer_registered_cache_coordinator(): void
+    {
+        $app = new AppScope();
+        $coordinator = new CacheCoordinator(new NullSimpleCache(), new InMemoryLogger());
+        $app->instance(CacheCoordinator::class, $coordinator);
+        $app->boot();
+
+        self::assertSame($coordinator, $app->get(CacheCoordinator::class));
     }
 
     public function test_request_scope_initializers_run_once_each_in_order_before_the_scope_is_returned(): void
