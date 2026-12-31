@@ -38,6 +38,7 @@ use Kinetis\Http\Routing\Exception\InvalidRoutePathException;
 use Kinetis\Tests\Http\Fixtures\AdminScopedMiddleware;
 use Kinetis\Tests\Http\Fixtures\EmptyPathController;
 use Kinetis\Tests\Http\Fixtures\GroupReferencingController;
+use Kinetis\Tests\Http\Fixtures\HeadRoutingController;
 use Kinetis\Tests\Http\Fixtures\MultiLayerPrefixController;
 use Kinetis\Tests\Http\Fixtures\UnrootedMiddlewarePrefixController;
 use Kinetis\Tests\Http\Fixtures\UnrootedPathController;
@@ -112,7 +113,7 @@ final class RouterTest extends TestCase
                 $router->match('DELETE', $path);
                 self::fail("Expected a MethodNotAllowedException for {$path}.");
             } catch (MethodNotAllowedException $e) {
-                self::assertSame(['GET', 'POST'], $e->allowedMethods, $path);
+                self::assertSame(['GET', 'HEAD', 'POST'], $e->allowedMethods, $path);
             }
         }
 
@@ -169,7 +170,80 @@ final class RouterTest extends TestCase
             // segment ties) is what actually produces this order now,
             // not whichever method UserController happened to declare
             // first.
-            self::assertSame(['GET', 'POST'], $e->allowedMethods);
+            self::assertSame(['GET', 'HEAD', 'POST'], $e->allowedMethods);
+        }
+    }
+
+    public function test_a_head_request_falls_back_to_the_get_route(): void
+    {
+        $router = new Router();
+        $router->register(UserController::class);
+        $router->register(HeadRoutingController::class);
+
+        self::assertSame($router->match('GET', '/users'), $router->match('HEAD', '/users'));
+        self::assertSame($router->match('GET', '/users'), $router->match('HEAD', '/users/'));
+
+        $match = $router->match('HEAD', '/users/42');
+        self::assertSame('show', $match->route->controllerMethod);
+        self::assertSame('GET', $match->route->httpMethod);
+        self::assertSame(['id' => '42'], $match->pathParams);
+
+        // A static POST route on the path does not hide the placeholder
+        // GET route that answers GET for it.
+        self::assertSame('item', $router->match('HEAD', '/items/new')->route->controllerMethod);
+    }
+
+    public function test_an_explicit_head_route_wins_over_the_get_route(): void
+    {
+        $router = new Router();
+        $router->register(HeadRoutingController::class);
+
+        self::assertSame('docsHead', $router->match('HEAD', '/docs')->route->controllerMethod);
+        self::assertSame('docs', $router->match('GET', '/docs')->route->controllerMethod);
+
+        // Matching order ranks GET ahead of HEAD on the same template.
+        $routes = array_values(array_filter(
+            $router->routes(),
+            static fn (Route $route): bool => $route->pathTemplate === '/files/{name}',
+        ));
+        self::assertSame(['GET', 'HEAD'], array_map(static fn (Route $route): string => $route->httpMethod, $routes));
+
+        $match = $router->match('HEAD', '/files/a.txt');
+        self::assertSame('fileHead', $match->route->controllerMethod);
+        self::assertSame(['name' => 'a.txt'], $match->pathParams);
+        self::assertSame('file', $router->match('GET', '/files/a.txt')->route->controllerMethod);
+
+        $reconstructed = Router::fromArray($router->toArray());
+        self::assertSame('docsHead', $reconstructed->match('HEAD', '/docs')->route->controllerMethod);
+        self::assertSame('fileHead', $reconstructed->match('HEAD', '/files/a.txt')->route->controllerMethod);
+        self::assertSame('item', $reconstructed->match('HEAD', '/items/7')->route->controllerMethod);
+    }
+
+    public function test_a_head_request_without_a_get_route_is_method_not_allowed(): void
+    {
+        $router = new Router();
+        $router->register(HeadRoutingController::class);
+
+        try {
+            $router->match('HEAD', '/submit');
+            self::fail('Expected a MethodNotAllowedException.');
+        } catch (MethodNotAllowedException $e) {
+            self::assertSame(['POST'], $e->allowedMethods);
+        }
+    }
+
+    public function test_the_allow_list_names_head_once_wherever_get_is_allowed(): void
+    {
+        $router = new Router();
+        $router->register(HeadRoutingController::class);
+
+        foreach (['/docs' => ['GET', 'HEAD'], '/files/a' => ['GET', 'HEAD'], '/items/new' => ['POST', 'GET', 'HEAD']] as $path => $allowed) {
+            try {
+                $router->match('DELETE', $path);
+                self::fail("Expected a MethodNotAllowedException for {$path}.");
+            } catch (MethodNotAllowedException $e) {
+                self::assertSame($allowed, $e->allowedMethods, $path);
+            }
         }
     }
 
@@ -943,6 +1017,14 @@ final class RouterTest extends TestCase
             }
 
             $allowed[] = $route->httpMethod;
+
+            if ($route->httpMethod === 'GET') {
+                $allowed[] = 'HEAD';
+            }
+        }
+
+        if ($method === 'HEAD' && in_array('GET', $allowed, true)) {
+            return self::scan($router, 'GET', $path);
         }
 
         return $allowed === [] ? null : MethodNotAllowedException::forPath($path, $allowed)->allowedMethods;
@@ -981,10 +1063,11 @@ final class RouterTest extends TestCase
         yield 'a deeper placeholder route' => ['GET', '/items/7/parts', 'parts', ['id' => '7']];
         yield 'a catch-all takes a static path for a method the static route lacks' => ['POST', '/files/readme', 'upload', ['path' => 'readme']];
         yield 'a static path shared with a catch-all of another method' => ['GET', '/files/readme/', 'readme', []];
-        yield 'a static path lists its static methods first, in matching order' => ['PATCH', '/items/new', ['GET', 'PUT', 'POST', 'DELETE'], []];
-        yield 'HEAD is not answered by a GET route' => ['HEAD', '/a', ['GET'], []];
-        yield 'a 405 on a static path shared with placeholder routes' => ['PUT', '/files/readme', ['GET', 'POST', 'DELETE'], []];
-        yield 'a 405 with only placeholder routes' => ['PUT', '/items/7', ['GET', 'POST', 'DELETE'], []];
+        yield 'a static path lists its static methods first, in matching order' => ['PATCH', '/items/new', ['GET', 'HEAD', 'PUT', 'POST', 'DELETE'], []];
+        yield 'HEAD is answered by the GET route' => ['HEAD', '/a', 'a', []];
+        yield 'HEAD is answered by a placeholder GET route' => ['HEAD', '/items/7', 'show', ['id' => '7']];
+        yield 'a 405 on a static path shared with placeholder routes' => ['PUT', '/files/readme', ['GET', 'HEAD', 'POST', 'DELETE'], []];
+        yield 'a 405 with only placeholder routes' => ['PUT', '/items/7', ['GET', 'HEAD', 'POST', 'DELETE'], []];
         yield 'a 404' => ['GET', '/missing/path/here', null, []];
         yield 'a 404 under a static prefix' => ['GET', '/items', null, []];
     }

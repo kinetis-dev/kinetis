@@ -2,20 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Kinetis\AmphpAdapter\Tests\Integration\App\Http;
+namespace Kinetis\Http\Attributes;
 
 use Attribute;
-use Kinetis\Http\Attributes\RouteAttribute;
 
 /**
- * A `HEAD` route. Kinetis routes `HEAD` only to a route that declares
- * it, under every runtime.
+ * Routes HEAD requests to a dedicated action. Without one, a HEAD request
+ * runs the GET route for the same path and the Kernel drops the body.
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 final readonly class Head implements RouteAttribute
 {
+    /**
+     * @param array<string,string> $where see RouteAttribute::where()
+     */
     public function __construct(
         private string $path,
+        private int $status = 200,
+        private array $where = [],
     ) {}
 
     #[\Override]
@@ -33,12 +37,12 @@ final readonly class Head implements RouteAttribute
     #[\Override]
     public function status(): int
     {
-        return 200;
+        return $this->status;
     }
 
     #[\Override]
     public function where(): array
     {
-        return [];
+        return $this->where;
     }
 }

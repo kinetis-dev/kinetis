@@ -312,8 +312,8 @@ final class KernelTest extends TestCase
         $allowed = array_map('trim', explode(',', $response->getHeaderLine('Allow')));
         // Deterministic and deduplicated regardless of registration
         // order; see Route::compareForMatching()'s own content-based
-        // tiebreak.
-        self::assertSame(['GET', 'POST'], $allowed);
+        // tiebreak. HEAD follows GET: a GET route answers HEAD.
+        self::assertSame(['GET', 'HEAD', 'POST'], $allowed);
     }
 
     public function test_each_handled_request_gets_an_independent_request_scope(): void

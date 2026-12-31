@@ -261,7 +261,8 @@ final class RuntimeTest extends TestCase
         self::assertStringNotContainsString('[debug]', self::server()->output());
     }
 
-    public function test_a_head_request_gets_the_headers_and_no_body(): void
+    /** No HEAD route declares /hello, so its GET route answers HEAD. */
+    public function test_a_head_request_on_a_get_route_gets_the_headers_and_no_body(): void
     {
         $get = Wire::request(self::server()->hostPort, 'GET', '/hello');
         $head = Wire::request(self::server()->hostPort, 'HEAD', '/hello');
@@ -273,11 +274,12 @@ final class RuntimeTest extends TestCase
         self::assertSame('hello world', $get->body);
     }
 
-    public function test_a_head_response_with_an_empty_body_keeps_its_declared_content_length(): void
+    public function test_an_explicit_head_route_wins_and_keeps_its_declared_content_length(): void
     {
         $head = Wire::request(self::server()->hostPort, 'HEAD', '/sized');
 
         self::assertSame(200, $head->status);
+        self::assertSame(['head'], $head->header('X-Route'));
         self::assertSame(['11'], $head->header('Content-Length'));
         self::assertSame('', $head->body);
     }
