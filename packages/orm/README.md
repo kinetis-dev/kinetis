@@ -2158,9 +2158,11 @@ Its reads are refused there with
 `Kinetis\Persistence\Exception\TransactionException` rather than run
 outside the transaction: by a native client for the Fiber holding the
 transaction, by a PDO client for every Fiber. On a safe HTTP request with
-read replicas configured (see "Read replicas"), an `open()` manager reads
-through the request's read-replica link, so those reads run on a replica
-instead, outside the transaction and possibly behind it. Either way, use
+read replicas configured (see "Read replicas"), the request's manager
+inside an `OrmFactory::transaction()` callback reads through the
+request's read-replica link instead, since that transaction began on the
+factory's client and did not pin the request, so those reads run on a
+replica, outside the transaction and possibly behind it. Either way, use
 the session's manager instead.
 
 ## Read replicas
@@ -2168,8 +2170,10 @@ the session's manager instead.
 With `kinetis/database-bridge` and read replicas configured for a
 connection, each request's managers run on that request's read-replica
 link: a safe HTTP request (`GET`, `HEAD`, `OPTIONS`, `QUERY`) loads
-entities from a replica until it writes, and every flush, transaction
-and write goes to the primary. The
+entities from a replica until it writes through that link, a flush
+included, and every flush, transaction and write goes to the primary.
+`OrmFactory::transaction()` begins on the factory's client, so it does
+not move the request's later reads to the primary. The
 [database guide](https://kinetis.dev/docs/persistence.html#read-replicas)
 states the routing rules. The JSON depth stays the primary's.
 
