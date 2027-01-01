@@ -78,7 +78,10 @@ Two subtler ceilings sit below `max_connections`:
   fits below the ceiling at all: `worker threads × maxConnections` under
   FrankenPHP, where several threads share one process's fd table; just
   `maxConnections` under RoadRunner, where each worker is its own
-  process with its own fd table. An AMPHP server process warms its whole
+  process with its own fd table. A connection with read replicas holds
+  a pool per replica beside the primary's
+  ({ref}`read replicas <read-replicas>`), so each `maxConnections` there
+  counts `(1 + replicas) × maxConnections`. An AMPHP server process warms its whole
   pool at boot, before it accepts a client, so its connections take the
   low numbers; a process's `maxConnections` plus `APP_MAX_CONNECTIONS`
   is what its fd table holds under load.

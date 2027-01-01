@@ -155,7 +155,9 @@ Every call to `Kernel::handle()` follows the same shape:
 2. The pipeline's innermost handler creates a fresh `RequestScope` from
    the persistent `AppScope` container (see {doc}`container`) and binds
    the `ClientConnectionInterface` the adapter passed with this request
-   into it ({ref}`runtime-client-connection`).
+   into it ({ref}`runtime-client-connection`), with the request's
+   `Kinetis\Http\RequestMethod`, whose `isSafe()` is true for `GET`,
+   `HEAD`, `OPTIONS` and `QUERY`.
 3. Creating the scope runs every initializer registered by installed
    packages through `AppScope::onRequestScopeCreated()` (see
    {doc}`container`). With `kinetis/database-bridge` installed, the

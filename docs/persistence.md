@@ -317,6 +317,100 @@ at once.
 command-line process holds, and
 {doc}`performance-tuning` covers tuning under load.
 
+(read-replicas)=
+## Read replicas
+
+List a connection's read replicas to send the reads of safe HTTP
+requests to them:
+
+```{code-block} text
+:caption: .env
+
+DB_READ_HOSTS=replica-1.internal,replica-2.internal
+# DB_READ_FALLBACK=primary
+```
+
+A named connection reads `DB_<NAME>_READ_HOSTS` and
+`DB_<NAME>_READ_FALLBACK`. An empty `DB_READ_HOSTS` is the same as an
+unset one: no replica, no routing, and nothing changes. Each replica
+takes every other key from its connection (port, database, credentials,
+TLS, driver and pool options), so replicas must accept the primary's
+credentials on the primary's port. The boot fails on a blank, repeated
+or primary host in the list, and on a `DB_READ_FALLBACK` other than
+`primary` or `fail`. Each replica is its own pool, built and warmed with
+the primary and closed with it. A connection you bind yourself in
+`bootstrap.php` gets no replicas.
+
+Which server a statement reaches depends on what runs it:
+
+| Unit of work | Reads | Everything else |
+|---|---|---|
+| `GET`, `HEAD`, `OPTIONS` or `QUERY` request | a replica, until the request pins itself to the primary | the primary |
+| `POST`, `PUT`, `PATCH`, `DELETE` or any other method | the primary | the primary |
+| Queued job, command, scheduler, MCP message over stdio, migration | the primary | the primary |
+
+On a safe request, `db.<name>`, the injected `MysqlLink`, `PostgresLink`
+or `SqlLink`, and the request's entity managers resolve a read-replica
+link, and every other scope resolves the primary link itself. The reads
+are the select terminals of {doc}`query-builder` (`get()`, `first()`,
+`value()`, `pluck()`, `exists()`, the aggregates and both paginators)
+and the entity loads of {doc}`orm`, which run through them. The request
+picks one replica at random on its first read and keeps it. A service
+bound on `AppScope` receives the primary, as it always has.
+
+The request pins itself to the primary for the rest of it, and every
+`concurrently()` task of it with it, at the first of these:
+
+- any statement run on the link itself: `execute()`, `query()` and
+  `executeAll()`, reads included, since the link cannot tell a read from
+  a write;
+- any write through the query builder or the ORM;
+- `beginTransaction()`, and so a `TransactionGuard` transaction or a
+  flush;
+- its replica failing.
+
+`OrmFactory::transaction()` begins on the primary's client directly, so
+it does not pin the request: a read after it, through the request's
+`EntityManager` or the query builder, can still reach a replica.
+
+A replica can lag its primary, and a request that reads after it wrote
+reads the primary. Reading your own writes across requests is not
+provided: a `GET` after a `POST` may read a replica that has not applied
+the write yet. Send reads that must see a just-committed write on an
+unsafe method, or read them on the primary through a transaction. An ORM
+`flush()` on a safe request writes changes computed from replica rows,
+so write on unsafe methods; see the ORM README's "Read replicas".
+
+`DB_READ_FALLBACK` decides what a replica that cannot connect, or whose
+connection dies, costs a read:
+
+- **`primary`** (the default): the read runs once more on the primary,
+  and the request stays there. A replica that fails at boot is logged
+  and does not stop the boot.
+- **`fail`**: the read fails, and a replica that fails at boot fails the
+  boot. Every unsafe statement still runs on the primary.
+
+Either way the replica is down for 30 seconds: no request reaches it and
+no connect is attempted. The first request to pick it after that tries
+it again, so an outage costs one connect attempt per replica every 30
+seconds. A failure the server answered, such as a syntax error, is the
+statement's and is never retried.
+
+- **Readiness.** With `fail`, `GET /__kinetis/ready` checks each replica
+  of a connection that opens at boot with `SELECT 1`, under
+  `db.<name> replica <host>`, and a down replica fails its check without
+  being reached. With `primary`, a down replica fails no request, so
+  none is checked: reaching a down mysqli replica would block the probe.
+- **Same server version.** Entities read their JSON depth from the
+  primary ({doc}`orm`), so run replicas on the primary's server version.
+- **Native MySQL.** Set `DB_CONNECT_TIMEOUT` whenever `DB_READ_HOSTS` is
+  set: each attempt to reach a down replica blocks the worker until the
+  connect fails. Replicas multiply the pool, and the descriptor budget,
+  by `1 + replicas` ({doc}`performance-tuning`).
+- **PHP-FPM.** Leave `DB_WARM_CONNECTIONS` unset: every FPM request
+  builds its clients, and warming would connect to every replica on
+  every request.
+
 ## Options and more connections
 
 TLS, charset, timeouts, compression and pool sizes are

@@ -648,9 +648,11 @@ The README's "When a flush fails" is the full failure table.
 
 The request's manager never joins a transaction. Do not use it inside a
 `TransactionGuard::transaction()` callback, or anywhere the Fiber holds a
-transaction on the same connection: its reads are refused there, and its
-`flush()` would need a second connection and could wait on locks the
-first transaction holds. Work that locks entity rows, or writes entities
+transaction on the same connection: its reads are refused there, or, inside
+`OrmFactory::transaction()` on a safe request with
+{ref}`read replicas <read-replicas>`, run on a replica outside the
+transaction, and its `flush()` would need a second connection and could
+wait on locks the first transaction holds. Work that locks entity rows, or writes entities
 and query-builder SQL together, injects `OrmFactory` and runs in
 `transaction()`, using the manager the callback receives:
 
