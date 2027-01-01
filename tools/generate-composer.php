@@ -61,12 +61,14 @@ function composerJsonPath(string $key, ?string $projectRoot = null): string
 }
 
 /**
- * Reads the manifest far enough to index into it safely. Anything
- * deeper (a package entry's own fields, its siblings, its paths) is
+ * Reads the manifest far enough to index into it safely: an object of
+ * defaults and an object of package entries. A field of an entry is
+ * checked where it is read, by the manifest*() readers below; the
+ * rules on what it may hold (its siblings, its version, its paths) are
  * validate-manifest.php's manifest-schema check, which runs on every PR
  * and before every release.
  *
- * @return array<string, mixed>
+ * @return array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>}
  */
 function loadManifest(?string $path = null): array
 {
@@ -91,8 +93,122 @@ function loadManifest(?string $path = null): array
         exit(1);
     }
 
-    /** @var array<string, mixed> */
+    $packages = [];
+
+    foreach ($manifest['packages'] as $key => $pkg) {
+        if (!is_string($key) || !is_array($pkg)) {
+            fwrite(STDERR, "{$file}: {$key}: entry is not an object\n");
+            exit(1);
+        }
+
+        $packages[$key] = $pkg;
+    }
+
+    $manifest['packages'] = $packages;
+
     return $manifest;
+}
+
+/**
+ * The manifest*() readers narrow one field of a manifest object to the
+ * type its reader needs, and throw InvalidArgumentException naming the
+ * field when it holds anything else. checkManifestSchema() reports the
+ * message as a schema problem; the generator stops on it.
+ *
+ * @param array<array-key, mixed> $subject
+ */
+function manifestString(array $subject, string $field, string $label): string
+{
+    return manifestOptionalString($subject, $field, $label)
+        ?? throw new InvalidArgumentException("{$label}: '{$field}' must be a string");
+}
+
+/**
+ * Absent answers null.
+ *
+ * @param array<array-key, mixed> $subject
+ */
+function manifestOptionalString(array $subject, string $field, string $label): ?string
+{
+    $value = $subject[$field] ?? null;
+
+    if ($value !== null && !is_string($value)) {
+        throw new InvalidArgumentException("{$label}: '{$field}' must be a string");
+    }
+
+    return $value;
+}
+
+/** @param array<array-key, mixed> $subject */
+function manifestBool(array $subject, string $field, string $label): bool
+{
+    $value = $subject[$field] ?? null;
+
+    return is_bool($value) ? $value : throw new InvalidArgumentException("{$label}: '{$field}' must be true or false");
+}
+
+/**
+ * Absent answers []; a null is the wrong type rather than absent.
+ *
+ * @param array<array-key, mixed> $subject
+ * @return array<string, string>
+ */
+function manifestConstraints(array $subject, string $field, string $label): array
+{
+    $value = array_key_exists($field, $subject) ? $subject[$field] : [];
+
+    if (!is_array($value)) {
+        throw new InvalidArgumentException("{$label}: '{$field}' must be an object of package name => string");
+    }
+
+    $constraints = [];
+
+    foreach ($value as $name => $constraint) {
+        if (!is_string($name) || !is_string($constraint)) {
+            throw new InvalidArgumentException("{$label}: '{$field}' must be an object of package name => string");
+        }
+
+        $constraints[$name] = $constraint;
+    }
+
+    return $constraints;
+}
+
+/**
+ * Absent answers []; a null is the wrong type rather than absent.
+ *
+ * @param array<array-key, mixed> $subject
+ * @return list<string>
+ */
+function manifestStrings(array $subject, string $field, string $label): array
+{
+    $value = array_key_exists($field, $subject) ? $subject[$field] : [];
+
+    if (!is_array($value) || !array_is_list($value)) {
+        throw new InvalidArgumentException("{$label}: '{$field}' must be a list of strings");
+    }
+
+    $strings = [];
+
+    foreach ($value as $item) {
+        $strings[] = is_string($item) ? $item : throw new InvalidArgumentException("{$label}: '{$field}' must be a list of strings");
+    }
+
+    return $strings;
+}
+
+/**
+ * Absent answers []; a null is the wrong type rather than absent. A
+ * JSON object and a JSON array both decode to an array.
+ *
+ * @param array<array-key, mixed> $subject
+ * @return array<array-key, mixed>
+ */
+function manifestArray(array $subject, string $field, string $label): array
+{
+    $value = array_key_exists($field, $subject) ? $subject[$field] : [];
+
+    return is_array($value) ? $value : throw new InvalidArgumentException("{$label}: '{$field}' must be an object or a list");
 }
 
 /**
@@ -131,15 +247,16 @@ function siblingConstraint(string $version): string
 }
 
 /**
- * @param array<string, mixed> $pkg
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return array<string, mixed>
+ * @throws InvalidArgumentException when $key names no package, or a field the composer.json is built from holds the wrong type
  */
-function assembleComposerJson(array $pkg, array $manifest, bool $release = false): array
+function assembleComposerJson(string $key, array $manifest, bool $release = false): array
 {
+    $pkg = $manifest['packages'][$key] ?? throw new InvalidArgumentException("Unknown package: {$key}");
     $defaults = $manifest['defaults'];
-    $requiresSiblings = $pkg['requires'] ?? [];
-    $requiresDevSiblings = $pkg['requiresDev'] ?? [];
+    $requiresSiblings = manifestStrings($pkg, 'requires', $key);
+    $requiresDevSiblings = manifestStrings($pkg, 'requiresDev', $key);
 
     // Dev mode: every sibling is "dev-main", resolved via a path repo.
     // Release mode: every sibling resolves to a real ^X.Y.Z constraint,
@@ -148,16 +265,20 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
     // at all, since there's nothing local to point at once this ships
     // to its own standalone repo.
     $siblingConstraint = $release
-        ? static fn (string $sibling): string => siblingConstraint($manifest['packages'][$sibling]['version'])
+        ? static fn (string $sibling): string => siblingConstraint(manifestString(
+            $manifest['packages'][$sibling] ?? throw new InvalidArgumentException("{$key}: requires {$sibling}, which is not a manifest package"),
+            'version',
+            $sibling,
+        ))
         : static fn (string $sibling): string => 'dev-main';
 
-    $require = ['php' => $pkg['php'] ?? $defaults['phpVersion']];
+    $require = ['php' => manifestOptionalString($pkg, 'php', $key) ?? manifestString($defaults, 'phpVersion', 'defaults')];
 
     foreach ($requiresSiblings as $sibling) {
         $require["kinetis/{$sibling}"] = $siblingConstraint($sibling);
     }
 
-    foreach ($pkg['require'] ?? [] as $name => $version) {
+    foreach (manifestConstraints($pkg, 'require', $key) as $name => $version) {
         $require[$name] = $version;
     }
 
@@ -168,49 +289,53 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
     }
 
     if (array_key_exists('requireDevOverride', $pkg)) {
-        $requireDev = [...$requireDev, ...$pkg['requireDevOverride']];
+        $requireDev = [...$requireDev, ...manifestConstraints($pkg, 'requireDevOverride', $key)];
     } else {
-        $requireDev = [...$requireDev, ...$defaults['requireDev'], ...($pkg['requireDevExtra'] ?? [])];
+        $requireDev = [
+            ...$requireDev,
+            ...manifestConstraints($defaults, 'requireDev', 'defaults'),
+            ...manifestConstraints($pkg, 'requireDevExtra', $key),
+        ];
     }
 
     ksort($requireDev, SORT_STRING);
 
     $out = [
-        'name' => $pkg['name'],
-        'description' => $pkg['description'],
-        'type' => $pkg['type'] ?? $defaults['type'],
-        'license' => $defaults['license'],
-        'authors' => $defaults['authors'],
+        'name' => manifestString($pkg, 'name', $key),
+        'description' => manifestString($pkg, 'description', $key),
+        'type' => manifestOptionalString($pkg, 'type', $key) ?? manifestString($defaults, 'type', 'defaults'),
+        'license' => manifestString($defaults, 'license', 'defaults'),
+        'authors' => manifestArray($defaults, 'authors', 'defaults'),
         'require' => $require,
         'require-dev' => $requireDev,
     ];
 
-    if (!empty($pkg['suggest'])) {
-        $out['suggest'] = $pkg['suggest'];
+    foreach (['suggest', 'conflict', 'replace'] as $field) {
+        $constraints = manifestConstraints($pkg, $field, $key);
+
+        if ($constraints !== []) {
+            $out[$field] = $constraints;
+        }
     }
 
-    if (!empty($pkg['conflict'])) {
-        $out['conflict'] = $pkg['conflict'];
-    }
+    $autoload = ['psr-4' => [manifestString($pkg, 'namespace', $key) => 'src/']];
+    $autoloadFiles = manifestStrings($pkg, 'autoloadFiles', $key);
 
-    if (!empty($pkg['replace'])) {
-        $out['replace'] = $pkg['replace'];
-    }
-
-    $autoload = ['psr-4' => [$pkg['namespace'] => 'src/']];
-
-    if (!empty($pkg['autoloadFiles'])) {
-        $autoload['files'] = $pkg['autoloadFiles'];
+    if ($autoloadFiles !== []) {
+        $autoload['files'] = $autoloadFiles;
     }
 
     $out['autoload'] = $autoload;
+    $testNamespace = manifestOptionalString($pkg, 'testNamespace', $key);
 
-    if (!empty($pkg['testNamespace'])) {
-        $out['autoload-dev'] = ['psr-4' => [$pkg['testNamespace'] => 'tests/']];
+    if ($testNamespace !== null && $testNamespace !== '') {
+        $out['autoload-dev'] = ['psr-4' => [$testNamespace => 'tests/']];
     }
 
-    if (!empty($pkg['bin'])) {
-        $out['bin'] = $pkg['bin'];
+    $bin = manifestStrings($pkg, 'bin', $key);
+
+    if ($bin !== []) {
+        $out['bin'] = $bin;
     }
 
     // Every library package carries extra.kinetis: the marker (and,
@@ -218,7 +343,7 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
     // PackageDiscovery reads from installed.json. An empty object means
     // "member of the ecosystem, nothing to register yet".
     if (\array_key_exists('kinetis', $pkg)) {
-        $out['extra'] = ['kinetis' => (object) $pkg['kinetis']];
+        $out['extra'] = ['kinetis' => (object) manifestArray($pkg, 'kinetis', $key)];
     }
 
     if (!$release) {
@@ -243,8 +368,8 @@ function assembleComposerJson(array $pkg, array $manifest, bool $release = false
     }
 
     $out['config'] = $config;
-    $out['minimum-stability'] = $defaults['minimumStability'];
-    $out['prefer-stable'] = $defaults['preferStable'];
+    $out['minimum-stability'] = manifestString($defaults, 'minimumStability', 'defaults');
+    $out['prefer-stable'] = manifestBool($defaults, 'preferStable', 'defaults');
 
     return $out;
 }
@@ -259,22 +384,22 @@ function encodeComposerJson(array $data): string
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return array<string, string> package key => generated dev-mode composer.json content
  */
 function generateAll(array $manifest): array
 {
     $generated = [];
 
-    foreach ($manifest['packages'] as $key => $pkg) {
-        $generated[$key] = encodeComposerJson(assembleComposerJson($pkg, $manifest, release: false));
+    foreach (array_keys($manifest['packages']) as $key) {
+        $generated[$key] = encodeComposerJson(assembleComposerJson($key, $manifest, release: false));
     }
 
     return $generated;
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @param list<string> $keys
  * @return array<string, string> package key => generated release-mode composer.json content
  */
@@ -283,13 +408,13 @@ function generateRelease(array $manifest, array $keys): array
     $generated = [];
 
     foreach ($keys as $key) {
-        $generated[$key] = encodeComposerJson(assembleComposerJson($manifest['packages'][$key], $manifest, release: true));
+        $generated[$key] = encodeComposerJson(assembleComposerJson($key, $manifest, release: true));
     }
 
     return $generated;
 }
 
-/** @param array<string, mixed> $manifest */
+/** @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest */
 function runWrite(array $manifest): int
 {
     foreach (generateAll($manifest) as $key => $content) {
@@ -304,7 +429,7 @@ function runWrite(array $manifest): int
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return list<string>
  * @psalm-taint-escape input every returned key names a package in the manifest
  */
@@ -329,7 +454,7 @@ function parseKeys(array $manifest, string $keysArg): array
  * runRelease()'s stdout preview. $projectRoot is injectable for testing
  * against a temp directory rather than this repo's own tree.
  *
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  */
 function runReleaseWrite(array $manifest, string $keysArg, ?string $projectRoot = null): int
 {
@@ -351,7 +476,7 @@ function runReleaseWrite(array $manifest, string $keysArg, ?string $projectRoot 
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return list<string> package keys whose committed composer.json doesn't match the manifest
  */
 function findStalePackages(array $manifest, ?string $projectRoot = null): array
@@ -370,7 +495,7 @@ function findStalePackages(array $manifest, ?string $projectRoot = null): array
     return $stale;
 }
 
-/** @param array<string, mixed> $manifest */
+/** @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest */
 function runCheck(array $manifest): int
 {
     $stale = findStalePackages($manifest);
@@ -488,7 +613,7 @@ function parseGeneratorArguments(array $args): array
  * the shared policy before any of them is applied, so a rejected key
  * leaves the manifest whole rather than half-bumped.
  *
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @param array{bump: ?string, size: ?string, setVersions: array<string, string>} $parsed
  * @return array{versions: array<string, string>, problems: list<string>}
  */
@@ -502,9 +627,7 @@ function planVersionMoves(array $manifest, array $parsed): array
     }
 
     if ($parsed['bump'] !== null && $parsed['size'] !== null) {
-        $keys = $parsed['bump'] === 'all'
-            ? array_map(strval(...), array_keys($manifest['packages']))
-            : explode(',', $parsed['bump']);
+        $keys = $parsed['bump'] === 'all' ? array_keys($manifest['packages']) : explode(',', $parsed['bump']);
 
         foreach ($keys as $key) {
             if (isset($targets[$key])) {
@@ -519,7 +642,7 @@ function planVersionMoves(array $manifest, array $parsed): array
                 continue;
             }
 
-            $current = $manifest['packages'][$key]['version'];
+            $current = manifestString($manifest['packages'][$key], 'version', $key);
 
             if (parseVersion($current) === null) {
                 $problems[] = "{$key}: current version '{$current}' is not a canonical X.Y.Z version";
@@ -540,7 +663,7 @@ function planVersionMoves(array $manifest, array $parsed): array
             continue;
         }
 
-        $problem = versionTransitionProblem($manifest['packages'][$key]['version'], $target);
+        $problem = versionTransitionProblem(manifestString($manifest['packages'][$key], 'version', $key), $target);
 
         if ($problem !== null) {
             $problems[] = "{$key}: {$problem}";
@@ -555,7 +678,7 @@ function planVersionMoves(array $manifest, array $parsed): array
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @param array{bump: ?string, size: ?string, setVersions: array<string, string>} $parsed
  * @psalm-cli-only
  */
@@ -581,7 +704,8 @@ function runBump(array $manifest, array $parsed): int
     $moves = [];
 
     foreach ($plan['versions'] as $key => $version) {
-        $moves[] = "{$key}: {$manifest['packages'][$key]['version']} -> {$version}";
+        // @phpstan-ignore offsetAccess.notFound (planVersionMoves() answers a version only for a key it found in the manifest)
+        $moves[] = "{$key}: " . manifestString($manifest['packages'][$key], 'version', $key) . " -> {$version}";
         $manifest['packages'][$key]['version'] = $version;
     }
 
@@ -598,7 +722,7 @@ function runBump(array $manifest, array $parsed): int
     return 0;
 }
 
-/** @param array<string, mixed> $manifest */
+/** @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest */
 function runRelease(array $manifest, string $keysArg): int
 {
     $keys = parseKeys($manifest, $keysArg);
@@ -633,13 +757,20 @@ function generatorMain(array $argv): int
 
     $manifest = loadManifest();
 
-    return match ($parsed['mode']) {
-        'check' => runCheck($manifest),
-        'version' => runBump($manifest, $parsed),
-        'release' => runRelease($manifest, (string) $parsed['keys']),
-        'release-write' => runReleaseWrite($manifest, (string) $parsed['keys']),
-        'write' => runWrite($manifest),
-    };
+    try {
+        return match ($parsed['mode']) {
+            'check' => runCheck($manifest),
+            'version' => runBump($manifest, $parsed),
+            'release' => runRelease($manifest, (string) $parsed['keys']),
+            'release-write' => runReleaseWrite($manifest, (string) $parsed['keys']),
+            'write' => runWrite($manifest),
+        };
+    } catch (InvalidArgumentException $e) {
+        // A manifest field of the wrong type, named by its reader.
+        fwrite(STDERR, $e->getMessage() . "\n");
+
+        return 1;
+    }
 }
 
 // get_included_files()[0] is the entry-point script whether or not $argv
