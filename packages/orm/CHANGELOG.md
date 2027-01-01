@@ -2,6 +2,13 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.20.0
+
+### Added
+
+- `OrmFactory::on($link)`, a factory over the same entities and JSON depth that runs on another link of the same dialect, such as a request's read-replica link: its managers and its `transaction()` use that link, and it tracks its own sessions. A transaction or a link of the other dialect is refused with `InvalidArgumentException`.
+- `OrmFactoryRegistry::on($links)`, a registry whose factories for the given connections run on the given links, through `OrmFactory::on()`.
+
 ## 1.18.0
 
 ### Changed

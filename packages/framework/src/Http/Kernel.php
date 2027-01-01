@@ -74,7 +74,8 @@ use WeakMap;
  * The connection `handle()` is given for a request is bound into that
  * request's RequestScope as {@see ClientConnectionInterface}; the adapter
  * passes one per request. A caller that passes none, a test or a
- * hand-built Kernel, gets one that never reports a departure.
+ * hand-built Kernel, gets one that never reports a departure. The
+ * request's method is bound there too, as {@see RequestMethod}.
  *
  * Every request runs through a global PSR-15 middleware pipeline, in the
  * order {@see GlobalMiddlewareOrder::resolve()} computes from `$app`'s
@@ -347,6 +348,7 @@ final class Kernel
         // Per request rather than in AppScope: the answer is about the
         // request in flight, so an app-scoped service must not hold it.
         $scope->instance(ClientConnectionInterface::class, $connection);
+        $scope->instance(RequestMethod::class, new RequestMethod($request->getMethod()));
 
         try {
             $response = $this->matchAndDispatch($scope, $request);

@@ -55,7 +55,11 @@ $orders = new Query($db)
 ```
 
 The connection's type selects the SQL dialect, and a `Query` built on a
-transaction runs inside it. What the host owns (client lifetime and a
+transaction runs inside it. On a link implementing `kinetis/persistence`'s
+`Contract\RoutesReads`, such as a read-replica link, the select
+terminals (`get()`, `first()`, `value()`, `pluck()`, `exists()`, the
+aggregates and both paginators) run on its `reader()`, and every other
+terminal on the link itself. What the host owns (client lifetime and a
 `TransactionGuard` per unit of work) is described in
 [`kinetis/persistence`](https://github.com/kinetis-dev/persistence).
 

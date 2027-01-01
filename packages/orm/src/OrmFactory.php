@@ -28,7 +28,8 @@ use WeakMap;
  * live for the whole process; open() gives each unit of work its own
  * EntityManager, and transaction() gives it one bound to a transaction. The
  * only state it changes is which Fibers are inside transaction(), cleared
- * when each call returns or throws.
+ * when each call returns or throws. A factory from on() runs on a unit of
+ * work's own link and lives as long as that link.
  */
 final class OrmFactory
 {
@@ -106,6 +107,37 @@ final class OrmFactory
     }
 
     /**
+     * A factory over the same entities, plans and JSON depth that runs on
+     * $link instead of this factory's client: a link of the same dialect
+     * over the same database, such as a unit of work's read-replica link
+     * over that client. Its open() managers read and write through $link,
+     * and its transaction() begins on $link. It tracks its own sessions, so
+     * it belongs to whatever owns $link.
+     *
+     * @throws InvalidArgumentException for a transaction, and for a link of
+     *         the other dialect than the factory's own
+     */
+    public function on(MysqlLink|PostgresLink $link): self
+    {
+        if ($link instanceof SqlTransaction) {
+            throw new InvalidArgumentException(
+                'OrmFactory::on() was given a transaction (' . $link::class . '). A factory begins its sessions on '
+                . 'a client: bind a manager to a transaction with OrmFactory::transaction().',
+            );
+        }
+
+        if ($link instanceof MysqlLink !== $this->link instanceof MysqlLink) {
+            throw new InvalidArgumentException(
+                'OrmFactory::on() was given a ' . ($link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . ' link ('
+                . $link::class . ') for a factory whose client speaks '
+                . ($this->link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . '.',
+            );
+        }
+
+        return new self($link, $this->plans, $this->jsonDepth);
+    }
+
+    /**
      * The levels of nested arrays and objects a JSON property of this
      * connection holds at most: what its server stores, as the link
      * reported it when the factory was created. A deeper value is refused
@@ -119,7 +151,7 @@ final class OrmFactory
     }
 
     /**
-     * Begins a transaction on the client, passes $callback an EntityManager
+     * Begins a transaction on the factory's link, passes $callback an EntityManager
      * bound to it and a SessionTransaction over it, and commits once the
      * callback returns. The manager is closed and its entities detached
      * before this returns or throws, and the callbacks registered through

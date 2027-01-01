@@ -172,7 +172,58 @@ final class DatabaseTest extends TestCase
         self::assertLessThanOrEqual(self::CORES * self::POOL, self::serverConnections(), 'the pools grew past their budget');
     }
 
-    private static function start(int $cores, int $pool): ServerProcess
+    /**
+     * Writing and reading requests overlap on one process with read
+     * replicas: a GET that writes moves to the primary from its write on,
+     * and every GET that only reads keeps reading the replica, before and
+     * after the writes around it. Needs MYSQL_REPLICA_HOST, a second
+     * server on MYSQL_PORT; skipped without it.
+     */
+    public function test_a_request_that_writes_never_moves_an_overlapping_reader_off_the_replica(): void
+    {
+        $replica = getenv('MYSQL_REPLICA_HOST');
+
+        if ($replica === false) {
+            self::markTestSkipped('Needs MYSQL_REPLICA_HOST.');
+        }
+
+        foreach ([(string) getenv('MYSQL_HOST') => 'primary', $replica => 'replica'] as $host => $marker) {
+            $db = self::mysql($host);
+            $db->query('DROP TABLE IF EXISTS http_server_replica_markers');
+            $db->query('DROP TABLE IF EXISTS http_server_replica_writes');
+            $db->query('CREATE TABLE http_server_replica_markers (id INT PRIMARY KEY, server VARCHAR(16) NOT NULL)');
+            $db->query('CREATE TABLE http_server_replica_writes (id INT AUTO_INCREMENT PRIMARY KEY, note VARCHAR(16) NOT NULL)');
+            $db->query("INSERT INTO http_server_replica_markers (id, server) VALUES (1, '{$marker}')");
+            $db->close();
+        }
+
+        $server = self::start(1, self::POOL, ['DB_READ_HOSTS' => $replica]);
+
+        try {
+            $raws = [];
+
+            for ($i = 0; $i < 16; $i++) {
+                $raws[] = Wire::raw($server->hostPort, 'GET', $i % 2 === 0 ? '/replica/write' : '/replica');
+            }
+
+            foreach (Wire::concurrently($server->hostPort, $raws) as $index => $result) {
+                $response = $result['response'];
+                self::assertSame(200, $response->status, $response->body);
+                self::assertSame(
+                    $index % 2 === 0 ? ['replica', 'primary'] : ['replica', 'replica'],
+                    json_decode($response->body, true, flags: JSON_THROW_ON_ERROR),
+                    $index % 2 === 0 ? 'the writer' : 'the reader',
+                );
+            }
+        } finally {
+            $server->stop();
+        }
+    }
+
+    /**
+     * @param array<string, string> $env
+     */
+    private static function start(int $cores, int $pool, array $env = []): ServerProcess
     {
         return ServerProcess::start((self::$project ?? throw new \RuntimeException('The project is not set up.'))->binary(), [
             'APP_ENV' => 'production',
@@ -184,7 +235,7 @@ final class DatabaseTest extends TestCase
             'DB_USER' => (string) (getenv('MYSQL_USER') ?: 'testuser'),
             'DB_PASSWORD' => (string) (getenv('MYSQL_PASSWORD') ?: 'testpass'),
             'DB_MAX_CONNECTIONS' => (string) $pool,
-        ]);
+        ] + $env);
     }
 
     private static function server(): ServerProcess
@@ -192,10 +243,10 @@ final class DatabaseTest extends TestCase
         return self::$server ?? throw new \RuntimeException('The server is not running.');
     }
 
-    private static function mysql(): mysqli
+    private static function mysql(?string $host = null): mysqli
     {
         return new mysqli(
-            (string) getenv('MYSQL_HOST'),
+            $host ?? (string) getenv('MYSQL_HOST'),
             (string) (getenv('MYSQL_USER') ?: 'testuser'),
             (string) (getenv('MYSQL_PASSWORD') ?: 'testpass'),
             (string) (getenv('MYSQL_DATABASE') ?: 'testdb'),

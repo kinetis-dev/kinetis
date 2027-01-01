@@ -495,6 +495,12 @@ For an update, select by a stable key such as the id, not by a predicate
 the update itself can make false. To return several updated or deleted
 rows, lock them and read their keys before writing.
 
+With {ref}`read replicas <read-replicas>` configured, a safe request's
+select terminals (`get()`, `first()`, `value()`, `pluck()`, `exists()`,
+the aggregates and both paginators) run on a replica until the request
+writes, and every other terminal on the primary. A read after a write in
+the same request reads the primary.
+
 ## Transactions and row locks
 
 Pass the transaction to `Query` to run statements inside it. Type the

@@ -332,7 +332,11 @@ final readonly class ArticleController
   worker's `OrmFactoryRegistry`, which is bound on `AppScope` and built on
   first use from the link bound as `db.default` (an application's own
   binding of it in `bootstrap.php` included) and the `OrmMetadata` bound
-  then: the compiled metadata, or an application's replacement.
+  then: the compiled metadata, or an application's replacement. On a
+  safe request to a connection with
+  {ref}`read replicas <read-replicas>`, the request resolves that
+  factory derived over its read-replica link, so `transaction()` pins
+  the request to the primary.
 - `Kinetis\Orm\EntityManager` is the default connection's manager of the
   `EntityManagerRegistry` bound on every `RequestScope`: an HTTP request,
   a queued job, an MCP message, a command. The first resolution in a

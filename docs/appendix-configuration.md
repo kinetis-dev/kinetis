@@ -272,11 +272,13 @@ ORM is first used.
 | `DB_SSL_CA` | | CA bundle path for the verify modes. |
 | `DB_SSL_CERT` | | Client certificate for mutual TLS; requires `DB_SSL_KEY` and a TLS `DB_SSLMODE`. |
 | `DB_SSL_KEY` | | Client private key; requires `DB_SSL_CERT`. Postgres requires `0600` permissions. |
-| `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Bounds connecting only; no statement timeout exists. Unset means no client-side connect timeout. |
+| `DB_CONNECT_TIMEOUT` | | Seconds; must be a positive integer. Bounds connecting only; no statement timeout exists. Unset leaves the driver's default, 30 seconds on PDO PostgreSQL. |
 | `DB_APP_NAME` | | Postgres `application_name`. Rejected by the MySQL drivers. |
 | `DB_COMPRESSION` | | MySQL protocol compression. On for `1`/`true`/`on`/`yes` (case-insensitively); any other value is off. Rejected by the Postgres drivers. |
 | `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width; must be at least 1, per server process under the Kinetis HTTP server and the AMPHP runtime, where `APP_CORES` is the process count, per worker thread under FrankenPHP, per worker process under RoadRunner (see {doc}`performance-tuning`). |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` when `KINETIS_RUNTIME=resident-event-loop`, which the Kinetis HTTP server and the AMPHP runtime set | Connections opened when the link is built instead of on first use: load-bearing for the mysqli driver under worker mode; must not be negative. |
+| `DB_READ_HOSTS` | *(unset: no replicas)* | Comma-separated read-replica hosts. Each replica takes every other key from its connection; an empty value is unset. A blank, repeated or `DB_HOST` entry fails the boot. Safe HTTP requests read from a replica (see {ref}`read replicas <read-replicas>`). |
+| `DB_READ_FALLBACK` | `primary` | What a down replica costs a read: `primary` runs it on the primary, `fail` fails it and adds a readiness check per replica. Any other value fails the boot. |
 
 ### Redis (`kinetis/cache-redis`, `kinetis/queue-redis`): all scoped
 

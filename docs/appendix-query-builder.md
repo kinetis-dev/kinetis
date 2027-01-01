@@ -457,6 +457,12 @@ subquery, CTE, operand or join) makes the whole statement bind, since
 that `?` may not be a placeholder. Raw text without a `?` leaves the
 literals in place.
 
+On a read-replica link ({ref}`read replicas <read-replicas>`), a select
+terminal follows the rule of the link it runs on, the replica's or the
+primary's driver. The read-replica link carries no marker itself, so
+every other terminal, which runs on it, writes `int` and `bool` values
+as literals on either driver.
+
 ## Allow-listed keywords
 
 Operators (`=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `LIKE`, `NOT LIKE`),

@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.44.0",
+            "version": "1.45.0",
             "bin": [
                 "bin/kinetis"
             ],
@@ -62,7 +62,7 @@
             "description": "Runtime-matched MySQL and Postgres clients (mysqli async, ext-pgsql async, PDO) built from a neutral connection definition, with a transaction safety net and injectable SQL instrumentation. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
             "namespace": "Kinetis\\Persistence\\",
             "testNamespace": "Kinetis\\Persistence\\Tests\\",
-            "version": "1.10.3",
+            "version": "1.11.0",
             "autoloadFiles": [
                 "src/functions.php"
             ],
@@ -86,10 +86,10 @@
         },
         "database-bridge": {
             "name": "kinetis/database-bridge",
-            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
+            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, read replicas that serve the reads of safe HTTP requests, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
             "namespace": "Kinetis\\DatabaseBridge\\",
             "testNamespace": "Kinetis\\DatabaseBridge\\Tests\\",
-            "version": "1.8.0",
+            "version": "1.9.0",
             "requires": [
                 "framework",
                 "persistence"
@@ -114,7 +114,7 @@
                 "kinetis/query-builder": "Parameterized queries and row-to-DTO mapping over the MysqlLink/PostgresLink this package binds."
             },
             "conflict": {
-                "kinetis/orm": "<1.10.0"
+                "kinetis/orm": "<1.20.0"
             },
             "kinetis": {
                 "bootstrap": "Kinetis\\DatabaseBridge\\PackageBootstrap",
@@ -177,7 +177,7 @@
             "description": "A thin, parameterized SQL query builder over kinetis/persistence's MySQL and Postgres drivers, with portable row-to-DTO mapping and pagination envelopes. Usable standalone. Not an ORM: no relationships, no migrations, no change-tracking.",
             "namespace": "Kinetis\\QueryBuilder\\",
             "testNamespace": "Kinetis\\QueryBuilder\\Tests\\",
-            "version": "1.9.5",
+            "version": "1.10.0",
             "requires": [
                 "persistence"
             ],
@@ -191,7 +191,7 @@
             "description": "A data mapper over kinetis/query-builder: attributed plain PHP entities compiled into portable metadata, typed repositories and entity queries, constructor-free hydration, explicit belongs-to, has-one, has-many and many-to-many relationships loaded eagerly through batched secondary queries, owned relationships that persist, reorder and remove a whole aggregate as one graph, owning join collections that write their join table as part of it, a unit of work with an identity map, snapshot change tracking and a dependency-ordered transactional flush, factory-owned transaction sessions with locking entity reads, and per-entity connection affinity with one factory and one manager per connection. Usable standalone; kinetis/database-bridge wires it into Kinetis.",
             "namespace": "Kinetis\\Orm\\",
             "testNamespace": "Kinetis\\Orm\\Tests\\",
-            "version": "1.19.5",
+            "version": "1.20.0",
             "requires": [
                 "persistence",
                 "query-builder"
@@ -1133,7 +1133,7 @@
             "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
             "namespace": "Kinetis\\HttpServer\\",
             "testNamespace": "Kinetis\\HttpServer\\Tests\\",
-            "version": "1.1.4",
+            "version": "1.1.5",
             "requires": [
                 "framework",
                 "process-supervisor"
@@ -1169,7 +1169,7 @@
             "description": "AMPHP HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
             "namespace": "Kinetis\\AmphpAdapter\\",
             "testNamespace": "Kinetis\\AmphpAdapter\\Tests\\",
-            "version": "1.4.5",
+            "version": "1.4.6",
             "requires": [
                 "framework",
                 "process-supervisor"

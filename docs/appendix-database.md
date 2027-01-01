@@ -87,6 +87,18 @@ replaces only that alias: `SqlLink`, the ORM and the other contract keep
 resolving `db.default`. `kinetis/session`'s `sql` driver reads the
 dialect contract, so it follows a replaced contract binding.
 
+A connection with `DB_READ_HOSTS` keeps this `AppScope` binding, whose
+factory also opens the replicas' pools and registers their close, and
+adds a request-scoped declaration of the same id, and for the default
+connection of both aliases: a safe HTTP request's scope resolves its own
+read-replica link over the `AppScope` link, and every other scope
+resolves the `AppScope` link itself. Services bound on `AppScope` keep
+the primary: the session, passkey, workflow and MCP task stores resolve
+their link there, the SQL queue and failed-job stores build their own,
+and the scheduler resolves its link in a command's scope. A replaced
+binding gets no replicas. See
+{ref}`read replicas <read-replicas>`.
+
 Request-scoped cleanup is unchanged and separate: `TransactionGuard`'s
 `rollbackDangling()` and `EntityManagerRegistry`'s `close()` are registered on
 the scope that resolved them and run at the end of that unit of work,
@@ -638,7 +650,7 @@ configuration never means something different on another runtime:
 | `DB_SSL_CA` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_CA` | `sslrootcert` | `sslrootcert` |
 | `DB_SSL_CERT` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_CERT` | `sslcert` | `sslcert` |
 | `DB_SSL_KEY` | `ssl_set()` | `Pdo\Mysql::ATTR_SSL_KEY` | `sslkey` | `sslkey` |
-| `DB_CONNECT_TIMEOUT` | `MYSQLI_OPT_CONNECT_TIMEOUT` | `PDO::ATTR_TIMEOUT` | `connect_timeout` | `connect_timeout` |
+| `DB_CONNECT_TIMEOUT` | `MYSQLI_OPT_CONNECT_TIMEOUT` | `PDO::ATTR_TIMEOUT` | `connect_timeout` | `PDO::ATTR_TIMEOUT` |
 | `DB_APP_NAME` | Rejected | Rejected | `application_name` | `application_name` |
 | `DB_COMPRESSION` | `MYSQLI_CLIENT_COMPRESS` | `Pdo\Mysql::ATTR_COMPRESS` | Rejected | Rejected |
 

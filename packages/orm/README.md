@@ -386,7 +386,14 @@ transaction (see "Transaction sessions"), and holds no unit-of-work
 state, so one factory serves the whole process. It maps the entities of
 one connection, `default` unless its third argument names another (see
 "Connections"). `open()` returns a new
-`EntityManager`, which belongs to one unit of work:
+`EntityManager`, which belongs to one unit of work. `on($link)`
+returns a factory with the same entities and JSON depth that runs on
+`$link` instead of the factory's client: a link of the same dialect over
+the same database, such as a unit of work's read-replica link. Its
+managers read and write through `$link`, its `transaction()` begins on
+`$link`, and it refuses a nested `transaction()` of its own apart from
+the original's. It belongs to whatever owns `$link`. It refuses a transaction and a link of the other
+dialect with `InvalidArgumentException`. A manager is:
 
 - **Identity map.** An identity is the entity class and its identifier.
   While the manager holds it, every load of that row returns the same
@@ -455,7 +462,12 @@ above.
   throws `InvalidArgumentException` when a connection an entity names has
   no link. `factory($connection)` and `factoryFor($class)` return one;
   a connection without a link throws `InvalidArgumentException`, a class
-  outside the metadata `MappingException`.
+  outside the metadata `MappingException`. `on($links)` returns a
+  registry whose factory for each connection in `$links`, keyed by
+  connection, is `OrmFactory::on()` over that link, and whose other
+  factories are this registry's: the registry of a unit of work with
+  links of its own. A connection without a factory throws
+  `InvalidArgumentException`.
 - **`EntityManagerRegistry`** belongs to one unit of work and to the
   Fiber that created it. `manager($connection)` and `managerFor($class)`
   open that connection's manager on first use and return the same one
@@ -2150,6 +2162,28 @@ outside the transaction: by a native client for the Fiber holding the
 transaction, by a PDO client for every Fiber. Use the session's manager
 instead.
 
+## Read replicas
+
+With `kinetis/database-bridge` and read replicas configured for a
+connection, each request's managers run on that request's read-replica
+link: a safe HTTP request (`GET`, `HEAD`, `OPTIONS`, `QUERY`) loads
+entities from a replica until it writes through that link, a flush
+included, and every flush, transaction and write goes to the primary.
+The request's `OrmFactory` is derived over the same link with `on()`, so
+its `transaction()` begins there and pins the request: every later read
+of the request runs on the primary, and inside the callback the
+request's managers are refused as on a connection without replicas (see
+"Transaction sessions"). The
+[database guide](https://kinetis.dev/docs/persistence.html#read-replicas)
+states the routing rules. The JSON depth stays the primary's.
+
+A replica can lag its primary, so a `flush()` on a safe request writes
+changes computed from replica rows. A versioned entity whose row moved on
+since the replica's copy fails with `OptimisticLockException`; an
+unversioned one overwrites the newer row, losing that update. Write on
+unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`), which read from the
+primary.
+
 ## Not in scope
 
 Join-table payload, ordering or soft deletion, cascading a target's
@@ -2163,7 +2197,7 @@ target's properties, timestamp,
 string or database-generated versions, refreshing or merging an entity,
 conflict resolution, relationships, flushes or transactions across
 connections, routing an entity to another connection at run time,
-replicas or sharding, joining a transaction the application began, nested
+sharding, joining a transaction the application began, nested
 sessions or savepoints, more than one writing flush per session,
 provisional identifiers or versions, batched or bulk writes,
 automatic retries, flushing on `close()` or destruction, automatic

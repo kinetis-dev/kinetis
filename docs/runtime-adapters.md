@@ -741,6 +741,8 @@ With `kinetis/database-bridge`, each eager connection is checked:
 `SELECT 1` on the root link bound under that id, outside any
 transaction, and reports under the id (`db.default`, `db.reporting`).
 A lazy named connection has no check and a probe never opens one.
+With `DB_READ_FALLBACK=fail`, each read replica of an eager connection
+adds a `db.<name> replica <host>` check ({ref}`read replicas <read-replicas>`).
 
 The SQL check waits for a pooled connection like any other query. When
 every connection stays busy past the deadline, the probe reports
