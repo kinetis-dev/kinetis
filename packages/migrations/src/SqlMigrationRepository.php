@@ -48,8 +48,9 @@ final class SqlMigrationRepository implements MigrationRepositoryInterface
 
         $applied = [];
 
+        /** @var array{migration: string, checksum: string} $row */
         foreach ($result as $row) {
-            $applied[(string) $row['migration']] = (string) $row['checksum'];
+            $applied[$row['migration']] = $row['checksum'];
         }
 
         return $applied;

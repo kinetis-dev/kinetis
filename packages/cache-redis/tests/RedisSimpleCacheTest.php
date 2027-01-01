@@ -99,6 +99,18 @@ final class RedisSimpleCacheTest extends TestCase
         $this->cache()->has('a:b');
     }
 
+    /**
+     * PSR-16 keys are strings, and an int only the key PHP made of a
+     * numeric string: any other value is refused, not cast to a key.
+     */
+    public function test_delete_multiple_rejects_a_key_that_is_neither_a_string_nor_an_int(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must be a string.');
+
+        $this->cache()->deleteMultiple([1.5]);
+    }
+
     public function test_get_multiple_rejects_an_invalid_key_before_touching_the_network(): void
     {
         $this->expectException(InvalidArgumentException::class);

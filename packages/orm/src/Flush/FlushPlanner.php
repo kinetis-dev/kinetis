@@ -116,6 +116,7 @@ final class FlushPlanner
 
         foreach ($inserts as $insert) {
             /** @var int|string|null $id an identifier property is typed int or string, and a generated one is null here */
+            // @phpstan-ignore offsetAccess.notFound (extract() gives a value for every mapped property)
             $id = $insert['values'][$insert['plan']->id];
             $this->insertOf[spl_object_id($insert['entity'])] = count($this->nodes);
             $this->nodes[] = [
@@ -305,11 +306,13 @@ final class FlushPlanner
         $end = 0;
 
         foreach ($node['sent'] as $column => $value) {
+            // @phpstan-ignore offsetAccess.notFound (a link row names its owner and then its target, and no third column)
             $class = $classes[$end++];
 
             if ($value instanceof Reference) {
                 $insert = $this->insertOf[$value->entity]
                     ?? throw InvalidEntityStateException::referencesRemovedRow($node['plan']->class, $property, $target);
+                // @phpstan-ignore offsetAccess.notFound ($insertOf holds node indices)
                 $assigned = $this->nodes[$insert]['id'];
 
                 if ($assigned !== null) {
@@ -339,6 +342,7 @@ final class FlushPlanner
 
         foreach ($node['plan']->relations() as $property => [$target, $nullable]) {
             /** @var int|string|null $old a relationship's database value is its target's identifier */
+            // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
             $old = $snapshot === null ? null : $snapshot[$property];
             $referenced = $old === null ? null : $this->deleteOf[$target][$old] ?? null;
 
@@ -362,6 +366,7 @@ final class FlushPlanner
 
         foreach ($node['plan']->relations() as $property => [$target, $nullable]) {
             /** @var int|string|null $old a relationship's database value is its target's identifier */
+            // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
             $old = $snapshot === null ? null : $snapshot[$property];
             $value = $this->afterReference($i, $node, $property, $target, $nullable);
             $moved = $old !== null && $old !== $value ? $this->deleteOf[$target][$old] ?? null : null;
@@ -388,6 +393,7 @@ final class FlushPlanner
         /** @var PlanValues $values a delete is the only node without them */
         $values = $node['values'];
         /** @var int|string|Reference|null $value a relationship's database value is its target's identifier */
+        // @phpstan-ignore offsetAccess.notFound (relations() names mapped properties, and values hold every one)
         $value = $values[$property];
 
         if ($value instanceof Reference) {
@@ -395,6 +401,7 @@ final class FlushPlanner
             // waits for, which leaves the referencing row unwritable.
             $insert = $this->insertOf[$value->entity]
                 ?? throw InvalidEntityStateException::referencesRemovedRow($node['plan']->class, $property, $target);
+            // @phpstan-ignore offsetAccess.notFound ($insertOf holds node indices)
             $assigned = $this->nodes[$insert]['id'];
 
             if ($assigned !== null) {
@@ -439,6 +446,7 @@ final class FlushPlanner
             foreach ($this->edges as $edge) {
                 $successors[$edge['from']][] = $edge['to'];
                 $predecessors[$edge['to']][] = $edge['from'];
+                // @phpstan-ignore offsetAccess.notFound (every edge joins two nodes, and $blocking counts for each)
                 $blocking[$edge['to']]++;
             }
 
@@ -446,6 +454,7 @@ final class FlushPlanner
 
             foreach ($blocking as $node => $count) {
                 if ($count === 0) {
+                    // @phpstan-ignore offsetAccess.notFound (ranks() ranks every node)
                     $ready->insert($rank[$node]);
                 }
             }
@@ -456,12 +465,15 @@ final class FlushPlanner
             while (!$ready->isEmpty()) {
                 /** @var int $next */
                 $next = $ready->extract();
+                // @phpstan-ignore offsetAccess.notFound (the heap holds only ranks of nodes)
                 $node = $byRank[$next];
                 $order[] = $node;
                 $placed[$node] = true;
 
                 foreach ($successors[$node] ?? [] as $successor) {
+                    // @phpstan-ignore offsetAccess.notFound (every edge joins two nodes, and $blocking counts for each)
                     if (--$blocking[$successor] === 0) {
+                        // @phpstan-ignore offsetAccess.notFound (ranks() ranks every node)
                         $ready->insert($rank[$successor]);
                     }
                 }
@@ -488,22 +500,28 @@ final class FlushPlanner
     private function loop(array $placed, array $predecessors, array $rank): array
     {
         $unplaced = array_values(array_filter(array_keys($this->nodes), static fn (int $node): bool => !isset($placed[$node])));
+        // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (ranks() ranks every node)
         usort($unplaced, static fn (int $a, int $b): int => $rank[$a] <=> $rank[$b]);
         $before = [];
+        // @phpstan-ignore offsetAccess.notFound (loop() runs only when some node is unplaced)
         $node = $unplaced[0];
 
         while (!isset($before[$node])) {
             $candidates = array_values(array_filter($predecessors[$node] ?? [], static fn (int $from): bool => !isset($placed[$from])));
+            // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (ranks() ranks every node)
             usort($candidates, static fn (int $a, int $b): int => $rank[$a] <=> $rank[$b]);
+            // @phpstan-ignore offsetAccess.notFound (an unplaced node always has an unplaced node before it)
             $before[$node] = $candidates[0];
-            $node = $candidates[0];
+            $node = $before[$node];
         }
 
         $loop = [];
         $current = $node;
 
         do {
+            // @phpstan-ignore offsetAccess.notFound (the walk above gave each node of the loop its predecessor)
             $loop[] = [$before[$current], $current];
+            // @phpstan-ignore offsetAccess.notFound (the walk above gave each node of the loop its predecessor)
             $current = $before[$current];
         } while ($current !== $node);
 
@@ -525,7 +543,13 @@ final class FlushPlanner
         // The foreign key of the node the plan would place first, so the
         // loop's rows keep the order they would take without it.
         $pairs = $loop;
-        usort($pairs, static fn (array $a, array $b): int => $rank[$a[1]] <=> $rank[$b[1]] ?: $rank[$a[0]] <=> $rank[$b[0]]);
+        usort($pairs, static function (array $a, array $b) use ($rank): int {
+            // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (ranks() ranks every node)
+            $order = $rank[$a[1]] <=> $rank[$b[1]];
+
+            // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (ranks() ranks every node)
+            return $order !== 0 ? $order : $rank[$a[0]] <=> $rank[$b[0]];
+        });
         $chosen = null;
 
         foreach ($pairs as [$from, $to]) {
@@ -542,11 +566,13 @@ final class FlushPlanner
             throw InvalidEntityStateException::unbreakableCycle($this->names($loop));
         }
 
+        // @phpstan-ignore offsetAccess.notFound ($chosen is the index of an edge found above)
         $edge = $this->edges[$chosen];
         array_splice($this->edges, $chosen, 1);
         /** @var string $property an edge is deferrable only over a nullable foreign key */
         $property = $edge['property'];
         $node = $edge['node'];
+        // @phpstan-ignore offsetAccess.notFound (an edge names a node of the plan)
         $draft = $this->nodes[$node];
         $fixup = count($this->nodes);
 
@@ -556,6 +582,7 @@ final class FlushPlanner
             $this->nodes[$node]['sent'][$property] = null;
             /** @var object $entity an insert node always writes one */
             $entity = $draft['entity'];
+            // @phpstan-ignore offsetAccess.notFound (an insert's values hold every mapped property)
             $this->nodes[] = $this->fixup($draft['plan'], $draft['id'] ?? new Reference(spl_object_id($entity)), [$property => $values[$property]]);
             $this->edges[] = ['from' => $node, 'to' => $fixup, 'node' => $fixup, 'property' => null, 'deferrable' => false];
             $this->edges[] = ['from' => $edge['from'], 'to' => $fixup, 'node' => $fixup, 'property' => null, 'deferrable' => false];
@@ -604,6 +631,7 @@ final class FlushPlanner
         foreach ($loop as [$from, $to]) {
             foreach ($this->edges as $edge) {
                 if ($edge['from'] === $from && $edge['to'] === $to && $edge['property'] !== null) {
+                    // @phpstan-ignore offsetAccess.notFound (an edge names a node of the plan)
                     $names[] = "{$this->nodes[$edge['node']]['plan']->class}::\${$edge['property']}";
 
                     break;
@@ -623,6 +651,7 @@ final class FlushPlanner
     private function ranks(): array
     {
         $byRank = array_keys($this->nodes);
+        // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound ($byRank holds the keys of $this->nodes)
         usort($byRank, fn (int $a, int $b): int => self::compare($this->nodes[$a], $this->nodes[$b]));
         $rank = [];
 
@@ -635,6 +664,7 @@ final class FlushPlanner
 
     private function node(int $node): PlanNode
     {
+        // @phpstan-ignore offsetAccess.notFound (plan() asks only for nodes schedule() ordered)
         $draft = $this->nodes[$node];
 
         return new PlanNode(
@@ -655,12 +685,27 @@ final class FlushPlanner
      */
     private static function compare(array $a, array $b): int
     {
-        return self::category($a['kind']) <=> self::category($b['kind'])
-            ?: strcmp($a['table'] ?? $a['plan']->class, $b['table'] ?? $b['plan']->class)
-            ?: self::pair($a, $b)
-            ?: self::known($a['id']) <=> self::known($b['id'])
-            ?: self::identifier($a['id'], $b['id'])
-            ?: $a['ordinal'] <=> $b['ordinal'];
+        // Each comparison runs only on a tie of the ones before it: pair()
+        // compares two link statements of one table.
+        $order = self::category($a['kind']) <=> self::category($b['kind']);
+
+        if ($order === 0) {
+            $order = strcmp($a['table'] ?? $a['plan']->class, $b['table'] ?? $b['plan']->class);
+        }
+
+        if ($order === 0) {
+            $order = self::pair($a, $b);
+        }
+
+        if ($order === 0) {
+            $order = self::known($a['id']) <=> self::known($b['id']);
+        }
+
+        if ($order === 0) {
+            $order = self::identifier($a['id'], $b['id']);
+        }
+
+        return $order !== 0 ? $order : $a['ordinal'] <=> $b['ordinal'];
     }
 
     private static function category(string $kind): int
@@ -691,10 +736,19 @@ final class FlushPlanner
         $first = array_values($a['sent']);
         $second = array_values($b['sent']);
 
-        return self::known($first[0]) <=> self::known($second[0])
-            ?: self::identifier($first[0], $second[0])
-            ?: self::known($first[1] ?? null) <=> self::known($second[1] ?? null)
-            ?: self::identifier($first[1] ?? null, $second[1] ?? null);
+        // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (a link statement names its owner first)
+        [$owner, $otherOwner] = [$first[0], $second[0]];
+        $order = self::known($owner) <=> self::known($otherOwner);
+
+        if ($order === 0) {
+            $order = self::identifier($owner, $otherOwner);
+        }
+
+        if ($order === 0) {
+            $order = self::known($first[1] ?? null) <=> self::known($second[1] ?? null);
+        }
+
+        return $order !== 0 ? $order : self::identifier($first[1] ?? null, $second[1] ?? null);
     }
 
     private static function known(null|bool|int|float|string|Reference $id): int

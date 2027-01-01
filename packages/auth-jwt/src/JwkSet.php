@@ -73,6 +73,9 @@ final class JwkSet
     {
         $parsed = openssl_pkey_get_public($key->publicKey);
         $details = $parsed === false ? false : openssl_pkey_get_details($parsed);
+        $rsa = $details === false ? null : $details['rsa'] ?? null;
+        $modulus = is_array($rsa) ? $rsa['n'] ?? null : null;
+        $exponent = is_array($rsa) ? $rsa['e'] ?? null : null;
 
         // The same rule JwtKeyValidator::assertRsaPublicKey() enforces,
         // applied here because publishing needs the parsed modulus and
@@ -81,8 +84,11 @@ final class JwkSet
         // what makes the failure actionable.
         if (
             $details === false
-            || $details['type'] !== OPENSSL_KEYTYPE_RSA
+            || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_RSA
+            || !is_int($details['bits'] ?? null)
             || $details['bits'] < JwtKeyValidator::RSA_MINIMUM_BITS
+            || !is_string($modulus)
+            || !is_string($exponent)
         ) {
             throw JwtConfigurationException::invalidJwkSet(
                 "the key published under \"{$key->kid}\" must be a PEM-format RSA public key of at least "
@@ -95,8 +101,8 @@ final class JwkSet
             'kid' => $key->kid,
             'use' => 'sig',
             'alg' => $algorithm,
-            'n' => Base64Url::encode($details['rsa']['n']),
-            'e' => Base64Url::encode($details['rsa']['e']),
+            'n' => Base64Url::encode($modulus),
+            'e' => Base64Url::encode($exponent),
         ];
     }
 }

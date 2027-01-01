@@ -226,7 +226,11 @@ final class PackageBootstrap implements PackageBootstrapInterface
             /** @var RequestMethod $method */
             $method = $scope->get(RequestMethod::class);
 
-            if (!$method->isSafe() || !$replicas->routes($link)) {
+            if (
+                !$method->isSafe()
+                || !($link instanceof MysqlLink || $link instanceof PostgresLink)
+                || !$replicas->routes($link)
+            ) {
                 return $link;
             }
 

@@ -231,7 +231,9 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         // itself accepted. Without this, every request looks identical to
         // RateLimitMiddleware's identifierFor() (see https://kinetis.dev/docs/middleware.html),
         // collapsing every distinct Lambda client into one shared bucket.
-        $sourceIp = $event['requestContext']['http']['sourceIp'] ?? null;
+        $context = $event['requestContext'] ?? null;
+        $http = is_array($context) ? $context['http'] ?? null : null;
+        $sourceIp = is_array($http) ? $http['sourceIp'] ?? null : null;
         $serverParams = is_string($sourceIp) && $sourceIp !== '' ? ['REMOTE_ADDR' => $sourceIp] : [];
 
         $factory = new Psr17Factory();
@@ -245,7 +247,7 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
             // back to an int on the way in as an array key. Only a real
             // string argument survives to withHeader(), which rejects an
             // int outright even though "123" is a valid header name.
-            $request = $request->withHeader((string) $name, $value);
+            $request = $request->withHeader((string) $name, $value); // @phpstan-ignore cast.useless
         }
 
         // One authority, the identity's: a host header the event
@@ -436,6 +438,9 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         $cookies = [];
 
         foreach ($response->getHeaders() as $name => $values) {
+            // PHP keeps a numeric header name as an int array key.
+            $name = (string) $name;
+
             // Payload format 2.0's own mirror of the request side above:
             // every Set-Cookie value goes into its own dedicated `cookies`
             // entry, never comma-joined into one ordinary header the way
@@ -478,10 +483,11 @@ final class BrefLambdaAdapter implements RuntimeAdapterInterface
         $params = [];
 
         foreach (explode(';', $cookieHeader) as $pair) {
-            [$key, $value] = array_pad(explode('=', trim($pair), 2), 2, null);
+            $pair = trim($pair);
+            $equals = strpos($pair, '=');
 
-            if ($key !== null && $key !== '' && $value !== null) {
-                $params[$key] = $value;
+            if ($equals !== false && $equals > 0) {
+                $params[substr($pair, 0, $equals)] = substr($pair, $equals + 1);
             }
         }
 

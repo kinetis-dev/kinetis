@@ -134,7 +134,7 @@ final readonly class ExceptionHandlerMiddleware implements MiddlewareInterface
             // guarantee. See SafeLogger's own docblock.
             $context = [
                 'method' => $request->getMethod(),
-                'path' => (string) $request->getUri()->getPath(),
+                'path' => $request->getUri()->getPath(),
                 'message' => $e->getMessage(),
                 'exception' => $e,
             ];

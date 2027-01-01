@@ -79,15 +79,21 @@ function docsCatalogueProblems(mixed $catalogue, string $docsDirectory, array $p
             continue;
         }
 
+        $fields = [];
+
         foreach (DOCS_CATALOGUE_PAGE_KEYS as $key) {
-            if (!is_string($page[$key]) || trim($page[$key]) === '') {
+            $value = $page[$key] ?? null;
+
+            if (!is_string($value) || trim($value) === '') {
                 $problems[] = "{$label}.{$key} must be a non-empty string.";
 
                 continue 2;
             }
+
+            $fields[$key] = $value;
         }
 
-        $path = $page['path'];
+        ['path' => $path, 'package' => $package] = $fields;
         $label = "pages[{$index}] ({$path})";
 
         if (preg_match('#^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*\.md$#', $path) !== 1) {
@@ -102,12 +108,14 @@ function docsCatalogueProblems(mixed $catalogue, string $docsDirectory, array $p
 
         $seen[$path] = true;
 
-        if (!in_array($page['package'], $packageNames, true)) {
-            $problems[] = "{$label}: {$page['package']} is not a package in packages.manifest.json.";
+        if (!in_array($package, $packageNames, true)) {
+            $problems[] = "{$label}: {$package} is not a package in packages.manifest.json.";
         }
     }
 
-    foreach (glob("{$docsDirectory}/*.md") ?: [] as $file) {
+    $pages = glob("{$docsDirectory}/*.md");
+
+    foreach ($pages === false ? [] : $pages as $file) {
         if (!isset($listed[basename($file)])) {
             $problems[] = 'docs/' . basename($file) . ' is not in the catalogue.';
         }
@@ -137,8 +145,10 @@ function docsCatalogueMain(): int
     $names = [];
 
     foreach (loadManifest()['packages'] as $package) {
-        if (is_array($package) && is_string($package['name'] ?? null)) {
-            $names[] = $package['name'];
+        $name = $package['name'] ?? null;
+
+        if (is_string($name)) {
+            $names[] = $name;
         }
     }
 

@@ -55,7 +55,7 @@ final class AppScope implements ContainerInterface
     // autoloading on its own, only class_exists()/instantiation does.
     private const REDIS_SIMPLE_CACHE_CLASS = 'Kinetis\SimpleCache\RedisSimpleCache';
 
-    /** @var array<string, Binding> */
+    /** @var array<string, Binding<AppScope>> */
     private array $bindings = [];
 
     private readonly Constructions $constructions;
@@ -73,7 +73,7 @@ final class AppScope implements ContainerInterface
      * What bindRequestScoped() registered, handed as this one array to
      * every RequestScope this scope creates.
      *
-     * @var array<string, Binding>
+     * @var array<string, Binding<RequestScope>>
      */
     private array $requestBindings = [];
 
@@ -111,6 +111,7 @@ final class AppScope implements ContainerInterface
      *
      * @throws LogicException when `$eager` is asked of an unshared binding,
      *     which would have nothing to keep
+     * @param (Closure(AppScope): mixed)|string|null $concrete
      */
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true, bool $eager = false): void
     {
@@ -643,6 +644,7 @@ final class AppScope implements ContainerInterface
             $instance = ($binding->factory)($this);
 
             if ($binding->shared) {
+                // @phpstan-ignore argument.type (Binding::remember()'s object type is what refuses a factory's non-object result)
                 $binding->remember($instance);
             }
 
@@ -650,6 +652,10 @@ final class AppScope implements ContainerInterface
         });
     }
 
+    /**
+     * @param (Closure(AppScope): mixed)|string|null $concrete
+     * @return Closure(AppScope): mixed
+     */
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure
     {
         if ($concrete === null) {

@@ -57,7 +57,16 @@ final class ResponseStream implements StreamInterface
     #[\Override]
     public function readLine(): string
     {
-        while (($end = strpos($this->buffer, "\n")) === false) {
+        while (true) {
+            $end = strpos($this->buffer, "\n");
+
+            if ($end !== false) {
+                $line = substr($this->buffer, 0, $end + 1);
+                $this->buffer = substr($this->buffer, $end + 1);
+
+                return $line;
+            }
+
             $piece = $this->pull();
 
             if ($piece === null) {
@@ -69,11 +78,6 @@ final class ResponseStream implements StreamInterface
 
             $this->buffer .= $piece;
         }
-
-        $line = substr($this->buffer, 0, $end + 1);
-        $this->buffer = substr($this->buffer, $end + 1);
-
-        return $line;
     }
 
     /** Cancels the transport response if the body has not been read to its end. */

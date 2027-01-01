@@ -49,11 +49,20 @@ generated `composer.json` carries no version field:
   supervisor hands connections to the processes it forks.
   Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
-- PHPStan, level 8.
-- Psalm, `--taint-analysis`: type checking and, in the same run,
-  data-flow analysis for injection-style bugs (SQL injection, XSS, ...),
-  which PHPStan does not perform. Results upload to GitHub's
-  code-scanning tab as SARIF.
+- PHPStan, level max with `phpstan/phpstan-strict-rules` and the
+  stricter mixed, `#[\Override]`, callable-signature and array-offset
+  checks, from each package's `phpstan.neon`.
+- Psalm, `--taint-analysis`: data-flow analysis for injection-style
+  bugs (SQL injection, XSS, ...), which PHPStan does not perform. Type
+  strictness is PHPStan's, so each `psalm.xml` stays at
+  `errorLevel="8"`. Results upload to GitHub's code-scanning tab as
+  SARIF.
+- Psalm taint sinks, in the `tools` leg: `tools/check-psalm-taint.php`
+  plants a request value into each Kinetis sink annotated with
+  `@psalm-taint-sink` (`SqlLink::query()` and `execute()`, the query
+  builder's raw-fragment methods, and `HtmlResponse::create()`) and
+  fails unless Psalm reports each one, and nothing for bound, cast or
+  escaped values. A removed annotation fails the build.
 
 A separate job builds the Sphinx documentation with `-W` (warnings fail
 the build), so a broken docs page can't merge silently.
@@ -64,7 +73,7 @@ the build), so a broken docs page can't merge silently.
 whole repository once (not per package: Semgrep doesn't need to know
 about Composer package boundaries). Same SARIF upload as Psalm's.
 
-Three paths are suppressed in `.semgrepignore`, with the reasoning
+These paths are suppressed in `.semgrepignore`, with the reasoning
 recorded there:
 
 - `packages/auth-jwt/tests/Fixtures/RsaKeyPair.php` and
@@ -75,6 +84,13 @@ recorded there:
   test-only `php -S` server whose whole purpose is echoing the request
   back as JSON, so the echoed-request rule's XSS concern has no HTML
   context to apply to.
+- `packages/revolt-http-client/tests/Fixtures/stream-server.php` and
+  `packages/neuron/tests/Fixtures/provider-server.php`: test-only
+  `php -S` servers that echo the request as JSON and take a temporary
+  file path the test itself passes in.
+- `tools/psalm-taint/planted/`: deliberate SQL and HTML injections,
+  never executed, which the Psalm taint-sinks check requires Psalm to
+  report.
 
 `--error` gates the build on a real finding, failing the workflow rather
 than only reporting it.

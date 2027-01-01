@@ -90,14 +90,15 @@ final readonly class RunIndex
     public function settledBefore(int $cutoff, int $limit): array
     {
         $rows = [];
+        /** @var array{workflow_id: string, status: string, updated_at: int|string} $row */
         foreach ($this->link->execute(
             'SELECT workflow_id, status, updated_at FROM ' . self::TABLE
             . " WHERE status IN ('completed', 'failed', '" . self::ABANDONED . "') AND updated_at < ? ORDER BY updated_at LIMIT {$limit}",
             [$cutoff],
         ) as $row) {
             $rows[] = [
-                'workflowId' => (string) $row['workflow_id'],
-                'status' => (string) $row['status'],
+                'workflowId' => $row['workflow_id'],
+                'status' => $row['status'],
                 'updatedAt' => (int) $row['updated_at'],
             ];
         }
@@ -112,8 +113,9 @@ final readonly class RunIndex
     private function ids(string $sql, array $params): array
     {
         $ids = [];
+        /** @var array{workflow_id: string} $row both callers select workflow_id alone */
         foreach ($this->link->execute($sql, $params) as $row) {
-            $ids[] = (string) $row['workflow_id'];
+            $ids[] = $row['workflow_id'];
         }
 
         return $ids;

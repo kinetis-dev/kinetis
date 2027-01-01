@@ -1,10 +1,9 @@
 <?xml version="1.0"?>
 <!--
     errorLevel="8" is Psalm's loosest, most-permissive level (1 is
-    Psalm's strictest), the opposite direction from PHPStan's own
-    `level: 8` in phpstan.neon, which IS PHPStan's strictest level. The
-    two `8`s are not comparable strictness settings despite the shared
-    number.
+    Psalm's strictest), the opposite direction from PHPStan's levels in
+    phpstan.neon, where a higher number is stricter. Type strictness is
+    PHPStan's, at level max; Psalm is here for its taint analysis.
 -->
 <psalm
     errorLevel="8"
@@ -23,6 +22,7 @@
         <file name="release-publish.php" />
         <file name="release-gate.php" />
         <file name="validate-docs-catalogue.php" />
+        <file name="check-psalm-taint.php" />
         <ignoreFiles>
             <directory name="vendor" />
         </ignoreFiles>

@@ -115,7 +115,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
         $stored = $this->head->headerNames[strtolower($name)] ?? null;
 
-        return $stored === null ? [] : $this->head->headers[$stored];
+        return $stored === null ? [] : $this->head->headers[$stored] ?? [];
     }
 
     #[\Override]
@@ -179,7 +179,7 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
         $length = $this->head->headerNames['content-length'] ?? null;
 
-        if ($length !== null && $this->head->headers[$length] !== ['0']) {
+        if ($length !== null && ($this->head->headers[$length] ?? null) !== ['0']) {
             return false;
         }
 
@@ -342,13 +342,13 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
     #[\Override]
     public function withParsedBody($data): static
     {
-        if ($this->delegate !== null) {
-            return $this->delegating($this->delegate->withParsedBody($data));
-        }
-
         // What Nyholm's own withParsedBody() admits.
         if (!\is_array($data) && !\is_object($data) && $data !== null) {
             throw new \InvalidArgumentException('First parameter to withParsedBody MUST be object, array or null');
+        }
+
+        if ($this->delegate !== null) {
+            return $this->delegating($this->delegate->withParsedBody($data));
         }
 
         $new = clone $this;
@@ -507,13 +507,14 @@ final class NativeServerRequest implements ServerRequestInterface, BodylessReque
 
         foreach (explode(';', $header) as $pair) {
             $pair = trim($pair);
+            $equals = strpos($pair, '=');
 
-            if ($pair === '' || !str_contains($pair, '=')) {
+            if ($equals === false) {
                 continue;
             }
 
-            [$name, $value] = explode('=', $pair, 2);
-            $name = trim($name);
+            $name = trim(substr($pair, 0, $equals));
+            $value = substr($pair, $equals + 1);
 
             if ($name === '' || array_key_exists($name, $cookies)) {
                 continue;

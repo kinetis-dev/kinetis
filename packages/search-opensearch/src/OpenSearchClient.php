@@ -35,14 +35,18 @@ final readonly class OpenSearchClient extends AbstractSearchClient
     #[\Override]
     protected function send(SearchCall $call, array $params): array
     {
+        // opensearch-php types each endpoint's parameters as that
+        // endpoint's own array shape. AbstractSearchClient assembles them,
+        // but the shape belongs to the SearchCall arm rather than to
+        // send()'s one parameter, so no signature here carries it.
         try {
             /** @var array<string, mixed> */
             return match ($call) {
-                SearchCall::Index => $this->client->index($params),
-                SearchCall::Get => $this->client->get($params),
-                SearchCall::Delete => $this->client->delete($params),
-                SearchCall::Search => $this->client->search($params),
-                SearchCall::Bulk => $this->client->bulk($params),
+                SearchCall::Index => $this->client->index($params), // @phpstan-ignore argument.type
+                SearchCall::Get => $this->client->get($params), // @phpstan-ignore argument.type
+                SearchCall::Delete => $this->client->delete($params), // @phpstan-ignore argument.type
+                SearchCall::Search => $this->client->search($params), // @phpstan-ignore argument.type
+                SearchCall::Bulk => $this->client->bulk($params), // @phpstan-ignore argument.type
             };
         } catch (HttpExceptionInterface $e) {
             throw SearchRequestException::status($e->getStatusCode(), $e);

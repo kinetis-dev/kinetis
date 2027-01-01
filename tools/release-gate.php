@@ -156,7 +156,7 @@ function readGitHubApi(string $path, string $token): array
  * Every field it filtered by is checked again here, because a filter is
  * a request and these four values are what the gate's decision means.
  *
- * @param array<string, mixed> $record
+ * @param array<array-key, mixed> $record
  */
 function isRequiredRun(array $record, string $sha): bool
 {
@@ -169,7 +169,7 @@ function isRequiredRun(array $record, string $sha): bool
 /**
  * One run's state.
  *
- * @param array<string, mixed> $record
+ * @param array<array-key, mixed> $record
  * @return 'success'|'failed'|'pending'
  */
 function runState(array $record): string
@@ -222,12 +222,12 @@ function workflowStates(string $repo, string $sha, callable $read): array
     $seen = [];
 
     foreach ($body['workflow_runs'] as $record) {
-        if (!is_array($record) || !isRequiredRun($record, $sha)) {
+        $path = is_array($record) ? $record['path'] ?? null : null;
+
+        if (!is_array($record) || !is_string($path) || !isRequiredRun($record, $sha)) {
             continue;
         }
 
-        /** @var string $path */
-        $path = $record['path'];
         $seen[$path][] = runState($record);
     }
 

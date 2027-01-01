@@ -106,6 +106,7 @@ final class ClusterClient implements RoutedExecutor
                 bool $asking,
                 #[\SensitiveParameter] Deadline $deadline,
             ): mixed => $asking
+                // @phpstan-ignore offsetAccess.notFound (pipeline() answers one reply per command, so two here)
                 ? $client->pipeline([['ASKING', []], [$command, $arguments]], $deadline)[1]
                 : $client->pipeline([[$command, $arguments]], $deadline)[0],
         );

@@ -417,6 +417,7 @@ final class JsonSchema
 
         $base = $item['enumClass'] !== null
             ? self::enumSchema($item['enumClass'], $scalarType)
+            // @phpstan-ignore offsetAccess.notFound (a scalar element is one of Hydrator's LIST_ITEM_SCALAR_TYPES)
             : ['type' => self::WIRE_TYPES[$scalarType]];
 
         return self::withRuleKeywords($base, $item['constraints']);
@@ -465,7 +466,7 @@ final class JsonSchema
     {
         /** @var class-string<BackedEnum> $enum */
         return [
-            'type' => self::WIRE_TYPES[$backingType],
+            'type' => self::WIRE_TYPES[$backingType], // @phpstan-ignore offsetAccess.notFound (a backed enum's backing type is int or string)
             'enum' => array_map(static fn (BackedEnum $case): int|string => $case->value, $enum::cases()),
         ];
     }

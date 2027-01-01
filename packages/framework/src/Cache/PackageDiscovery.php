@@ -351,7 +351,8 @@ final class PackageDiscovery
                 continue;
             }
 
-            $kinetis = $package['extra']['kinetis'] ?? null;
+            $extra = $package['extra'] ?? null;
+            $kinetis = is_array($extra) ? $extra['kinetis'] ?? null : null;
             $name = $package['name'] ?? null;
             $installPath = $package['install-path'] ?? null;
 
@@ -359,7 +360,8 @@ final class PackageDiscovery
                 continue;
             }
 
-            $psr4 = $package['autoload']['psr-4'] ?? null;
+            $autoload = $package['autoload'] ?? null;
+            $psr4 = is_array($autoload) ? $autoload['psr-4'] ?? null : null;
 
             $participants[] = [
                 'name' => $name,

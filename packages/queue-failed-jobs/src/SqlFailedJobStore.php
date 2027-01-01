@@ -166,17 +166,16 @@ final readonly class SqlFailedJobStore implements FailedJobRecorderInterface
      */
     private static function fromRow(array $row): StoredFailedJob
     {
-        $connection = $row['queue_connection'];
-
-        return new StoredFailedJob((string) $row['id'], new FailedJob(
-            $connection === null ? null : (string) $connection,
+        /** @var array{id: string, queue_connection: ?string, queue: mixed, class: mixed, args: string, max_attempts: mixed, attempts: mixed, exception_class: string, exception_message: string, failed_at: mixed} $row the character columns arrive as strings */
+        return new StoredFailedJob($row['id'], new FailedJob(
+            $row['queue_connection'],
             QueueContract::storedQueueName($row['queue']),
             QueueContract::storedClass($row['class']),
-            QueueContract::storedArgs(QueueContract::storedJsonArray((string) $row['args'], 'args')),
+            QueueContract::storedArgs(QueueContract::storedJsonArray($row['args'], 'args')),
             QueueContract::storedNullableInt($row['max_attempts'], 'max_attempts', 0),
             QueueContract::storedInt($row['attempts'], 'attempts', 1),
-            (string) $row['exception_class'],
-            (string) $row['exception_message'],
+            $row['exception_class'],
+            $row['exception_message'],
             QueueContract::storedInt($row['failed_at'], 'failed_at', 0),
         ));
     }

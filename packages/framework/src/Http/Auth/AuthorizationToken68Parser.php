@@ -112,7 +112,7 @@ final class AuthorizationToken68Parser
             return null;
         }
 
-        return self::parseValue($values[0], $expectedScheme);
+        return self::parseValue(array_first($values), $expectedScheme);
     }
 
     /**
@@ -123,7 +123,7 @@ final class AuthorizationToken68Parser
     {
         self::assertSchemeToken($expectedScheme);
 
-        if (!preg_match(self::SPLIT_PATTERN, $value, $matches)) {
+        if (preg_match(self::SPLIT_PATTERN, $value, $matches) !== 1) {
             return null;
         }
 
@@ -133,7 +133,7 @@ final class AuthorizationToken68Parser
             return null;
         }
 
-        if (!preg_match(self::CREDENTIAL_PATTERN, $credential)) {
+        if (preg_match(self::CREDENTIAL_PATTERN, $credential) !== 1) {
             return null;
         }
 

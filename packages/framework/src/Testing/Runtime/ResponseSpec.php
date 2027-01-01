@@ -200,11 +200,21 @@ final readonly class ResponseSpec
      */
     private static function strings(mixed $value, string $field): array
     {
-        if (!is_array($value) || !array_is_list($value) || array_any($value, static fn (mixed $entry): bool => !is_string($entry))) {
+        if (!is_array($value) || !array_is_list($value)) {
             throw MalformedResponseSpecException::wrongType($field, 'a list of strings');
         }
 
-        return $value;
+        $strings = [];
+
+        foreach ($value as $entry) {
+            if (!is_string($entry)) {
+                throw MalformedResponseSpecException::wrongType($field, 'a list of strings');
+            }
+
+            $strings[] = $entry;
+        }
+
+        return $strings;
     }
 
     /**
@@ -222,7 +232,7 @@ final readonly class ResponseSpec
         $pairs = [];
 
         foreach ($value as $pair) {
-            if (!is_array($pair) || array_keys($pair) !== [0, 1] || !is_string($pair[0]) || !is_string($pair[1])) {
+            if (!is_array($pair) || array_keys($pair) !== [0, 1] || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
                 throw MalformedResponseSpecException::wrongType($field, 'a list of name/value pairs');
             }
 
@@ -252,6 +262,7 @@ final readonly class ResponseSpec
      * handler directly; it captures the observed request on the way through.
      *
      * @param Closure(ObservedRequest): void $observe
+     * @return Closure(\Psr\Http\Message\ServerRequestInterface): ResponseInterface
      */
     public function asHandler(Closure $observe): Closure
     {

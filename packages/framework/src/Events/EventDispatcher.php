@@ -66,7 +66,10 @@ final readonly class EventDispatcher implements EventDispatcherInterface
                         // never does).
                         $this->listenerInvoker->invoke($listener['class'], $listener['method'], $event, $this->scope);
                     } else {
-                        $this->scope->get($listener['class'])->{$listener['method']}($event);
+                        /** @var object $instance */
+                        $instance = $this->scope->get($listener['class']);
+                        // The registry found the method on its class at discovery.
+                        $instance->{$listener['method']}($event); // @phpstan-ignore method.dynamicName
                     }
 
                     $telemetry->listenerReturned($listenerToken, null);

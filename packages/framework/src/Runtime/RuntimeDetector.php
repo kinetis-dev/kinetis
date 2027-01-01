@@ -55,8 +55,8 @@ final class RuntimeDetector
         ?string $roadRunnerMode = null,
     ): RuntimeAdapterInterface {
         $frankenPhpAvailable ??= function_exists('frankenphp_handle_request');
-        $lambdaRuntimeApi ??= getenv('AWS_LAMBDA_RUNTIME_API') ?: null;
-        $roadRunnerMode ??= getenv('RR_MODE') ?: null;
+        $lambdaRuntimeApi ??= self::environment('AWS_LAMBDA_RUNTIME_API');
+        $roadRunnerMode ??= self::environment('RR_MODE');
 
         if ($frankenPhpAvailable) {
             return new FrankenPhpAdapter($trustedProxies);
@@ -102,5 +102,13 @@ final class RuntimeDetector
         }
 
         return new FpmAdapter($trustedProxies);
+    }
+
+    /** The variable's value, or null when it is unset, empty or "0". */
+    private static function environment(string $name): ?string
+    {
+        $value = getenv($name);
+
+        return $value === false || $value === '' || $value === '0' ? null : $value;
     }
 }

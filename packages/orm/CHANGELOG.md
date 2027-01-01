@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.20.1
+
+### Fixed
+
+- `flush()` refuses an owned relationship holding an object of an unmapped subclass of its target with `InvalidEntityStateException`, as `persist()` refuses an unmapped class, before any SQL. It failed with a PHP `Error` instead.
+
 ## 1.20.0
 
 ### Added

@@ -289,6 +289,46 @@ final class BedrockProviderTest extends TestCase
         iterator_to_array(new BedrockProvider($bedrock->client(), self::HAIKU)->stream(new UserMessage('ping')));
     }
 
+    public function test_a_streamed_delta_without_a_block_index_is_refused(): void
+    {
+        $bedrock = new RecordingBedrock(RecordingBedrock::frames(
+            EventStreamFrame::event('contentBlockDelta', ['delta' => ['text' => 'Hel']]),
+            EventStreamFrame::event('messageStop', ['stopReason' => 'end_turn']),
+        ));
+
+        $this->expectExceptionObject(new ProviderException('Bedrock answered without a valid content block index.'));
+
+        iterator_to_array(new BedrockProvider($bedrock->client(), self::HAIKU)->stream(new UserMessage('ping')));
+    }
+
+    public function test_streamed_redacted_reasoning_that_is_not_base64_is_refused(): void
+    {
+        $bedrock = new RecordingBedrock(RecordingBedrock::frames(
+            EventStreamFrame::event('contentBlockDelta', ['contentBlockIndex' => 0, 'delta' => ['reasoningContent' => ['redactedContent' => 'not base64!']]]),
+            EventStreamFrame::event('messageStop', ['stopReason' => 'end_turn']),
+        ));
+
+        $this->expectExceptionObject(new ProviderException('Bedrock answered without a valid redacted reasoning.'));
+
+        iterator_to_array(new BedrockProvider($bedrock->client(), self::HAIKU)->stream(new UserMessage('ping')));
+    }
+
+    public function test_a_tool_use_answer_without_a_tool_name_is_refused(): void
+    {
+        $bedrock = new RecordingBedrock(RecordingBedrock::json([
+            'output' => ['message' => ['role' => 'assistant', 'content' => [
+                ['toolUse' => ['toolUseId' => 'tooluse_1', 'input' => ['id' => 'A-7']]],
+            ]]],
+            'stopReason' => 'tool_use',
+        ]));
+
+        $this->expectExceptionObject(new ProviderException('Bedrock answered without a valid tool name.'));
+
+        new BedrockProvider($bedrock->client(), self::HAIKU)
+            ->setTools([LookupOrder::make()])
+            ->chat(new UserMessage('Where is A-7?'));
+    }
+
     public function test_set_http_client_changes_nothing(): void
     {
         $bedrock = new RecordingBedrock(RecordingBedrock::json(self::ANSWER));

@@ -50,6 +50,7 @@ final readonly class OrmFactoryRegistry
         $factories = [];
 
         foreach ($links as $connection => $link) {
+            // @phpstan-ignore cast.useless (PHP stores a numeric-string key such as "42" as an int)
             $factories[$connection] = OrmFactory::create($link, $metadata, (string) $connection);
         }
 
@@ -93,6 +94,7 @@ final readonly class OrmFactoryRegistry
         $factories = $this->factories;
 
         foreach ($links as $connection => $link) {
+            // @phpstan-ignore cast.useless (PHP stores a numeric-string key such as "42" as an int)
             $factories[$connection] = $this->factory((string) $connection)->on($link);
         }
 

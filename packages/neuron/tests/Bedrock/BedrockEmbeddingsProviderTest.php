@@ -51,4 +51,13 @@ final class BedrockEmbeddingsProviderTest extends TestCase
 
         new BedrockEmbeddingsProvider($bedrock->client())->embedText('text');
     }
+
+    public function test_an_embedding_that_is_not_a_list_of_numbers_is_refused(): void
+    {
+        $bedrock = new RecordingBedrock(RecordingBedrock::json(['embedding' => [0.25, '0.5']]));
+
+        $this->expectExceptionObject(new ProviderException('Bedrock answered an embedding that is not a list of numbers.'));
+
+        new BedrockEmbeddingsProvider($bedrock->client())->embedText('text');
+    }
 }

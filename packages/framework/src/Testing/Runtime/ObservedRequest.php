@@ -32,7 +32,7 @@ final readonly class ObservedRequest
      *     coerces a numeric-string array key, on every adapter alike
      * @param array<array-key, array<string>> $headers
      * @param array<string, string> $cookieParams
-     * @param array<string, mixed>|null $parsedBody
+     * @param array<array-key, mixed>|null $parsedBody
      * @param list<array{field: string, filename: ?string, mediaType: ?string, error: int, contents: string}> $uploadedFiles
      *     one entry per uploaded file, `field` the full dotted path it
      *     nests under (`docs.0`), so a duplicated or nested file name

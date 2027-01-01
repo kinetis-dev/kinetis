@@ -147,6 +147,16 @@ final class ReleasePlanTest extends TestCase
         self::assertCount(1, checkResolution($manifest, 'persistence', ['persistence' => true], $refs));
     }
 
+    public function test_a_sibling_missing_from_the_manifest_is_named(): void
+    {
+        $manifest = self::manifest(['persistence' => '1.0.1']);
+        $manifest['packages']['persistence']['requires'] = ['framework'];
+
+        $this->expectExceptionObject(new \InvalidArgumentException('persistence: requires framework, which is not a manifest package'));
+
+        checkResolution($manifest, 'persistence', ['persistence' => true], self::refs([]));
+    }
+
     public function test_the_two_sources_union_rather_than_shadow_each_other(): void
     {
         $manifest = self::manifest(['framework' => '1.4.2', 'persistence' => '1.0.1']);
@@ -263,12 +273,12 @@ final class ReleasePlanTest extends TestCase
         $plan = buildPlan($manifest, null, $refs, self::published(['demo' => ['1.0.0']]));
 
         self::assertSame(['demo'], array_column($plan, 'key'));
-        self::assertStringContainsString('version jumped from 1.0.0 to 1.0.2', $plan[0]['problems'][0]);
+        self::assertStringContainsString('version jumped from 1.0.0 to 1.0.2', $plan[0]['problems'][0] ?? '');
     }
 
     /**
      * @param array<string, string> $versions
-     * @return array<string, mixed>
+     * @return array{packages: array<string, array<array-key, mixed>>}
      */
     private static function manifest(array $versions): array
     {

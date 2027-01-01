@@ -281,6 +281,13 @@ jobs:
         if: matrix.package.needsIntl
         run: docker run --rm -v "$PWD":/app -w /app/${{ matrix.package.dir }} kinetis-php sh -c "apk add --no-cache icu-dev >/dev/null && docker-php-ext-install intl >/dev/null && php vendor/bin/psalm --taint-analysis --no-progress --report=psalm.sarif --report-show-info=false"
 
+      # Psalm must report a request value reaching each annotated Kinetis
+      # SQL sink. The check reads the persistence and query-builder
+      # sources from the checkout, so a removed annotation fails here.
+      - name: Psalm taint sinks
+        if: matrix.package.name == 'tools'
+        run: docker run --rm -v "$PWD":/app -w /app kinetis-php php tools/check-psalm-taint.php
+
       - name: Upload Psalm SARIF to code scanning
         # Requires GitHub Code Security enabled on the repo to work while
         # private (free automatically once public): soft-fails until

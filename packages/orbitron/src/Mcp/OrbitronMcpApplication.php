@@ -615,6 +615,7 @@ final readonly class OrbitronMcpApplication implements McpApplication
      */
     private static function members(stdClass $arguments, array $known): array
     {
+        /** @var array<string, mixed> $values a decoded JSON object's members */
         $values = get_object_vars($arguments);
         $unknown = array_diff(array_keys($values), $known);
 

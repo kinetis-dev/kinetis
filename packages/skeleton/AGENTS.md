@@ -185,9 +185,14 @@ Once Orbitron is ready, every task runs the same way:
    ```sh
    docker compose exec app vendor/bin/phpunit --filter SomeTest
    docker compose exec app vendor/bin/phpstan analyse
+   docker compose exec app vendor/bin/psalm --taint-analysis
    ```
 
-   `phpstan.neon` registers three Kinetis rules on top of level 8.
+   `phpstan.neon` runs PHPStan at level `max` with
+   `phpstan/phpstan-strict-rules`, `checkImplicitMixed`,
+   `checkMissingOverrideMethodAttribute`, `checkMissingCallableSignature`
+   and both `reportPossiblyNonexistent*ArrayOffset` checks, and registers
+   three Kinetis rules.
    `NoStaticPropertiesRule` flags a `static` property, which survives
    every request the worker goes on to handle; `NoBlockingIoRule` flags
    a call that waits synchronously instead of yielding, holding the
@@ -198,7 +203,13 @@ Once Orbitron is ready, every task runs the same way:
    client has left, inject `Kinetis\Runtime\ClientConnectionInterface`
    and call `isGone()`; "When the client leaves" in
    `kinetis://docs/runtime-adapters` lists what each runtime reports.
-   They are guardrails over three specific mistakes, not a
+   Psalm runs only for `--taint-analysis`; leave `psalm.xml` at
+   `errorLevel="8"`. Kinetis's SQL entry points are sinks: the SQL text
+   of `SqlLink::query()` and `execute()` and the query builder's `*Raw()`
+   fragments, and the markup of `HtmlResponse::create()`. Fix a
+   `TaintedSql` by binding the value as a parameter and a `TaintedHtml`
+   by escaping it with `htmlspecialchars()`, never by suppressing either.
+   These are guardrails over specific mistakes, not a
    proof that the change is correct on a persistent worker; step 5 is
    still yours to do.
 5. Close the change out concisely: request-scoped state stays

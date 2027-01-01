@@ -94,7 +94,7 @@ final readonly class ElicitationResponse
      */
     private static function value(mixed $value, array $schema, string $where): string|int|float|bool|array
     {
-        return match ($schema['type']) {
+        return match ($schema['type'] ?? null) {
             'string' => self::string($value, $schema, $where),
             'number', 'integer' => self::number($value, $schema, $where),
             'boolean' => is_bool($value) ? $value : throw JsonRpcException::invalidParams("{$where} must be a boolean."),
@@ -141,7 +141,7 @@ final readonly class ElicitationResponse
             throw JsonRpcException::invalidParams("{$where} must be a number.");
         }
 
-        if ($schema['type'] === 'integer') {
+        if (($schema['type'] ?? null) === 'integer') {
             // JSON has one number type: `5.0` is an integer value too.
             if (is_float($value) && (!is_finite($value) || $value !== floor($value))) {
                 throw JsonRpcException::invalidParams("{$where} must be an integer.");
@@ -167,8 +167,8 @@ final readonly class ElicitationResponse
             throw JsonRpcException::invalidParams("{$where} must be a list of strings.");
         }
 
-        /** @var array<string, mixed> $items */
-        $items = $schema['items'];
+        /** @var array<string, mixed> $items ElicitationRequest admits an array schema only with its items */
+        $items = $schema['items'] ?? [];
         $choices = self::choices($items) ?? [];
 
         foreach ($value as $item) {

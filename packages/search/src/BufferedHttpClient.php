@@ -80,13 +80,13 @@ final readonly class BufferedHttpClient implements ClientInterface
      * Symfony's, which this one is not, so whatever a request arrives
      * with is dropped rather than merged with.
      *
-     * @param array<string, array<string>> $headers
-     * @return array<string, string|array<string>>
+     * @param array<array<string>> $headers
+     * @return array<string|array<string>>
      */
     private static function identityEncoded(array $headers): array
     {
         foreach (array_keys($headers) as $name) {
-            if (strcasecmp($name, 'Accept-Encoding') === 0) {
+            if (strcasecmp((string) $name, 'Accept-Encoding') === 0) {
                 unset($headers[$name]);
             }
         }

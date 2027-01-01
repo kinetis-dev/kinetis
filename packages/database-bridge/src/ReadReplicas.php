@@ -49,6 +49,7 @@ final class ReadReplicas
 
     private ?LoggerInterface $logger = null;
 
+    /** @var Closure(): float */
     private readonly Closure $clock;
 
     /**
@@ -129,7 +130,7 @@ final class ReadReplicas
             );
         }
 
-        return $this->pool($up[\random_int(0, \count($up) - 1)]);
+        return $this->pool($up[\array_rand($up)]);
     }
 
     /**
@@ -181,11 +182,11 @@ final class ReadReplicas
         }
 
         if (($this->downUntil[$index] ?? 0.0) > ($this->clock)()) {
-            throw new ConnectionException("The read replica {$this->hosts[$index]} is down.");
+            throw new ConnectionException("The read replica {$this->host($index)} is down.");
         }
 
         if (isset($this->connecting[$index])) {
-            throw new ConnectionException("The read replica {$this->hosts[$index]} is connecting.");
+            throw new ConnectionException("The read replica {$this->host($index)} is connecting.");
         }
 
         $pool = $this->pool($index);
@@ -221,7 +222,7 @@ final class ReadReplicas
         $this->connecting[$index] = true;
 
         try {
-            $pool = ($this->connect)($this->hosts[$index]);
+            $pool = ($this->connect)($this->host($index));
         } catch (ConnectionException $e) {
             $this->down($index, $e);
 
@@ -235,13 +236,22 @@ final class ReadReplicas
         return $this->pools[$index] = $pool;
     }
 
+    /**
+     * The host at $index: every index here is a position in $this->hosts,
+     * from readinessChecks() or pick().
+     */
+    private function host(int $index): string
+    {
+        return $this->hosts[$index] ?? throw new \LogicException("No read replica has the index {$index}.");
+    }
+
     private function down(int $index, Throwable $failure): void
     {
         $this->downUntil[$index] = ($this->clock)() + self::COOLDOWN_SECONDS;
         $this->logger?->warning('A read replica of the {connection} database connection is down for {cooldown} seconds: {host}: {message}', [
             'connection' => $this->connection,
             'cooldown' => self::COOLDOWN_SECONDS,
-            'host' => $this->hosts[$index],
+            'host' => $this->host($index),
             'message' => $failure->getMessage(),
         ]);
     }

@@ -370,13 +370,13 @@ final class RedisSimpleCache implements
      * shared $ttl is a loop of individual SET...EX calls, not one atomic
      * round trip.
      *
-     * @param iterable<string, mixed> $values
+     * @param iterable<mixed, mixed> $values
      */
     #[\Override]
     public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool
     {
         foreach ($values as $key => $value) {
-            $this->set((string) $key, $value, $ttl);
+            $this->set(self::keyString($key), $value, $ttl);
         }
 
         return true;
@@ -430,8 +430,20 @@ final class RedisSimpleCache implements
                 return null;
             }
 
-            $cursor = (string) $page[0];
-            $keys = array_map(strval(...), $page[1]);
+            $next = $page[0] ?? null;
+
+            if (!is_string($next) && !is_int($next)) {
+                return null;
+            }
+
+            $cursor = (string) $next;
+            $keys = [];
+
+            foreach ($page[1] as $key) {
+                if (is_string($key)) {
+                    $keys[] = $key;
+                }
+            }
 
             // One node still spans many slots, and a cluster rejects a
             // multi-key command whose keys do not all share one, so only
@@ -489,7 +501,7 @@ final class RedisSimpleCache implements
     }
 
     /**
-     * @param iterable<mixed, string> $keys
+     * @param iterable<mixed, mixed> $keys
      * @return list<string>
      */
     private static function normalizeKeys(iterable $keys): array
@@ -497,12 +509,29 @@ final class RedisSimpleCache implements
         $normalized = [];
 
         foreach ($keys as $key) {
-            $key = (string) $key;
+            $key = self::keyString($key);
             self::assertValidKey($key);
             $normalized[] = $key;
         }
 
         return $normalized;
+    }
+
+    /**
+     * PSR-16 keys are strings; an int is the key PHP made of a numeric
+     * string in an array.
+     */
+    private static function keyString(mixed $key): string
+    {
+        if (is_int($key)) {
+            return (string) $key;
+        }
+
+        if (!is_string($key)) {
+            throw InvalidArgumentException::forKey(get_debug_type($key), 'must be a string.');
+        }
+
+        return $key;
     }
 
     /**

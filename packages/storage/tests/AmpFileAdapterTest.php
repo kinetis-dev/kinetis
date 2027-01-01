@@ -496,6 +496,30 @@ final class AmpFileAdapterTest extends TestCase
         self::assertSame(['untouched.txt'], $this->rootEntries());
     }
 
+    /**
+     * Flysystem names a visibility with a string, so any other value is
+     * refused rather than cast, a Stringable naming a real visibility
+     * included.
+     */
+    public function test_write_refuses_a_visibility_that_is_not_a_string(): void
+    {
+        $visibility = new class implements \Stringable {
+            public function __toString(): string
+            {
+                return Visibility::PUBLIC;
+            }
+        };
+
+        try {
+            $this->adapter->write('never.txt', 'x', new Config([Config::OPTION_VISIBILITY => $visibility]));
+            self::fail('Expected InvalidVisibilityProvided.');
+        } catch (InvalidVisibilityProvided) {
+            // Expected.
+        }
+
+        self::assertSame([], $this->rootEntries());
+    }
+
     public function test_write_stream_with_an_invalid_explicit_visibility_never_touches_a_preexisting_file(): void
     {
         $this->adapter->write('untouched-stream.txt', 'original content', new Config());

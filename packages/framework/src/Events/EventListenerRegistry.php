@@ -93,9 +93,8 @@ final class EventListenerRegistry
 
             usort(
                 $this->listeners[$item['eventClass']],
-                static fn (array $a, array $b): int => $b['priority'] <=> $a['priority']
-                    ?: $a['class'] <=> $b['class']
-                    ?: $a['method'] <=> $b['method'],
+                static fn (array $a, array $b): int => [$b['priority'], $a['class'], $a['method']]
+                    <=> [$a['priority'], $b['class'], $b['method']],
             );
         }
 
@@ -291,9 +290,8 @@ final class EventListenerRegistry
 
         usort(
             $validated,
-            static fn (array $a, array $b): int => $b['priority'] <=> $a['priority']
-                ?: $a['class'] <=> $b['class']
-                ?: $a['method'] <=> $b['method'],
+            static fn (array $a, array $b): int => [$b['priority'], $a['class'], $a['method']]
+                <=> [$a['priority'], $b['class'], $b['method']],
         );
 
         return ['validated' => $validated, 'classes' => $classes];
@@ -301,6 +299,7 @@ final class EventListenerRegistry
 
     /**
      * @param array<array-key, mixed> $entry
+     * @phpstan-assert-if-true array{class: mixed, method: mixed, priority: mixed, queued: mixed} $entry
      */
     private static function hasExactListenerKeys(array $entry): bool
     {

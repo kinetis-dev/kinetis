@@ -191,6 +191,7 @@ final readonly class MetadataRegistry
                     throw MappingException::relationship($class, $property['name'], $crossing);
                 }
 
+                // @phpstan-ignore offsetAccess.notFound (entity() picks the identifier among the mapped properties)
                 $identifier = array_column($target['properties'], null, 'name')[$target['id']];
                 /** @var 'int'|'string'|'converted' $type an identifier is typed int or string, or converted */
                 $type = $identifier['type'];
@@ -315,7 +316,9 @@ final readonly class MetadataRegistry
         $registry = self::fromClasses($classes);
 
         foreach ($registry->entities as $i => $current) {
+            // @phpstan-ignore offsetAccess.notFound (fromClasses() maps each of $classes once, so the lists have one count)
             if ($entries[$i] !== $current) {
+                // @phpstan-ignore offsetAccess.notFound (fromClasses() maps each of $classes once, so the lists have one count)
                 throw MappingException::staleMetadata($classes[$i]);
             }
         }
@@ -485,6 +488,7 @@ final readonly class MetadataRegistry
         };
 
         if (
+            // @phpstan-ignore offsetAccess.notFound (entity() picks the identifier among the mapped properties)
             $properties[$id]['enum'] !== null
             || $properties[$id]['target'] !== null
             || !in_array($properties[$id]['type'], ['int', 'string', 'converted'], true)
@@ -513,6 +517,7 @@ final readonly class MetadataRegistry
             throw MappingException::version($name, "the identifier property \"{$id}\" cannot also be the version");
         }
 
+        // @phpstan-ignore offsetAccess.notFound (the version is one of the mapped properties)
         $mapping = $version === null ? null : $properties[$version];
 
         if ($mapping !== null && ($mapping['type'] !== 'int' || $mapping['nullable'] || $mapping['enum'] !== null)) {

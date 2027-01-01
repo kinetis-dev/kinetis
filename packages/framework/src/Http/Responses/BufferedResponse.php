@@ -246,6 +246,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
         $stored = $this->names[$lower] ?? null;
 
         if ($stored !== null) {
+            // @phpstan-ignore offsetAccess.notFound ($this->names indexes $this->headers)
             return $this->headers[$stored];
         }
 
@@ -261,7 +262,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
     /**
      * Replaces the header, moving it to the end, as Nyholm does.
      *
-     * @param string|int|float|list<string|int|float> $value
+     * @param string|int|float|array<string|int|float> $value
      */
     #[\Override]
     public function withHeader(string $name, $value): static
@@ -284,7 +285,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
      * Appends to the header in its place, under the name it has, as
      * Nyholm does.
      *
-     * @param string|int|float|list<string|int|float> $value
+     * @param string|int|float|array<string|int|float> $value
      */
     #[\Override]
     public function withAddedHeader(string $name, $value): static
@@ -307,6 +308,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
 
         $new = clone $this;
         $new->fold();
+        // @phpstan-ignore offsetAccess.notFound (fold() moved a default into $names, so one of the two checks above put $lower there)
         unset($new->headers[$new->names[$lower]], $new->names[$lower], $new->lines[$lower]);
 
         return $new;
@@ -391,7 +393,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
     }
 
     /**
-     * @param string|int|float|list<string|int|float> $value
+     * @param string|int|float|array<string|int|float> $value
      */
     private function add(string $name, mixed $value): void
     {
@@ -405,6 +407,7 @@ final class BufferedResponse implements \Psr\Http\Message\ResponseInterface
             return;
         }
 
+        // @phpstan-ignore offsetAccess.notFound ($this->names indexes $this->headers)
         $this->set($stored, $lower, [...$this->headers[$stored], ...$values]);
     }
 

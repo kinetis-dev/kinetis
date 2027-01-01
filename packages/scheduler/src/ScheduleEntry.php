@@ -209,7 +209,9 @@ final readonly class ScheduleEntry
 
         // The library accepts aliases such as @daily and reads a sixth
         // field as a year; neither is part of the five-field contract.
-        if (\count(preg_split('/\s+/', trim($cron), -1, PREG_SPLIT_NO_EMPTY) ?: []) !== 5) {
+        $fields = preg_split('/\s+/', trim($cron), -1, PREG_SPLIT_NO_EMPTY);
+
+        if ($fields === false || \count($fields) !== 5) {
             throw InvalidScheduleException::forClass(
                 $class,
                 "the cron expression \"{$cron}\" must have exactly five fields: minute, hour, day of month, month and day of week.",
@@ -306,7 +308,10 @@ final readonly class ScheduleEntry
     public function target(): string
     {
         if ($this->command !== null) {
-            return implode(' ', [$this->command, ...$this->arguments]);
+            /** @var list<string> $argv a command entry's arguments are its argv */
+            $argv = $this->arguments;
+
+            return implode(' ', [$this->command, ...$argv]);
         }
 
         return $this->arguments === []

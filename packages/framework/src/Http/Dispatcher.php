@@ -188,6 +188,7 @@ final class Dispatcher
             return ErrorResponse::create(415, $e->getMessage());
         }
 
+        /** @var object $controller */
         $controller = $scope->get($route->controllerClass);
 
         // Router only ever registers public methods (getMethods(IS_PUBLIC)),
@@ -201,7 +202,7 @@ final class Dispatcher
             $invokeToken = $telemetry->controllerInvoked($route->controllerClass, $route->controllerMethod);
 
             try {
-                $result = $controller->{$route->controllerMethod}(...$arguments);
+                $result = $controller->{$route->controllerMethod}(...$arguments); // @phpstan-ignore method.dynamicName
                 $telemetry->controllerReturned($invokeToken, null);
             } catch (Throwable $e) {
                 $telemetry->controllerReturned($invokeToken, $e);
@@ -209,7 +210,7 @@ final class Dispatcher
                 throw $e;
             }
         } else {
-            $result = $controller->{$route->controllerMethod}(...$arguments);
+            $result = $controller->{$route->controllerMethod}(...$arguments); // @phpstan-ignore method.dynamicName
         }
 
         // A controller returning a ResponseInterface directly (a 404 when
@@ -324,6 +325,7 @@ final class Dispatcher
                 }
 
                 $bodyParameter = $name;
+                // @phpstan-ignore offsetAccess.notFound (resolveSource() answers 'body' only for a parameter carrying #[Body])
                 $bodyRoot = $parameter->getAttributes(Body::class)[0]->newInstance()->root();
 
                 if ($bodyRoot === '') {
@@ -480,6 +482,7 @@ final class Dispatcher
                     'uploadedFile' => $this->resolveUploadedFileFromPlan($uploads[$name] ?? null, $name, $param),
                     'body' => $this->resolveBodyFromPlan($param, $request, $uploads),
                     'query' => $this->resolveScalarFromPlan(self::rawQueryValue($request, $name, $param), $name, $param),
+                    // @phpstan-ignore offsetAccess.notFound (derivePlan() gives 'path' only to a name the route's pattern captures)
                     'path' => $this->resolveScalarFromPlan($match->pathParams[$name], $name, $param),
                     'container' => self::resolveFromContainer($scope, $param),
                     default => $param['hasDefault'] ? $param['defaultValue'] : throw UnresolvableParameterException::forParameter($name),
@@ -650,7 +653,7 @@ final class Dispatcher
      * (the document's own named members) is always unwrapped back to a
      * plain array here; only values *nested* inside it stay marked.
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      * @throws MalformedRequestBodyException
      */
     private function decodeJsonBody(string $body): array
@@ -675,7 +678,7 @@ final class Dispatcher
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     private function parsedBodyAsArray(ServerRequestInterface $request): array
     {
@@ -940,7 +943,8 @@ final class Dispatcher
                 continue;
             }
 
-            [$key, $value] = str_contains($pair, '=') ? explode('=', $pair, 2) : [$pair, ''];
+            $equals = strpos($pair, '=');
+            [$key, $value] = $equals === false ? [$pair, ''] : [substr($pair, 0, $equals), substr($pair, $equals + 1)];
 
             // '+' means a literal space in a query string/form body
             // (RFC 1866); urldecode(), not rawurldecode(), is what

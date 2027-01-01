@@ -119,7 +119,10 @@ final readonly class TransactionalEventDispatcher
             if ($queued) {
                 $this->listenerInvoker->invoke($class, $method, $event, $this->scope);
             } else {
-                $this->scope->get($class)->{$method}($event);
+                /** @var object $listener */
+                $listener = $this->scope->get($class);
+                // The listener registry found the method on its class at discovery.
+                $listener->{$method}($event); // @phpstan-ignore method.dynamicName
             }
 
             $telemetry->listenerReturned($token, null);
@@ -129,8 +132,11 @@ final readonly class TransactionalEventDispatcher
             // The request scope may be disposed by the time the transaction
             // commits; the application's logger still takes the report.
             SafeLogger::logFrom(
-                fn (): LoggerInterface => ($this->scope->isDisposed() ? $this->scope->appScope() : $this->scope)
-                    ->get(LoggerInterface::class),
+                function (): LoggerInterface {
+                    /** @var LoggerInterface */
+                    return ($this->scope->isDisposed() ? $this->scope->appScope() : $this->scope)
+                        ->get(LoggerInterface::class);
+                },
                 LogLevel::ERROR,
                 "An after-commit listener {$class}::{$method}() failed for " . $event::class . '; the transaction stays committed.',
                 ['exception' => $e],

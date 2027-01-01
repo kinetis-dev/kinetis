@@ -94,6 +94,7 @@ final readonly class MessageCatalogues implements CacheableDiscoveryInterface
             throw InvalidCacheArtifactException::malformedEntry(self::TYPE, 'expected exactly the keys package, installed and project');
         }
 
+        /** @var array{package: mixed, installed: mixed, project: mixed} $data the key check above */
         return new self(
             self::catalogue($data['package'], 'package'),
             self::catalogue($data['installed'], 'installed'),

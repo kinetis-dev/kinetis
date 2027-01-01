@@ -427,11 +427,13 @@ final class DocsApplication implements McpApplication
         }
 
         [$lines, $document] = $read;
+        // @phpstan-ignore offsetAccess.notFound (startLine() admits 1 and up, and pageLines() refuses a start past the last line)
         $content = $lines[$startLine - 1];
         $endLine = $startLine;
         $total = count($lines);
 
         for ($line = $startLine + 1; $line < $startLine + $lineCount && $line <= $total; $line++) {
+            // @phpstan-ignore offsetAccess.notFound (the loop stops at the last line)
             $next = $lines[$line - 1];
 
             if (strlen($content) + strlen($next) > self::MAX_CONTENT_BYTES) {
@@ -482,10 +484,9 @@ final class DocsApplication implements McpApplication
         /** @var list<array{line: int, content: string}> $matches */
         $matches = [];
         $hasMore = false;
-        $total = count($lines);
 
-        for ($line = $startLine; $line <= $total; $line++) {
-            $content = $lines[$line - 1];
+        foreach (array_slice($lines, $startLine - 1, preserve_keys: true) as $index => $content) {
+            $line = $index + 1;
 
             // A line carries at most one terminator, at its end, because
             // the split point follows it.
@@ -609,6 +610,7 @@ final class DocsApplication implements McpApplication
      */
     private static function members(stdClass $arguments, array $known): array
     {
+        /** @var array<string, mixed> $values a decoded JSON object's members */
         $values = get_object_vars($arguments);
         $unknown = array_diff(array_keys($values), $known);
 

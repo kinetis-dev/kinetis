@@ -99,7 +99,10 @@ final class StreamScopeLease
 
         EventLoop::queue(static function () use ($app, $scope, $method, $path, $collectCycles): void {
             SafeLogger::logFrom(
-                static fn (): LoggerInterface => $app->get(LoggerInterface::class),
+                static function () use ($app): LoggerInterface {
+                    /** @var LoggerInterface */
+                    return $app->get(LoggerInterface::class);
+                },
                 LogLevel::WARNING,
                 'Streamed response for {method} {path} was neither emitted nor abandoned; releasing its request scope.',
                 [
@@ -123,7 +126,10 @@ final class StreamScopeLease
             // the emitter's own `finally` raising a cleanup failure over
             // a stream that is already partly delivered.
             SafeLogger::logFrom(
-                static fn (): LoggerInterface => $app->get(LoggerInterface::class),
+                static function () use ($app): LoggerInterface {
+                    /** @var LoggerInterface */
+                    return $app->get(LoggerInterface::class);
+                },
                 LogLevel::ERROR,
                 'Request scope disposal failed after streaming {method} {path}: {message}',
                 [

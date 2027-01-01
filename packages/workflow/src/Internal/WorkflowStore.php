@@ -172,9 +172,10 @@ final readonly class WorkflowStore
      */
     public function lockStatus(SqlTransaction $tx, string $id): ?string
     {
+        /** @var ?array{status: string} $row */
         $row = $tx->execute('SELECT status FROM ' . self::RUNS . ' WHERE id = ? FOR UPDATE', [$id])->fetchRow();
 
-        return $row === null ? null : (string) $row['status'];
+        return $row === null ? null : $row['status'];
     }
 
     /**
@@ -204,10 +205,11 @@ final readonly class WorkflowStore
     }
 
     /**
-     * @return ?array<string, mixed>
+     * @return ?array{workflow: string, args: string, status: string, result: ?string, failure_class: ?string, failure_message: ?string, cancel_requested: int|string}
      */
     public function readRun(string $id): ?array
     {
+        /** @var ?array{workflow: string, args: string, status: string, result: ?string, failure_class: ?string, failure_message: ?string, cancel_requested: int|string} */
         return $this->link->execute(
             'SELECT workflow, args, status, result, failure_class, failure_message, cancel_requested FROM ' . self::RUNS . ' WHERE id = ?',
             [$id],
@@ -220,6 +222,7 @@ final readonly class WorkflowStore
      */
     public function cancelRequested(string $id): bool
     {
+        /** @var ?array{cancel_requested: int|string} $row */
         $row = $this->link->execute('SELECT cancel_requested FROM ' . self::RUNS . ' WHERE id = ?', [$id])->fetchRow();
 
         return $row !== null && (int) $row['cancel_requested'] === 1;
@@ -253,16 +256,17 @@ final readonly class WorkflowStore
             [$runId],
         );
 
+        /** @var array{seq: int|string, kind: string, name: string, outcome: string, result: ?string, failure_class: ?string, failure_message: ?string, attempts: int|string, wake_at: int|string|null} $row */
         foreach ($rows as $row) {
             $seq = (int) $row['seq'];
             $records[$seq] = new StepRecord(
                 $seq,
-                StepKind::from((string) $row['kind']),
-                (string) $row['name'],
-                StepOutcome::from((string) $row['outcome']),
-                $row['result'] === null ? null : Wire::decode((string) $row['result']),
-                $row['failure_class'] === null ? null : (string) $row['failure_class'],
-                $row['failure_message'] === null ? null : (string) $row['failure_message'],
+                StepKind::from($row['kind']),
+                $row['name'],
+                StepOutcome::from($row['outcome']),
+                $row['result'] === null ? null : Wire::decode($row['result']),
+                $row['failure_class'],
+                $row['failure_message'],
                 (int) $row['attempts'],
                 $row['wake_at'] === null ? null : (int) $row['wake_at'],
             );
@@ -287,6 +291,7 @@ final readonly class WorkflowStore
         return new TransactionGuard($this->logger)->transaction(
             $this->link,
             function (SqlTransaction $tx) use ($lease, $leaseSeconds, $work, $renew): mixed {
+                /** @var ?array{cancel_requested: int|string} $row */
                 $row = $tx->execute(
                     'SELECT cancel_requested FROM ' . self::RUNS . ' WHERE id = ? AND lease_token = ? FOR UPDATE',
                     [$lease->runId, $lease->token],
@@ -355,13 +360,14 @@ final readonly class WorkflowStore
      */
     public function nextSignal(SqlTransaction $tx, string $runId, string $name): ?array
     {
+        /** @var ?array{id: int|string, payload: string} $row */
         $row = $tx->execute(
             'SELECT id, payload FROM ' . self::SIGNALS . ' WHERE run_id = ? AND name = ? AND consumed_seq IS NULL '
             . 'ORDER BY id LIMIT 1 FOR UPDATE',
             [$runId, $name],
         )->fetchRow();
 
-        return $row === null ? null : [(int) $row['id'], (string) $row['payload']];
+        return $row === null ? null : [(int) $row['id'], $row['payload']];
     }
 
     public function consumeSignal(SqlTransaction $tx, int $signalId, int $seq): void
@@ -409,12 +415,13 @@ final readonly class WorkflowStore
         $now = $this->now();
         $ids = [];
 
+        /** @var array{id: string} $row */
         foreach ($this->link->execute(
             'SELECT id FROM ' . self::RUNS . ' WHERE status = ? AND due_at IS NOT NULL AND due_at <= ? '
             . 'AND (lease_token IS NULL OR lease_expires_at <= ?) AND id > ? ORDER BY id LIMIT ' . $limit,
             [self::RUNNING, $now, $now, $afterId],
         ) as $row) {
-            $ids[] = (string) $row['id'];
+            $ids[] = $row['id'];
         }
 
         return $ids;
@@ -428,11 +435,12 @@ final readonly class WorkflowStore
     {
         $ids = [];
 
+        /** @var array{id: string} $row */
         foreach ($this->link->execute(
             'SELECT id FROM ' . self::RUNS . ' WHERE status IN (?, ?) AND settled_at < ? ORDER BY settled_at LIMIT ' . $limit,
             [self::COMPLETED, self::FAILED, $cutoff],
         ) as $row) {
-            $ids[] = (string) $row['id'];
+            $ids[] = $row['id'];
         }
 
         if ($ids === []) {

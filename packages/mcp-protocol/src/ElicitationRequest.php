@@ -183,7 +183,7 @@ final readonly class ElicitationRequest
     private static function checkEnum(string $where, array $property): void
     {
         self::onlyKeys($property, [...self::COMMON, 'enum', 'enumNames', 'default'], $where);
-        self::stringList($property['enum'], "{$where} \"enum\"");
+        self::stringList($property['enum'] ?? null, "{$where} \"enum\"");
 
         if (array_key_exists('enumNames', $property)) {
             self::stringList($property['enumNames'], "{$where} \"enumNames\"");
@@ -200,7 +200,7 @@ final readonly class ElicitationRequest
     private static function checkTitledEnum(string $where, array $property): void
     {
         self::onlyKeys($property, [...self::COMMON, 'oneOf', 'default'], $where);
-        self::options($property['oneOf'], "{$where} \"oneOf\"");
+        self::options($property['oneOf'] ?? null, "{$where} \"oneOf\"");
 
         if (array_key_exists('default', $property) && !is_string($property['default'])) {
             throw new InvalidArgumentException("The {$where} \"default\" must be a string.");
@@ -275,8 +275,8 @@ final readonly class ElicitationRequest
             if (
                 !is_array($option)
                 || (array_keys($option) !== ['const', 'title'] && array_keys($option) !== ['title', 'const'])
-                || !is_string($option['const'])
-                || !is_string($option['title'])
+                || !is_string($option['const'] ?? null)
+                || !is_string($option['title'] ?? null)
             ) {
                 throw new InvalidArgumentException("Each {$where} option must be a \"const\" and a \"title\" string.");
             }

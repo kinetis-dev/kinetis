@@ -71,6 +71,7 @@ final class RowValues
             $row[$column] = self::sqlValue($class, $property, $value);
         }
 
+        /** @var array<string, null|bool|int|float|string> $row keyed by property and column names */
         return $row;
     }
 

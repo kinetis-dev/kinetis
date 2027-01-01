@@ -46,10 +46,22 @@ final class BedrockEmbeddingsProvider extends AbstractEmbeddingsProvider
 
         $answer = $this->api->json($this->api->post($this->model, 'invoke', $body, 'application/json'));
 
-        if (!\is_array($answer['embedding'] ?? null)) {
+        $embedding = $answer['embedding'] ?? null;
+
+        if (!\is_array($embedding)) {
             throw new ProviderException('Bedrock answered without an embedding.');
         }
 
-        return $answer['embedding'];
+        $vector = [];
+
+        foreach ($embedding as $value) {
+            if (!\is_float($value) && !\is_int($value)) {
+                throw new ProviderException('Bedrock answered an embedding that is not a list of numbers.');
+            }
+
+            $vector[] = (float) $value;
+        }
+
+        return $vector;
     }
 }

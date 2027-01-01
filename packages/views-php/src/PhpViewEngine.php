@@ -75,6 +75,7 @@ final readonly class PhpViewEngine implements ViewEngineInterface
             $asset = func_get_arg(2);
             // require, not require_once: persistent workers must execute the
             // template for every render instead of only the first request.
+            // @phpstan-ignore cast.string (argument 0 is includeTemplate()'s string $path; a named parameter would shadow a data key)
             require (string) func_get_arg(0); // NOSONAR
         })($path, $data, $asset);
     }

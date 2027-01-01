@@ -816,6 +816,9 @@ Every failure is a `NeuronAI\Exceptions\ProviderException`:
   and message. A frame that fails its checksum, a stream cut inside a
   frame, and a stream that ends before Bedrock's `messageStop` each fail
   with a fixed message.
+- **A malformed answer**, one without a content block index or a tool
+  name, with redacted reasoning that is not base64, or with an embedding
+  that is not a list of numbers, fails with a fixed message.
 
 No message holds the request or a credential.
 

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6475aff77410360a70579dcaf419a620",
+    "content-hash": "6a0a51d9a82d1b5a2bdb7a22681b2dbf",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1094,7 +1094,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "da989e41295d60ae9865c23b3c025571a694d4d5"
+                "reference": "b17de0bbdd7bf2748cb582d2eb5c59bb86ed0081"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1115,6 +1115,7 @@
                 "infection/infection": "^0.35.16",
                 "nikic/php-parser": "^5.10.0",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1160,7 +1161,7 @@
             "dist": {
                 "type": "path",
                 "url": "../process-supervisor",
-                "reference": "5b95d18ad8fbd41361ea7ac13d4c18cf10ab86f7"
+                "reference": "9501768110bbc827035bf745e5ecf2a27c4c3317"
             },
             "require": {
                 "ext-pcntl": "*",
@@ -1173,6 +1174,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -3938,7 +3940,7 @@
             "dist": {
                 "type": "path",
                 "url": "../auth",
-                "reference": "397504bdf778ffce04472d3690f700557013be70"
+                "reference": "6b8fcbfdd1ac30ff8e71c970511ade7fa8d9fa93"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -3950,6 +3952,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -3986,7 +3989,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "4c3ce2a409786297f8eceb0b24706e46c8a8c5fb"
+                "reference": "3b88aa62eb203c2d85a5d558ca6bcd92564e0f1d"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -3996,7 +3999,7 @@
                 "psr/log": "^3.0.2"
             },
             "conflict": {
-                "kinetis/orm": "<1.10.0"
+                "kinetis/orm": "<1.20.0"
             },
             "require-dev": {
                 "infection/infection": "^0.35.16",
@@ -4007,6 +4010,7 @@
                 "kinetis/queue": "dev-main",
                 "nyholm/psr7": "^1.8.3",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4040,7 +4044,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
+            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, read replicas that serve the reads of safe HTTP requests, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
             "transport-options": {
                 "relative": true
             }
@@ -4051,7 +4055,7 @@
             "dist": {
                 "type": "path",
                 "url": "../i18n",
-                "reference": "e23f46ec8ab9db75eb4770ef52f5c597c3e6fd33"
+                "reference": "f5e1657065ca5da5a7d164f944833a9024b09411"
             },
             "require": {
                 "ext-intl": "*",
@@ -4064,6 +4068,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4103,7 +4108,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "ea594fe7610bc4051008beb7380e89aa4d86d208"
+                "reference": "b0d93a188e1743b3dcf42bd9b58de7447e9af4ef"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -4117,6 +4122,7 @@
                 "kinetis/queue": "dev-main",
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4153,7 +4159,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "78d4aec9d40f2cd93a184195e0b30c00cc6d7d39"
+                "reference": "940b56c941fa447b015ebb1cc7182f74e938e71d"
             },
             "require": {
                 "php": ">=8.5 <8.7",
@@ -4167,6 +4173,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4210,7 +4217,7 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "ada84f67a0440dced02f4d98d3064d1c5d00738a"
+                "reference": "7e7e4749ec2708ba523472613eac1d31d7a1e1cd"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -4220,6 +4227,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4256,7 +4264,7 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "5290e12afe8f6228b518e126445f7fd5acefe88d"
+                "reference": "1b2d97604c6186e2aeea617e2e8690d1e41a9871"
             },
             "require": {
                 "amphp/http-client": "^5.3.8",
@@ -4270,6 +4278,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -4306,7 +4315,7 @@
             "dist": {
                 "type": "path",
                 "url": "../telemetry",
-                "reference": "f78167ff917f5a20abade4e43240f0080c5c7a31"
+                "reference": "48ba2e772d39b272c32722b18fadd4a29cb40c5b"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -4327,6 +4336,7 @@
                 "kinetis/redis": "dev-main",
                 "kinetis/session": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -5663,6 +5673,59 @@
             ],
             "time": "2026-12-21T22:18:31+00:00",
             "published-time": "2026-12-21T22:18:53+00:00"
+        },
+        {
+            "name": "phpstan/phpstan-strict-rules",
+            "version": "2.1.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/phpstan/phpstan-strict-rules.git",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/phpstan/phpstan-strict-rules/zipball/73e235a605ced921f27beae011501efc4130f04f",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^7.4 || ^8.0",
+                "phpstan/phpstan": "^2.3"
+            },
+            "require-dev": {
+                "php-parallel-lint/php-parallel-lint": "^1.2",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpunit/phpunit": "^9.6",
+                "shipmonk/name-collision-detector": "^2.1"
+            },
+            "type": "phpstan-extension",
+            "extra": {
+                "phpstan": {
+                    "includes": [
+                        "rules.neon"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PHPStan\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Extra strict and opinionated rules for PHPStan",
+            "keywords": [
+                "static analysis"
+            ],
+            "support": {
+                "issues": "https://github.com/phpstan/phpstan-strict-rules/issues",
+                "source": "https://github.com/phpstan/phpstan-strict-rules/tree/2.1.3"
+            },
+            "time": "2026-12-03T16:54:08+00:00",
+            "published-time": "2026-12-03T17:00:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",

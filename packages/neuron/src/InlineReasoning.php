@@ -175,7 +175,11 @@ final class InlineReasoning
         return $this->strippedAtStart ? $trimmed : $leading . $text;
     }
 
-    /** The opening tag that starts at $at in $text, as TAGS names it, or null. */
+    /**
+     * The opening tag that starts at $at in $text, as TAGS names it, or null.
+     *
+     * @return key-of<self::TAGS>|null
+     */
     private static function tagAt(string $text, int $at): ?string
     {
         foreach (array_keys(self::TAGS) as $tag) {

@@ -12,6 +12,7 @@ use Kinetis\Container\RequestScope;
 use Kinetis\DatabaseBridge\MysqlReadReplicaLink;
 use Kinetis\DatabaseBridge\PackageBootstrap;
 use Kinetis\DatabaseBridge\PostgresReadReplicaLink;
+use Kinetis\DatabaseBridge\Tests\Fixtures\FakeSqlLink;
 use Kinetis\DatabaseBridge\Tests\Fixtures\RowsMysqlLink;
 use Kinetis\Http\Readiness\ReadinessChecks;
 use Kinetis\Http\RequestMethod;
@@ -203,6 +204,18 @@ final class ReadReplicaBindingTest extends TestCase
 
         self::assertSame($own, self::request($app, 'GET')->get('db.default'));
         self::assertSame($own, self::request($app, 'GET')->get(MysqlLink::class));
+    }
+
+    /**
+     * A replacement neither MySQL nor Postgres is a link no replica can
+     * stand in for, so a safe request reads it as it is.
+     */
+    public function test_a_replaced_connection_of_another_kind_is_returned_as_it_is(): void
+    {
+        $own = new FakeSqlLink();
+        $app = $this->app(self::MYSQL, static fn (AppScope $app) => $app->instance('db.default', $own));
+
+        self::assertSame($own, self::request($app, 'GET')->get('db.default'));
     }
 
     public function test_disposing_the_application_closes_every_replica_pool(): void

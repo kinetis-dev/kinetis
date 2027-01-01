@@ -349,10 +349,10 @@ final class RedisQueue implements ClearableQueueInterface, DisposableQueueInterf
         $args = QueueContract::storedArgs($decoded['args'] ?? null);
 
         QueueContract::assertFieldPresent($decoded, 'metadata');
-        $metadata = QueueContract::storedMetadata($decoded['metadata']);
+        $metadata = QueueContract::storedMetadata($decoded['metadata'] ?? null);
 
         QueueContract::assertFieldPresent($decoded, 'maxAttempts');
-        $maxAttempts = QueueContract::storedNullableInt($decoded['maxAttempts'], 'maxAttempts', 0);
+        $maxAttempts = QueueContract::storedNullableInt($decoded['maxAttempts'] ?? null, 'maxAttempts', 0);
 
         return new QueuedJob(
             $class,
@@ -464,7 +464,8 @@ final class RedisQueue implements ClearableQueueInterface, DisposableQueueInterf
             [self::pendingKey($queue), self::delayedKey($queue), self::leasedKey($queue)],
         );
 
-        return (int) $size;
+        /** @var int $size Lua's integer reply */
+        return $size;
     }
 
     /**
@@ -493,7 +494,8 @@ final class RedisQueue implements ClearableQueueInterface, DisposableQueueInterf
             [self::pendingKey($queue), self::delayedKey($queue)],
         );
 
-        return (int) $removed;
+        /** @var int $removed Lua's integer reply */
+        return $removed;
     }
 
     /**
@@ -542,11 +544,14 @@ final class RedisQueue implements ClearableQueueInterface, DisposableQueueInterf
      */
     private function requeue(string $queue, string $oldPayload, string $newPayload, int $dueAt = 0): int
     {
-        return (int) $this->redis->eval(
+        $moved = $this->redis->eval(
             self::REQUEUE_SCRIPT,
             [self::leasedKey($queue), self::pendingKey($queue), self::delayedKey($queue)],
             [$oldPayload, $newPayload, (string) $dueAt],
         );
+
+        /** @var int $moved Lua's integer reply */
+        return $moved;
     }
 
     /**
@@ -669,14 +674,14 @@ final class RedisQueue implements ClearableQueueInterface, DisposableQueueInterf
     private static function envelopeIdentity(array $decoded): array
     {
         QueueContract::assertFieldPresent($decoded, 'id');
-        $id = $decoded['id'];
+        $id = $decoded['id'] ?? null;
 
         if (!is_string($id) || preg_match(self::ID_PATTERN, $id) !== 1) {
             throw MalformedQueuedJobDataException::invalidShape('id', $id);
         }
 
         QueueContract::assertFieldPresent($decoded, 'pushedAt');
-        $pushedAt = $decoded['pushedAt'];
+        $pushedAt = $decoded['pushedAt'] ?? null;
 
         if (!is_int($pushedAt)) {
             throw MalformedQueuedJobDataException::invalidShape('pushedAt', $pushedAt);

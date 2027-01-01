@@ -128,8 +128,8 @@ function remoteRefs(string $listing): array
 }
 
 /**
- * @param array<string, mixed> $oldManifest
- * @param array<string, mixed> $newManifest
+ * @param array{packages: array<array-key, mixed>} $oldManifest a manifest read from history
+ * @param array{packages: array<string, array<array-key, mixed>>} $newManifest
  * @return list<string> package keys whose version differs between the two manifests
  */
 function findReleaseCandidates(array $oldManifest, array $newManifest): array
@@ -137,7 +137,7 @@ function findReleaseCandidates(array $oldManifest, array $newManifest): array
     $candidates = [];
 
     foreach ($newManifest['packages'] as $key => $newPkg) {
-        if (($oldManifest['packages'][$key]['version'] ?? null) !== $newPkg['version']) {
+        if (historicalVersion($oldManifest['packages'][$key] ?? null) !== manifestString($newPkg, 'version', $key)) {
             $candidates[] = $key;
         }
     }
@@ -152,7 +152,7 @@ function findReleaseCandidates(array $oldManifest, array $newManifest): array
  * found nothing: a package can be unpublished from an earlier stopped
  * round alongside a diff-based candidate elsewhere in the same one.
  *
- * @param array<string, mixed> $manifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
  * @param callable(string, string): PublicationRefs $refsFor injectable
  *        so the surrounding logic is testable without a network call;
  *        publicationRefs() is exercised separately, directly
@@ -163,7 +163,7 @@ function findUnpublishedCandidates(array $manifest, callable $refsFor): array
     $candidates = [];
 
     foreach ($manifest['packages'] as $key => $pkg) {
-        if (!$refsFor($key, "v{$pkg['version']}")->isPublished()) {
+        if (!$refsFor($key, 'v' . manifestString($pkg, 'version', $key))->isPublished()) {
             $candidates[] = $key;
         }
     }
@@ -309,7 +309,9 @@ function topologicalOrder(array $graph): array
         $order[] = $node;
         $next = [];
 
+        // @phpstan-ignore offsetAccess.notFound ($queue holds only graph nodes, and every node has a dependents list)
         foreach ($dependents[$node] as $dependent) {
+            // @phpstan-ignore offsetAccess.notFound (a dependent is a graph node, whose count was set above)
             if (--$remainingDeps[$dependent] === 0) {
                 $next[] = $dependent;
             }
@@ -323,7 +325,7 @@ function topologicalOrder(array $graph): array
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
  * @param list<string> $candidates
  * @return list<string> publish order, restricted to $candidates
  * @throws ReleasePlanFailure when the graph has no total order, so a
@@ -354,22 +356,24 @@ function publishOrder(array $manifest, array $candidates): array
  * live tag instead would block every round where interdependent
  * packages release together.
  *
- * @param array<string, mixed> $manifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
  * @param array<string, true> $candidateSet every candidate this round
  * @param callable(string, string): PublicationRefs $refsFor
  * @return list<string> problems, empty when everything resolves
  */
 function checkResolution(array $manifest, string $key, array $candidateSet, callable $refsFor): array
 {
-    $pkg = $manifest['packages'][$key];
+    $pkg = $manifest['packages'][$key] ?? throw new InvalidArgumentException("Unknown package: {$key}");
     $problems = [];
 
-    foreach ([...($pkg['requires'] ?? []), ...($pkg['requiresDev'] ?? [])] as $sibling) {
+    foreach ([...manifestStrings($pkg, 'requires', $key), ...manifestStrings($pkg, 'requiresDev', $key)] as $sibling) {
         if (isset($candidateSet[$sibling])) {
             continue;
         }
 
-        $tag = "v{$manifest['packages'][$sibling]['version']}";
+        $siblingPkg = $manifest['packages'][$sibling]
+            ?? throw new InvalidArgumentException("{$key}: requires {$sibling}, which is not a manifest package");
+        $tag = 'v' . manifestString($siblingPkg, 'version', $sibling);
 
         if ($refsFor($sibling, $tag)->tag === null) {
             $problems[] = "{$key} requires {$sibling} ({$tag}), but that tag doesn't exist on kinetis-dev/{$sibling} yet";
@@ -414,8 +418,8 @@ function printJson(array $plan): void
 }
 
 /**
- * @param array<string, mixed> $manifest
- * @param array<string, mixed>|null $oldManifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
+ * @param array{packages: array<array-key, mixed>}|null $oldManifest a manifest read from history
  * @param callable(string, string): PublicationRefs $refsFor
  * @param callable(string): list<string> $versionsFor
  * @return list<array{key: string, version: string, problems: list<string>}>
@@ -439,7 +443,8 @@ function buildPlan(array $manifest, ?array $oldManifest, callable $refsFor, call
     $plan = [];
 
     foreach (publishOrder($manifest, $candidates) as $key) {
-        $version = $manifest['packages'][$key]['version'];
+        // @phpstan-ignore offsetAccess.notFound (publishOrder() answers only keys of the manifest's packages)
+        $version = manifestString($manifest['packages'][$key], 'version', $key);
         $plan[] = [
             'key' => $key,
             'version' => $version,

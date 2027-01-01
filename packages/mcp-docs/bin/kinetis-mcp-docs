@@ -11,7 +11,8 @@ use Kinetis\McpProtocol\StdioLoop;
 // global before including this script, and that proxy is the entry
 // point in any project that installed the package. The bare path below
 // resolves only inside this repository, where the server is developed.
-$autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
+$autoloadPath = $GLOBALS['_composer_autoload_path'] ?? null;
+$autoloadPath = is_string($autoloadPath) ? $autoloadPath : dirname(__DIR__) . '/vendor/autoload.php';
 unset($GLOBALS['_composer_autoload_path']);
 
 if (!is_file($autoloadPath)) {

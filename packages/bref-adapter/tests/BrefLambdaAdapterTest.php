@@ -370,6 +370,19 @@ final class BrefLambdaAdapterTest extends TestCase
     }
 
     /**
+     * PHP stores a numeric header name such as "123" as an int array
+     * key, so the response's header map hands one back; the payload
+     * still carries it.
+     */
+    public function test_a_numeric_response_header_name_reaches_the_payload(): void
+    {
+        $payload = BrefLambdaAdapter::responseToPayload(new Response(200, ['123' => 'one']));
+
+        self::assertSame('one', $payload['headers']['123'] ?? null);
+        self::assertSame([], $payload['cookies']);
+    }
+
+    /**
      * One invocation carries one payload, so a streamed response is
      * abandoned before the refusal is raised: that releases the request
      * scope the Kernel is holding open for the emitter, on this

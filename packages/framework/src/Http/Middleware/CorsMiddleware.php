@@ -278,7 +278,7 @@ final readonly class CorsMiddleware implements MiddlewareInterface
             // Checking the pattern for ^...$ instead would not do: an
             // alternation such as ^https://good\.com$|evil\.com$ carries
             // both anchors and is still unanchored on its second branch.
-            if (preg_match($pattern, $origin, $matches) === 1 && $matches[0] === $origin) {
+            if (preg_match($pattern, $origin, $matches) === 1 && ($matches[0] ?? null) === $origin) {
                 return true;
             }
         }

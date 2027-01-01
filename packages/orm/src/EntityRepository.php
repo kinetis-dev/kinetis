@@ -65,6 +65,7 @@ final readonly class EntityRepository
         $query = $this->query();
 
         foreach ($criteria as $property => $value) {
+            // @phpstan-ignore cast.useless (PHP stores a numeric-string key such as "42" as an int)
             $query->where((string) $property, '=', $value);
         }
 

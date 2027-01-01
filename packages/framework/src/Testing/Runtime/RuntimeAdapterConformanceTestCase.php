@@ -341,7 +341,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
         $cookieHeader = $observed->header('Cookie');
         self::assertCount(1, $cookieHeader, 'however many Cookie header lines arrived, one has to leave the adapter');
 
-        $pairs = array_map(trim(...), explode(';', $cookieHeader[0]));
+        $pairs = array_map(trim(...), explode(';', $cookieHeader[0] ?? ''));
         $cookieParams = $observed->cookieParams;
 
         if (!$this->driver()->preservesCookieOrder()) {
@@ -1026,7 +1026,7 @@ abstract class RuntimeAdapterConformanceTestCase extends TestCase
         $body = json_decode($response->body, true);
         self::assertIsArray($body);
         self::assertArrayHasKey('error', $body);
-        self::assertIsString($body['error']);
+        self::assertIsString($body['error'] ?? null);
         self::assertNotSame('', $body['error']);
     }
 

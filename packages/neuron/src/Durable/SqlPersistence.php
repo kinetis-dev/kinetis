@@ -77,6 +77,7 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
         $rows = $this->rows($partition, $hash, [$conditionKey => $initialValue] + $records);
 
         return $this->atomically(function (SqlTransaction $tx) use ($rows): bool {
+            // @phpstan-ignore offsetAccess.notFound (rows() gives one row per record, and the condition key is one)
             if ($this->insertIfAbsent($tx, $rows[0]) === 0) {
                 return false;
             }
@@ -148,10 +149,11 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
             );
 
             $count = 0;
+            /** @var array{partition_hash: string, partition_name: string} $row */
             foreach ($rows as $row) {
                 $count++;
-                $after = (string) $row['partition_hash'];
-                $name = (string) $row['partition_name'];
+                $after = $row['partition_hash'];
+                $name = $row['partition_name'];
 
                 // The SQL filter compares characters; the contract compares bytes.
                 if (str_starts_with($name, $prefix)) {
@@ -263,11 +265,12 @@ final readonly class SqlPersistence implements PersistenceInterface, Persistence
      */
     private function decode(array $row, string $partition): string
     {
-        if ($row['partition_name'] !== $partition) {
+        if (($row['partition_name'] ?? null) !== $partition) {
             throw new PersistenceException("Partition '{$partition}' shares its hash with another partition in " . self::TABLE . '.');
         }
 
-        $value = base64_decode((string) $row['value'], true);
+        $stored = $row['value'] ?? null;
+        $value = \is_string($stored) ? base64_decode($stored, true) : false;
         if ($value === false) {
             throw new PersistenceException("A record of partition '{$partition}' in " . self::TABLE . ' is not valid base64.');
         }

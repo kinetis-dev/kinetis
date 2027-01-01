@@ -164,12 +164,13 @@ final readonly class StaticFiles
      * and change time of $status. A file rewritten in place changes its
      * change time, and one replaced by a rename its inode.
      *
-     * @param array<string, int> $status
+     * @param array{ino: int, size: int, mtime: int, ctime: int} $status
      *
      * @throws \Amp\File\FilesystemException
      */
     public function unchanged(string $path, array $status): bool
     {
+        /** @var array{ino: int, size: int, mtime: int, ctime: int}|null $now stat()'s answer */
         $now = $this->files->getStatus($path);
 
         return $now !== null
@@ -281,7 +282,7 @@ final readonly class StaticFiles
     {
         $name = $head->headerNames[$lower] ?? null;
 
-        return $name === null ? null : $head->headers[$name][0];
+        return $name === null ? null : $head->headers[$name][0] ?? null;
     }
 
     /** The time an IMF-fixdate names, or null for anything else. */

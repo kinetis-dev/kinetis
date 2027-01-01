@@ -266,6 +266,7 @@ final class NamespaceScanner
 
         $paths = [];
 
+        /** @var \SplFileInfo $file the directory iterator's default current-as-fileinfo mode */
         foreach ($iterator as $file) {
             if ($file->isFile() && $file->getExtension() === 'php') {
                 $paths[] = $file->getPathname();

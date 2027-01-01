@@ -135,7 +135,8 @@ final readonly class AllowListSerializer implements Serializer
         }
 
         if ($value instanceof \__PHP_Incomplete_Class) {
-            $name = get_mangled_object_vars($value)['__PHP_Incomplete_Class_Name'] ?? 'an unnamed class';
+            $name = get_mangled_object_vars($value)['__PHP_Incomplete_Class_Name'] ?? null;
+            $name = \is_string($name) ? $name : 'an unnamed class';
 
             throw new PersistenceException(
                 "A persisted Neuron record names {$name}, which the AllowListSerializer does not list.",

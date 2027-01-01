@@ -51,7 +51,9 @@ composer require --dev phpunit/phpunit
 `vendor/bin/phpunit`.
 
 A project created from the skeleton archive arrives with `tests/`,
-`phpunit.xml` and a `phpstan.neon` at level 8 that registers
+`phpunit.xml` and a `phpstan.neon` at level `max`, with
+`phpstan/phpstan-strict-rules` and the stricter mixed, `#[\Override]`,
+callable-signature and array-offset checks, that registers
 `Kinetis\Linting\NoStaticPropertiesRule` ({doc}`container`),
 `Kinetis\Linting\NoBlockingIoRule` ({doc}`concurrency`) and
 `Kinetis\Linting\NoProcessGlobalsRule` ({ref}`process-globals`). Those

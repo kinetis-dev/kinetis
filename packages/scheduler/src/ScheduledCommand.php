@@ -50,9 +50,10 @@ final readonly class ScheduledCommand implements Job
         /** @var list<string> $arguments */
         $arguments = $entry->arguments;
 
+        // The registry found the entry's method on its class at discovery.
         $result = $entry->takesArguments
-            ? $controller->{$method}(CommandArguments::parse($arguments))
-            : $controller->{$method}();
+            ? $controller->{$method}(CommandArguments::parse($arguments)) // @phpstan-ignore method.dynamicName
+            : $controller->{$method}(); // @phpstan-ignore method.dynamicName
 
         $exitCode = \is_int($result) ? $result : 0;
 

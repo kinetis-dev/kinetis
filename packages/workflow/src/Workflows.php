@@ -136,10 +136,10 @@ final readonly class Workflows
 
         return new WorkflowStatus(
             new WorkflowId($id),
-            WorkflowState::from((string) $row['status']),
-            $row['result'] === null ? null : Wire::decode((string) $row['result']),
-            $row['failure_class'] === null ? null : (string) $row['failure_class'],
-            $row['failure_message'] === null ? null : (string) $row['failure_message'],
+            WorkflowState::from($row['status']),
+            $row['result'] === null ? null : Wire::decode($row['result']),
+            $row['failure_class'],
+            $row['failure_message'],
         );
     }
 }

@@ -94,6 +94,7 @@ final readonly class InstalledPackages
             // something this project installed, so it is not a package
             // whose installed source can be read.
             if (!isset($roots[$name])) {
+                // @phpstan-ignore offsetAccess.notFound ($paths gains a name whenever $versions does)
                 $sources[$name] = ['version' => $version, 'root' => $paths[$name]];
             }
         }
@@ -145,17 +146,18 @@ final readonly class InstalledPackages
         /** @var mixed $data */
         $data = require $inventory; // NOSONAR
 
-        if (!\is_array($data)
-            || !\is_string($data['root']['name'] ?? null)
-            || !\is_array($data['versions'] ?? null)) {
+        $project = \is_array($data) ? $data['root'] ?? null : null;
+        $root = \is_array($project) ? $project['name'] ?? null : null;
+        $versions = \is_array($data) ? $data['versions'] ?? null : null;
+
+        if (!\is_string($root) || !\is_array($versions)) {
             throw new RuntimeException("The Composer inventory at {$inventory} is not the generated shape.");
         }
 
-        $root = $data['root']['name'];
         $facts = [];
 
         /** @var mixed $entry */
-        foreach ($data['versions'] as $name => $entry) {
+        foreach ($versions as $name => $entry) {
             // Each entry is required to be what Composer generates, not
             // read as far as it goes: coercing a malformed entry to an
             // empty one would drop a package that is installed and report

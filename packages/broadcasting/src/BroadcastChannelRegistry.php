@@ -234,6 +234,7 @@ final class BroadcastChannelRegistry implements CacheableDiscoveryInterface
         }
 
         foreach ($remaining as $index => $parameter) {
+            // @phpstan-ignore offsetAccess.notFound (the count check above pairs each parameter with a capture)
             $expectedName = $definition->captureNames[$index];
 
             if ($parameter->getName() !== $expectedName) {

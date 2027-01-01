@@ -193,7 +193,7 @@ final class StdioLoop
      * a stream that will never report progress again.
      *
      * @param resource $output
-     * @param array<string, mixed> $message
+     * @param array<mixed> $message
      * @throws StdioWriteException
      */
     private function writeFrame($output, array $message): void

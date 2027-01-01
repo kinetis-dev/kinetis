@@ -83,6 +83,8 @@ use stdClass;
  * see operationSecurity().
  *
  * @phpstan-import-type SecurityRequirement from SecurityDescription
+ * @phpstan-import-type HydrationPlan from Hydrator
+ * @phpstan-import-type HydrationPlanListItem from Hydrator
  */
 final class OpenApiGenerator
 {
@@ -467,31 +469,39 @@ final class OpenApiGenerator
      * data with no cycles (a recursive class reference is refused where
      * the plan is compiled), so this walk terminates.
      *
-     * @param array<string, mixed> $plan
+     * Hydrator compiles every nested plan and list item in the shape its
+     * HydrationPlan and HydrationPlanListItem aliases name, which only
+     * the recursion keeps the aliases from saying.
+     *
+     * @param HydrationPlan $plan
      */
     private static function declaresUpload(array $plan): bool
     {
-        /** @var list<array<string, mixed>> $parameters */
-        $parameters = $plan['parameters'];
-
-        foreach ($parameters as $parameter) {
+        foreach ($plan['parameters'] as $parameter) {
             if ($parameter['dtoClass'] === UploadedFileInterface::class) {
                 return true;
             }
 
+            /** @var HydrationPlanListItem|null $item */
             $item = $parameter['listItem'];
 
-            if (is_array($item)) {
+            if ($item !== null) {
                 if ($item['dtoClass'] === UploadedFileInterface::class) {
                     return true;
                 }
 
-                if (is_array($item['nestedPlan']) && self::declaresUpload($item['nestedPlan'])) {
+                /** @var HydrationPlan|null $itemPlan */
+                $itemPlan = $item['nestedPlan'];
+
+                if ($itemPlan !== null && self::declaresUpload($itemPlan)) {
                     return true;
                 }
             }
 
-            if (is_array($parameter['nestedPlan']) && self::declaresUpload($parameter['nestedPlan'])) {
+            /** @var HydrationPlan|null $nestedPlan */
+            $nestedPlan = $parameter['nestedPlan'];
+
+            if ($nestedPlan !== null && self::declaresUpload($nestedPlan)) {
                 return true;
             }
         }
@@ -594,7 +604,7 @@ final class OpenApiGenerator
         $schema = JsonSchema::forClass($wrapperClass, $this->schemaRefFor(...));
         // A wrapper with no constructor parameters reflects `properties` as
         // an empty object; the cast makes it the map `data` is added to.
-        $properties = (array) $schema['properties'];
+        $properties = (array) ($schema['properties'] ?? []);
         $properties['data'] = ['type' => 'array', 'items' => $this->schemaRefFor($itemClass)];
         $schema['properties'] = $properties;
 

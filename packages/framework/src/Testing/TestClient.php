@@ -415,10 +415,11 @@ final readonly class TestClient
         $cookies = [];
 
         foreach (\explode(';', $header) as $pair) {
-            [$name, $value] = \array_pad(\explode('=', \trim($pair), 2), 2, null);
+            $pair = \trim($pair);
+            $equals = \strpos($pair, '=');
 
-            if ($name !== null && $name !== '' && $value !== null) {
-                $cookies[$name] = $value;
+            if ($equals !== false && $equals > 0) {
+                $cookies[\substr($pair, 0, $equals)] = \substr($pair, $equals + 1);
             }
         }
 

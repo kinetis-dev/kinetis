@@ -145,6 +145,7 @@ final class MultipartFormBuilder
             // Always a position this method wrote itself, never client
             // text: the parse only ever hands back the values it was
             // given, and every one of them was an array index above.
+            // @phpstan-ignore cast.int, offsetAccess.notFound (uploadedFiles() registered each value as a position in $this->files)
             $resolved[$key] = $this->files[(int) $value]['file'];
         }
 

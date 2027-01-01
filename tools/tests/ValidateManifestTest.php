@@ -14,6 +14,7 @@ final class ValidateManifestTest extends TestCase
      * comparisonBase() falls back to GITHUB_EVENT_BEFORE, which a run
      * inside Actions has set for a completely different repository.
      */
+    #[\Override]
     protected function setUp(): void
     {
         putenv('GITHUB_EVENT_BEFORE');
@@ -157,6 +158,49 @@ final class ValidateManifestTest extends TestCase
         );
     }
 
+    public function test_a_field_the_generator_reads_with_the_wrong_type_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['bin'] = 'bin/kinetis';
+
+        self::assertSame(["demo: 'bin' must be a list of strings"], checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_default_with_the_wrong_type_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['defaults']['phpstanRules'] = 'Kinetis\\Linting\\NoStaticPropertiesRule';
+
+        self::assertSame(["defaults: 'phpstanRules' must be a list of strings"], checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_requires_block_that_is_not_a_list_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['requires'] = 'framework';
+
+        self::assertContains("demo: 'requires' must be a list of strings", checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_null_constraint_map_is_rejected(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['suggest'] = null;
+
+        self::assertContains(
+            "demo: 'suggest' must be an object of package name => string",
+            checkManifestSchema($manifest, self::root()),
+        );
+    }
+
+    public function test_an_entry_whose_keys_were_only_reordered_needs_no_bump(): void
+    {
+        $old = ['packages' => ['demo' => ['version' => '1.0.0', 'name' => 'kinetis/demo', 'require' => ['b/b' => '^1', 'a/a' => '^1']]]];
+        $new = ['packages' => ['demo' => ['name' => 'kinetis/demo', 'require' => ['a/a' => '^1', 'b/b' => '^1'], 'version' => '1.0.0']]];
+
+        self::assertSame([], checkVersionBumpCompleteness($old, $new));
+    }
+
     public function test_the_repository_manifest_is_acyclic(): void
     {
         self::assertNull(checkCycles(loadManifest()));
@@ -208,21 +252,21 @@ final class ValidateManifestTest extends TestCase
     {
         $problems = checkVersionBumpCompleteness(self::versioned('1.0.0'), self::versioned('1.0.2'));
 
-        self::assertStringContainsString('demo: version jumped from 1.0.0 to 1.0.2', $problems[0]);
+        self::assertStringContainsString('demo: version jumped from 1.0.0 to 1.0.2', $problems[0] ?? '');
     }
 
     public function test_a_major_bump_is_rejected(): void
     {
         $problems = checkVersionBumpCompleteness(self::versioned('1.0.0'), self::versioned('2.0.0'));
 
-        self::assertStringContainsString('leaves the 1.x line', $problems[0]);
+        self::assertStringContainsString('leaves the 1.x line', $problems[0] ?? '');
     }
 
     public function test_a_brand_new_package_has_to_start_at_the_initial_version(): void
     {
         $problems = checkVersionBumpCompleteness(['packages' => []], self::versioned('1.2.0'));
 
-        self::assertStringContainsString('a new package starts at 1.0.0', $problems[0]);
+        self::assertStringContainsString('a new package starts at 1.0.0', $problems[0] ?? '');
     }
 
     public function test_an_unchanged_package_needs_nothing(): void
@@ -239,7 +283,7 @@ final class ValidateManifestTest extends TestCase
         );
 
         self::assertCount(1, $problems);
-        self::assertStringContainsString("demo: package files changed but 'version' was not bumped", $problems[0]);
+        self::assertStringContainsString("demo: package files changed but 'version' was not bumped", $problems[0] ?? '');
         self::assertStringContainsString('docker-compose.yml', $problems[0]);
     }
 
@@ -310,8 +354,8 @@ final class ValidateManifestTest extends TestCase
         ]);
 
         self::assertCount(2, $problems);
-        self::assertStringContainsString('demo:', $problems[0]);
-        self::assertStringContainsString('other:', $problems[1]);
+        self::assertStringContainsString('demo:', $problems[0] ?? '');
+        self::assertStringContainsString('other:', $problems[1] ?? '');
     }
 
     public function test_a_within_package_rename_needs_one_bump(): void
@@ -332,7 +376,7 @@ final class ValidateManifestTest extends TestCase
         );
 
         self::assertCount(1, $problems);
-        self::assertStringContainsString('a file "with" spaces.php', $problems[0]);
+        self::assertStringContainsString('a file "with" spaces.php', $problems[0] ?? '');
     }
 
     public function test_every_manifest_package_has_a_ci_and_an_infection_job(): void
@@ -357,7 +401,7 @@ final class ValidateManifestTest extends TestCase
     {
         $problems = checkWorkflowCoverage(['packages' => ['demo' => []]], ['demo'], []);
 
-        self::assertStringContainsString('demo has no job in infection.yml', $problems[0]);
+        self::assertStringContainsString('demo has no job in infection.yml', $problems[0] ?? '');
     }
 
     public function test_an_exempt_package_needs_no_infection_job(): void
@@ -369,7 +413,7 @@ final class ValidateManifestTest extends TestCase
     {
         $problems = checkWorkflowCoverage(['packages' => []], ['ghost'], ['ghost']);
 
-        self::assertStringContainsString('ci.yml has a job for "ghost"', $problems[0]);
+        self::assertStringContainsString('ci.yml has a job for "ghost"', $problems[0] ?? '');
     }
 
     public function test_the_tools_directory_is_a_workflow_only_job(): void
@@ -389,14 +433,14 @@ final class ValidateManifestTest extends TestCase
     {
         $problems = checkCoverageWiring(['demo'], []);
 
-        self::assertStringContainsString('reads as 0% covered', $problems[0]);
+        self::assertStringContainsString('reads as 0% covered', $problems[0] ?? '');
     }
 
     public function test_a_report_path_nobody_writes_is_named(): void
     {
         $problems = checkCoverageWiring([], ['demo']);
 
-        self::assertStringContainsString('never generates', $problems[0]);
+        self::assertStringContainsString('never generates', $problems[0] ?? '');
     }
 
     public function test_the_skeleton_gitattributes_is_the_accepted_policy(): void
@@ -453,11 +497,10 @@ final class ValidateManifestTest extends TestCase
         $neonByPackage = [];
 
         foreach (array_keys($manifest['packages']) as $key) {
-            $key = (string) $key;
             $neonByPackage[$key] = (string) @file_get_contents(packageDirectory($key) . '/phpstan.neon');
         }
 
-        self::assertSame([], checkPhpstanRules($manifest['defaults']['phpstanRules'], $neonByPackage));
+        self::assertSame([], checkPhpstanRules(manifestStrings($manifest['defaults'], 'phpstanRules', 'defaults'), $neonByPackage));
     }
 
     public function test_a_missing_rule_registration_is_named(): void
@@ -558,7 +601,7 @@ final class ValidateManifestTest extends TestCase
         $repository = self::scratchRepository();
         $first = self::commit($repository, ManifestFixture::json(['demo' => '1.2.3']));
 
-        self::assertSame('1.2.3', manifestAtCommit($first, $repository)['packages']['demo']['version']);
+        self::assertSame('1.2.3', historicalVersion(manifestAtCommit($first, $repository)['packages']['demo'] ?? null));
     }
 
     public function test_a_commit_carrying_no_manifest_fails_plainly(): void
@@ -607,7 +650,7 @@ final class ValidateManifestTest extends TestCase
     {
         static $root = null;
 
-        if ($root === null) {
+        if (!is_string($root)) {
             $root = sys_get_temp_dir() . '/kinetis-schema-' . bin2hex(random_bytes(6));
             mkdir("{$root}/packages/demo", 0o755, recursive: true);
         }
@@ -615,7 +658,7 @@ final class ValidateManifestTest extends TestCase
         return $root;
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{defaults: array<array-key, mixed>, packages: array{demo: array<array-key, mixed>}} */
     private static function manifest(): array
     {
         return [
@@ -631,7 +674,7 @@ final class ValidateManifestTest extends TestCase
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{packages: array<string, array<array-key, mixed>>} */
     private static function versioned(string $version): array
     {
         return ['packages' => ['demo' => ['name' => 'kinetis/demo', 'version' => $version]]];

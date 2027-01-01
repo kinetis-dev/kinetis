@@ -65,7 +65,9 @@ final readonly class ServerEvent
             $frame .= "retry: {$this->retry}\n";
         }
 
-        foreach (\preg_split('/\r\n|\r|\n/', $this->data) ?: [$this->data] as $line) {
+        $lines = \preg_split('/\r\n|\r|\n/', $this->data);
+
+        foreach ($lines === false ? [$this->data] : $lines as $line) {
             $frame .= "data: {$line}\n";
         }
 
