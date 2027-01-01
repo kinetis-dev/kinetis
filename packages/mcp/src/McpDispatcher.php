@@ -384,7 +384,7 @@ final class McpDispatcher
             }
 
             if (is_array($value)) {
-                /** @var array<string, mixed> $value a JSON object's members */
+                /** @var array<string, mixed> $value decoded from a JSON object or a JSON list, passed to Hydrator unchanged */
                 return Hydrator::hydrate($dtoClass, $value, $this->hydrationPlans[$dtoClass] ?? null, InputSource::Json);
             }
 

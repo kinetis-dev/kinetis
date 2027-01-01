@@ -518,10 +518,6 @@ final class RedisSimpleCache implements
     }
 
     /**
-     * Per the PSR-16 spec: a key must be a non-empty string and must not
-     * contain any of the characters reserved for future extensions.
-     */
-    /**
      * PSR-16 keys are strings; an int is the key PHP made of a numeric
      * string in an array.
      */
@@ -538,6 +534,10 @@ final class RedisSimpleCache implements
         return $key;
     }
 
+    /**
+     * Per the PSR-16 spec: a key must be a non-empty string and must not
+     * contain any of the characters reserved for future extensions.
+     */
     private static function assertValidKey(string $key): void
     {
         if ($key === '') {

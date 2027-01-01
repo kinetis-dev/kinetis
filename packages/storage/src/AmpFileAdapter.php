@@ -287,11 +287,6 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
     }
 
     /**
-     * The concrete mode an explicit visibility maps to, or null when
-     * the call requested none, which publish() reads as "publish at
-     * the mode this path would have had anyway".
-     */
-    /**
      * A visibility option's value, which Flysystem names with a string.
      */
     private static function visibilityName(mixed $visibility): string
@@ -303,6 +298,11 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
         return $visibility;
     }
 
+    /**
+     * The concrete mode an explicit visibility maps to, or null when
+     * the call requested none, which publish() reads as "publish at
+     * the mode this path would have had anyway".
+     */
     private function explicitFileMode(Config $config): ?int
     {
         $visibility = $config->get(Config::OPTION_VISIBILITY);
