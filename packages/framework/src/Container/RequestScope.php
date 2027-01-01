@@ -44,7 +44,7 @@ final class RequestScope implements ContainerInterface
      * object rather than a resolved Binding avoids building a Binding and
      * an unused factory closure for every instance this scope holds.
      *
-     * @var array<string, Binding|object>
+     * @var array<string, Binding<RequestScope>|object>
      */
     private array $bindings = [];
 
@@ -70,7 +70,7 @@ final class RequestScope implements ContainerInterface
     private bool $disposed = false;
 
     /**
-     * @param array<string, Binding> $declared AppScope's request-scoped
+     * @param array<string, Binding<RequestScope>> $declared AppScope's request-scoped
      *        bindings, shared between every scope it creates and never
      *        written here; see AppScope::bindRequestScoped().
      */
@@ -79,6 +79,9 @@ final class RequestScope implements ContainerInterface
         private readonly array $declared = [],
     ) {}
 
+    /**
+     * @param (Closure(RequestScope): mixed)|string|null $concrete
+     */
     public function bind(string $id, Closure|string|null $concrete = null, bool $shared = true): void
     {
         $this->assertNotDisposed();
@@ -334,11 +337,16 @@ final class RequestScope implements ContainerInterface
             return;
         }
 
-        $binding = new Binding(static fn (): object => $instance);
+        $binding = new Binding(static fn (): mixed => $instance);
+        // @phpstan-ignore argument.type (Binding::remember()'s object type is what refuses a non-object, as the docblock says)
         $binding->remember($instance);
         $this->bindings[$id] = $binding;
     }
 
+    /**
+     * @param (Closure(RequestScope): mixed)|string|null $concrete
+     * @return Closure(RequestScope): mixed
+     */
     private function normalizeConcrete(string $id, Closure|string|null $concrete): Closure
     {
         if ($concrete === null) {

@@ -134,6 +134,7 @@ final readonly class Output
         $padded = [];
 
         foreach ($cells as $column => $cell) {
+            // @phpstan-ignore offsetAccess.notFound (table() measures every column of every line)
             $padded[] = $cell . str_repeat(' ', $widths[$column] - self::width($cell));
         }
 
@@ -146,7 +147,9 @@ final readonly class Output
      */
     private static function width(string $text): int
     {
-        return preg_match_all('/./su', $text) ?: strlen($text);
+        $characters = preg_match_all('/./su', $text);
+
+        return $characters === false ? strlen($text) : $characters;
     }
 
     private static function paint(string $text, ?Color $color, bool $enabled): string

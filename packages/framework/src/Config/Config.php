@@ -290,6 +290,7 @@ final readonly class Config
         $names = isset($this->values[$key]) ? ['default'] : [];
 
         foreach (array_keys($this->values) as $candidate) {
+            // @phpstan-ignore offsetAccess.notFound (a match fills the pattern's one capture group)
             if (preg_match($pattern, (string) $candidate, $matches) === 1 && $matches[1] !== 'DEFAULT') {
                 $names[] = strtolower($matches[1]);
             }

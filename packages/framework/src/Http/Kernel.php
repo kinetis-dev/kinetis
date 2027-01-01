@@ -538,7 +538,10 @@ final class Kernel
                 // resolution itself as a callable keeps it inside the
                 // same containment as the logger's own log() call.
                 SafeLogger::logFrom(
-                    fn (): LoggerInterface => $this->app->get(LoggerInterface::class),
+                    function (): LoggerInterface {
+                        /** @var LoggerInterface */
+                        return $this->app->get(LoggerInterface::class);
+                    },
                     LogLevel::ERROR,
                     'Request scope disposal failed while handling {method} {path}, after {originalClass} was already the outcome: {message}',
                     [

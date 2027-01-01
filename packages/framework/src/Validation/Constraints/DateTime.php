@@ -59,7 +59,7 @@ final readonly class DateTime implements Constraint
      * difference between `Z` and an explicit offset, nothing left to
      * range-check rather than a missing one.
      *
-     * @param list<string> $parts
+     * @param array{string, string, string, string, string, string, string, 7?: string, 8?: string} $parts
      */
     private static function inRange(array $parts): bool
     {
@@ -67,6 +67,6 @@ final readonly class DateTime implements Constraint
             && (int) $parts[4] <= 23
             && (int) $parts[5] <= 59
             && (int) $parts[6] <= 59
-            && (!isset($parts[7]) || ((int) $parts[7] <= 23 && (int) $parts[8] <= 59));
+            && (!isset($parts[7], $parts[8]) || ((int) $parts[7] <= 23 && (int) $parts[8] <= 59));
     }
 }

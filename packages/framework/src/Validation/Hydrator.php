@@ -296,7 +296,7 @@ final class Hydrator
      *
      * @template T of object
      * @param class-string<T> $class
-     * @param array<string, mixed> $data
+     * @param array<array-key, mixed> $data member names to values; PHP keeps a numeric name as an int key
      * @param HydrationPlan|null $compiledPlan
      * @return T
      * @throws ValidationException
@@ -1060,7 +1060,7 @@ final class Hydrator
      * ReflectionClass::newInstanceArgs() did.
      *
      * @param HydrationPlan $plan
-     * @param array<string, mixed> $data
+     * @param array<array-key, mixed> $data
      * @throws ValidationException
      */
     private static function hydrateFromPlan(array $plan, array $data, InputSource $source): object
@@ -1144,7 +1144,7 @@ final class Hydrator
      * the two kinds interleave.
      *
      * @param HydrationPlan $plan
-     * @param array<string, mixed> $data
+     * @param array<array-key, mixed> $data
      * @return list<Violation>
      */
     private static function unknownMemberViolations(array $plan, array $data, InputSource $source): array
@@ -1205,7 +1205,6 @@ final class Hydrator
         foreach ($plan['objectRules'] as $descriptor) {
             $ruleClass = $descriptor['class'];
 
-            /** @var mixed $violation */
             foreach (new $ruleClass(...$descriptor['args'])->validate($object, $context) as $violation) {
                 if (!$violation instanceof Violation) {
                     throw UnsupportedDtoDefinitionException::objectRuleYieldedNonViolation(
@@ -2174,6 +2173,11 @@ final class Hydrator
     private static function castScalar(mixed $value, ?string $scalarType): mixed
     {
         if ($scalarType === null || $value === null) {
+            return $value;
+        }
+
+        // Only a scalar passes typeMismatchViolation() for the four types cast below.
+        if (!\is_scalar($value)) {
             return $value;
         }
 

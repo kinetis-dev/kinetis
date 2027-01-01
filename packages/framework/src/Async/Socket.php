@@ -23,6 +23,9 @@ use Revolt\EventLoop;
  */
 final class Socket
 {
+    /**
+     * @param resource $stream
+     */
     private function __construct(
         private mixed $stream,
     ) {}
@@ -75,6 +78,8 @@ final class Socket
      * @internal exposed so tests can drive the suspend/resume logic
      * against an in-process stream pair instead of a real network
      * connection.
+     *
+     * @param resource $stream
      */
     public static function fromStream(mixed $stream): self
     {
@@ -118,6 +123,9 @@ final class Socket
         fclose($this->stream);
     }
 
+    /**
+     * @param resource $stream
+     */
     private static function awaitReadable(mixed $stream): void
     {
         $fiber = Fiber::getCurrent();
@@ -135,6 +143,8 @@ final class Socket
      * $timeoutSeconds elapses first; null (the default) waits
      * indefinitely, the same behavior this had before a timeout was
      * possible at all.
+     *
+     * @param resource $stream
      */
     private static function awaitWritable(mixed $stream, ?float $timeoutSeconds = null): bool
     {

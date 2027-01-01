@@ -26,7 +26,8 @@ use Kinetis\Runtime\ProjectRoot;
 // inside this repository itself, where the CLI is developed: an
 // installed dependency has no vendor/ of its own. Pattern taken from the
 // real, vendored vendor/phpunit/phpunit/phpunit proxy script.
-$autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
+$autoloadPath = $GLOBALS['_composer_autoload_path'] ?? null;
+$autoloadPath = is_string($autoloadPath) ? $autoloadPath : dirname(__DIR__) . '/vendor/autoload.php';
 unset($GLOBALS['_composer_autoload_path']);
 
 // Reached by running this file directly instead of through the proxy.

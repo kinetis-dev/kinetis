@@ -49,11 +49,12 @@ final readonly class CommandRunner
         try {
             // CommandRegistry::register() already validated the method's
             // signature, so this needs no per-call reflection.
+            /** @var object $controller */
             $controller = $scope->get($command->controllerClass);
 
             $result = $command->takesArguments
-                ? $controller->{$command->controllerMethod}(CommandArguments::parse($arguments))
-                : $controller->{$command->controllerMethod}();
+                ? $controller->{$command->controllerMethod}(CommandArguments::parse($arguments)) // @phpstan-ignore method.dynamicName
+                : $controller->{$command->controllerMethod}(); // @phpstan-ignore method.dynamicName
 
             $exitCode = is_int($result) ? $result : 0;
         } catch (Throwable $e) {
@@ -65,7 +66,10 @@ final readonly class CommandRunner
             // would escape uncaught right here and take exit(1) down with it;
             // see SafeLogger::logFrom()'s own docblock.
             SafeLogger::logFrom(
-                fn (): LoggerInterface => $app->get(LoggerInterface::class),
+                function () use ($app): LoggerInterface {
+                    /** @var LoggerInterface */
+                    return $app->get(LoggerInterface::class);
+                },
                 LogLevel::ERROR,
                 "Command \"{commandName}\" failed: {message}",
                 ['commandName' => $commandName, 'message' => $e->getMessage(), 'exception' => $e],
@@ -77,10 +81,15 @@ final readonly class CommandRunner
             // can throw, and neither may replace exit 1 or skip the disposal
             // below.
             try {
-                $scope->get(EventDispatcher::class)->dispatch(new CommandFailed($commandName, $e));
+                /** @var EventDispatcher $events */
+                $events = $scope->get(EventDispatcher::class);
+                $events->dispatch(new CommandFailed($commandName, $e));
             } catch (Throwable $dispatchFailure) {
                 SafeLogger::logFrom(
-                    fn (): LoggerInterface => $app->get(LoggerInterface::class),
+                    function () use ($app): LoggerInterface {
+                        /** @var LoggerInterface */
+                        return $app->get(LoggerInterface::class);
+                    },
                     LogLevel::ERROR,
                     "CommandFailed dispatch failed after command \"{commandName}\" failed: {message}",
                     ['commandName' => $commandName, 'message' => $dispatchFailure->getMessage(), 'exception' => $dispatchFailure],
@@ -108,7 +117,10 @@ final readonly class CommandRunner
             // must be contained too, not just the resolved logger's own log()
             // call; see SafeLogger::logFrom()'s own docblock.
             SafeLogger::logFrom(
-                fn (): LoggerInterface => $app->get(LoggerInterface::class),
+                function () use ($app): LoggerInterface {
+                    /** @var LoggerInterface */
+                    return $app->get(LoggerInterface::class);
+                },
                 LogLevel::ERROR,
                 "Request scope disposal failed after command \"{commandName}\" finished: {message}",
                 ['commandName' => $commandName, 'message' => $disposeFailure->getMessage(), 'exception' => $disposeFailure],

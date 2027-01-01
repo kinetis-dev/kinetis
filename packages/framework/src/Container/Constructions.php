@@ -155,6 +155,7 @@ final class Constructions
     {
         $path = [...array_keys($chain), $id];
         $owned = $id;
+        // @phpstan-ignore offsetAccess.notFound (build() awaits only an id another Fiber owns)
         $owner = $this->owners[$id];
 
         while (true) {

@@ -675,7 +675,7 @@ final class Dispatcher
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     private function parsedBodyAsArray(ServerRequestInterface $request): array
     {

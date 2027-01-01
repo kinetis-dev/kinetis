@@ -17,6 +17,9 @@ final class SynchronousListenerInvoker implements ListenerInvokerInterface
     #[\Override]
     public function invoke(string $listenerClass, string $method, object $event, RequestScope $scope): void
     {
-        $scope->get($listenerClass)->{$method}($event);
+        /** @var object $listener */
+        $listener = $scope->get($listenerClass);
+        // The registry found the method on its class at discovery.
+        $listener->{$method}($event); // @phpstan-ignore method.dynamicName
     }
 }
