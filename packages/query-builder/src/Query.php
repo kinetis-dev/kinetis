@@ -9,8 +9,11 @@ use InvalidArgumentException;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Contract\PrefersPreparedStatements;
+use Kinetis\Persistence\Contract\RoutesReads;
+use Kinetis\Persistence\Contract\SqlLink;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Contract\SqlTransaction;
+use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\QueryBuilder\Dialect\MySqlDialect;
 use Kinetis\QueryBuilder\Dialect\PostgresDialect;
 use Kinetis\QueryBuilder\Exception\InvalidPaginationException;
@@ -224,17 +227,47 @@ final class Query
      * driver received it. Raw text without a "?" cannot shift a
      * substitution, so it leaves inlining alone.
      *
+     * $read marks the select terminals' statements: get(), first() and
+     * what runs through them, exists(), the aggregates, and cursorPaginate().
+     * On a link implementing RoutesReads such a statement runs on its
+     * reader(), moved once when the link accepts a connection failure
+     * there. None of them carries a lock clause: get() and first() refuse
+     * a lock outside an active transaction, which never routes reads, and
+     * the rest refuse one outright.
+     *
      * @param list<mixed> $params
      */
-    private function run(string $sql, array $params, bool $hasRawQuestionMark): SqlResult
+    private function run(string $sql, array $params, bool $hasRawQuestionMark, bool $read = false): SqlResult
     {
-        if ($params === [] && !$hasRawQuestionMark) {
-            return $this->link->query($sql);
+        if (!$read || !$this->link instanceof RoutesReads) {
+            return $this->runOn($this->link, $sql, $params, $hasRawQuestionMark);
         }
 
-        $inlined = $hasRawQuestionMark ? null : $this->inlineLiterals($sql, $params);
+        $reader = $this->link->reader();
 
-        return $inlined !== null ? $this->link->query($inlined) : $this->link->execute($sql, $params);
+        try {
+            return $this->runOn($reader, $sql, $params, $hasRawQuestionMark);
+        } catch (ConnectionException $failure) {
+            // Throws unless the link moved the read, which, taking no lock
+            // and writing nothing, runs again with nothing to undo.
+            $this->link->readerFailed($reader, $failure);
+
+            return $this->runOn($this->link->reader(), $sql, $params, $hasRawQuestionMark);
+        }
+    }
+
+    /**
+     * @param list<mixed> $params
+     */
+    private function runOn(SqlLink $link, string $sql, array $params, bool $hasRawQuestionMark): SqlResult
+    {
+        if ($params === [] && !$hasRawQuestionMark) {
+            return $link->query($sql);
+        }
+
+        $inlined = $hasRawQuestionMark ? null : $this->inlineLiterals($link, $sql, $params);
+
+        return $inlined !== null ? $link->query($inlined) : $link->execute($sql, $params);
     }
 
     /**
@@ -243,11 +276,12 @@ final class Query
      *
      * @param list<mixed> $params
      */
-    private function inlineLiterals(string $sql, array $params): ?string
+    private function inlineLiterals(SqlLink $link, string $sql, array $params): ?string
     {
         // Whether writing a value into the SQL beats binding it is the
-        // driver's own answer, and this marker is where it states it.
-        if ($this->link instanceof PrefersPreparedStatements) {
+        // driver's own answer, and this marker on the link the statement
+        // runs on is where it states it.
+        if ($link instanceof PrefersPreparedStatements) {
             return null;
         }
 
@@ -845,7 +879,7 @@ final class Query
      */
     private function fetch(CompiledQuery $compiled, ?RowMapper $mapper): array
     {
-        $result = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark());
+        $result = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark(), read: true);
 
         $rows = [];
 
@@ -896,6 +930,7 @@ final class Query
             $with->sql . "SELECT CASE WHEN EXISTS ({$query->sql}) THEN 1 ELSE 0 END AS aggregate",
             [...$with->params, ...$query->params],
             $this->containsRawQuestionMark(),
+            read: true,
         );
 
         return (int) ($result->fetchRow()['aggregate'] ?? 0) === 1;
@@ -1062,7 +1097,7 @@ final class Query
 
         $cursorRowKey = $cursorAlias ?? $cursorColumn;
         $compiled = $page->orderBy($cursorColumn)->limit($perPage + 1)->toSelectSql();
-        $result = $page->run($compiled->sql, $compiled->params, $page->containsRawQuestionMark());
+        $result = $page->run($compiled->sql, $compiled->params, $page->containsRawQuestionMark(), read: true);
 
         /** @var list<array<string, mixed>> $rows */
         $rows = [];
@@ -1675,7 +1710,7 @@ final class Query
         $this->assertUnlocked($method);
 
         $compiled = $this->compileAggregate($expression);
-        $row = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark())->fetchRow();
+        $row = $this->run($compiled->sql, $compiled->params, $this->containsRawQuestionMark(), read: true)->fetchRow();
 
         /** @var int|float|string|null $value an aggregate column is a scalar or NULL in every driver's row */
         $value = $row['aggregate'] ?? null;
