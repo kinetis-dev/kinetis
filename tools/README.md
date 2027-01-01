@@ -51,13 +51,13 @@ root), the canonical source of truth for every `packages/*/composer.json`;
   `docs/*.md` page is listed, and that every `package` is a manifest
   package. Monorepo Validate runs it on every PR and push to `main`.
 - `check-psalm-taint.php`: proves Psalm's taint analysis sees the
-  `@psalm-taint-sink` annotations on Kinetis's own SQL entry points.
-  Each file in `psalm-taint/planted/` passes a request value, from
-  `$_GET` or a PSR-7 request, into one sink; the check runs
-  `psalm --taint-analysis` over them and fails unless every file
-  reports exactly its expected issue at that sink, and `safe.php`,
-  which binds, casts or passes values through the structured API,
-  reports nothing. A new sink gets a planted file and an entry in
+  `@psalm-taint-sink` annotations on Kinetis's own SQL entry points and
+  `HtmlResponse::create()`. Each file in `psalm-taint/planted/` passes
+  a request value, from `$_GET` or a PSR-7 request, into one sink; the
+  check runs `psalm --taint-analysis` over them and fails unless every
+  file reports exactly its expected issue at that sink, and `safe.php`,
+  which binds, casts, escapes or passes values through the structured
+  API, reports nothing. A new sink gets a planted file and an entry in
   `PSALM_TAINT_EXPECTED`. CI runs it in the `tools` leg.
 - `release-plan.php`: computes which packages this round has to look
   at, read-only and unauthenticated. A package is a candidate when its

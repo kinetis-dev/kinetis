@@ -248,7 +248,9 @@ sink. Kinetis's SQL entry points are sinks: `SqlLink::query()` and
 `execute()` for the SQL text, never the bound parameters, and the query
 builder's `selectRaw()`, `whereRaw()`, `groupByRaw()`, `havingRaw()` and
 `orderByRaw()` fragments. A request value concatenated into one of them
-is reported as `TaintedSql`; bind it as a parameter instead.
+is reported as `TaintedSql`; bind it as a parameter instead. The markup
+of `HtmlResponse::create()` is an HTML sink: a request value in it is
+reported as `TaintedHtml`; escape it with `htmlspecialchars()`.
 
 These analysers are guardrails over specific mistakes, not a complete proof of
 persistent-worker correctness. `AGENTS.md` asks for a closing pass by

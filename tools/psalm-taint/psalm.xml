@@ -19,5 +19,6 @@
     <extraFiles>
         <directory name="../../packages/persistence/src" />
         <directory name="../../packages/query-builder/src" />
+        <directory name="../../packages/framework/src/Http/Responses" />
     </extraFiles>
 </psalm>

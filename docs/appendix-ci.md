@@ -58,11 +58,11 @@ generated `composer.json` carries no version field:
   `errorLevel="8"`. Results upload to GitHub's code-scanning tab as
   SARIF.
 - Psalm taint sinks, in the `tools` leg: `tools/check-psalm-taint.php`
-  plants a request value into each Kinetis SQL entry point annotated
-  with `@psalm-taint-sink` (`SqlLink::query()` and `execute()`, and the
-  query builder's raw-fragment methods) and fails unless Psalm reports
-  each one, and nothing for bound or cast values. A removed annotation
-  fails the build.
+  plants a request value into each Kinetis sink annotated with
+  `@psalm-taint-sink` (`SqlLink::query()` and `execute()`, the query
+  builder's raw-fragment methods, and `HtmlResponse::create()`) and
+  fails unless Psalm reports each one, and nothing for bound, cast or
+  escaped values. A removed annotation fails the build.
 
 A separate job builds the Sphinx documentation with `-W` (warnings fail
 the build), so a broken docs page can't merge silently.
@@ -88,8 +88,9 @@ recorded there:
   `packages/neuron/tests/Fixtures/provider-server.php`: test-only
   `php -S` servers that echo the request as JSON and take a temporary
   file path the test itself passes in.
-- `tools/psalm-taint/planted/`: deliberate SQL injections, never
-  executed, which the Psalm taint-sinks check requires Psalm to report.
+- `tools/psalm-taint/planted/`: deliberate SQL and HTML injections,
+  never executed, which the Psalm taint-sinks check requires Psalm to
+  report.
 
 `--error` gates the build on a real finding, failing the workflow rather
 than only reporting it.

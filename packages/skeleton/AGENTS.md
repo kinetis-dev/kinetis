@@ -206,8 +206,9 @@ Once Orbitron is ready, every task runs the same way:
    Psalm runs only for `--taint-analysis`; leave `psalm.xml` at
    `errorLevel="8"`. Kinetis's SQL entry points are sinks: the SQL text
    of `SqlLink::query()` and `execute()` and the query builder's `*Raw()`
-   fragments. Fix a `TaintedSql` by binding the value as a parameter,
-   never by suppressing it.
+   fragments, and the markup of `HtmlResponse::create()`. Fix a
+   `TaintedSql` by binding the value as a parameter and a `TaintedHtml`
+   by escaping it with `htmlspecialchars()`, never by suppressing either.
    These are guardrails over specific mistakes, not a
    proof that the change is correct on a persistent worker; step 5 is
    still yours to do.

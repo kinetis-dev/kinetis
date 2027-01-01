@@ -16,6 +16,7 @@ final class HtmlResponse
 
     /**
      * @param array<string, string> $headers
+     * @psalm-taint-sink html $html
      */
     public static function create(string $html, int $status = 200, array $headers = []): ResponseInterface
     {
