@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "291ec7749ca583e9538549085c9f16df",
+    "content-hash": "a388f29bd4be5a0f6a54a90b9d5a3acf",
     "packages": [
         {
             "name": "kinetis/persistence",
@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "78d4aec9d40f2cd93a184195e0b30c00cc6d7d39"
+                "reference": "940b56c941fa447b015ebb1cc7182f74e938e71d"
             },
             "require": {
                 "php": ">=8.5 <8.7",
@@ -26,6 +26,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2320,7 +2321,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "da989e41295d60ae9865c23b3c025571a694d4d5"
+                "reference": "b17de0bbdd7bf2748cb582d2eb5c59bb86ed0081"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -2341,6 +2342,7 @@
                 "infection/infection": "^0.35.16",
                 "nikic/php-parser": "^5.10.0",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -3466,6 +3468,59 @@
             ],
             "time": "2026-12-21T22:18:31+00:00",
             "published-time": "2026-12-21T22:18:53+00:00"
+        },
+        {
+            "name": "phpstan/phpstan-strict-rules",
+            "version": "2.1.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/phpstan/phpstan-strict-rules.git",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/phpstan/phpstan-strict-rules/zipball/73e235a605ced921f27beae011501efc4130f04f",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^7.4 || ^8.0",
+                "phpstan/phpstan": "^2.3"
+            },
+            "require-dev": {
+                "php-parallel-lint/php-parallel-lint": "^1.2",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpunit/phpunit": "^9.6",
+                "shipmonk/name-collision-detector": "^2.1"
+            },
+            "type": "phpstan-extension",
+            "extra": {
+                "phpstan": {
+                    "includes": [
+                        "rules.neon"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PHPStan\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Extra strict and opinionated rules for PHPStan",
+            "keywords": [
+                "static analysis"
+            ],
+            "support": {
+                "issues": "https://github.com/phpstan/phpstan-strict-rules/issues",
+                "source": "https://github.com/phpstan/phpstan-strict-rules/tree/2.1.3"
+            },
+            "time": "2026-12-03T16:54:08+00:00",
+            "published-time": "2026-12-03T17:00:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",

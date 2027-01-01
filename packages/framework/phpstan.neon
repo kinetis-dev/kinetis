@@ -1,5 +1,13 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+
 parameters:
-    level: 8
+    level: max
+    checkImplicitMixed: true
+    checkMissingOverrideMethodAttribute: true
+    checkMissingCallableSignature: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
     # A compiled cache artifact's own PHPDoc shape is what a *correct*
     # build produces, never a guarantee about what's actually on disk. A
     # hand-edited, stale-version, or otherwise corrupted file is exactly

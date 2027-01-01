@@ -1,5 +1,13 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+
 parameters:
-    level: 8
+    level: max
+    checkImplicitMixed: true
+    checkMissingOverrideMethodAttribute: true
+    checkMissingCallableSignature: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
     # JwkSet/JwkSetParser/JwtAuthMiddleware all validate untrusted or
     # caller-supplied input (a published JWKS document, a decoded JWT's
     # own header/claims) against a shape their own @param/@var docblocks

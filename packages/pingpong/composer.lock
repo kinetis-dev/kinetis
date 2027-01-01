@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2722e736f5ac3d83fa797dab3542fec7",
+    "content-hash": "84b8f31bd0662bacecae4301bc77a404",
     "packages": [
         {
             "name": "amphp/amp",
@@ -1382,7 +1382,7 @@
             "dist": {
                 "type": "path",
                 "url": "../broadcasting",
-                "reference": "6bbeea0042bddfd21fd11c734086b9432ef446a5"
+                "reference": "a9d4303e3512ac5cf21d3bc4c49fa28787af38a4"
             },
             "require": {
                 "firebase/php-jwt": "^7.3.1",
@@ -1394,6 +1394,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1434,7 +1435,7 @@
             "dist": {
                 "type": "path",
                 "url": "../cache-redis",
-                "reference": "a5fe4712d462ab2c35da995287633a053c862ef4"
+                "reference": "4087b9e59de85764d4772296ab50f26fe55eec8a"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -1448,6 +1449,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1484,7 +1486,7 @@
             "dist": {
                 "type": "path",
                 "url": "../database-bridge",
-                "reference": "4c3ce2a409786297f8eceb0b24706e46c8a8c5fb"
+                "reference": "3b88aa62eb203c2d85a5d558ca6bcd92564e0f1d"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -1494,7 +1496,7 @@
                 "psr/log": "^3.0.2"
             },
             "conflict": {
-                "kinetis/orm": "<1.10.0"
+                "kinetis/orm": "<1.20.0"
             },
             "require-dev": {
                 "infection/infection": "^0.35.16",
@@ -1505,6 +1507,7 @@
                 "kinetis/queue": "dev-main",
                 "nyholm/psr7": "^1.8.3",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1538,7 +1541,7 @@
                     "name": "Alon Noy"
                 }
             ],
-            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
+            "description": "Kinetis wiring for kinetis/persistence and kinetis/orm: DB_* connection configuration and a db.<name> binding for every configured connection, closed with the application scope, read replicas that serve the reads of safe HTTP requests, SQL spans through Kinetis telemetry, a lazy request-scoped TransactionGuard whose cleanup is registered once a scope resolves it, and, with kinetis/orm installed, AOT-compiled entity metadata, an ORM factory for every connection an entity names and a lazy request-scoped registry of entity managers.",
             "transport-options": {
                 "relative": true
             }
@@ -1549,7 +1552,7 @@
             "dist": {
                 "type": "path",
                 "url": "../framework",
-                "reference": "da989e41295d60ae9865c23b3c025571a694d4d5"
+                "reference": "b17de0bbdd7bf2748cb582d2eb5c59bb86ed0081"
             },
             "require": {
                 "ext-fileinfo": "*",
@@ -1570,6 +1573,7 @@
                 "infection/infection": "^0.35.16",
                 "nikic/php-parser": "^5.10.0",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1615,7 +1619,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp",
-                "reference": "1266608b938c2d2aed3efac71fd34e4bb7669f04"
+                "reference": "15262ffcdef23114a7e945d727bb43b11fbe7c76"
             },
             "require": {
                 "composer-runtime-api": "^2.0",
@@ -1633,6 +1637,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/auth": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1673,7 +1678,7 @@
             "dist": {
                 "type": "path",
                 "url": "../mcp-protocol",
-                "reference": "c50b3f70e23d4b326808ed8cbcb3a67679f449c4"
+                "reference": "2fade74e40db7685148f9edcf47b2912935d7839"
             },
             "require": {
                 "php": ">=8.5 <8.7"
@@ -1681,6 +1686,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1714,7 +1720,7 @@
             "dist": {
                 "type": "path",
                 "url": "../migrations",
-                "reference": "a086ad20b4343f56606f0f32cf802e7bca00fcfe"
+                "reference": "dfe0d5c1f1ce57404a3d298af6b41f3d98446213"
             },
             "require": {
                 "kinetis/database-bridge": "dev-main",
@@ -1725,6 +1731,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1767,7 +1774,7 @@
             "dist": {
                 "type": "path",
                 "url": "../orm",
-                "reference": "ea594fe7610bc4051008beb7380e89aa4d86d208"
+                "reference": "b0d93a188e1743b3dcf42bd9b58de7447e9af4ef"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -1781,6 +1788,7 @@
                 "kinetis/queue": "dev-main",
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1817,7 +1825,7 @@
             "dist": {
                 "type": "path",
                 "url": "../persistence",
-                "reference": "78d4aec9d40f2cd93a184195e0b30c00cc6d7d39"
+                "reference": "940b56c941fa447b015ebb1cc7182f74e938e71d"
             },
             "require": {
                 "php": ">=8.5 <8.7",
@@ -1831,6 +1839,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1874,7 +1883,7 @@
             "dist": {
                 "type": "path",
                 "url": "../query-builder",
-                "reference": "ada84f67a0440dced02f4d98d3064d1c5d00738a"
+                "reference": "7e7e4749ec2708ba523472613eac1d31d7a1e1cd"
             },
             "require": {
                 "kinetis/persistence": "dev-main",
@@ -1884,6 +1893,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1920,7 +1930,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue",
-                "reference": "e022402ed295efb08b9c0436854f320261249893"
+                "reference": "b628ade11fd6f4eb3400697b0e9441c4660d54cb"
             },
             "require": {
                 "ext-mbstring": "*",
@@ -1933,6 +1943,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -1976,7 +1987,7 @@
             "dist": {
                 "type": "path",
                 "url": "../queue-redis",
-                "reference": "e8ff970af19e9064bffdaad28431148e7fd68106"
+                "reference": "4f0c01aef1f4993415aaf6c4dbd6b039baf62a6d"
             },
             "require": {
                 "amphp/redis": "^2.0.4",
@@ -1989,6 +2000,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2025,7 +2037,7 @@
             "dist": {
                 "type": "path",
                 "url": "../redis",
-                "reference": "5598d84ec98a0c3cff5942d7adff7a04db0723ba"
+                "reference": "0ca032ba7eb7a9ac3f899258a48fe2554fdabfe8"
             },
             "require": {
                 "amphp/amp": "^3.1.3",
@@ -2038,6 +2050,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2074,7 +2087,7 @@
             "dist": {
                 "type": "path",
                 "url": "../revolt-http-client",
-                "reference": "5290e12afe8f6228b518e126445f7fd5acefe88d"
+                "reference": "1b2d97604c6186e2aeea617e2e8690d1e41a9871"
             },
             "require": {
                 "amphp/http-client": "^5.3.8",
@@ -2088,6 +2101,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2124,7 +2138,7 @@
             "dist": {
                 "type": "path",
                 "url": "../scheduler",
-                "reference": "b23c958826672561b6e5da27e90a52c6611e07a4"
+                "reference": "b552ea2df1a4e32c3b09fd4072138968af6c2f9c"
             },
             "require": {
                 "dragonmantank/cron-expression": "^3.6.1",
@@ -2143,6 +2157,7 @@
                 "kinetis/migrations": "dev-main",
                 "kinetis/queue-sql": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2186,7 +2201,7 @@
             "dist": {
                 "type": "path",
                 "url": "../views",
-                "reference": "8a596f7084135d64b3788487e9f99476fe4b3fe4"
+                "reference": "255930f3219e831b57802cc74839d324a04aceeb"
             },
             "require": {
                 "kinetis/framework": "dev-main",
@@ -2195,6 +2210,7 @@
             "require-dev": {
                 "infection/infection": "^0.35.16",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -2233,7 +2249,7 @@
             "dist": {
                 "type": "path",
                 "url": "../views-php",
-                "reference": "99378f21a565f4b3bd54e33406df58a5b24775fb"
+                "reference": "959cfb0d8696ad71ffbe9d254ac4d8eafd7058ba"
             },
             "require": {
                 "kinetis/views": "dev-main",
@@ -2247,6 +2263,7 @@
                 "infection/infection": "^0.35.16",
                 "kinetis/framework": "dev-main",
                 "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
                 "phpunit/phpunit": "^13.5.6",
                 "vimeo/psalm": "^7.55.0"
             },
@@ -5202,6 +5219,59 @@
             ],
             "time": "2026-12-21T22:18:31+00:00",
             "published-time": "2026-12-21T22:18:53+00:00"
+        },
+        {
+            "name": "phpstan/phpstan-strict-rules",
+            "version": "2.1.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/phpstan/phpstan-strict-rules.git",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/phpstan/phpstan-strict-rules/zipball/73e235a605ced921f27beae011501efc4130f04f",
+                "reference": "73e235a605ced921f27beae011501efc4130f04f",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^7.4 || ^8.0",
+                "phpstan/phpstan": "^2.3"
+            },
+            "require-dev": {
+                "php-parallel-lint/php-parallel-lint": "^1.2",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpunit/phpunit": "^9.6",
+                "shipmonk/name-collision-detector": "^2.1"
+            },
+            "type": "phpstan-extension",
+            "extra": {
+                "phpstan": {
+                    "includes": [
+                        "rules.neon"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PHPStan\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Extra strict and opinionated rules for PHPStan",
+            "keywords": [
+                "static analysis"
+            ],
+            "support": {
+                "issues": "https://github.com/phpstan/phpstan-strict-rules/issues",
+                "source": "https://github.com/phpstan/phpstan-strict-rules/tree/2.1.3"
+            },
+            "time": "2026-12-03T16:54:08+00:00",
+            "published-time": "2026-12-03T17:00:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
