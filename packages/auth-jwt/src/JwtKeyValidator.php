@@ -152,7 +152,8 @@ final class JwtKeyValidator
 
         if (
             $details === false
-            || $details['type'] !== OPENSSL_KEYTYPE_RSA
+            || ($details['type'] ?? null) !== OPENSSL_KEYTYPE_RSA
+            || !is_int($details['bits'] ?? null)
             || $details['bits'] < self::RSA_MINIMUM_BITS
         ) {
             throw JwtConfigurationException::unusableKeyMaterial(
@@ -188,7 +189,8 @@ final class JwtKeyValidator
         }
 
         $details = openssl_pkey_get_details($material);
-        $isPrivateKeyObject = $details !== false && isset($details['rsa']['d']);
+        $rsa = $details === false ? null : $details['rsa'] ?? null;
+        $isPrivateKeyObject = is_array($rsa) && isset($rsa['d']);
 
         return $isPrivateKeyObject === $private ? $material : false;
     }

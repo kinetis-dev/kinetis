@@ -65,7 +65,7 @@ final class JsonRpcCodec
      * message, which this server never elicits because it sends no
      * requests of its own.
      *
-     * @return array{message: array<string, mixed>}|array{errorResponse: array<string, mixed>}|array{ignored: true}
+     * @return array{message: array{jsonrpc: '2.0', method: non-empty-string, id?: mixed, params?: mixed}}|array{errorResponse: array<string, mixed>}|array{ignored: true}
      */
     public static function validate(mixed $message): array
     {
@@ -245,7 +245,7 @@ final class JsonRpcCodec
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{jsonrpc: '2.0', id: mixed, error: array{code: int, message: string, data?: mixed}}
      */
     public static function errorEnvelope(mixed $id, JsonRpcException $e): array
     {

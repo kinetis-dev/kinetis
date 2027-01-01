@@ -145,7 +145,6 @@ final readonly class McpServer implements MessageHandler
 
         /** @var string|int $id validated above */
         $id = $message['id'];
-        /** @var string $method validated above */
         $method = $message['method'];
         $params = $message['params'] ?? new stdClass();
         $modern = ProtocolContext::isModern($message);
@@ -199,6 +198,7 @@ final readonly class McpServer implements MessageHandler
      */
     private function modernResult(string $method, array|stdClass $result): array
     {
+        /** @var array<string, mixed> $result a result object's members */
         $result = (array) $result;
         $cacheScope = match ($method) {
             'server/discover', 'tools/list', 'resources/list' => 'public',

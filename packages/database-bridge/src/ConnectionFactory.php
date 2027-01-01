@@ -273,7 +273,7 @@ final class ConnectionFactory
             sslCa: $config->get(Config::scopedKey('DB_SSL_CA', $connection)),
             connectTimeout: $connectTimeout,
             applicationName: $config->get(Config::scopedKey('DB_APP_NAME', $connection)),
-            compression: $compression !== null ? \in_array(\strtolower((string) $compression), ['1', 'true', 'on', 'yes'], true) : null,
+            compression: $compression !== null ? \in_array(\strtolower($compression), ['1', 'true', 'on', 'yes'], true) : null,
             maxConnections: $maxConnections,
             sslCert: $config->get(Config::scopedKey('DB_SSL_CERT', $connection)),
             sslKey: $config->get(Config::scopedKey('DB_SSL_KEY', $connection)),
