@@ -43,7 +43,10 @@ final readonly class AgentStream
     {
         $response = EventStream::response(self::frames($events, $this->adapter, $this->connection), $this->connection);
 
-        foreach ($this->adapter->getHeaders() as $name => $value) {
+        /** @var array<string, string> $headers both adapters answer a fixed map of header names to values */
+        $headers = $this->adapter->getHeaders();
+
+        foreach ($headers as $name => $value) {
             $response = $response->withHeader($name, $value);
         }
 

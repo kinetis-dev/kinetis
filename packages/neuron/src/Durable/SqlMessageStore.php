@@ -118,6 +118,7 @@ final readonly class SqlMessageStore implements MessageStoreInterface
 
         // MySQL refuses LIMIT inside an IN subquery, so the oldest are read first.
         $seqs = [];
+        /** @var array{seq: int|string} $row */
         foreach ($this->link->execute(
             'SELECT seq FROM ' . self::TABLE . " WHERE thread_hash = ? AND archived = 0 ORDER BY seq LIMIT {$count}",
             [$hash],
@@ -149,11 +150,12 @@ final readonly class SqlMessageStore implements MessageStoreInterface
     {
         $messages = [];
         foreach ($rows as $row) {
-            if ($row['thread_id'] !== $threadId) {
+            if (($row['thread_id'] ?? null) !== $threadId) {
                 throw new ChatHistoryException("Thread '{$threadId}' shares its hash with another thread in " . self::TABLE . '.');
             }
 
-            $decoded = base64_decode((string) $row['message'], true);
+            $stored = $row['message'] ?? null;
+            $decoded = \is_string($stored) ? base64_decode($stored, true) : false;
             $message = $decoded === false ? null : $this->serializer->unserialize($decoded);
 
             if (!$message instanceof Message) {

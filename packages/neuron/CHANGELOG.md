@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/neuron`, newest first.
 
+## 1.6.7
+
+### Fixed
+
+- `BedrockProvider` refuses an answer with no content block index, a tool call with no name, or redacted reasoning that is not valid base64, with a `ProviderException` instead of a `TypeError` or corrupted bytes. `BedrockEmbeddingsProvider` refuses an embedding that is not a list of numbers.
+
 ## 1.6.6
 
 ### Changed
