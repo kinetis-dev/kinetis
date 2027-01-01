@@ -98,18 +98,20 @@ final class ReadReplicaTest extends TestCase
     /**
      * A replica that cannot be reached at boot is down: reads fall back to
      * the primary with no connect attempt while its cooldown holds, which
-     * DB_CONNECT_TIMEOUT=1 makes measurable.
+     * DB_CONNECT_TIMEOUT=1 makes measurable. That timeout bounds the
+     * boot's attempt on every driver.
      *
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
-    #[DataProvider('boundedConnects')]
+    #[DataProvider('connections')]
     public function test_with_the_primary_fallback_an_unreachable_replica_costs_no_request_a_connect(string $dialect, string $driver): void
     {
         $logger = new InMemoryLogger();
         $started = microtime(true);
         $kernel = self::kernel(['DB_READ_HOSTS' => self::unreachable(), 'DB_WARM_CONNECTIONS' => '1'] + self::config($dialect, $driver), $logger);
         self::assertGreaterThan(0.5, microtime(true) - $started, 'the boot tried the replica');
+        self::assertLessThan(5.0, microtime(true) - $started, 'DB_CONNECT_TIMEOUT bounds the attempt');
         self::assertSame('warning', $logger->records[0]['level'] ?? null);
 
         foreach (['/marker', '/marker/entity'] as $path) {
@@ -128,7 +130,7 @@ final class ReadReplicaTest extends TestCase
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
-    #[DataProvider('boundedConnects')]
+    #[DataProvider('connections')]
     public function test_with_the_primary_fallback_the_first_failed_read_moves_to_the_primary(string $dialect, string $driver): void
     {
         $kernel = self::kernel(['DB_READ_HOSTS' => self::unreachable(), 'DB_WARM_CONNECTIONS' => '0'] + self::config($dialect, $driver));
@@ -146,7 +148,7 @@ final class ReadReplicaTest extends TestCase
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
-    #[DataProvider('boundedConnects')]
+    #[DataProvider('connections')]
     public function test_with_the_fail_fallback_an_unreachable_replica_fails_the_boot(string $dialect, string $driver): void
     {
         $this->expectException(ConnectionException::class);
@@ -162,7 +164,7 @@ final class ReadReplicaTest extends TestCase
      * @param 'mysql'|'pgsql' $dialect
      * @param 'native'|'pdo' $driver
      */
-    #[DataProvider('boundedConnects')]
+    #[DataProvider('connections')]
     public function test_with_the_fail_fallback_a_read_on_an_unreachable_replica_fails(string $dialect, string $driver): void
     {
         $kernel = self::kernel(['DB_READ_HOSTS' => self::unreachable(), 'DB_WARM_CONNECTIONS' => '0', 'DB_READ_FALLBACK' => 'fail'] + self::config($dialect, $driver));
@@ -173,22 +175,6 @@ final class ReadReplicaTest extends TestCase
         self::assertSame(500, $kernel->handle(new ServerRequest('GET', '/marker'))->getStatusCode());
         self::assertLessThan(0.5, microtime(true) - $started, 'a connect attempt inside the cooldown');
         self::assertSame(['read' => 'primary'], self::call($kernel, 'POST', '/marker'));
-    }
-
-    /**
-     * Every connection but PDO PostgreSQL, whose connect to an unreachable
-     * host waits out pdo_pgsql's own 30-second PDO::ATTR_TIMEOUT default,
-     * which takes precedence over the DSN's connect_timeout.
-     *
-     * @return iterable<string, array{'mysql'|'pgsql', 'native'|'pdo'}>
-     */
-    public static function boundedConnects(): iterable
-    {
-        foreach (self::connections() as $name => $connection) {
-            if ($name !== 'pgsql pdo') {
-                yield $name => $connection;
-            }
-        }
     }
 
     /**
