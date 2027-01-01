@@ -573,7 +573,8 @@ final class EntityManager
         }
 
         $property = array_shift($segments);
-        $target = $this->plans[$plan->target($property)];
+        $class = $plan->target($property);
+        $target = $this->plans[$class] ?? throw MappingException::unknownEntity($class);
         /** @var array<string, array<array-key, mixed>> $below */
         $below = $relations[$property] ?? [];
         $relations[$property] = $segments === [] ? $below : $this->mergeRelation($target, $below, implode('.', $segments));
@@ -642,7 +643,8 @@ final class EntityManager
     private function eager(EntityPlan $plan, array $entities, array $relations): void
     {
         foreach ($relations as $property => $below) {
-            $target = $this->plans[$plan->target($property)];
+            $class = $plan->target($property);
+            $target = $this->plans[$class] ?? throw MappingException::unknownEntity($class);
             $join = $plan->join($property);
 
             if ($join !== null) {
@@ -681,6 +683,7 @@ final class EntityManager
 
                 $snapshot = $this->snapshots[$entity] ?? throw InvalidEntityStateException::uninitialized($plan->class, $property);
                 /** @var int|string|null $key a relationship's database value is its target's identifier */
+                // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
                 $key = $snapshot[$property];
                 $unloaded[] = [$entity, $key];
 
@@ -754,6 +757,7 @@ final class EntityManager
             if (!$plan->initialized($entity, $property)) {
                 $snapshot = $this->snapshots[$entity] ?? throw InvalidEntityStateException::uninitialized($plan->class, $property);
                 /** @var int|string $key an identifier's database value is an int or a string */
+                // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
                 $key = $snapshot[$plan->id];
                 $unloaded[] = [$entity, $key];
                 $keys[] = $key;
@@ -784,6 +788,7 @@ final class EntityManager
 
             foreach ($this->register($target, $rows) as [, $loaded, $values]) {
                 /** @var int|string $owner the foreign key the statement matched */
+                // @phpstan-ignore offsetAccess.notFound (convertRow() gives a value for every mapped property)
                 $owner = $values[$inverse['mappedBy']];
                 $found[$owner][] = $loaded;
             }
@@ -851,6 +856,7 @@ final class EntityManager
             if (!$plan->initialized($entity, $property)) {
                 $snapshot = $this->snapshots[$entity] ?? throw InvalidEntityStateException::uninitialized($plan->class, $property);
                 /** @var int|string $key an identifier's database value is an int or a string */
+                // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
                 $key = $snapshot[$plan->id];
                 $unloaded[] = [$entity, $key];
                 $keys[] = $key;
@@ -945,8 +951,14 @@ final class EntityManager
     {
         $snapshot = $this->snapshots[$target] ?? null;
 
-        /** @var int|string|null an identifier's database value is an int or a string */
-        return $snapshot === null ? null : $snapshot[$this->plans[$target::class]->id];
+        if ($snapshot === null) {
+            return null;
+        }
+
+        $plan = $this->plans[$target::class] ?? throw InvalidEntityStateException::unmapped($target::class);
+
+        /** @var int|string an identifier's database value is an int or a string */
+        return $snapshot[$plan->id];
     }
 
     /**
@@ -973,8 +985,9 @@ final class EntityManager
      */
     private function schedule(object $entity, array &$identities): int|string|null
     {
-        $plan = $this->plans[$entity::class];
+        $plan = $this->plans[$entity::class] ?? throw InvalidEntityStateException::unmapped($entity::class);
         /** @var int|string|null $id an identifier property is typed int or string */
+        // @phpstan-ignore offsetAccess.notFound (extract() gives a value for every mapped property)
         $id = $plan->extract($entity, null, $this->admit(...))[$plan->id];
 
         if ($plan->generated) {
@@ -1091,7 +1104,7 @@ final class EntityManager
      */
     private function children(object $owner, bool $loaded): array
     {
-        $plan = $this->plans[$owner::class];
+        $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
         $children = [];
 
         foreach ($plan->owned() as $property => $inverse) {
@@ -1125,7 +1138,7 @@ final class EntityManager
      */
     private function members(object $owner, string $property, string $target): array
     {
-        $plan = $this->plans[$owner::class];
+        $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
         $related = $plan->related($owner, $property);
         $members = [];
 
@@ -1212,9 +1225,10 @@ final class EntityManager
         $values = [];
 
         foreach ($inserts as $key => [$entity, $id]) {
-            $plan = $this->plans[$entity::class];
+            $plan = $this->plans[$entity::class] ?? throw InvalidEntityStateException::unmapped($entity::class);
             $values[$key] = $plan->extract($entity, null, $identify);
 
+            // @phpstan-ignore offsetAccess.notFound (extract() gives a value for every mapped property)
             if ($values[$key][$plan->id] !== $id) {
                 throw InvalidEntityStateException::identifierChanged($plan->class);
             }
@@ -1224,7 +1238,7 @@ final class EntityManager
         $removals = [];
 
         foreach ($this->identities as $class => $entities) {
-            $plan = $this->plans[$class];
+            $plan = $this->plans[$class] ?? throw InvalidEntityStateException::unmapped($class);
 
             foreach ($entities as $entity) {
                 $snapshot = $this->snapshots[$entity] ?? null;
@@ -1236,10 +1250,12 @@ final class EntityManager
                 $key = spl_object_id($entity);
                 $values[$key] = $plan->extract($entity, $snapshot, $identify);
 
+                // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (extract() and a snapshot both hold every mapped property)
                 if ($values[$key][$plan->id] !== $snapshot[$plan->id]) {
                     throw InvalidEntityStateException::identifierChanged($plan->class);
                 }
 
+                // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (extract() and a snapshot both hold every mapped property)
                 if ($plan->version !== null && $values[$key][$plan->version] !== $snapshot[$plan->version]) {
                     throw InvalidEntityStateException::versionChanged($plan->class);
                 }
@@ -1258,7 +1274,9 @@ final class EntityManager
 
         foreach ($inserts as $key => [$entity]) {
             if (!isset($cancelled[$key])) {
-                $scheduled[] = ['entity' => $entity, 'plan' => $this->plans[$entity::class], 'values' => $values[$key]];
+                $plan = $this->plans[$entity::class] ?? throw InvalidEntityStateException::unmapped($entity::class);
+                // @phpstan-ignore offsetAccess.notFound (every insert was extracted above)
+                $scheduled[] = ['entity' => $entity, 'plan' => $plan, 'values' => $values[$key]];
             }
         }
 
@@ -1305,7 +1323,7 @@ final class EntityManager
                 continue;
             }
 
-            $plan = $this->plans[$owner::class];
+            $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
             /** @var int|string|Reference $ownerKey a root is managed or awaiting insert */
             $ownerKey = $this->heldIdentifier($owner) ?? new Reference($key);
 
@@ -1341,6 +1359,7 @@ final class EntityManager
                 }
 
                 foreach ($endpoints as $i => $endpoint) {
+                    // @phpstan-ignore offsetAccess.notFound (endpoints() gives one present identifier per endpoint)
                     if ($baseline === null || $present[$i] === null || !in_array($present[$i], $baseline, true)) {
                         $links[] = [...$action, 'values' => [
                             $join['joinColumn'] => $ownerKey,
@@ -1377,7 +1396,7 @@ final class EntityManager
      */
     private function endpoints(object $owner, string $property, array $join, array $inserts): array
     {
-        $plan = $this->plans[$owner::class];
+        $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
         $members = [];
         $present = [];
         $endpoints = [];
@@ -1423,11 +1442,13 @@ final class EntityManager
 
         foreach ($managed as $entity) {
             $key = spl_object_id($entity);
-            $plan = $this->plans[$entity::class];
+            $plan = $this->plans[$entity::class] ?? throw InvalidEntityStateException::unmapped($entity::class);
             $snapshot = $this->snapshots[$entity];
             /** @var int|string $id a managed entity's snapshot holds its identifier */
+            // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
             $id = $snapshot[$plan->id];
             /** @var int|null $version a version property is typed int */
+            // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
             $version = $plan->version === null ? null : $snapshot[$plan->version];
 
             if (isset($removals[$key])) {
@@ -1437,7 +1458,9 @@ final class EntityManager
             }
 
             $changes = array_filter(
+                // @phpstan-ignore offsetAccess.notFound (prepare() extracted every managed entity)
                 $values[$key],
+                // @phpstan-ignore offsetAccess.notFound (extract() and a snapshot both hold every mapped property)
                 static fn (mixed $value, string $name): bool => $value !== $snapshot[$name],
                 ARRAY_FILTER_USE_BOTH,
             );
@@ -1464,6 +1487,7 @@ final class EntityManager
                 'id' => $id,
                 'version' => $version,
                 'snapshot' => $snapshot,
+                // @phpstan-ignore offsetAccess.notFound (prepare() extracted every managed entity)
                 'values' => $values[$key],
                 'changes' => $changes,
                 'joins' => $joins,
@@ -1514,7 +1538,7 @@ final class EntityManager
                 $inserts[$key] = [$owner, $this->schedule($owner, $identities)];
             }
 
-            $plan = $this->plans[$owner::class];
+            $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
             $children = [];
 
             foreach ($plan->owned() as $property => $inverse) {
@@ -1568,7 +1592,7 @@ final class EntityManager
         $records = [];
 
         foreach ($this->roots($inserts) as $owner) {
-            $plan = $this->plans[$owner::class];
+            $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
 
             foreach ($plan->owned() as $property => $inverse) {
                 if (!$plan->initialized($owner, $property)) {
@@ -1620,7 +1644,7 @@ final class EntityManager
         $cancelled = [];
 
         foreach ($loaded as [$owner, $property, $inverse, $baseline, $present]) {
-            $plan = $this->plans[$owner::class];
+            $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
 
             foreach ($baseline as $identifier) {
                 if (in_array($identifier, $present, true)) {
@@ -1634,6 +1658,7 @@ final class EntityManager
                 }
 
                 if ($this->owns($owner, $child, $inverse['mappedBy'], $values)
+                    // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (prepare() extracted every managed entity, with every mapped property)
                     || $values[spl_object_id($child)][$inverse['mappedBy']] === null) {
                     [$deletes, $cancels] = $this->aggregate($child, $inserts);
 
@@ -1682,7 +1707,9 @@ final class EntityManager
      */
     private function watches(object $owner, string $property): bool
     {
-        return $this->plans[$owner::class]->initialized($owner, $property)
+        $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
+
+        return $plan->initialized($owner, $property)
             && (!isset($this->snapshots[$owner]) || isset(($this->relations[$owner] ?? [])[$property]));
     }
 
@@ -1862,6 +1889,7 @@ final class EntityManager
     {
         $plan = $node->plan;
         /** @var int|string $id a fix-up of a generated row resolves to the key its insert reported */
+        // @phpstan-ignore offsetAccess.notFound (the plan runs an insert before every statement referring to it)
         $id = $node->id instanceof Reference ? $generated[$node->id->entity] : $node->id;
         $row = new Query($transaction)->table($plan->table)->where($plan->column($plan->id), '=', $id);
 
@@ -1946,11 +1974,14 @@ final class EntityManager
 
             if ($node->kind === 'insert') {
                 if ($plan->generated) {
+                    // @phpstan-ignore offsetAccess.notFound (an insert of a generated identifier records its key before this runs)
                     $values[$plan->id] = $generated[spl_object_id($entity)];
+                    // @phpstan-ignore offsetAccess.notFound (an insert of a generated identifier records its key before this runs)
                     $plan->assign($entity, $plan->id, $generated[spl_object_id($entity)]);
                 }
 
                 /** @var int|string $identity an identifier is an int or a string by now */
+                // @phpstan-ignore offsetAccess.notFound (an insert's values hold every mapped property)
                 $identity = $values[$plan->id];
                 $this->identities[$plan->class][$identity] = $entity;
                 unset($this->inserts[spl_object_id($entity)]);
@@ -1958,6 +1989,7 @@ final class EntityManager
 
             if ($plan->version !== null) {
                 /** @var int $version a version property is typed int */
+                // @phpstan-ignore offsetAccess.notFound (an insert's or update's values hold every mapped property)
                 $version = $values[$plan->version];
                 $plan->assign($entity, $plan->version, $version);
             }
@@ -1989,7 +2021,7 @@ final class EntityManager
         $pruned = [];
 
         foreach ($this->relations as $owner => $relations) {
-            $plan = $this->plans[$owner::class];
+            $plan = $this->plans[$owner::class] ?? throw InvalidEntityStateException::unmapped($owner::class);
             $changed = false;
 
             foreach ($relations as $property => $identifiers) {
@@ -2024,6 +2056,7 @@ final class EntityManager
     {
         foreach ($values as $name => $value) {
             if ($value instanceof Reference) {
+                // @phpstan-ignore offsetAccess.notFound (the plan runs an insert before every statement referring to it)
                 $values[$name] = $generated[$value->entity];
             }
         }

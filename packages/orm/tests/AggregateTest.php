@@ -20,8 +20,10 @@ use Kinetis\Orm\Tests\Fixtures\Item;
 use Kinetis\Orm\Tests\Fixtures\Knot;
 use Kinetis\Orm\Tests\Fixtures\Part;
 use Kinetis\Orm\Tests\Fixtures\Seal;
+use Kinetis\Orm\Tests\Fixtures\Slot;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlLink;
 use Kinetis\Orm\Tests\Fixtures\SpyMysqlTransaction;
+use Kinetis\Orm\Tests\Fixtures\Tray;
 use Kinetis\Persistence\Contract\SqlResult;
 use Kinetis\Persistence\Driver\BufferedSqlResult;
 use Kinetis\Persistence\Exception\QueryException;
@@ -255,6 +257,30 @@ final class AggregateTest extends TestCase
         self::assertSame(0, $this->link->begins);
         self::assertFalse($this->entities->contains($first), 'the child reached before the invalid one was not scheduled');
         self::assertTrue($this->entities->contains($crate));
+    }
+
+    public function test_discovery_refuses_an_owned_child_of_an_unmapped_subclass_and_schedules_nothing(): void
+    {
+        $entities = OrmFactory::create($this->link, MetadataRegistry::fromClasses([Tray::class, Slot::class]))->open();
+        $tray = new Tray();
+        $tray->id = 1;
+        $child = new class extends Slot {
+        };
+        $child->id = 2;
+        $child->tray = $tray;
+        $tray->slots = [$child];
+        $entities->persist($tray);
+
+        try {
+            $entities->flush();
+            self::fail('The child of an unmapped class was accepted.');
+        } catch (InvalidEntityStateException $e) {
+            self::assertSame(InvalidEntityStateException::unmapped($child::class)->getMessage(), $e->getMessage());
+        }
+
+        self::assertSame(0, $this->link->begins);
+        self::assertFalse($entities->contains($child));
+        self::assertTrue($entities->contains($tray));
     }
 
     public function test_discovery_refuses_an_identity_a_held_object_already_takes(): void

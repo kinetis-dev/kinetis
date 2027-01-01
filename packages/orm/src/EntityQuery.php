@@ -252,6 +252,7 @@ final class EntityQuery
                 return null;
             }
 
+            // @phpstan-ignore offsetAccess.notFound (load() answers one entity per row)
             return $this->manager->load($this->plan, [$row], $this->relations)[0];
         });
     }

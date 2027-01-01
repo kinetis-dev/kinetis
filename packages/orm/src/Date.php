@@ -42,6 +42,7 @@ final readonly class Date
         return new self((int) $fields[1], (int) $fields[2], (int) $fields[3]);
     }
 
+    #[\Override]
     public function __toString(): string
     {
         return sprintf('%04d-%02d-%02d', $this->year, $this->month, $this->day);
