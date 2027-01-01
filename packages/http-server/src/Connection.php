@@ -407,7 +407,7 @@ final class Connection implements ClientConnectionInterface
                     return;
                 }
 
-                $this->buffer = (string) substr($this->buffer, $head->length + $body[1]);
+                $this->buffer = substr($this->buffer, $head->length + $body[1]);
                 $this->head = null;
                 $this->chunked = null;
                 $this->continued = false;
@@ -504,17 +504,17 @@ final class Connection implements ClientConnectionInterface
         [$path, $type, $decoded] = $target;
 
         try {
+            /** @var array{mode: int, ino: int, size: int, mtime: int, ctime: int}|null $status stat()'s answer */
             $status = $files->files->getStatus($path);
         } catch (Throwable) {
             return false;
         }
 
         // A directory, FIFO or device is the application's.
-        if ($status === null || ((int) $status['mode'] & 0o170000) !== 0o100000) {
+        if ($status === null || ($status['mode'] & 0o170000) !== 0o100000) {
             return false;
         }
 
-        /** @var array<string, int> $status */
         [$response, $length, $offset] = $files->respond($head, $decoded, $type, $status['size'], $status['mtime']);
         $close = $this->closesAfter($response, $head);
 
@@ -549,7 +549,7 @@ final class Connection implements ClientConnectionInterface
      * read before is written, so the client sees a body shorter than
      * declared and never a response after it.
      *
-     * @param array<string, int> $status the stat the head was built from
+     * @param array{ino: int, size: int, mtime: int, ctime: int} $status the stat the head was built from
      */
     private function sendFile(StaticFiles $files, string $path, array $status, File $file, BufferedResponse $response, int $offset, int $length, bool $close): void
     {
@@ -816,7 +816,7 @@ final class Connection implements ClientConnectionInterface
             return;
         }
 
-        $this->outbox = (string) substr($this->outbox, $written);
+        $this->outbox = substr($this->outbox, $written);
 
         if ($this->outbox !== '') {
             $this->writable ??= EventLoop::onWritable($this->stream, $this->onWritable(...));
