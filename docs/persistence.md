@@ -394,8 +394,8 @@ Either way the replica is down for 30 seconds: no request reaches it and
 no connect is attempted. The first request to pick it after that tries
 it again, so an outage costs one connect attempt per replica every 30
 seconds. While that attempt is in flight, requests that pick the
-replica treat it as down. A failure the server answered, such as a syntax error, is the
-statement's and is never retried.
+replica treat it as down. A failure the server answered, such as a
+syntax error, is the statement's and is never retried.
 
 - **Readiness.** With `fail`, `GET /__kinetis/ready` checks each replica
   of a connection that opens at boot with `SELECT 1`, under
