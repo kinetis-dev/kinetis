@@ -741,7 +741,7 @@
                 "framework"
             ],
             "require": {
-                "latte/latte": "^3.1.12"
+                "latte/latte": "^3.1.13"
             },
             "conflict": {
                 "kinetis/views-php": "*",
