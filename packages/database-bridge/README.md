@@ -180,7 +180,7 @@ scoped.
 | `DB_COMPRESSION` | none | MySQL protocol compression. |
 | `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per server process under the Kinetis HTTP server and the AMPHP runtime (`APP_CORES` processes), per worker thread under FrankenPHP, per worker process under RoadRunner. |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the Kinetis HTTP server and the AMPHP runtime | Connections opened when the link is built instead of on first use; load-bearing for the mysqli driver under worker mode. |
-| `DB_READ_HOSTS` | none | Comma-separated read-replica hosts; each replica takes every other key from its connection. A repeated host or the primary's `DB_HOST` fails the boot. |
+| `DB_READ_HOSTS` | none | Comma-separated read-replica hosts; each replica takes every other key from its connection. A blank entry, a repeated host or the primary's `DB_HOST` fails the boot. |
 | `DB_READ_FALLBACK` | `primary` | What a down replica costs a read: `primary` runs it on the primary, `fail` fails it. |
 
 Scoped keys follow the named-connection convention: the connection

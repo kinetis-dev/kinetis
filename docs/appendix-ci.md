@@ -278,9 +278,9 @@ rather than which form it took.
   skipped. It is disclosed in `RoadRunnerAdapter`'s own docblock and
   {doc}`runtime-adapters`.
 - **`amphp-runtime`** (matrix: PHP 8.5 and 8.6 on the bare runner, with
-  `mysqli`, `intl`, `pcntl`, `posix` and `sockets`; MySQL 8.4 as a
-  service) runs `kinetis/amphp-adapter`'s whole suite with `MYSQL_HOST`
-  set. Its integration tests start the installed
+  `mysqli`, `intl`, `pcntl`, `posix` and `sockets`; two MySQL 8.4
+  services, the second as a read replica) runs `kinetis/amphp-adapter`'s
+  whole suite with `MYSQL_HOST` and `MYSQL_REPLICA_HOST` set. Its integration tests start the installed
   `vendor/bin/kinetis-amphp` over a throwaway project as real server
   processes and talk to them over TCP:
   `RuntimeTest` sends overlapping requests through the real pipeline
@@ -291,7 +291,9 @@ rather than which form it took.
   that does not read, one that leaves, an emitter that fails), and
   `DatabaseTest`,
   skipped in `ci.yml` without MySQL, checks the pool every process opens
-  at boot and overlapping transactions on two processes.
+  at boot, overlapping transactions on two processes, and overlapping
+  `GET` requests on one process where the ones that write move to the
+  primary while the others keep reading the replica.
   `SupervisorDispatchTest` runs the supervisor over real AMPHP server
   processes and keep-alive connections for the spread of connections
   across them. kinetis/process-supervisor's own `SupervisorTest`, which
@@ -302,6 +304,15 @@ rather than which form it took.
   `DatabaseTest` hold `vendor/bin/kinetis-serve` to the same contracts,
   and its `ConnectionTest` drives connections over socket pairs for
   pipelining, framing refusals, the body ceiling and Fiber affinity.
+- **`read-replicas`** (matrix: PHP 8.5 and 8.6 on the bare runner; a
+  primary and a replica server each for MySQL 9.7 and Postgres 18, every
+  server holding a marker row naming itself) runs
+  `kinetis/database-bridge`'s `ReadReplicaTest` on the native and PDO
+  drivers of both dialects: safe requests read the replica until they
+  write and unsafe ones use the primary; with the `primary` fallback an
+  unreachable replica costs no request a connect and the first failed
+  read moves to the primary; with the `fail` fallback an unreachable
+  replica fails the boot and a read on it fails.
 - **`orm-runtime`** (matrix: a `dunglas/frankenphp` worker; `php:8.5.14-fpm-alpine`
   behind `nginx:alpine`; MySQL 9.7 as a service) runs `kinetis/database-bridge`'s
   `OrmWorkerSequenceTest` against `tests/Fixtures/OrmWorker/index.php`,
