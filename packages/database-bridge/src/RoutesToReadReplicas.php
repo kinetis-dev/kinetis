@@ -33,6 +33,8 @@ trait RoutesToReadReplicas
 
     private MysqlLink|PostgresLink|null $replica = null;
 
+    private bool $replicaFailed = false;
+
     public function reader(): MysqlLink|PostgresLink
     {
         if ($this->pinned) {
@@ -56,13 +58,23 @@ trait RoutesToReadReplicas
         }
     }
 
+    /**
+     * Decided by the link that failed, not by whether the request is
+     * pinned yet: a concurrently() task still reading the replica when
+     * another task pinned the request, or when the replica already failed
+     * another task's read, moves its read to the primary too. The replica
+     * is marked down once per request.
+     */
     public function readerFailed(MysqlLink|PostgresLink $reader, ConnectionException $failure): void
     {
-        if ($this->pinned || $reader !== $this->replica) {
+        if ($reader !== $this->replica) {
             throw $failure;
         }
 
-        $this->replicas->markDown($reader, $failure);
+        if (!$this->replicaFailed) {
+            $this->replicaFailed = true;
+            $this->replicas->markDown($reader, $failure);
+        }
 
         if (!$this->replicas->fallsBack()) {
             throw $failure;

@@ -311,6 +311,46 @@ final class ReadReplicaLinkTest extends TestCase
         }
     }
 
+    /**
+     * Two concurrently() tasks of one request hold the replica when it
+     * dies: each read moves to the primary once, and the replica is
+     * marked down, and logged, once.
+     */
+    public function test_concurrent_reads_that_fail_on_the_replica_each_move_to_the_primary(): void
+    {
+        $link = new MysqlReadReplicaLink($this->primary, $this->replicas());
+        $first = $link->reader();
+        $second = $link->reader();
+        self::assertSame($this->servers['replica'], $first);
+        self::assertSame($first, $second);
+
+        $link->readerFailed($first, new StaleConnectionException('A: gone'));
+        self::assertSame($this->primary, $link->reader());
+
+        $link->readerFailed($second, new StaleConnectionException('B: gone'));
+        self::assertSame($this->primary, $link->reader());
+        self::assertCount(1, $this->logger->records, 'the replica was marked down once');
+        self::assertSame('A: gone', $this->logger->records[0]['context']['message'] ?? null);
+    }
+
+    /**
+     * A write in one task pins the request while another task's replica
+     * read is in flight; that read's connection failure still moves it to
+     * the primary.
+     */
+    public function test_a_replica_read_that_fails_after_a_write_pinned_the_request_moves_to_the_primary(): void
+    {
+        $link = new MysqlReadReplicaLink($this->primary, $this->replicas());
+        $held = $link->reader();
+        self::assertSame($this->servers['replica'], $held);
+
+        $link->execute('UPDATE t SET n = 1');
+        $link->readerFailed($held, new ConnectionException('gone away'));
+
+        self::assertSame($this->primary, $link->reader());
+        self::assertCount(1, $this->logger->records, 'the replica is down');
+    }
+
     public function test_a_failure_on_a_reader_that_is_not_the_requests_replica_stands(): void
     {
         $link = new MysqlReadReplicaLink($this->primary, $this->replicas());
