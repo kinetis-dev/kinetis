@@ -123,8 +123,10 @@ function psalmTaintMain(): int
         return 1;
     }
 
-    $output = stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
+    // @phpstan-ignore offsetAccess.notFound (proc_open() opens a pipe for each descriptor it was given, or fails)
+    $stdout = $pipes[1];
+    $output = stream_get_contents($stdout);
+    fclose($stdout);
     $status = proc_close($process);
 
     // Psalm exits 2 when it reports issues, which the planted files must.
@@ -142,9 +144,10 @@ function psalmTaintMain(): int
         return 1;
     }
 
+    $planted = glob(PSALM_TAINT_FIXTURE . '/planted/*.php');
     $fixtureFiles = array_map(
         static fn (string $path): string => 'planted/' . basename($path),
-        glob(PSALM_TAINT_FIXTURE . '/planted/*.php') ?: [],
+        $planted === false ? [] : $planted,
     );
 
     $problems = psalmTaintProblems(PSALM_TAINT_EXPECTED, $fixtureFiles, is_array($issues) ? array_values($issues) : [$issues]);

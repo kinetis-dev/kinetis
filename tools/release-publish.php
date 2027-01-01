@@ -375,7 +375,7 @@ function credentialHelper(string $directory): array
  * another commit is a decision for a person, and publicationAction()
  * has already refused the round by then.
  *
- * @return list<string>
+ * @return non-empty-list<string>
  */
 function publicationPush(string $key, string $version, string $splitCommit, PublicationRefs $refs): array
 {
@@ -515,7 +515,7 @@ function publishCandidate(
 }
 
 /**
- * @param array<string, mixed> $plan
+ * @param array<array-key, mixed> $plan
  * @return list<array{key: string, version: string}>
  * @throws PublicationFailure
  */
