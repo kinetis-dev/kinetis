@@ -21,13 +21,14 @@ use Throwable;
  * with the application scope. An application replacement of that binding
  * never opens it, and its requests read the replacement.
  *
- * A replica that fails to connect, or whose connection dies, is down for
- * COOLDOWN_SECONDS: no pick and no readiness check reaches it, so no
- * request pays a connect attempt on it, which the mysqli driver makes
- * blocking. The first pick after that tries it again. There is no timer.
- * While a replica connects, which the native Postgres driver suspends
- * for, no other pick or check reaches it either, so one attempt, and one
- * pool, per replica is in flight at a time.
+ * A replica that fails to connect, or whose connection dies under a
+ * native driver, is down for COOLDOWN_SECONDS: no pick and no readiness
+ * check reaches it, so no request pays a connect attempt on it, which the
+ * mysqli driver makes blocking. The first pick after that tries it again.
+ * There is no timer. While a replica's pool is built, which the native
+ * Postgres driver suspends for, no other pick or check reaches it either,
+ * so one pool build per replica is in flight at a time. A pool that was
+ * built reconnects inside the read instead.
  *
  * @internal built by ConnectionFactory::readReplicas() for PackageBootstrap
  */

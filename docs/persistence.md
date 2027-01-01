@@ -381,8 +381,11 @@ unsafe method, or read them on the primary through a transaction. An ORM
 `flush()` on a safe request writes changes computed from replica rows,
 so write on unsafe methods; see the ORM README's "Read replicas".
 
-`DB_READ_FALLBACK` decides what a replica that cannot connect, or whose
-connection dies, costs a read:
+`DB_READ_FALLBACK` decides what a replica that cannot connect costs a
+read. Under the native drivers a replica whose connection dies mid-read
+counts the same; under the PDO clients that read fails with a
+`QueryException`, the replica is not marked down, and the client
+reconnects on its next call:
 
 - **`primary`** (the default): the read runs once more on the primary,
   and the request stays there. A replica that fails at boot is logged
@@ -392,9 +395,12 @@ connection dies, costs a read:
 
 Either way the replica is down for 30 seconds: no request reaches it and
 no connect is attempted. The first request to pick it after that tries
-it again, so an outage costs one connect attempt per replica every 30
-seconds. While that attempt is in flight, requests that pick the
-replica treat it as down. A failure the server answered, such as a
+it again. A replica that has never connected costs one connect attempt
+every 30 seconds, and while that attempt is in flight, requests that
+pick it treat it as down. A replica that connected before the outage
+reconnects inside the read, so concurrent reads that pick it after the
+30 seconds can each pay an attempt until the first failure marks it
+down. A failure the server answered, such as a
 syntax error, is the statement's and is never retried.
 
 - **Readiness.** With `fail`, `GET /__kinetis/ready` checks each replica
