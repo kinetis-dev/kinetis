@@ -243,7 +243,7 @@ $download = $http
   without `Content-Type`, `Content-Length` and `Content-Encoding`. A
   `HEAD` stays a `HEAD`.
 - **307 and 308** repeat the request as it was, and only when its method
-  is `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT` or `DELETE` and its body is
+  is `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`, `DELETE` or `QUERY` and its body is
   not a stream or a `Closure`. A `POST` answered with 307 is returned,
   because sending it again could apply it twice.
 - **Never from https to http**, and never outside the base URL of a
@@ -323,8 +323,8 @@ $reports = $http
   keeps one large reply from exhausting worker memory. A larger body
   throws with the `ResponseTooLarge` category; raise the cap for an
   endpoint known to return more.
-- `withRetries()` resends only `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`
-  and `DELETE`, after a transport failure or a 429, 500, 502, 503 or 504
+- `withRetries()` resends only `GET`, `HEAD`, `OPTIONS`, `TRACE`, `PUT`,
+  `DELETE` and `QUERY`, after a transport failure or a 429, 500, 502, 503 or 504
   status, waiting between attempts inside the same timeout and at least
   as long as a `Retry-After` header asks. When the server's wait does
   not fit in what is left of the timeout, its response is returned
