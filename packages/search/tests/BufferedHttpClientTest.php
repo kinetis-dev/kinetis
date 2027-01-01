@@ -114,6 +114,24 @@ final class BufferedHttpClientTest extends TestCase
         self::assertContains('Accept-Encoding: identity', $seen);
     }
 
+    /**
+     * PHP stores a numeric header name such as "123" as an int array
+     * key. Dropping the request's own Accept-Encoding still reads every
+     * name, and the transport's refusal of the header arrives as the
+     * PSR-18 exception rather than a TypeError.
+     */
+    public function test_a_numeric_request_header_name_arrives_as_a_psr18_exception(): void
+    {
+        $request = new Request('GET', 'https://localhost:9200/articles/_search', ['123' => 'one']);
+
+        try {
+            new BufferedHttpClient(new MockHttpClient(new MockResponse('{}')))->sendRequest($request);
+            self::fail('Expected SearchNetworkException.');
+        } catch (SearchNetworkException $e) {
+            self::assertSame($request, $e->getRequest());
+        }
+    }
+
     public function test_a_connection_failure_arrives_as_a_network_exception_carrying_the_request(): void
     {
         $transport = new MockHttpClient(new MockResponse('', ['error' => 'connection refused']));
