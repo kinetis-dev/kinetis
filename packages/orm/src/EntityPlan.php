@@ -202,6 +202,7 @@ final class EntityPlan
         $leaves = [];
         $optional = [];
         $embeddedAccessors = [];
+        /** @var array<string, ReflectionClass<object>> $embeddables filled below, each enclosing path first */
         $embeddables = [];
 
         foreach ($mapping['embeddeds'] as $embedded) {
@@ -211,9 +212,11 @@ final class EntityPlan
             $embeddeds[$path] = $embedded;
             $parents[$path] = $parent;
             $leaves[$path] = [];
+            // @phpstan-ignore offsetAccess.notFound (the registry lists each enclosing path before those it encloses)
             $optional[$path] = $embedded['nullable'] || ($parent !== null && $optional[$parent]);
-            $embeddedAccessors[$path] = ($parent === null ? $this->reflection : $embeddables[$parent])
-                ->getProperty($dot === false ? $path : substr($path, $dot + 1));
+            // @phpstan-ignore offsetAccess.notFound (the registry lists each enclosing path before those it encloses)
+            $holder = $parent === null ? $this->reflection : $embeddables[$parent];
+            $embeddedAccessors[$path] = $holder->getProperty($dot === false ? $path : substr($path, $dot + 1));
             $embeddables[$path] = new ReflectionClass($embedded['class']);
         }
 
@@ -224,13 +227,16 @@ final class EntityPlan
             $name = $property['name'];
             $properties[$name] = $property;
 
+            // @phpstan-ignore offsetAccess.notFound (a property's embedded path, and each enclosing it, is one of the mapped embeddeds)
             for ($path = $property['embedded']; $path !== null; $path = $parents[$path]) {
                 $leaves[$path][] = $name;
             }
 
+            // A leaf is named "{embedded}.{property}".
             $accessors[$name] = $property['embedded'] === null
                 ? $this->reflection->getProperty($name)
-                : $embeddables[$property['embedded']]->getProperty(substr($name, strrpos($name, '.') + 1));
+                // @phpstan-ignore offsetAccess.notFound (a property's embedded path is one of the mapped embeddeds)
+                : $embeddables[$property['embedded']]->getProperty(substr($name, strlen($property['embedded']) + 1));
         }
 
         $this->properties = $properties;
@@ -267,6 +273,7 @@ final class EntityPlan
 
             $converters[$name] = new $property['converter']();
             $valueClasses[$name] = self::className(
+                // @phpstan-ignore offsetAccess.notFound ($accessors holds every one of $properties)
                 $property['target'] === null ? $accessors[$name] : self::identifierOf($property['target']),
             );
         }
@@ -406,6 +413,7 @@ final class EntityPlan
     {
         $mapping = $this->property($property);
 
+        // @phpstan-ignore offsetAccess.notFound ($optional holds every embedded path)
         if ($value === null && $mapping['embedded'] !== null && $this->optional[$mapping['embedded']]) {
             return null;
         }
@@ -414,9 +422,11 @@ final class EntityPlan
             return $this->databaseValue($mapping, $this->convert($mapping, $value));
         }
 
+        // @phpstan-ignore offsetAccess.notFound (a converted property has a value class and a converter)
         $class = $this->valueClasses[$property];
 
         return match (true) {
+            // @phpstan-ignore offsetAccess.notFound (a converted property has a value class and a converter)
             $value instanceof $class => $this->converters[$property]->toDatabase($value),
             is_int($value), is_float($value), is_string($value), is_bool($value) => $value,
             default => throw MappingException::invalidValue(
@@ -450,7 +460,8 @@ final class EntityPlan
      */
     public function embeddedParameters(string $path, mixed $value): array
     {
-        $class = $this->embeddeds[$path]['class'];
+        $class = ($this->embeddeds[$path] ?? throw MappingException::unknownProperty($this->class, $path))['class'];
+        // @phpstan-ignore offsetAccess.notFound ($optional holds every embedded path)
         $optional = $this->optional[$path];
         $values = [];
 
@@ -465,6 +476,7 @@ final class EntityPlan
 
             $held = $this->held($value, $path);
 
+            // @phpstan-ignore offsetAccess.notFound ($leaves holds every embedded path)
             foreach ($this->leaves[$path] as $leaf) {
                 $values[$leaf] = $this->leafValue($held, $leaf);
             }
@@ -482,7 +494,9 @@ final class EntityPlan
 
         $parameters = [];
 
+        // @phpstan-ignore offsetAccess.notFound ($leaves holds every embedded path)
         foreach ($this->leaves[$path] as $leaf) {
+            // @phpstan-ignore offsetAccess.notFound (a leaf is a mapped property)
             $parameters[$this->properties[$leaf]['column']] = $values[$leaf] ?? null;
         }
 
@@ -533,6 +547,7 @@ final class EntityPlan
      */
     public function identifier(int|string|object $id): int|string
     {
+        // @phpstan-ignore offsetAccess.notFound (the identifier is a mapped property)
         $property = $this->properties[$this->id];
 
         return $this->key($property, $this->convert($property, $id));
@@ -550,6 +565,7 @@ final class EntityPlan
      */
     public function convertRow(array $row): array
     {
+        // @phpstan-ignore offsetAccess.notFound (the identifier is a mapped property)
         $identifier = $this->properties[$this->id];
         $id = $this->convert($identifier, $this->read($row, $identifier));
 
@@ -557,6 +573,7 @@ final class EntityPlan
             throw MappingException::nullIdentifier($this->class);
         }
 
+        // @phpstan-ignore offsetAccess.notFound (a leaf is a mapped property)
         $absent = $this->absent(fn (string $leaf): bool => $this->read($row, $this->properties[$leaf]) === null);
 
         $values = [];
@@ -564,6 +581,7 @@ final class EntityPlan
         foreach ($this->properties as $name => $property) {
             $values[$name] = match (true) {
                 $name === $this->id => $id,
+                // @phpstan-ignore offsetAccess.notFound (absent() answers every embedded path)
                 $property['embedded'] !== null && $absent[$property['embedded']] => null,
                 default => $this->convert($property, $this->read($row, $property)),
             };
@@ -589,26 +607,35 @@ final class EntityPlan
         $entity = $this->reflection->newInstanceWithoutConstructor();
         $held = [];
 
+        // @phpstan-ignore offsetAccess.notFound (convertRow() gives a value for every leaf)
         foreach ($this->absent(static fn (string $leaf): bool => $values[$leaf] === null) as $path => $absent) {
+            // @phpstan-ignore offsetAccess.notFound ($embeddables holds every embedded path)
             $held[$path] = $absent ? null : $this->embeddables[$path]->newInstanceWithoutConstructor();
         }
 
         foreach ($this->accessors as $name => $accessor) {
+            // @phpstan-ignore offsetAccess.notFound ($accessors and $properties share their keys)
             $property = $this->properties[$name];
+            // @phpstan-ignore offsetAccess.notFound ($held holds every embedded path)
             $embeddable = $property['embedded'] === null ? null : $held[$property['embedded']];
 
             if ($embeddable !== null) {
+                // @phpstan-ignore offsetAccess.notFound (convertRow() gives a value for every mapped property)
                 $accessor->setValue($embeddable, $values[$name]);
             } elseif ($property['embedded'] === null && $property['target'] === null) {
+                // @phpstan-ignore offsetAccess.notFound (convertRow() gives a value for every mapped property)
                 $accessor->setValue($entity, $values[$name]);
             }
         }
 
         foreach ($held as $path => $embeddable) {
+            // @phpstan-ignore offsetAccess.notFound ($parents holds every embedded path)
             $parent = $this->parents[$path];
+            // @phpstan-ignore offsetAccess.notFound ($held holds every embedded path)
             $owner = $parent === null ? $entity : $held[$parent];
 
             if ($owner !== null) {
+                // @phpstan-ignore offsetAccess.notFound ($embeddedAccessors holds every embedded path)
                 $this->embeddedAccessors[$path]->setValue($owner, $embeddable);
             }
         }
@@ -628,6 +655,7 @@ final class EntityPlan
         $snapshot = [];
 
         foreach ($values as $name => $value) {
+            // @phpstan-ignore offsetAccess.notFound (convertRow() keys its values by mapped property)
             $snapshot[$name] = $this->databaseValue($this->properties[$name], $value);
         }
 
@@ -656,6 +684,7 @@ final class EntityPlan
         $held = $this->held($entity);
 
         foreach ($this->accessors as $name => $accessor) {
+            // @phpstan-ignore offsetAccess.notFound ($accessors and $properties share their keys)
             $property = $this->properties[$name];
 
             if ($property['embedded'] !== null) {
@@ -666,6 +695,7 @@ final class EntityPlan
 
             if (!$accessor->isInitialized($entity)) {
                 $values[$name] = $property['target'] !== null && $snapshot !== null
+                    // @phpstan-ignore offsetAccess.notFound (a snapshot holds every mapped property)
                     ? $snapshot[$name]
                     : throw InvalidEntityStateException::uninitialized($this->class, $name);
 
@@ -730,6 +760,7 @@ final class EntityPlan
         $row = [];
 
         foreach ($values as $name => $value) {
+            // @phpstan-ignore offsetAccess.notFound (extract() keys its values by mapped property)
             $row[$this->properties[$name]['column']] = $value;
         }
 
@@ -774,9 +805,12 @@ final class EntityPlan
         $absent = [];
 
         foreach ($this->embeddeds as $path => $embedded) {
+            // @phpstan-ignore offsetAccess.notFound ($parents holds every embedded path)
             $parent = $this->parents[$path];
-            $absent[$path] = ($parent !== null && $absent[$parent])
-                || ($embedded['nullable'] && array_all($this->leaves[$path], $isNull));
+            // @phpstan-ignore offsetAccess.notFound ($embeddeds lists each enclosing path before those it encloses)
+            $enclosed = $parent !== null && $absent[$parent];
+            // @phpstan-ignore offsetAccess.notFound ($leaves holds every embedded path)
+            $absent[$path] = $enclosed || ($embedded['nullable'] && array_all($this->leaves[$path], $isNull));
         }
 
         return $absent;
@@ -804,8 +838,11 @@ final class EntityPlan
                 continue;
             }
 
+            // @phpstan-ignore offsetAccess.notFound ($parents holds every embedded path)
             $parent = $this->parents[$path];
+            // @phpstan-ignore offsetAccess.notFound ($embeddeds lists each enclosing path before those it encloses, and a root's paths start below it)
             $owner = $parent === null ? $holder : $held[$parent];
+            // @phpstan-ignore offsetAccess.notFound ($embeddedAccessors holds every embedded path)
             $accessor = $this->embeddedAccessors[$path];
 
             if ($owner !== null && !$accessor->isInitialized($owner)) {
@@ -831,9 +868,11 @@ final class EntityPlan
      */
     private function leafValue(array $held, string $name): null|bool|int|float|string
     {
+        // @phpstan-ignore offsetAccess.notFound (both callers pass only mapped #[Embedded] leaves)
         $property = $this->properties[$name];
-        // @phpstan-ignore offsetAccess.invalidOffset (both callers pass only #[Embedded] leaves, whose embedded path is set)
+        // @phpstan-ignore offsetAccess.invalidOffset, offsetAccess.notFound (both callers pass only #[Embedded] leaves, whose embedded path held() answers)
         $owner = $held[$property['embedded']];
+        // @phpstan-ignore offsetAccess.notFound (both callers pass only mapped #[Embedded] leaves)
         $accessor = $this->accessors[$name];
 
         if ($owner === null) {
@@ -860,14 +899,19 @@ final class EntityPlan
         return array_find_key(
             $held,
             fn (?object $object, string $path): bool => $object !== null
+                // @phpstan-ignore offsetAccess.notFound (held() keys its objects by embedded path)
                 && $this->embeddeds[$path]['nullable']
+                // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (held() keys its objects by embedded path, and callers give a value for each leaf)
                 && array_all($this->leaves[$path], static fn (string $leaf): bool => $values[$leaf] === null),
         );
     }
 
     private function accessor(string $property): ReflectionProperty
     {
-        return $this->accessors[$property] ?? $this->inverseAccessors[$property] ?? $this->joinAccessors[$property];
+        return $this->accessors[$property]
+            ?? $this->inverseAccessors[$property]
+            ?? $this->joinAccessors[$property]
+            ?? throw MappingException::unknownProperty($this->class, $property);
     }
 
     /**
@@ -973,11 +1017,13 @@ final class EntityPlan
     private function converted(array $property, mixed $value): object|int|float|string|bool
     {
         $name = $property['name'];
+        // @phpstan-ignore offsetAccess.notFound (a converted property has a value class and a converter)
         $class = $this->valueClasses[$name];
         $object = $value;
 
         if (is_int($value) || is_float($value) || is_string($value) || is_bool($value)) {
             try {
+                // @phpstan-ignore offsetAccess.notFound (a converted property has a value class and a converter)
                 $object = $this->converters[$name]->fromDatabase($value);
             } catch (Throwable $e) {
                 throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $value, $e);
@@ -988,6 +1034,7 @@ final class EntityPlan
             throw MappingException::invalidValue($this->class, $name, $this->table, $property['column'], $this->expected($property), $object);
         }
 
+        // @phpstan-ignore offsetAccess.notFound (a converted property has a value class and a converter)
         return $property['target'] === null ? $object : $this->converters[$name]->toDatabase($object);
     }
 
@@ -1020,6 +1067,7 @@ final class EntityPlan
     private function databaseValue(array $property, mixed $converted): null|bool|int|float|string
     {
         if ($property['converter'] !== null && is_object($converted)) {
+            // @phpstan-ignore offsetAccess.notFound (a converted property has a converter)
             return $this->converters[$property['name']]->toDatabase($converted);
         }
 
@@ -1243,6 +1291,7 @@ final class EntityPlan
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object',
             'jsonObjectOrList' => 'a ' . stdClass::class . ' or a list of null, bool, int, finite float, UTF-8 string, list and '
                 . stdClass::class . ' values at most ' . $this->jsonDepth . ' levels deep, or the JSON text of a JSON object or array',
+            // @phpstan-ignore offsetAccess.notFound (a converted property has a value class)
             'converted' => "a {$this->valueClasses[$property['name']]}, or a database value {$property['converter']}::fromDatabase() "
                 . 'reads as one',
         };
