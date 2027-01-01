@@ -125,9 +125,11 @@ final class DispatchChannel
 
         try {
             do {
-                $this->acceptor = EventLoop::getSuspension();
+                /** @var Suspension<bool> $acceptor */
+                $acceptor = EventLoop::getSuspension();
+                $this->acceptor = $acceptor;
 
-                if (!$this->acceptor->suspend()) {
+                if (!$acceptor->suspend()) {
                     return null;
                 }
 
@@ -218,13 +220,14 @@ final class DispatchChannel
             return null;
         }
 
-        if (!$received) {
+        if ($received === false || $received === 0) {
             $this->close();
             ($this->peerGone)();
 
             return null;
         }
 
+        /** @var array{control?: list<array{data?: list<mixed>}>} $message socket_recvmsg()'s answer */
         $descriptor = $message['control'][0]['data'][0] ?? null;
         $stream = $descriptor instanceof Socket ? socket_export_stream($descriptor) : false;
 

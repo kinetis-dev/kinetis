@@ -238,7 +238,9 @@ final class Supervisor
         $write = $except = null;
 
         // A signal interrupts the wait; the caller's loop sees its flag.
-        if (!@stream_select($read, $write, $except, 0, self::POLL_MICROSECONDS)) {
+        $ready = @stream_select($read, $write, $except, 0, self::POLL_MICROSECONDS);
+
+        if ($ready === false || $ready === 0) {
             return;
         }
 
@@ -260,10 +262,12 @@ final class Supervisor
      */
     private function receive(int $slot): void
     {
-        $bytes = fread($this->channels[$slot], 4096);
+        // @phpstan-ignore offsetAccess.notFound (a slot is read only while its channel is open)
+        $channel = $this->channels[$slot];
+        $bytes = fread($channel, 4096);
 
         if ($bytes === false || $bytes === '') {
-            if (feof($this->channels[$slot])) {
+            if (feof($channel)) {
                 $this->closeChannel($slot);
             }
 
@@ -300,6 +304,7 @@ final class Supervisor
             ];
 
             foreach ($this->dispatch->candidates() as $slot) {
+                // @phpstan-ignore offsetAccess.notFound (a candidate is a slot with an open channel and its socket)
                 if (@socket_sendmsg($this->sockets[$slot], $message, \MSG_DONTWAIT) === 1) {
                     $this->dispatch->dispatched($slot);
 
@@ -321,6 +326,7 @@ final class Supervisor
      */
     private function spawn(int $slot, $listener): void
     {
+        /** @var array{resource, resource}|false $pair */
         $pair = stream_socket_pair(\STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
         $pid = $pair === false ? -1 : pcntl_fork();
 
@@ -408,6 +414,7 @@ final class Supervisor
     {
         // An imported socket keeps its stream open until it is released.
         unset($this->sockets[$slot]);
+        // @phpstan-ignore offsetAccess.notFound (callers close an open channel)
         fclose($this->channels[$slot]);
         unset($this->channels[$slot]);
         $this->dispatch->remove($slot);
@@ -416,6 +423,7 @@ final class Supervisor
     private function reap(): void
     {
         while (($pid = pcntl_wait($status, \WNOHANG)) > 0) {
+            /** @var int $status pcntl_wait() wrote it */
             $slot = $this->children[$pid] ?? null;
 
             if ($slot === null) {
