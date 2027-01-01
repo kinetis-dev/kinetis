@@ -73,7 +73,7 @@ the build), so a broken docs page can't merge silently.
 whole repository once (not per package: Semgrep doesn't need to know
 about Composer package boundaries). Same SARIF upload as Psalm's.
 
-Three paths are suppressed in `.semgrepignore`, with the reasoning
+These paths are suppressed in `.semgrepignore`, with the reasoning
 recorded there:
 
 - `packages/auth-jwt/tests/Fixtures/RsaKeyPair.php` and
@@ -84,6 +84,12 @@ recorded there:
   test-only `php -S` server whose whole purpose is echoing the request
   back as JSON, so the echoed-request rule's XSS concern has no HTML
   context to apply to.
+- `packages/revolt-http-client/tests/Fixtures/stream-server.php` and
+  `packages/neuron/tests/Fixtures/provider-server.php`: test-only
+  `php -S` servers that echo the request as JSON and take a temporary
+  file path the test itself passes in.
+- `tools/psalm-taint/planted/`: deliberate SQL injections, never
+  executed, which the Psalm taint-sinks check requires Psalm to report.
 
 `--error` gates the build on a real finding, failing the workflow rather
 than only reporting it.

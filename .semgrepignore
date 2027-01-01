@@ -33,3 +33,8 @@ packages/revolt-http-client/tests/Fixtures/stream-server.php
 # tainted-filename SSRF rule applies to a fixture whose only caller is
 # the test itself.
 packages/neuron/tests/Fixtures/provider-server.php
+
+# Deliberate SQL injections, never executed: tools/check-psalm-taint.php
+# runs Psalm's taint analysis over them and fails unless each is
+# reported. A finding here is the fixture working, not a defect.
+tools/psalm-taint/planted/
