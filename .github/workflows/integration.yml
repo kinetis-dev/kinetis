@@ -1381,7 +1381,9 @@ jobs:
     # reachable: the server
     # processes it forks choose the native driver and warm their pools at
     # boot, and tests/Integration/DatabaseTest.php, skipped in ci.yml
-    # without MYSQL_HOST, runs overlapping transactions against them.
+    # without MYSQL_HOST, runs overlapping transactions against them. A
+    # second server, the read replica on 127.0.0.2 at the primary's port,
+    # holds a marker row of its own for the read-replica overlap case.
     strategy:
       fail-fast: false
       matrix:
@@ -1395,7 +1397,19 @@ jobs:
           MYSQL_USER: testuser
           MYSQL_PASSWORD: testpass
         ports:
-          - 3306:3306
+          - 127.0.0.1:3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      mysql-replica:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 127.0.0.2:3306:3306
         options: >-
           --health-cmd="mysqladmin ping -h localhost -u root -proot"
           --health-interval=5s --health-timeout=5s --health-retries=10
@@ -1423,6 +1437,7 @@ jobs:
         run: vendor/bin/phpunit
         env:
           MYSQL_HOST: 127.0.0.1
+          MYSQL_REPLICA_HOST: 127.0.0.2
 
       # kinetis/http-server's suite against the same server: its own
       # DatabaseTest checks the whole pool every native server process
@@ -1436,6 +1451,93 @@ jobs:
         run: vendor/bin/phpunit
         env:
           MYSQL_HOST: 127.0.0.1
+          MYSQL_REPLICA_HOST: 127.0.0.2
+
+  read-replicas:
+    name: database-bridge read replicas (MySQL + Postgres, PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    # kinetis/database-bridge's tests/Integration/ReadReplicaTest.php, which
+    # skips without the replica hosts: a primary and a replica server per
+    # dialect, the replica on 127.0.0.2 at the primary's port, each holding
+    # a marker row naming itself.
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.5', '8.6']
+    services:
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 127.0.0.1:3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      mysql-replica:
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+          MYSQL_USER: testuser
+          MYSQL_PASSWORD: testpass
+        ports:
+          - 127.0.0.2:3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d testdb"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      postgres-replica:
+        image: postgres:18
+        env:
+          POSTGRES_DB: testdb
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 127.0.0.2:5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d testdb"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mysqli, pdo_mysql, pgsql, pdo_pgsql, sockets
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.composer-cache
+          key: composer-${{ hashFiles('packages/*/composer.lock', 'tools/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        working-directory: packages/database-bridge
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Read replicas against separate servers
+        working-directory: packages/database-bridge
+        run: vendor/bin/phpunit tests/Integration/ReadReplicaTest.php
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_REPLICA_HOST: 127.0.0.2
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_REPLICA_HOST: 127.0.0.2
 
   orm-runtime:
     name: orm request sequence (${{ matrix.sapi }})
