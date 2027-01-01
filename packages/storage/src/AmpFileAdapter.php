@@ -16,6 +16,7 @@ use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\FilesystemException;
+use League\Flysystem\InvalidVisibilityProvided;
 use League\Flysystem\PathTraversalDetected;
 use League\Flysystem\StorageAttributes;
 use League\Flysystem\SymbolicLinkEncountered;
@@ -290,11 +291,23 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
      * the call requested none, which publish() reads as "publish at
      * the mode this path would have had anyway".
      */
+    /**
+     * A visibility option's value, which Flysystem names with a string.
+     */
+    private static function visibilityName(mixed $visibility): string
+    {
+        if (!is_string($visibility)) {
+            throw InvalidVisibilityProvided::withVisibility(get_debug_type($visibility), 'a visibility name');
+        }
+
+        return $visibility;
+    }
+
     private function explicitFileMode(Config $config): ?int
     {
         $visibility = $config->get(Config::OPTION_VISIBILITY);
 
-        return $visibility !== null ? $this->visibility->forFile((string) $visibility) : null;
+        return $visibility !== null ? $this->visibility->forFile(self::visibilityName($visibility)) : null;
     }
 
     #[\Override]
@@ -428,6 +441,7 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
     public function visibility(string $path): FileAttributes
     {
         try {
+            /** @var array{mode: int, size: int, mtime: int}|null $status stat()'s answer */
             $status = $this->filesystem->getStatus($this->confinedLocation($path));
         } catch (FilesystemException $e) {
             throw $e;
@@ -596,8 +610,8 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
         }
 
         return $sourceIsDirectory
-            ? $this->visibility->forDirectory((string) $visibility)
-            : $this->visibility->forFile((string) $visibility);
+            ? $this->visibility->forDirectory(self::visibilityName($visibility))
+            : $this->visibility->forFile(self::visibilityName($visibility));
     }
 
     /**
@@ -745,6 +759,7 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
                 continue;
             }
 
+            /** @var array{mode: int, size: int, mtime: int}|null $status stat()'s answer */
             $status = $this->filesystem->getStatus($entryLocation);
             yield new FileAttributes(
                 $publicPath,
@@ -963,7 +978,7 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
         $visibility = $config->get(Config::OPTION_VISIBILITY, $config->get(Config::OPTION_DIRECTORY_VISIBILITY));
 
         return $visibility !== null
-            ? $this->visibility->forDirectory((string) $visibility)
+            ? $this->visibility->forDirectory(self::visibilityName($visibility))
             : $this->visibility->defaultForDirectories();
     }
 
@@ -980,7 +995,7 @@ final readonly class AmpFileAdapter implements FilesystemAdapter
         $visibility = $config->get(Config::OPTION_DIRECTORY_VISIBILITY);
 
         return $visibility !== null
-            ? $this->visibility->forDirectory((string) $visibility)
+            ? $this->visibility->forDirectory(self::visibilityName($visibility))
             : $this->visibility->defaultForDirectories();
     }
 

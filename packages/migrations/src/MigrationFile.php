@@ -69,7 +69,8 @@ final readonly class MigrationFile
             return [];
         }
 
-        $paths = glob($migrationsPath . '/*.php') ?: [];
+        $paths = glob($migrationsPath . '/*.php');
+        $paths = $paths === false ? [] : $paths;
         sort($paths);
 
         return array_map(

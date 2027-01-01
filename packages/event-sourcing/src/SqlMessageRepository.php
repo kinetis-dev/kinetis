@@ -106,6 +106,7 @@ final readonly class SqlMessageRepository implements MessageRepository
                 [$this->aggregateRootType, $id->toString(), $after],
             );
 
+            /** @var array{version: int|string, payload: string} $row */
             foreach ($rows as $row) {
                 yield $this->message($row['payload']);
                 $last = $after = (int) $row['version'];
@@ -129,6 +130,7 @@ final readonly class SqlMessageRepository implements MessageRepository
         );
         $last = null;
 
+        /** @var array{id: int|string, payload: string} $row */
         foreach ($rows as $row) {
             yield $this->message($row['payload']);
             $last = (int) $row['id'];
@@ -150,11 +152,11 @@ final readonly class SqlMessageRepository implements MessageRepository
         }
     }
 
-    private function message(mixed $payload): Message
+    private function message(string $payload): Message
     {
         try {
             /** @var array<string, mixed> $decoded */
-            $decoded = json_decode((string) $payload, true, flags: JSON_THROW_ON_ERROR);
+            $decoded = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             throw UnableToRetrieveMessages::dueTo($e->getMessage(), $e);
         }

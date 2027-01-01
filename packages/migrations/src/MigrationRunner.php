@@ -156,6 +156,7 @@ final readonly class MigrationRunner
                 return null;
             }
 
+            // @phpstan-ignore offsetAccess.notFound (verifiedApplied() refuses an applied migration without a file)
             $this->byName($files)[$name]->load()->down($this->db);
             $this->repository->markRolledBack($name);
 
@@ -257,7 +258,7 @@ final readonly class MigrationRunner
             $result = $this->db->execute('SELECT GET_LOCK(?, ?) AS acquired', [self::LOCK_NAME, $this->lockTimeoutSeconds]);
             $acquired = $result->fetchRow()['acquired'] ?? null;
 
-            if ((int) $acquired !== 1) {
+            if (!is_numeric($acquired) || (int) $acquired !== 1) {
                 throw MigrationLockTimeoutException::forTimeout($this->lockTimeoutSeconds);
             }
 
@@ -280,7 +281,9 @@ final readonly class MigrationRunner
                 'SELECT pg_try_advisory_lock(' . self::PG_LOCK_NAMESPACE . ', ' . self::PG_LOCK_KEY . ')::int AS acquired',
             );
 
-            if ((int) ($result->fetchRow()['acquired'] ?? 0) === 1) {
+            $acquired = $result->fetchRow()['acquired'] ?? 0;
+
+            if (is_numeric($acquired) && (int) $acquired === 1) {
                 return;
             }
 

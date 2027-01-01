@@ -165,8 +165,12 @@ final readonly class MigrationContext
             return [];
         }
 
-        $entries = @scandir($this->migrationsPath)
-            ?: throw new RuntimeException("Cannot read the migrations directory {$this->migrationsPath}.");
+        $entries = @scandir($this->migrationsPath);
+
+        if ($entries === false) {
+            throw new RuntimeException("Cannot read the migrations directory {$this->migrationsPath}.");
+        }
+
         $names = [];
 
         foreach ($entries as $entry) {
