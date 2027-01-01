@@ -100,19 +100,21 @@ final class BedrockProvider implements AIProviderInterface
     {
         $response = $this->api->post($this->model, 'converse', $this->body($messages), self::JSON);
         $result = $this->api->json($response);
+        $usage = self::map($result['usage'] ?? null);
+        $cacheRead = self::tokens($usage, 'cacheReadInputTokens');
 
         // Bedrock reports cache reads and writes apart from inputTokens: the whole prompt adds them back
         $usage = new Usage(
-            ($result['usage']['inputTokens'] ?? 0)
-                + ($result['usage']['cacheReadInputTokens'] ?? 0)
-                + ($result['usage']['cacheWriteInputTokens'] ?? 0),
-            $result['usage']['outputTokens'] ?? 0,
-            $result['usage']['cacheReadInputTokens'] ?? 0,
+            self::tokens($usage, 'inputTokens') + $cacheRead + self::tokens($usage, 'cacheWriteInputTokens'),
+            self::tokens($usage, 'outputTokens'),
+            $cacheRead,
         );
 
-        $message = $this->createResponseMessage($result['output']['message']['content'] ?? []);
+        $output = self::map(self::map($result['output'] ?? null)['message'] ?? null);
+        $message = $this->createResponseMessage(self::map($output['content'] ?? null));
         $message->setUsage($usage);
-        $message->setStopReason($result['stopReason'] ?? '');
+        $stopReason = $result['stopReason'] ?? null;
+        $message->setStopReason(\is_string($stopReason) ? $stopReason : '');
 
         return new ProviderResponse(message: $message);
     }
@@ -132,6 +134,7 @@ final class BedrockProvider implements AIProviderInterface
         try {
             $this->streamState = new StreamState();
 
+            /** @var list<array{name: string, toolUseId: ?string, input: string}> $toolContents */
             $toolContents = [];
             $toolPositions = [];
             $redactedReasoning = [];
@@ -139,83 +142,98 @@ final class BedrockProvider implements AIProviderInterface
             $toolContent = null;
 
             foreach ($this->api->decoder($body)->events() as [$type, $payload]) {
-                $event = [$type => $payload];
-
-                if (isset($event['metadata'])) {
+                if ($type === 'metadata') {
+                    $usage = self::map($payload['usage'] ?? null);
+                    $cacheRead = self::tokens($usage, 'cacheReadInputTokens');
                     // Bedrock reports cache reads and writes apart from inputTokens: the whole prompt adds them back
                     $this->streamState->addInputTokens(
-                        ($event['metadata']['usage']['inputTokens'] ?? 0)
-                        + ($event['metadata']['usage']['cacheReadInputTokens'] ?? 0)
-                        + ($event['metadata']['usage']['cacheWriteInputTokens'] ?? 0)
+                        self::tokens($usage, 'inputTokens') + $cacheRead + self::tokens($usage, 'cacheWriteInputTokens'),
                     );
-                    $this->streamState->addOutputTokens($event['metadata']['usage']['outputTokens'] ?? 0);
-                    $this->streamState->addCachedInputTokens(
-                        $event['metadata']['usage']['cacheReadInputTokens'] ?? 0
-                    );
+                    $this->streamState->addOutputTokens(self::tokens($usage, 'outputTokens'));
+                    $this->streamState->addCachedInputTokens($cacheRead);
                 }
 
-                if (isset($event['messageStop']['stopReason'])) {
-                    $stopReason = $event['messageStop']['stopReason'];
+                $reason = $type === 'messageStop' ? $payload['stopReason'] ?? null : null;
+
+                if (\is_string($reason)) {
+                    $stopReason = $reason;
                 }
 
-                if (isset($event['contentBlockStart']['start']['toolUse'])) {
-                    $toolPositions[] = $event['contentBlockStart']['contentBlockIndex'];
-                    $toolContent = $event['contentBlockStart']['start'];
-                    $toolContent['toolUse']['input'] = '';
+                $start = $type === 'contentBlockStart' ? self::map($payload['start'] ?? null) : [];
+
+                if (isset($start['toolUse'])) {
+                    $toolPositions[] = self::blockIndex($payload);
+                    $toolUse = self::map($start['toolUse']);
+                    $name = $toolUse['name'] ?? null;
+                    $id = $toolUse['toolUseId'] ?? null;
+                    $toolContent = [
+                        'name' => \is_string($name) ? $name : throw self::malformed('tool name'),
+                        'toolUseId' => \is_string($id) ? $id : null,
+                        'input' => '',
+                    ];
                     continue;
                 }
 
-                if (isset($event['contentBlockDelta']['delta']['text'])) {
-                    $textChunk = $event['contentBlockDelta']['delta']['text'];
+                $delta = $type === 'contentBlockDelta' ? self::map($payload['delta'] ?? null) : [];
+                $textChunk = $delta['text'] ?? null;
+
+                if (\is_string($textChunk)) {
                     $this->streamState->updateContentBlock(
-                        $event['contentBlockDelta']['contentBlockIndex'],
+                        self::blockIndex($payload),
                         new TextContent($textChunk)
                     );
                     yield new TextChunk($this->streamState->messageId(), $textChunk);
                 }
 
-                if (isset($event['contentBlockDelta']['delta']['reasoningContent'])) {
-                    $reasoningContent = $event['contentBlockDelta']['delta']['reasoningContent'];
-                    $contentBlockIndex = $event['contentBlockDelta']['contentBlockIndex'];
+                if (isset($delta['reasoningContent'])) {
+                    $reasoningContent = self::map($delta['reasoningContent']);
+                    $contentBlockIndex = self::blockIndex($payload);
+                    $reasoningText = $reasoningContent['text'] ?? null;
 
-                    if (isset($reasoningContent['text'])) {
+                    if (\is_string($reasoningText)) {
                         $this->streamState->updateContentBlock(
                             $contentBlockIndex,
-                            new ReasoningContent($reasoningContent['text'])
+                            new ReasoningContent($reasoningText)
                         );
-                        if ($reasoningContent['text'] !== '') {
-                            yield new ReasoningChunk($this->streamState->messageId(), $reasoningContent['text']);
+                        if ($reasoningText !== '') {
+                            yield new ReasoningChunk($this->streamState->messageId(), $reasoningText);
                         }
                     }
 
-                    if (isset($reasoningContent['redactedContent'])) {
+                    $redacted = $reasoningContent['redactedContent'] ?? null;
+
+                    if (\is_string($redacted)) {
                         // A blob travels base64-encoded: the bytes are joined, then encoded once for history
+                        $bytes = base64_decode($redacted, true);
                         $redactedReasoning[$contentBlockIndex] ??= '';
-                        $redactedReasoning[$contentBlockIndex] .= base64_decode($reasoningContent['redactedContent']);
+                        $redactedReasoning[$contentBlockIndex] .= $bytes !== false ? $bytes : throw self::malformed('redacted reasoning');
                     }
 
-                    if (isset($reasoningContent['signature'])) {
-                        $this->streamState->signReasoningContentBlock($contentBlockIndex, $reasoningContent['signature']);
+                    $signature = $reasoningContent['signature'] ?? null;
+
+                    if (\is_string($signature)) {
+                        $this->streamState->signReasoningContentBlock($contentBlockIndex, $signature);
                     }
 
                     continue;
                 }
 
-                if ($toolContent !== null && isset($event['contentBlockStop'])) {
+                if ($toolContent !== null && $type === 'contentBlockStop') {
                     $toolContents[] = $toolContent;
                     $toolContent = null;
                 }
 
-                if ($toolContent !== null && isset($event['contentBlockDelta']['delta']['toolUse'])) {
-                    $input = $event['contentBlockDelta']['delta']['toolUse']['input'];
-                    $toolContent['toolUse']['input'] .= $input;
+                if ($toolContent !== null && isset($delta['toolUse'])) {
+                    $input = self::map($delta['toolUse'])['input'] ?? null;
+                    $input = \is_string($input) ? $input : '';
+                    $toolContent['input'] .= $input;
 
                     if ($input !== '') {
                         yield new ToolArgumentChunk(
                             $this->streamState->messageId(),
-                            $toolContent['toolUse']['name'],
+                            $toolContent['name'],
                             $input,
-                            $toolContent['toolUse']['toolUseId'] ?? null,
+                            $toolContent['toolUseId'],
                         );
                     }
                 }
@@ -280,15 +298,17 @@ final class BedrockProvider implements AIProviderInterface
      *
      * @param array<Message> $messages
      *
-     * @return array<string, mixed>
+     * @return array{modelId?: string, messages: list<array{role: string, content: list<array<mixed>>}>, system?: list<array{text: string}>, inferenceConfig?: array<string, mixed>, toolConfig?: array{tools: array<mixed>}}
      *
      * @throws ProviderException
      */
     private function createPayLoad(array $messages): array
     {
+        /** @var list<array{role: string, content: list<array<mixed>>}> $mapped MessageMapper::map() gives each message its role and a list of blocks */
+        $mapped = new MessageMapper()->map($messages);
         $payload = [
             'modelId' => $this->model,
-            'messages' => $this->limitCachePoints(new MessageMapper()->map($messages)),
+            'messages' => $this->limitCachePoints($mapped),
         ];
 
         // An absent or empty text block is refused
@@ -303,7 +323,7 @@ final class BedrockProvider implements AIProviderInterface
         $tools = new ToolMapper()->map($this->tools);
 
         if ($tools !== []) {
-            $payload['toolConfig']['tools'] = $tools;
+            $payload['toolConfig'] = ['tools' => $tools];
         }
 
         return $payload;
@@ -314,19 +334,19 @@ final class BedrockProvider implements AIProviderInterface
      * markers stored with a conversation add up over a long thread: the most
      * recent ones stay.
      *
-     * @param array<int, array<string, mixed>> $messages
+     * @param list<array{role: string, content: list<array<mixed>>}> $messages
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<array{role: string, content: list<array<mixed>>}>
      */
     private function limitCachePoints(array $messages): array
     {
         $slots = self::MAX_CACHE_POINTS;
 
-        foreach (array_reverse(array_keys($messages)) as $index) {
-            $content = $messages[$index]['content'];
+        foreach (array_reverse($messages, true) as $index => $message) {
+            $content = $message['content'];
 
-            foreach (array_reverse(array_keys($content)) as $position) {
-                if (!isset($content[$position]['cachePoint'])) {
+            foreach (array_reverse($content, true) as $position => $block) {
+                if (!isset($block['cachePoint'])) {
                     continue;
                 }
 
@@ -337,7 +357,8 @@ final class BedrockProvider implements AIProviderInterface
                 }
             }
 
-            $messages[$index]['content'] = array_values($content);
+            $message['content'] = array_values($content);
+            $messages[$index] = $message;
         }
 
         return $messages;
@@ -349,9 +370,9 @@ final class BedrockProvider implements AIProviderInterface
      * this provider's: media `source.bytes`, in a message and in a tool
      * result, and `reasoningContent.redactedContent`.
      *
-     * @param array<string, mixed> $message
+     * @param array{role: string, content: list<array<mixed>>} $message
      *
-     * @return array<string, mixed>
+     * @return array{role: string, content: list<array<mixed>>}
      */
     private static function encodeMessageBlobs(array $message): array
     {
@@ -361,24 +382,38 @@ final class BedrockProvider implements AIProviderInterface
     }
 
     /**
-     * @param array<string, mixed> $block
+     * @param array<mixed> $block
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private static function encodeBlockBlobs(array $block): array
     {
         foreach (['image', 'document', 'video', 'audio'] as $media) {
-            if (isset($block[$media]['source']['bytes'])) {
-                $block[$media]['source']['bytes'] = base64_encode($block[$media]['source']['bytes']);
+            $member = $block[$media] ?? null;
+            $source = \is_array($member) ? $member['source'] ?? null : null;
+
+            if (\is_array($member) && \is_array($source) && isset($source['bytes']) && \is_string($source['bytes'])) {
+                $source['bytes'] = base64_encode($source['bytes']);
+                $member['source'] = $source;
+                $block[$media] = $member;
             }
         }
 
-        if (isset($block['reasoningContent']['redactedContent'])) {
-            $block['reasoningContent']['redactedContent'] = base64_encode($block['reasoningContent']['redactedContent']);
+        $reasoning = $block['reasoningContent'] ?? null;
+
+        if (\is_array($reasoning) && isset($reasoning['redactedContent']) && \is_string($reasoning['redactedContent'])) {
+            $reasoning['redactedContent'] = base64_encode($reasoning['redactedContent']);
+            $block['reasoningContent'] = $reasoning;
         }
 
-        if (isset($block['toolResult']['content'])) {
-            $block['toolResult']['content'] = array_map(self::encodeBlockBlobs(...), $block['toolResult']['content']);
+        $result = $block['toolResult'] ?? null;
+
+        if (\is_array($result) && isset($result['content']) && \is_array($result['content'])) {
+            $result['content'] = array_map(
+                static fn (mixed $inner): mixed => \is_array($inner) ? self::encodeBlockBlobs($inner) : $inner,
+                $result['content'],
+            );
+            $block['toolResult'] = $result;
         }
 
         return $block;
@@ -388,7 +423,7 @@ final class BedrockProvider implements AIProviderInterface
      * Neuron's BedrockRuntime response shaping. A redacted reasoning block
      * arrives base64-encoded, the form history stores it in.
      *
-     * @param array<int, array<string, mixed>> $contents
+     * @param array<mixed> $contents
      *
      * @throws ProviderException
      */
@@ -400,25 +435,37 @@ final class BedrockProvider implements AIProviderInterface
         $redactedReasoning = [];
 
         foreach ($contents as $index => $content) {
-            if (isset($content['text'])) {
-                $blocks[] = new TextContent($content['text']);
+            $content = self::map($content);
+            $text = $content['text'] ?? null;
+
+            if (\is_string($text)) {
+                $blocks[] = new TextContent($text);
                 continue;
             }
 
-            if (isset($content['reasoningContent']['reasoningText'])) {
-                $reasoningText = $content['reasoningContent']['reasoningText'];
-                $blocks[] = new ReasoningContent(
-                    $reasoningText['text'],
-                    $reasoningText['signature'] ?? null,
-                );
+            $reasoning = self::map($content['reasoningContent'] ?? null);
+            $reasoningText = self::map($reasoning['reasoningText'] ?? null);
+            $thought = $reasoningText['text'] ?? null;
+
+            if (\is_string($thought)) {
+                $signature = $reasoningText['signature'] ?? null;
+                $blocks[] = new ReasoningContent($thought, \is_string($signature) ? $signature : null);
             }
 
-            if (isset($content['reasoningContent']['redactedContent'])) {
-                $redactedReasoning[$index] = $content['reasoningContent']['redactedContent'];
+            if (isset($reasoning['redactedContent'])) {
+                $redactedReasoning[$index] = $reasoning['redactedContent'];
             }
 
             if (isset($content['toolUse'])) {
-                $tools[] = $this->createTool($content);
+                $toolUse = self::map($content['toolUse']);
+                $name = $toolUse['name'] ?? null;
+                $id = $toolUse['toolUseId'] ?? null;
+                $input = $toolUse['input'] ?? null;
+                $tools[] = $this->createTool([
+                    'name' => \is_string($name) ? $name : throw self::malformed('tool name'),
+                    'toolUseId' => \is_string($id) ? $id : null,
+                    'input' => \is_array($input) || \is_string($input) ? $input : null,
+                ]);
                 $toolPositions[] = $index;
             }
         }
@@ -435,18 +482,52 @@ final class BedrockProvider implements AIProviderInterface
     }
 
     /**
-     * @param array<string, mixed> $toolContent
+     * @param array{name: string, toolUseId: ?string, input: array<mixed>|string|null} $toolUse
      *
      * @throws ProviderException
      */
-    private function createTool(array $toolContent): ToolCall
+    private function createTool(array $toolUse): ToolCall
     {
-        $toolUse = $toolContent['toolUse'];
-
         return $this->newToolCall(
             $toolUse['name'],
             $toolUse['toolUseId'],
-            $this->decodeToolArguments($toolUse['name'], $toolUse['input'] ?? null),
+            // @phpstan-ignore argument.type (decoded JSON object keys are the argument names decodeToolArguments() passes an array through as)
+            $this->decodeToolArguments($toolUse['name'], $toolUse['input']),
         );
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function map(mixed $value): array
+    {
+        return \is_array($value) ? $value : [];
+    }
+
+    /**
+     * @param array<mixed> $usage
+     */
+    private static function tokens(array $usage, string $key): int
+    {
+        $tokens = $usage[$key] ?? 0;
+
+        return \is_int($tokens) ? $tokens : 0;
+    }
+
+    /**
+     * @param array<mixed> $payload
+     *
+     * @throws ProviderException
+     */
+    private static function blockIndex(array $payload): int
+    {
+        $index = $payload['contentBlockIndex'] ?? null;
+
+        return \is_int($index) ? $index : throw self::malformed('content block index');
+    }
+
+    private static function malformed(string $what): ProviderException
+    {
+        return new ProviderException("Bedrock answered without a valid {$what}.");
     }
 }
