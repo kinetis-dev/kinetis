@@ -332,7 +332,11 @@ final readonly class ArticleController
   worker's `OrmFactoryRegistry`, which is bound on `AppScope` and built on
   first use from the link bound as `db.default` (an application's own
   binding of it in `bootstrap.php` included) and the `OrmMetadata` bound
-  then: the compiled metadata, or an application's replacement.
+  then: the compiled metadata, or an application's replacement. On a
+  safe request to a connection with
+  {ref}`read replicas <read-replicas>`, the request resolves that
+  factory derived over its read-replica link, so `transaction()` pins
+  the request to the primary.
 - `Kinetis\Orm\EntityManager` is the default connection's manager of the
   `EntityManagerRegistry` bound on every `RequestScope`: an HTTP request,
   a queued job, an MCP message, a command. The first resolution in a
@@ -648,11 +652,9 @@ The README's "When a flush fails" is the full failure table.
 
 The request's manager never joins a transaction. Do not use it inside a
 `TransactionGuard::transaction()` callback, or anywhere the Fiber holds a
-transaction on the same connection: its reads are refused there, or, inside
-`OrmFactory::transaction()` on a safe request with
-{ref}`read replicas <read-replicas>`, run on a replica outside the
-transaction, and its `flush()` would need a second connection and could
-wait on locks the first transaction holds. Work that locks entity rows, or writes entities
+transaction on the same connection: its reads are refused there, and its
+`flush()` would need a second connection and could wait on locks the
+first transaction holds. Work that locks entity rows, or writes entities
 and query-builder SQL together, injects `OrmFactory` and runs in
 `transaction()`, using the manager the callback receives:
 

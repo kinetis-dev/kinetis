@@ -11,6 +11,7 @@ use Kinetis\DatabaseBridge\PackageBootstrap;
 use Kinetis\DatabaseBridge\Tests\Fixtures\InMemoryLogger;
 use Kinetis\DatabaseBridge\Tests\Fixtures\Replicas\Marker;
 use Kinetis\DatabaseBridge\Tests\Fixtures\Replicas\MarkerController;
+use Kinetis\DatabaseBridge\Tests\Fixtures\Replicas\ReplicaWrite;
 use Kinetis\Http\Kernel;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Orm\Metadata\MetadataRegistry;
@@ -92,6 +93,7 @@ final class ReadReplicaTest extends TestCase
         self::assertSame(['before' => 'replica', 'after' => 'primary'], self::call($kernel, 'GET', '/marker/after-write'));
         self::assertSame(['raw' => 'primary', 'after' => 'primary'], self::call($kernel, 'GET', '/marker/raw'));
         self::assertSame(['entity' => 'replica'], self::call($kernel, 'GET', '/marker/entity'));
+        self::assertSame(['write' => 'in-session', 'after' => 'primary'], self::call($kernel, 'GET', '/marker/session'), 'a read after an ORM session sees its write');
         self::assertSame(['read' => 'replica'], self::call($kernel, 'GET', '/marker'), 'the next request reads the replica again');
     }
 
@@ -212,7 +214,7 @@ final class ReadReplicaTest extends TestCase
     {
         $app = new AppScope();
         $app->instance(LoggerInterface::class, $logger ?? new InMemoryLogger());
-        $app->instance(OrmMetadata::class, OrmMetadata::fromArray(MetadataRegistry::fromClasses([Marker::class])->toArray()));
+        $app->instance(OrmMetadata::class, OrmMetadata::fromArray(MetadataRegistry::fromClasses([Marker::class, ReplicaWrite::class])->toArray()));
         new PackageBootstrap()->register($app, new Config($config));
         $app->boot();
 

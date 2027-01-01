@@ -350,8 +350,9 @@ Which server a statement reaches depends on what runs it:
 | Queued job, command, scheduler, MCP message over stdio, migration | the primary | the primary |
 
 On a safe request, `db.<name>`, the injected `MysqlLink`, `PostgresLink`
-or `SqlLink`, and the request's entity managers resolve a read-replica
-link, and every other scope resolves the primary link itself. The reads
+or `SqlLink`, and the request's entity managers and ORM factories
+resolve a read-replica link, and every other scope resolves the primary
+link itself. The reads
 are the select terminals of {doc}`query-builder` (`get()`, `first()`,
 `value()`, `pluck()`, `exists()`, the aggregates and both paginators)
 and the entity loads of {doc}`orm`, which run through them. The request
@@ -365,13 +366,10 @@ The request pins itself to the primary for the rest of it, and every
   `executeAll()`, reads included, since the link cannot tell a read from
   a write;
 - any write through the query builder or the ORM;
-- `beginTransaction()`, and so a `TransactionGuard` transaction or a
-  flush;
+- `beginTransaction()`, and so a `TransactionGuard` transaction, a
+  flush or an `OrmFactory::transaction()`: the request's `OrmFactory`
+  runs on its read-replica link;
 - its replica failing.
-
-`OrmFactory::transaction()` begins on the primary's client directly, so
-it does not pin the request: a read after it, through the request's
-`EntityManager` or the query builder, can still reach a replica.
 
 A replica can lag its primary, and a request that reads after it wrote
 reads the primary. Reading your own writes across requests is not

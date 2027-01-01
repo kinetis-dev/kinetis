@@ -386,12 +386,14 @@ transaction (see "Transaction sessions"), and holds no unit-of-work
 state, so one factory serves the whole process. It maps the entities of
 one connection, `default` unless its third argument names another (see
 "Connections"). `open()` returns a new
-`EntityManager`, which belongs to one unit of work. `openOn($link)`
-returns one that runs on `$link` instead of the factory's client, with
-the factory's entities and JSON depth: a link of the same dialect over
-the same database, such as a unit of work's read-replica link. It
-refuses a transaction and a link of the other dialect with
-`InvalidArgumentException`. Either manager is:
+`EntityManager`, which belongs to one unit of work. `on($link)`
+returns a factory with the same entities and JSON depth that runs on
+`$link` instead of the factory's client: a link of the same dialect over
+the same database, such as a unit of work's read-replica link. Its
+managers read and write through `$link`, its `transaction()` begins on
+`$link`, and it refuses a nested `transaction()` of its own apart from
+the original's. It belongs to whatever owns `$link`. It refuses a transaction and a link of the other
+dialect with `InvalidArgumentException`. A manager is:
 
 - **Identity map.** An identity is the entity class and its identifier.
   While the manager holds it, every load of that row returns the same
@@ -460,8 +462,12 @@ above.
   throws `InvalidArgumentException` when a connection an entity names has
   no link. `factory($connection)` and `factoryFor($class)` return one;
   a connection without a link throws `InvalidArgumentException`, a class
-  outside the metadata `MappingException`. `connectionFor($class)` names
-  the connection a class lives on.
+  outside the metadata `MappingException`. `on($links)` returns a
+  registry whose factory for each connection in `$links`, keyed by
+  connection, is `OrmFactory::on()` over that link, and whose other
+  factories are this registry's: the registry of a unit of work with
+  links of its own. A connection without a factory throws
+  `InvalidArgumentException`.
 - **`EntityManagerRegistry`** belongs to one unit of work and to the
   Fiber that created it. `manager($connection)` and `managerFor($class)`
   open that connection's manager on first use and return the same one
@@ -471,10 +477,6 @@ above.
   and is idempotent; any Fiber may call it, and later `manager()` and
   `managerFor()` calls throw `ClosedEntityManagerException`. Create one
   per unit of work: two registries share no manager and no identity.
-  `create($factories, $linkFor)` takes an optional resolver: given a
-  connection's name, it returns the link that connection's managers run
-  on, through `openOn()`, and is called once per connection, when its
-  manager opens. Without one, every manager runs on its factory's client.
 - **Nothing spans two connections.** Each manager holds one link, one
   identity map and one unit of work: `flush()` writes one transaction on
   its own connection, and `transaction()` belongs to one factory. Write to
@@ -2157,13 +2159,8 @@ for a row lock the first transaction holds blocks the Fiber on itself.
 Its reads are refused there with
 `Kinetis\Persistence\Exception\TransactionException` rather than run
 outside the transaction: by a native client for the Fiber holding the
-transaction, by a PDO client for every Fiber. On a safe HTTP request with
-read replicas configured (see "Read replicas"), the request's manager
-inside an `OrmFactory::transaction()` callback reads through the
-request's read-replica link instead, since that transaction began on the
-factory's client and did not pin the request, so those reads run on a
-replica, outside the transaction and possibly behind it. Either way, use
-the session's manager instead.
+transaction, by a PDO client for every Fiber. Use the session's manager
+instead.
 
 ## Read replicas
 
@@ -2172,8 +2169,11 @@ connection, each request's managers run on that request's read-replica
 link: a safe HTTP request (`GET`, `HEAD`, `OPTIONS`, `QUERY`) loads
 entities from a replica until it writes through that link, a flush
 included, and every flush, transaction and write goes to the primary.
-`OrmFactory::transaction()` begins on the factory's client, so it does
-not move the request's later reads to the primary. The
+The request's `OrmFactory` is derived over the same link with `on()`, so
+its `transaction()` begins there and pins the request: every later read
+of the request runs on the primary, and inside the callback the
+request's managers are refused as on a connection without replicas (see
+"Transaction sessions"). The
 [database guide](https://kinetis.dev/docs/persistence.html#read-replicas)
 states the routing rules. The JSON depth stays the primary's.
 

@@ -9,6 +9,7 @@ use Kinetis\Http\Attributes\Get;
 use Kinetis\Http\Attributes\Post;
 use Kinetis\Http\Attributes\QueryMethod;
 use Kinetis\Orm\EntityManager;
+use Kinetis\Orm\OrmFactory;
 use Kinetis\Persistence\Contract\MysqlLink;
 use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\QueryBuilder\Query;
@@ -66,6 +67,23 @@ final readonly class MarkerController
     public function entity(EntityManager $entities): array
     {
         return ['entity' => $entities->repository(Marker::class)->findOrFail(1)->server];
+    }
+
+    /**
+     * Writes in an ORM session, then reads the row back through the
+     * request's manager.
+     *
+     * @return array{write: string, after: string}
+     */
+    #[Get('/marker/session')]
+    public function afterSession(OrmFactory $orm, EntityManager $entities): array
+    {
+        $id = $orm->transaction(static fn (EntityManager $session): int|string|null => $session->builder()->table('replica_writes')->insertGetId(['note' => 'in-session']));
+
+        return [
+            'write' => $entities->repository(ReplicaWrite::class)->find((int) $id)?->note ?? 'missing',
+            'after' => $this->marker(),
+        ];
     }
 
     private function marker(): string

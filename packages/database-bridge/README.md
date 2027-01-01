@@ -90,9 +90,10 @@ following automatically, through the `extra.kinetis` declaration in its
   `DB_<NAME>_READ_HOSTS`) lists replica hosts opens one pool per replica
   with its primary, every other key shared. On a safe HTTP request
   (`GET`, `HEAD`, `OPTIONS`, `QUERY`), `db.<name>`, the contract types
-  and the request's entity managers resolve a read-replica link: the
-  query builder's selects run on one replica the request picks, until
-  the request writes, begins a transaction or loses its replica, and
+  and the request's entity managers and ORM factories resolve a
+  read-replica link: the query builder's selects run on one replica the
+  request picks, until the request writes, begins a transaction (an
+  `OrmFactory::transaction()` included) or loses its replica, and
   every other statement runs on the primary. Every other scope resolves
   the primary link itself. `DB_READ_FALLBACK` decides what a down
   replica costs: `primary` (the default) moves reads to the primary,
@@ -139,10 +140,11 @@ following automatically, through the `extra.kinetis` declaration in its
   the two. A connection an entity names with no `db.<name>` binding makes
   the registry throw
   `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`
-  naming `DB_CONNECTION` or `DB_<NAME>_CONNECTION`. Each manager runs on
-  its connection's `db.<name>` as the request scope resolves it, so code
-  outside the ORM that resolves `db.<name>` from the same scope gets the
-  link the entities use. See
+  naming `DB_CONNECTION` or `DB_<NAME>_CONNECTION`. Each manager and
+  each factory the request scope resolves runs on its connection's
+  `db.<name>` as that scope resolves it, so code outside the ORM that
+  resolves `db.<name>` from the same scope gets the link the entities
+  use. See
   [kinetis.dev/docs/orm.html](https://kinetis.dev/docs/orm.html).
 
 [`kinetis/migrations`](https://github.com/kinetis-dev/migrations)
