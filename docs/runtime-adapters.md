@@ -75,6 +75,7 @@ The entrypoint replaces `public/index.php`. {doc}`kinetis-http-server`
 covers its extensions, PHP settings, example image, settings, process
 count, database budget and draining. It serves
 plain HTTP/1.1 only: terminate TLS and HTTP/2 at the proxy.
+Compress responses at the proxy too: no Kinetis adapter compresses them.
 
 ## Running under AMPHP
 

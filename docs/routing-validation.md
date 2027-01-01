@@ -47,8 +47,8 @@ soon as one of its methods carries a route attribute; {doc}`cli` covers
 restricting that scan in a large application. Methods without a route
 attribute are ordinary helpers.
 
-`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]` and `#[Delete]` each take a path,
-an optional `status`, which defaults to `200`, and optional
+`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]`, `#[Delete]`, `#[Head]` and
+`#[QueryMethod]` each take a path, an optional `status`, which defaults to `200`, and optional
 [route constraints](#route-constraints). A controller that
 returns an array or an object is answered with it as JSON at that status;
 [Responses](#responses) covers returning anything else.
@@ -104,6 +104,60 @@ publishes each fragment as an `x-kinetis-route-constraint` extension on
 its path parameter. [Route
 constraints](appendix-routing-validation.md#route-constraints) has the
 complete rules.
+
+### HEAD and QUERY
+
+A `HEAD` request that no `#[Head]` route matches runs the `GET` route for
+its path. The `GET` route's whole middleware chain, its `#[Middleware]`
+included, runs as for `GET`, and the response leaves with its status and
+headers and without its body: a buffered response declares the
+`Content-Length` of the body it drops, unless the controller set one,
+and a streamed response is abandoned before its body is written. A `405`
+whose `Allow` header lists `GET` lists `HEAD` too.
+
+Declare `#[Head]` when `HEAD` can be answered more cheaply, for example
+from a stored size rather than the body. It wins over the `GET` route
+on the same path:
+
+```{code-block} php
+use Kinetis\Http\Attributes\{Get, Head};
+use Kinetis\Http\Responses\{FileResponse, PlainTextResponse};
+use Psr\Http\Message\ResponseInterface;
+
+#[Get('/exports/{id}')]
+public function export(string $id): ResponseInterface
+{
+    return FileResponse::fromContents($this->exports->contents($id), 'text/csv');
+}
+
+#[Head('/exports/{id}')]
+public function exportHead(string $id): ResponseInterface
+{
+    return PlainTextResponse::create('', 200, ['Content-Length' => (string) $this->exports->size($id)]);
+}
+```
+
+`kinetis routes:list` prints declared routes only, so a `GET` route
+answering `HEAD` has no `HEAD` row.
+
+`#[QueryMethod]` routes an HTTP `QUERY` request (RFC 10008): a safe,
+idempotent request that carries its query in the body, for a query too
+large or too structured for a URL. `#[Body]` binds that body as it does
+for any method:
+
+```{code-block} php
+use Kinetis\Http\Attributes\{Body, QueryMethod};
+
+#[QueryMethod('/articles/search')]
+public function search(#[Body] ArticleSearch $search): array
+{
+    return $this->articles->search($search);
+}
+```
+
+`#[Query]` keeps binding a query-string value. `CorsMiddleware` allows
+`QUERY` by default; `CrossOriginProtectionMiddleware` checks it like any
+method other than `GET`, `HEAD` and `OPTIONS`.
 
 ## Binding request values
 
@@ -779,10 +833,12 @@ full block holds back events and heartbeats.
 
 ## OpenAPI documentation
 
-Kinetis generates an OpenAPI 3.1 document from the same attributes:
+Kinetis generates an OpenAPI 3.2 document from the same attributes:
 
 - `GET /openapi.json` serves the document;
-- `GET /openapi` serves Swagger UI for it.
+- `GET /openapi` serves Swagger UI for it. The page loads the latest
+  `swagger-ui-dist@5`; Swagger UI renders OpenAPI 3.2 from release
+  5.32.0.
 
 Both are off until you name the environments that serve them:
 
@@ -806,6 +862,10 @@ The document contains:
   under `components/schemas`;
 - the method's return type as the default response, and each
   `#[Response]` as an additional status.
+
+A `#[QueryMethod]` route is a `query` operation and a `#[Head]` route a
+`head` operation. HEAD that a GET route answers is not a separate
+operation.
 
 `#[Regex]`, `#[NotBlank]`, `#[FileSize]`, `#[FileExtension]` and
 `#[FileMediaType]` have no JSON Schema equivalent. They are enforced, but not published, so the
@@ -861,7 +921,7 @@ The method is read without the middleware being constructed, so it must
 be pure: no I/O, no request, no container, no configuration. It
 describes the wire mechanism the class implements, which a deployment's
 own credentials and policy do not change. The definition is a raw
-OpenAPI 3.1 security scheme; its `type` must be one of `apiKey`, `http`,
+OpenAPI 3.2 security scheme; its `type` must be one of `apiKey`, `http`,
 `mutualTLS`, `oauth2` and `openIdConnect`.
 
 Where the middleware runs decides where the requirement lands:

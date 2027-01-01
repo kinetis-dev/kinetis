@@ -312,14 +312,15 @@ request runs at a time per thread can break here:
 - **Garbage collection.** Kinetis does not run a full cycle collection
   after each request, which would pause every request in flight; PHP's
   own collector runs when its buffer fills.
-- **`HEAD`.** As under every runtime, a `HEAD` request reaches only a
-  route declared for `HEAD`. Both runtimes send that route's headers
-  without its body. A `Content-Length` the route declares on a buffered
-  response is sent as declared, so a route can answer with the `GET`
-  length over an empty body; without one, the length of the body it
-  returned is sent. A streamed response gets its head and no body, and
-  its emitter never runs. A `HEAD` for a static file is answered without
-  a route, with the `GET` headers and no body.
+- **`HEAD`.** As under every runtime, a `HEAD` request runs the `GET`
+  route for its path unless a `#[Head]` route matches it, and the Kernel
+  drops the body; see [HEAD and
+  QUERY](routing-validation.md#head-and-query). A `Content-Length` the
+  route declares on a buffered response is sent as declared, so a route
+  can answer with the `GET` length over an empty body; without one, the
+  length of the body it returned is sent. A streamed response gets its
+  head and no body, and its emitter never runs. A `HEAD` for a static
+  file is answered without a route, with the `GET` headers and no body.
 
 Telemetry is per request: OpenTelemetry context is Fiber-bound, and a
 request span starts from the request's own trace headers, never from

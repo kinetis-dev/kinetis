@@ -80,7 +80,7 @@ final readonly class CorsMiddleware implements MiddlewareInterface
      */
     public function __construct(
         private array $allowedOrigins = [],
-        private array $allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        private array $allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'],
         private array $allowedHeaders = ['Content-Type', 'Authorization'],
         private array $exposedHeaders = [],
         private bool $allowCredentials = false,

@@ -205,7 +205,7 @@ final class DocumentationAccessTest extends TestCase
 
         $post = $kernel->handle(new ServerRequest('POST', '/openapi.json'));
         self::assertSame(405, $post->getStatusCode());
-        self::assertSame('GET', $post->getHeaderLine('Allow'));
+        self::assertSame('GET, HEAD', $post->getHeaderLine('Allow'));
     }
 
     public function test_an_application_route_on_a_documentation_path_is_served_open_or_closed(): void

@@ -6,8 +6,11 @@ namespace Kinetis\HttpServer\Tests\Integration\App\Http;
 
 use Fiber;
 use Kinetis\Async\Timer;
+use Kinetis\Http\Attributes\Body;
 use Kinetis\Http\Attributes\Get;
+use Kinetis\Http\Attributes\Head;
 use Kinetis\Http\Attributes\Post;
+use Kinetis\Http\Attributes\QueryMethod;
 use Kinetis\Http\EventStream;
 use Kinetis\Http\Responses\PlainTextResponse;
 use Kinetis\Http\ServerEvent;
@@ -94,20 +97,34 @@ final class ProbeController
     }
 
     #[Get('/hello')]
-    #[Head('/hello')]
     public function hello(): ResponseInterface
     {
         return PlainTextResponse::create('hello world', 200, ['X-Hello' => 'yes']);
     }
 
-    /**
-     * A HEAD answer that declares the GET length without building the
-     * body.
-     */
-    #[Head('/sized')]
+    #[Get('/sized')]
     public function sized(): ResponseInterface
     {
-        return PlainTextResponse::create('', 200, ['Content-Length' => '11']);
+        return PlainTextResponse::create('hello world', 200, ['X-Route' => 'get']);
+    }
+
+    /**
+     * A HEAD answer that declares the GET length without building the
+     * body; it wins over the GET route on the same path.
+     */
+    #[Head('/sized')]
+    public function sizedHead(): ResponseInterface
+    {
+        return PlainTextResponse::create('', 200, ['Content-Length' => '11', 'X-Route' => 'head']);
+    }
+
+    /**
+     * @return array{term: string, limit: int}
+     */
+    #[QueryMethod('/search')]
+    public function search(#[Body] SearchCriteria $criteria): array
+    {
+        return ['term' => $criteria->term, 'limit' => $criteria->limit];
     }
 
     /**

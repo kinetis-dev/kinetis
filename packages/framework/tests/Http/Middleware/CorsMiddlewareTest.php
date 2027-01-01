@@ -241,6 +241,20 @@ final class CorsMiddlewareTest extends TestCase
         self::assertNotSame('', $response->getHeaderLine('Access-Control-Max-Age'));
     }
 
+    public function test_a_preflight_allows_the_query_method_by_default(): void
+    {
+        $middleware = new CorsMiddleware(allowedOrigins: ['https://example.com']);
+        $request = new ServerRequest('OPTIONS', '/users/search', [
+            'Origin' => 'https://example.com',
+            'Access-Control-Request-Method' => 'QUERY',
+        ]);
+
+        $response = $middleware->process($request, $this->handler());
+
+        self::assertSame(204, $response->getStatusCode());
+        self::assertSame('GET, POST, PUT, PATCH, DELETE, QUERY, OPTIONS', $response->getHeaderLine('Access-Control-Allow-Methods'));
+    }
+
     public function test_a_preflight_with_a_fixed_header_allow_list_returns_that_list(): void
     {
         $middleware = new CorsMiddleware(

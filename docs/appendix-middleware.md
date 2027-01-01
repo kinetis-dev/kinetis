@@ -541,6 +541,29 @@ A refusal is
 `403` with `Content-Type: application/json` and the body
 `{"error":"Cross-origin request rejected."}`. The handler is not called.
 
+## `ConditionalRequestMiddleware`
+
+`new ConditionalRequestMiddleware()` takes no arguments and holds no
+state, so one instance serves every request of a worker, as global or
+route middleware. `process()` always calls the handler, then reads the
+request and the response:
+
+| Condition | Result |
+|---|---|
+| method other than `GET`, `HEAD` or `QUERY`, a status other than `200`, or a `StreamableResponseInterface` | the response, unchanged |
+| no `ETag` and no `Last-Modified` | `ETag: W/"<hex>"` added, the XXH128 hash of `BufferedResponse::contents()`, or of `(string) getBody()` for another response |
+| `If-None-Match` present | `304` for `*` or an entity tag whose opaque part equals the `ETag`'s, else the `200` |
+| `If-None-Match` absent, `If-Modified-Since` and `Last-Modified` both IMF-fixdates | `304` when `Last-Modified` is at or before `If-Modified-Since`, else the `200` |
+| anything else | the `200` |
+
+`If-None-Match` is read as `getHeaderLine()`, so several fields count as
+one list, and an entity tag may contain a comma. A date compares only
+when `gmdate('D, d M Y H:i:s \G\M\T')` reproduces it exactly.
+
+The `304` is the `200` with `withStatus(304)`, without `Content-Type` and
+`Content-Length`, and with an empty body. Every other header, including
+`ETag`, `Set-Cookie`, `Vary` and `Cache-Control`, is kept.
+
 ## `RateLimitMiddleware`
 
 ### Counters and keys

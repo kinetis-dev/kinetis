@@ -28,7 +28,7 @@
             "description": "The Runtime-Aware PHP Framework",
             "namespace": "Kinetis\\",
             "testNamespace": "Kinetis\\Tests\\",
-            "version": "1.43.0",
+            "version": "1.44.0",
             "bin": [
                 "bin/kinetis"
             ],
@@ -1091,7 +1091,7 @@
             "description": "WebAuthn passkey registration and sign-in for Kinetis: single-use challenges held in the kinetis/session session, user verification and discoverable credentials required, and credentials stored in a kinetis_passkeys table over kinetis/persistence.",
             "namespace": "Kinetis\\Passkeys\\",
             "testNamespace": "Kinetis\\Passkeys\\Tests\\",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "requires": [
                 "framework",
                 "session",
@@ -1133,7 +1133,7 @@
             "description": "A native HTTP/1.1 server for Kinetis persistent workers on the Revolt event loop: forked processes under kinetis/process-supervisor, each serving many requests at once, with no web server in front.",
             "namespace": "Kinetis\\HttpServer\\",
             "testNamespace": "Kinetis\\HttpServer\\Tests\\",
-            "version": "1.1.3",
+            "version": "1.1.4",
             "requires": [
                 "framework",
                 "process-supervisor"
@@ -1169,7 +1169,7 @@
             "description": "AMPHP HTTP server runtime for Kinetis: one PHP process serves many requests concurrently on Revolt, with a forking supervisor for multi-core deployments.",
             "namespace": "Kinetis\\AmphpAdapter\\",
             "testNamespace": "Kinetis\\AmphpAdapter\\Tests\\",
-            "version": "1.4.4",
+            "version": "1.4.5",
             "requires": [
                 "framework",
                 "process-supervisor"

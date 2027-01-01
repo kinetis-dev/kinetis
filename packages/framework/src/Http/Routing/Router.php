@@ -99,7 +99,7 @@ final class Router
      * RouteAttribute (Get, Post, ...) and registers a matching Route:
      * every RouteAttribute a method carries, not just the first: a
      * method may legally declare more than one (`#[Get]` plus
-     * `#[Head]`, say), each producing its own route sharing the same
+     * `#[Post]`, say), each producing its own route sharing the same
      * middleware/prefix/controller method. Two attributes producing the
      * exact same {httpMethod, path} (including two of the identical
      * type declared twice) collide via the same conflict check below.
@@ -534,6 +534,13 @@ final class Router
      * literal shared segments and more segments, and each extra segment
      * needs a literal `/` the static path does not hold.
      *
+     * A HEAD request that no HEAD route matches is answered by the GET
+     * route that would answer the same path (RFC 9110 §9.1). An explicit
+     * HEAD route always wins: the GET candidate is only remembered during
+     * the scan, never returned from it, because matching order ranks GET
+     * ahead of HEAD on an identical template. Every 405 `Allow` list that
+     * names GET names HEAD too.
+     *
      * @throws RouteNotFoundException no route's path template matches $path
      * @throws MethodNotAllowedException a route matches $path but not $method
      * @throws RouteMatchingException PCRE failed while testing a route; never reported as a miss
@@ -553,6 +560,8 @@ final class Router
             return $static[$method];
         }
 
+        $isHead = $method === 'HEAD';
+        $getFallback = null;
         $allowedMethods = [];
 
         foreach ($this->parameterizedRoutes as $route) {
@@ -566,7 +575,21 @@ final class Router
                 return new RouteMatch($route, $params);
             }
 
+            if ($isHead && $getFallback === null && $route->httpMethod === 'GET') {
+                $getFallback = new RouteMatch($route, $params);
+            }
+
             $allowedMethods[] = $route->httpMethod;
+        }
+
+        if ($isHead) {
+            // A static GET route ranks ahead of every placeholder route
+            // matching the same path, as in the exact pass above.
+            $fallback = $static['GET'] ?? $getFallback;
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
         }
 
         if ($static !== null) {
@@ -583,7 +606,17 @@ final class Router
         }
 
         if ($allowedMethods !== []) {
-            throw MethodNotAllowedException::forPath($path, $allowedMethods);
+            $allow = [];
+
+            foreach ($allowedMethods as $allowed) {
+                $allow[] = $allowed;
+
+                if ($allowed === 'GET') {
+                    $allow[] = 'HEAD';
+                }
+            }
+
+            throw MethodNotAllowedException::forPath($path, $allow);
         }
 
         throw RouteNotFoundException::forPath($path);

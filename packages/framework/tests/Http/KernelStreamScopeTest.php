@@ -163,6 +163,30 @@ final class KernelStreamScopeTest extends TestCase
         self::assertSame(['dispatch:alpha', 'source finally', 'disposed'], StreamProbe::$events);
     }
 
+    /**
+     * HEAD releases the scope inside `handle()` and hands back a stream
+     * with the same head and nothing to write: whatever an adapter does
+     * with it, the route's emitter never runs.
+     */
+    public function test_a_head_request_abandons_the_stream_without_running_its_emitter(): void
+    {
+        $response = $this->kernel()->handle(new ServerRequest('HEAD', '/stream', ['X-Tag' => 'alpha']));
+
+        self::assertSame(['dispatch:alpha', 'disposed'], StreamProbe::$events);
+        self::assertTrue(StreamProbe::$scopes[0]->isDisposed());
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('Streaming', $response->getReasonPhrase());
+        self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+        self::assertFalse($response->hasHeader('Content-Length'));
+
+        $writer = new RecordingResponseWriter();
+        self::emit($response, $writer);
+        $response->abandon();
+
+        self::assertSame('', $writer->body());
+        self::assertSame(['dispatch:alpha', 'disposed'], StreamProbe::$events);
+    }
+
     public function test_the_wrapper_preserves_the_original_status_headers_and_reason(): void
     {
         $response = $this->stream($this->kernel());

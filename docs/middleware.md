@@ -279,9 +279,8 @@ other $app->middleware() entries   in registration order, CrossOriginProtectionM
 ```
 
 `CorsMiddleware`, `CrossOriginProtectionMiddleware`,
-`RateLimitMiddleware`, `AuthenticatedRateLimitMiddleware` and
-`IdempotencyMiddleware` are opt-in, each configured with your own
-policy.
+`RateLimitMiddleware`, `AuthenticatedRateLimitMiddleware`,
+`IdempotencyMiddleware` and `ConditionalRequestMiddleware` are opt-in.
 
 ## Error responses
 
@@ -529,7 +528,7 @@ request body. Its constructor, with every default:
 ```{code-block} php
 new CorsMiddleware(
     allowedOrigins: [],
-    allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: [],
     allowCredentials: false,
@@ -946,6 +945,51 @@ that nothing else flushes or clears.
 | `IDEMPOTENCY_MAX_RESPONSE_BYTES` | `1048576` | The largest response body stored for replay. |
 
 Each must be a positive integer; construction throws otherwise.
+
+## Conditional requests
+
+`ConditionalRequestMiddleware` answers a `GET`, `HEAD` or `QUERY`
+request with `304 Not Modified` when the client already holds the
+current response, so an unchanged body is not sent again:
+
+```{code-block} php
+:caption: bootstrap.php
+
+use Kinetis\Http\Middleware\ConditionalRequestMiddleware;
+
+return static function (AppScope $app, Config $config): void {
+    $app->middleware(ConditionalRequestMiddleware::class);
+};
+```
+
+Or put `#[Middleware(ConditionalRequestMiddleware::class)]` on the
+controllers or methods it should cover. It takes no configuration.
+
+Only a buffered `200` takes part; a streamed response and every other
+status pass unchanged.
+
+- A response without `ETag` and `Last-Modified` gets a weak entity tag
+  hashed from its body, `ETag: W/"<xxh128>"`. A validator the
+  controller set is kept as it is.
+- `If-None-Match`, when the request sends it, decides alone: the
+  response is not modified when the list holds `*` or an entity tag
+  equal to the `ETag`, ignoring a `W/` prefix on either side.
+- Otherwise `If-Modified-Since` decides when the response has a
+  `Last-Modified`: the response is not modified when it was last
+  modified at or before the requested date. A date that is not an
+  IMF-fixdate, such as `Wed, 21 Oct 2026 07:28:00 GMT`, is ignored.
+
+A `304` keeps every header of the `200` except `Content-Type` and
+`Content-Length`, so a session cookie, rate-limit headers, `Vary` and
+`Cache-Control` still reach the client. The controller runs for every
+request either way: the saving is the response bytes, not the work. The
+middleware sets no `Cache-Control`; caching policy stays the
+controller's. `HEAD` carries the entity tag its `GET`
+response would carry, since the body is dropped after the middleware
+has run.
+
+`If-Match`, `If-Unmodified-Since`, `If-Range` and `412 Precondition
+Failed` are not evaluated.
 
 ## See also
 

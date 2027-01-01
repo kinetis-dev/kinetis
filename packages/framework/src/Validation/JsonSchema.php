@@ -499,7 +499,7 @@ final class JsonSchema
     }
 
     /**
-     * Adds JSON Schema 2020-12 / OpenAPI 3.1's own null representation
+     * Adds JSON Schema 2020-12 / OpenAPI 3.2's own null representation
      * when $nullable is true, never OpenAPI 3.0's non-standard
      * `nullable: true` keyword, which nothing in this codebase emits
      * elsewhere either. A schema already carrying a plain `type` (a

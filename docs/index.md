@@ -64,7 +64,7 @@ when you need them, and the framework depends on none of them.
   code.
 - Typed DTOs in and out. A malformed request is an RFC 9457 `422`
   carrying every violation at once, before your controller runs.
-- OpenAPI 3.1 and a Swagger UI generated from the same
+- OpenAPI 3.2 and a Swagger UI generated from the same
   attributes. Nothing to write, nothing to update.
 
 **True request-level concurrency**

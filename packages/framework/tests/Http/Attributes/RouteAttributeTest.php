@@ -6,9 +6,11 @@ namespace Kinetis\Tests\Http\Attributes;
 
 use Kinetis\Http\Attributes\Delete;
 use Kinetis\Http\Attributes\Get;
+use Kinetis\Http\Attributes\Head;
 use Kinetis\Http\Attributes\Patch;
 use Kinetis\Http\Attributes\Post;
 use Kinetis\Http\Attributes\Put;
+use Kinetis\Http\Attributes\QueryMethod;
 use Kinetis\Http\Attributes\RouteAttribute;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,10 +35,12 @@ final class RouteAttributeTest extends TestCase
     {
         return [
             [Get::class, 'GET', 200],
+            [Head::class, 'HEAD', 200],
             [Post::class, 'POST', 200],
             [Put::class, 'PUT', 200],
             [Patch::class, 'PATCH', 200],
             [Delete::class, 'DELETE', 200],
+            [QueryMethod::class, 'QUERY', 200],
         ];
     }
 

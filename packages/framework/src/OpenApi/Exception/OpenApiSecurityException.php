@@ -15,7 +15,7 @@ use RuntimeException;
  *
  * It refuses a class named by `#[OpenApiSecurity]` that does not
  * implement {@see SecurityDescriberInterface}; a scheme with no name or
- * a definition that is not an array; a `type` outside OpenAPI 3.1's
+ * a definition that is not an array; a `type` outside OpenAPI 3.2's
  * five; requirements that are not a non-empty list of requirement
  * objects; a requirement naming a scheme its own description does not
  * declare, or holding anything other than a list of scope strings; and
@@ -63,7 +63,7 @@ final class OpenApiSecurityException extends RuntimeException
     {
         return new self(
             "{$provider}::openApiSecurity() declares security scheme \"{$scheme}\" with type \"{$type}\". "
-            . 'OpenAPI 3.1 supports ' . implode(', ', SecurityDescription::TYPES) . '.',
+            . 'OpenAPI 3.2 supports ' . implode(', ', SecurityDescription::TYPES) . '.',
         );
     }
 

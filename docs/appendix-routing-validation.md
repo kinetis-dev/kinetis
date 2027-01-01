@@ -9,8 +9,8 @@ reference it links to.
 
 ### Route attributes
 
-`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]` and `#[Delete]` implement one
-`RouteAttribute` interface (`httpMethod()`, `path()`, `status()`,
+`#[Get]`, `#[Post]`, `#[Put]`, `#[Patch]`, `#[Delete]`, `#[Head]` and
+`#[QueryMethod]` (HTTP `QUERY`) implement one `RouteAttribute` interface (`httpMethod()`, `path()`, `status()`,
 `where()`). Each takes `(string $path, int $status = 200, array $where =
 [])`; `where` is described in [Route constraints](#route-constraints).
 `Router` finds route attributes through that interface rather than by
@@ -181,6 +181,15 @@ at all. Placeholder names and constraints don't count: `/users/{id}` and
 `/users/{userId}` collide, and so do `/items/{id}` constrained to `\d+`
 and `/items/{slug}` constrained to `[a-z]+`. Constraints decide one
 route's admission; they never choose between routes.
+
+A `HEAD` request is matched against `HEAD` routes first. When none admits
+the path, the `GET` route that a `GET` request for the same path would
+reach answers it, so a `#[Head]` route always wins over a `GET` route,
+even on an identical template, where `GET` ranks first. A `405` lists
+`HEAD` directly after `GET` whenever `GET` is allowed, once. `Kernel`
+removes the body from every response to `HEAD` after the global
+middleware has run, error responses included; see [HEAD and
+QUERY](routing-validation.md#head-and-query).
 
 ### Registering a controller
 
@@ -452,7 +461,7 @@ content type says. Several consequences follow:
   constraint](#route-constraints)) but never more than one value, so
   move it to `#[Query]` (where an array-style parameter is representable)
   or `#[Body]` instead.
-- **A `#[Query]` array-style parameter accepts OpenAPI 3.1's default
+- **A `#[Query]` array-style parameter accepts OpenAPI 3.2's default
   query-array serialization** (`style: form`, `explode: true`: never
   stated explicitly in the generated document, since it is the spec
   default): the repeated-key spelling, `?tags=a&tags=b`. This is what a
@@ -1972,7 +1981,7 @@ where it has one.
 
 Every route `Router` has registered is reflected a second time (the same
 controller-method metadata `Dispatcher` reads at request time) to build
-an OpenAPI 3.1 document.
+an OpenAPI 3.2 document.
 
 `#[Body]` DTOs become `requestBody` schemas, with every constraint mapped
 onto the matching JSON Schema keyword (`format: email`,
@@ -2081,7 +2090,7 @@ requirements it enforces in disjunctive normal form, where the outer list is
 OR, the schemes named inside one requirement object are AND, and each
 value is that scheme's required scopes. `SecurityDescription::scheme()`
 builds the usual one-scheme description, and its `TYPES` names the five
-`type` values OpenAPI 3.1 defines. {ref}`openapi-security` has the shape
+`type` values OpenAPI 3.2 defines. {ref}`openapi-security` has the shape
 and the purity rule; this section is what the generator does with it.
 
 The pipeline a route runs under is read as class-strings, so nothing is
@@ -2130,7 +2139,7 @@ request rather than making a guarded one reachable.
 `Kinetis\OpenApi\Exception\OpenApiSecurityException` fails generation
 for a provider that does not implement the interface, a scheme with an
 empty name or a definition that is not an array, a `type` outside
-OpenAPI 3.1's five, requirements that are not a non-empty list of
+OpenAPI 3.2's five, requirements that are not a non-empty list of
 requirement objects, a requirement naming a scheme its own description
 does not declare or holding anything but scope strings, and two
 providers declaring one scheme name differently: the last naming the
