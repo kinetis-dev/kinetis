@@ -73,6 +73,17 @@ final readonly class OrmFactoryRegistry
      */
     public function factoryFor(string $class): OrmFactory
     {
-        return $this->factory($this->metadata->connectionFor($class));
+        return $this->factory($this->connectionFor($class));
+    }
+
+    /**
+     * The name of the connection $class lives on.
+     *
+     * @param class-string $class
+     * @throws MappingException when $class is not an entity in the metadata
+     */
+    public function connectionFor(string $class): string
+    {
+        return $this->metadata->connectionFor($class);
     }
 }

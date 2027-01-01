@@ -2,6 +2,14 @@
 
 Notable changes to `kinetis/orm`, newest first.
 
+## 1.20.0
+
+### Added
+
+- `OrmFactory::openOn($link)`, a manager over the factory's entities that runs on another link of the same dialect, such as a request's read-replica link. A transaction or a link of the other dialect is refused with `InvalidArgumentException`.
+- `EntityManagerRegistry::create($factories, $linkFor)` takes an optional resolver returning the link each connection's manager runs on.
+- `OrmFactoryRegistry::connectionFor($class)`, the connection a class lives on.
+
 ## 1.18.0
 
 ### Changed

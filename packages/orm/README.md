@@ -386,7 +386,12 @@ transaction (see "Transaction sessions"), and holds no unit-of-work
 state, so one factory serves the whole process. It maps the entities of
 one connection, `default` unless its third argument names another (see
 "Connections"). `open()` returns a new
-`EntityManager`, which belongs to one unit of work:
+`EntityManager`, which belongs to one unit of work. `openOn($link)`
+returns one that runs on `$link` instead of the factory's client, with
+the factory's entities and JSON depth: a link of the same dialect over
+the same database, such as a unit of work's read-replica link. It
+refuses a transaction and a link of the other dialect with
+`InvalidArgumentException`. Either manager is:
 
 - **Identity map.** An identity is the entity class and its identifier.
   While the manager holds it, every load of that row returns the same
@@ -455,7 +460,8 @@ above.
   throws `InvalidArgumentException` when a connection an entity names has
   no link. `factory($connection)` and `factoryFor($class)` return one;
   a connection without a link throws `InvalidArgumentException`, a class
-  outside the metadata `MappingException`.
+  outside the metadata `MappingException`. `connectionFor($class)` names
+  the connection a class lives on.
 - **`EntityManagerRegistry`** belongs to one unit of work and to the
   Fiber that created it. `manager($connection)` and `managerFor($class)`
   open that connection's manager on first use and return the same one
@@ -465,6 +471,10 @@ above.
   and is idempotent; any Fiber may call it, and later `manager()` and
   `managerFor()` calls throw `ClosedEntityManagerException`. Create one
   per unit of work: two registries share no manager and no identity.
+  `create($factories, $linkFor)` takes an optional resolver: given a
+  connection's name, it returns the link that connection's managers run
+  on, through `openOn()`, and is called once per connection, when its
+  manager opens. Without one, every manager runs on its factory's client.
 - **Nothing spans two connections.** Each manager holds one link, one
   identity map and one unit of work: `flush()` writes one transaction on
   its own connection, and `transaction()` belongs to one factory. Write to
@@ -2147,8 +2157,28 @@ for a row lock the first transaction holds blocks the Fiber on itself.
 Its reads are refused there with
 `Kinetis\Persistence\Exception\TransactionException` rather than run
 outside the transaction: by a native client for the Fiber holding the
-transaction, by a PDO client for every Fiber. Use the session's manager
-instead.
+transaction, by a PDO client for every Fiber. On a safe HTTP request with
+read replicas configured (see "Read replicas"), an `open()` manager reads
+through the request's read-replica link, so those reads run on a replica
+instead, outside the transaction and possibly behind it. Either way, use
+the session's manager instead.
+
+## Read replicas
+
+With `kinetis/database-bridge` and read replicas configured for a
+connection, each request's managers run on that request's read-replica
+link: a safe HTTP request (`GET`, `HEAD`, `OPTIONS`, `QUERY`) loads
+entities from a replica until it writes, and every flush, transaction
+and write goes to the primary. The
+[database guide](https://kinetis.dev/docs/persistence.html#read-replicas)
+states the routing rules. The JSON depth stays the primary's.
+
+A replica can lag its primary, so a `flush()` on a safe request writes
+changes computed from replica rows. A versioned entity whose row moved on
+since the replica's copy fails with `OptimisticLockException`; an
+unversioned one overwrites the newer row, losing that update. Write on
+unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`), which read from the
+primary.
 
 ## Not in scope
 
@@ -2163,7 +2193,7 @@ target's properties, timestamp,
 string or database-generated versions, refreshing or merging an entity,
 conflict resolution, relationships, flushes or transactions across
 connections, routing an entity to another connection at run time,
-replicas or sharding, joining a transaction the application began, nested
+sharding, joining a transaction the application began, nested
 sessions or savepoints, more than one writing flush per session,
 provisional identifiers or versions, batched or bulk writes,
 automatic retries, flushing on `close()` or destruction, automatic

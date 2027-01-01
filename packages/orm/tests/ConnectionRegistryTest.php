@@ -251,4 +251,62 @@ final class ConnectionRegistryTest extends TestCase
         self::assertSame([2, 0, 0], [$this->ledger->begins, $this->default->begins, $this->analytics->begins]);
         self::assertSame([], $this->default->calls);
     }
+
+    /**
+     * A resolver's link carries every manager statement of its
+     * connection, and the factory's client none; the resolver runs once
+     * per connection, when its manager opens.
+     */
+    public function test_a_registry_with_a_resolver_opens_each_manager_on_the_resolved_link(): void
+    {
+        $unitLedger = new SpyMysqlLink();
+        $unitLedger->queue([['id' => 3, 'name' => 'cash']]);
+        $asked = [];
+        $managers = EntityManagerRegistry::create($this->factories, function (string $connection) use (&$asked, $unitLedger): SpyMysqlLink|SpyPostgresLink {
+            $asked[] = $connection;
+
+            return $connection === 'ledger' ? $unitLedger : $this->analytics;
+        });
+
+        $account = $managers->managerFor(LedgerAccount::class)->repository(LedgerAccount::class)->find(3);
+        $managers->manager('ledger');
+        $managers->manager('analytics');
+
+        self::assertInstanceOf(LedgerAccount::class, $account);
+        self::assertSame(['ledger', 'analytics'], $asked);
+        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $unitLedger->statements());
+        self::assertSame([], $this->ledger->calls);
+    }
+
+    public function test_open_on_runs_a_manager_on_the_given_link_with_the_factorys_plans(): void
+    {
+        $link = new SpyMysqlLink();
+        $link->queue([['id' => 3, 'name' => 'cash']]);
+
+        $account = $this->factories->factory('ledger')->openOn($link)->repository(LedgerAccount::class)->find(3);
+
+        self::assertInstanceOf(LedgerAccount::class, $account);
+        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $link->statements());
+        self::assertSame([], $this->ledger->calls);
+    }
+
+    public function test_open_on_refuses_a_link_of_the_other_dialect(): void
+    {
+        foreach ([['ledger', new SpyPostgresLink(), 'a PostgreSQL link'], ['analytics', new SpyMysqlLink(), 'a MySQL link']] as [$connection, $link, $given]) {
+            try {
+                $this->factories->factory($connection)->openOn($link);
+                self::fail("The {$connection} factory opened a manager on {$given}.");
+            } catch (InvalidArgumentException $e) {
+                self::assertStringContainsString("was given {$given}", $e->getMessage());
+            }
+        }
+    }
+
+    public function test_open_on_refuses_a_transaction(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('OrmFactory::openOn() was given a transaction');
+
+        $this->factories->factory('ledger')->openOn(new SpyMysqlTransaction());
+    }
 }

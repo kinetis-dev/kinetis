@@ -106,6 +106,36 @@ final class OrmFactory
     }
 
     /**
+     * A new EntityManager owned by the calling Fiber, like open(), that
+     * reads and writes through $link instead of the factory's own: a link
+     * of the same dialect over the same database, such as a unit of work's
+     * read-replica link over the factory's client. Its entities keep the
+     * factory's plans and JSON depth. Closing it leaves $link open.
+     *
+     * @throws InvalidArgumentException for a transaction, and for a link of
+     *         the other dialect than the factory's own
+     */
+    public function openOn(MysqlLink|PostgresLink $link): EntityManager
+    {
+        if ($link instanceof SqlTransaction) {
+            throw new InvalidArgumentException(
+                'OrmFactory::openOn() was given a transaction (' . $link::class . '). Bind a manager to a '
+                . 'transaction with OrmFactory::transaction().',
+            );
+        }
+
+        if ($link instanceof MysqlLink !== $this->link instanceof MysqlLink) {
+            throw new InvalidArgumentException(
+                'OrmFactory::openOn() was given a ' . ($link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . ' link ('
+                . $link::class . ') for a factory whose client speaks '
+                . ($this->link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . '.',
+            );
+        }
+
+        return EntityManager::open($link, $this->plans, $this->jsonDepth);
+    }
+
+    /**
      * The levels of nested arrays and objects a JSON property of this
      * connection holds at most: what its server stores, as the link
      * reported it when the factory was created. A deeper value is refused
