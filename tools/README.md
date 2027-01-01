@@ -53,9 +53,9 @@ root), the canonical source of truth for every `packages/*/composer.json`;
 - `check-psalm-taint.php`: proves Psalm's taint analysis sees the
   `@psalm-taint-sink` annotations on Kinetis's own SQL entry points.
   Each file in `psalm-taint/planted/` passes a request value, from
-  `$_GET` or a PSR-7 request, into one sink; the
-  check runs `psalm --taint-analysis` over them and fails unless every
-  file reports exactly its expected issue at that sink, and `safe.php`,
+  `$_GET` or a PSR-7 request, into one sink; the check runs
+  `psalm --taint-analysis` over them and fails unless every file
+  reports exactly its expected issue at that sink, and `safe.php`,
   which binds, casts or passes values through the structured API,
   reports nothing. A new sink gets a planted file and an entry in
   `PSALM_TAINT_EXPECTED`. CI runs it in the `tools` leg.
