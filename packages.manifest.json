@@ -1091,7 +1091,7 @@
             "description": "WebAuthn passkey registration and sign-in for Kinetis: single-use challenges held in the kinetis/session session, user verification and discoverable credentials required, and credentials stored in a kinetis_passkeys table over kinetis/persistence.",
             "namespace": "Kinetis\\Passkeys\\",
             "testNamespace": "Kinetis\\Passkeys\\Tests\\",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "requires": [
                 "framework",
                 "session",
