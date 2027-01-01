@@ -2,6 +2,12 @@
 
 Notable changes to `kinetis/framework`, newest first.
 
+## 1.45.0
+
+### Added
+
+- `Kinetis\Http\RequestMethod`, the request's HTTP method, which `Kernel` binds into every request's `RequestScope` before routing. `isSafe()` is true for `GET`, `HEAD`, `OPTIONS` and `QUERY`. A job's, a command's or an MCP message's scope holds none.
+
 ## 1.44.0
 
 ### Added

@@ -19,6 +19,7 @@ use Kinetis\Container\Exception\NotFoundException;
 use Kinetis\Container\RequestScope;
 use Kinetis\Events\EventListenerRegistry;
 use Kinetis\Http\Kernel;
+use Kinetis\Http\RequestMethod;
 use Kinetis\Http\OpenApi\DocumentationController;
 use Kinetis\Http\Routing\Router;
 use Kinetis\Http\StreamedResponse;
@@ -64,6 +65,7 @@ use Kinetis\Tests\Http\Fixtures\OpenApiScopedMiddleware;
 use Kinetis\Tests\Http\Fixtures\PathReportingRequest;
 use Kinetis\Tests\Http\Fixtures\PerRequestBindingController;
 use Kinetis\Tests\Http\Fixtures\RecordingMiddleware;
+use Kinetis\Tests\Http\Fixtures\RequestMethodController;
 use Kinetis\Tests\Http\Fixtures\SendOrderConfirmationListener;
 use Kinetis\Tests\Http\Fixtures\TelemetryThrowingController;
 use Kinetis\Tests\Http\Fixtures\UnknownMiddlewareGroupController;
@@ -702,6 +704,49 @@ final class KernelTest extends TestCase
             self::assertSame($id, $response->getHeaderLine('X-Request-Id'));
             self::assertSame(['constructor' => $isGone, 'parameter' => $isGone], json_decode((string) $response->getBody(), true));
         }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function requestMethods(): iterable
+    {
+        yield 'GET' => ['GET', 'GET safe'];
+        yield 'HEAD' => ['HEAD', 'HEAD safe'];
+        yield 'OPTIONS' => ['OPTIONS', 'OPTIONS safe'];
+        yield 'QUERY' => ['QUERY', 'QUERY safe'];
+        yield 'POST' => ['POST', 'POST unsafe'];
+        yield 'PUT' => ['PUT', 'PUT unsafe'];
+        yield 'PATCH' => ['PATCH', 'PATCH unsafe'];
+        yield 'DELETE' => ['DELETE', 'DELETE unsafe'];
+    }
+
+    #[DataProvider('requestMethods')]
+    public function test_every_request_scope_holds_the_request_method_and_whether_it_is_safe(string $method, string $expected): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        $router = new Router();
+        $router->register(RequestMethodController::class);
+
+        $response = (new Kernel($app, $router))->handle(new ServerRequest($method, '/request-method'));
+
+        self::assertSame($expected, $response->getHeaderLine('X-Request-Method'));
+    }
+
+    /**
+     * A job, a command and an MCP message each run on a scope straight
+     * from AppScope::createRequestScope(), which holds no request method,
+     * and the application scope has none either.
+     */
+    public function test_a_scope_the_kernel_did_not_create_holds_no_request_method(): void
+    {
+        $app = new AppScope();
+        $app->boot();
+        (new Kernel($app, new Router()))->handle(new ServerRequest('GET', '/anything'));
+
+        self::assertFalse($app->createRequestScope()->isRegistered(RequestMethod::class));
+        self::assertFalse($app->has(RequestMethod::class));
     }
 
     public function test_a_request_handled_without_a_client_connection_never_reports_the_client_gone(): void
