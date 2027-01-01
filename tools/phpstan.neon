@@ -8,4 +8,5 @@ parameters:
         - release-publish.php
         - release-gate.php
         - validate-docs-catalogue.php
+        - check-psalm-taint.php
         - tests

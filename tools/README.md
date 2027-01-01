@@ -1,8 +1,8 @@
 # Monorepo tooling
 
-Six files. Five are commands driven by `packages.manifest.json` (repo
-root), the canonical source of truth for every `packages/*/composer.json`,
-and one is the rule those commands share.
+Most of these commands are driven by `packages.manifest.json` (repo
+root), the canonical source of truth for every `packages/*/composer.json`;
+`version-policy.php` is the rule they share.
 
 - `version-policy.php`: the one version-transition rule, required by
   the generator and the validator so the two can't disagree. Kinetis stays
@@ -50,6 +50,14 @@ and one is the rule those commands share.
   is an existing page under `docs/` listed once, that every top-level
   `docs/*.md` page is listed, and that every `package` is a manifest
   package. Monorepo Validate runs it on every PR and push to `main`.
+- `check-psalm-taint.php`: proves Psalm's taint analysis sees the
+  `@psalm-taint-sink` annotations on Kinetis's own SQL entry points.
+  Each file in `psalm-taint/planted/` passes `$_GET` into one sink; the
+  check runs `psalm --taint-analysis` over them and fails unless every
+  file reports exactly its expected issue at that sink, and `safe.php`,
+  which binds, casts or passes values through the structured API,
+  reports nothing. A new sink gets a planted file and an entry in
+  `PSALM_TAINT_EXPECTED`. CI runs it in the `tools` leg.
 - `release-plan.php`: computes which packages this round has to look
   at, read-only and unauthenticated. A package is a candidate when its
   version changed since the comparison base, or when its split
