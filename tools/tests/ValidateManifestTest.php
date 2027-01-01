@@ -157,6 +157,49 @@ final class ValidateManifestTest extends TestCase
         );
     }
 
+    public function test_a_field_the_generator_reads_with_the_wrong_type_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['bin'] = 'bin/kinetis';
+
+        self::assertSame(["demo: 'bin' must be a list of strings"], checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_default_with_the_wrong_type_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['defaults']['phpstanRules'] = 'Kinetis\\Linting\\NoStaticPropertiesRule';
+
+        self::assertSame(["defaults: 'phpstanRules' must be a list of strings"], checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_requires_block_that_is_not_a_list_is_named(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['requires'] = 'framework';
+
+        self::assertContains("demo: 'requires' must be a list of strings", checkManifestSchema($manifest, self::root()));
+    }
+
+    public function test_a_null_constraint_map_is_rejected(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['demo']['suggest'] = null;
+
+        self::assertContains(
+            "demo: 'suggest' must be an object of package name => string",
+            checkManifestSchema($manifest, self::root()),
+        );
+    }
+
+    public function test_an_entry_whose_keys_were_only_reordered_needs_no_bump(): void
+    {
+        $old = ['packages' => ['demo' => ['version' => '1.0.0', 'name' => 'kinetis/demo', 'require' => ['b/b' => '^1', 'a/a' => '^1']]]];
+        $new = ['packages' => ['demo' => ['name' => 'kinetis/demo', 'require' => ['a/a' => '^1', 'b/b' => '^1'], 'version' => '1.0.0']]];
+
+        self::assertSame([], checkVersionBumpCompleteness($old, $new));
+    }
+
     public function test_the_repository_manifest_is_acyclic(): void
     {
         self::assertNull(checkCycles(loadManifest()));

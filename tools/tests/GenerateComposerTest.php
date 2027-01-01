@@ -290,6 +290,56 @@ final class GenerateComposerTest extends TestCase
         self::assertSame(1, runReleaseWrite(self::manifest(), 'nowhere', self::scratchRoot([])));
     }
 
+    public function test_a_package_field_of_the_wrong_type_is_named_rather_than_generated(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['persistence']['bin'] = 'bin/kinetis';
+
+        $this->expectExceptionObject(new \InvalidArgumentException("persistence: 'bin' must be a list of strings"));
+
+        assembleComposerJson('persistence', $manifest);
+    }
+
+    public function test_a_null_constraint_map_is_the_wrong_type_rather_than_absent(): void
+    {
+        $manifest = self::manifest();
+        $manifest['packages']['persistence']['require'] = null;
+
+        $this->expectExceptionObject(new \InvalidArgumentException("persistence: 'require' must be an object of package name => string"));
+
+        assembleComposerJson('persistence', $manifest);
+    }
+
+    public function test_a_default_of_the_wrong_type_is_named_rather_than_generated(): void
+    {
+        $manifest = self::manifest();
+        $manifest['defaults']['preferStable'] = 'yes';
+
+        $this->expectExceptionObject(new \InvalidArgumentException("defaults: 'preferStable' must be true or false"));
+
+        assembleComposerJson('persistence', $manifest);
+    }
+
+    public function test_a_package_entry_that_is_not_an_object_stops_the_load(): void
+    {
+        $path = self::scratchRoot([]) . '/packages.manifest.json';
+        file_put_contents($path, json_encode(['defaults' => [], 'packages' => ['demo' => 'kinetis/demo']], JSON_THROW_ON_ERROR));
+        // loadManifest() exits, so it runs in a process of its own. The
+        // policy file is loaded first so the generator is an include
+        // there, not the entry point its guard would run.
+        $load = 'require $argv[1]; require $argv[2]; loadManifest($argv[3]);';
+        $tools = __DIR__ . '/..';
+
+        exec(
+            implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $load, "{$tools}/version-policy.php", "{$tools}/generate-composer.php", $path])) . ' 2>&1',
+            $output,
+            $code,
+        );
+
+        self::assertSame(1, $code);
+        self::assertSame(["{$path}: demo: entry is not an object"], $output);
+    }
+
     /**
      * @param list<string> $argv
      * @return array<string, string>

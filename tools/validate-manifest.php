@@ -95,7 +95,11 @@ const MANIFEST_REQUIRED_PACKAGE_KEYS = ['name', 'description', 'namespace', 'ver
  * first: a manifest is edited by hand and one run should name all of
  * the mistakes in it.
  *
- * @param array<string, mixed> $manifest
+ * A manifest whose entries pass their own checks is then read the way
+ * generate-composer.php reads it, so a field of the wrong type is named
+ * here rather than stopping the generator.
+ *
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return list<string>
  */
 function checkManifestSchema(array $manifest, ?string $projectRoot = null): array
@@ -112,22 +116,46 @@ function checkManifestSchema(array $manifest, ?string $projectRoot = null): arra
     $packages = $manifest['packages'];
 
     foreach ($packages as $key => $pkg) {
-        $problems = [...$problems, ...packageSchemaProblems((string) $key, $pkg, $packages, $projectRoot)];
+        $problems = [...$problems, ...packageSchemaProblems($key, $pkg, $packages, $projectRoot)];
     }
 
-    return $problems;
+    if ($problems !== []) {
+        return $problems;
+    }
+
+    $problems = readerProblems(static fn (): array => manifestStrings($manifest['defaults'], 'phpstanRules', 'defaults'));
+
+    foreach (array_keys($packages) as $key) {
+        $problems = [...$problems, ...readerProblems(static fn (): array => assembleComposerJson($key, $manifest))];
+    }
+
+    return array_values(array_unique($problems));
 }
 
 /**
- * @param array<string, mixed> $packages
+ * The message a manifest*() reader throws, or nothing when it reads.
+ *
+ * @param Closure(): mixed $read
  * @return list<string>
  */
-function packageSchemaProblems(string $key, mixed $pkg, array $packages, ?string $projectRoot): array
+function readerProblems(Closure $read): array
 {
-    if (!is_array($pkg)) {
-        return ["{$key}: entry is not an object"];
+    try {
+        $read();
+    } catch (InvalidArgumentException $e) {
+        return [$e->getMessage()];
     }
 
+    return [];
+}
+
+/**
+ * @param array<array-key, mixed> $pkg
+ * @param array<string, array<array-key, mixed>> $packages
+ * @return list<string>
+ */
+function packageSchemaProblems(string $key, array $pkg, array $packages, ?string $projectRoot): array
+{
     $problems = unknownKeyProblems($key, $pkg, MANIFEST_PACKAGE_KEYS);
 
     if (preg_match(PACKAGE_KEY_PATTERN, $key) !== 1) {
@@ -159,7 +187,15 @@ function packageSchemaProblems(string $key, mixed $pkg, array $packages, ?string
     }
 
     foreach (['requires', 'requiresDev'] as $field) {
-        foreach ($pkg[$field] ?? [] as $sibling) {
+        $siblings = $pkg[$field] ?? [];
+
+        if (!is_array($siblings)) {
+            $problems[] = "{$key}: '{$field}' must be a list of strings";
+
+            continue;
+        }
+
+        foreach ($siblings as $sibling) {
             if (!is_string($sibling) || !isset($packages[$sibling])) {
                 $problems[] = "{$key}: '{$field}' names " . describeValue($sibling) . ', which is not a manifest package';
             } elseif ($sibling === $key) {
@@ -174,9 +210,7 @@ function packageSchemaProblems(string $key, mixed $pkg, array $packages, ?string
     }
 
     foreach (['require', 'requireDevExtra', 'requireDevOverride', 'conflict', 'replace', 'suggest'] as $field) {
-        if (array_key_exists($field, $pkg) && !isConstraintMap($pkg[$field])) {
-            $problems[] = "{$key}: '{$field}' must be an object of package name => string";
-        }
+        $problems = [...$problems, ...readerProblems(static fn (): array => manifestConstraints($pkg, $field, $key))];
     }
 
     if (array_key_exists('php', $pkg) && (!is_string($pkg['php']) || trim($pkg['php']) === '')) {
@@ -187,7 +221,7 @@ function packageSchemaProblems(string $key, mixed $pkg, array $packages, ?string
 }
 
 /**
- * @param array<string, mixed> $subject
+ * @param array<array-key, mixed> $subject
  * @param list<string> $known
  * @return list<string>
  */
@@ -204,28 +238,13 @@ function unknownKeyProblems(string $label, array $subject, array $known): array
     return $problems;
 }
 
-function isConstraintMap(mixed $value): bool
-{
-    if (!is_array($value)) {
-        return false;
-    }
-
-    foreach ($value as $name => $constraint) {
-        if (!is_string($name) || !is_string($constraint)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 function describeValue(mixed $value): string
 {
     return is_string($value) ? "'{$value}'" : get_debug_type($value);
 }
 
 /**
- * @param array<string, array<string, mixed>> $packages
+ * @param array<string, array<array-key, mixed>> $packages
  * @return array<string, list<string>> package key => its requires list
  */
 function buildGraph(array $packages): array
@@ -233,20 +252,20 @@ function buildGraph(array $packages): array
     $graph = [];
 
     foreach ($packages as $key => $pkg) {
-        $graph[$key] = $pkg['requires'] ?? [];
+        $graph[$key] = manifestStrings($pkg, 'requires', $key);
     }
 
     return $graph;
 }
 
-/** @param array<string, mixed> $manifest */
+/** @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest */
 function checkCycles(array $manifest): ?string
 {
     $graph = buildGraph($manifest['packages']);
     $visited = [];
     $inProgress = [];
 
-    $visit = function (string $node, array $path) use (&$visit, &$visited, &$inProgress, $graph): ?string {
+    $visit = function (string $node, string ...$path) use (&$visit, &$visited, &$inProgress, $graph): ?string {
         if (isset($visited[$node])) {
             return null;
         }
@@ -258,7 +277,7 @@ function checkCycles(array $manifest): ?string
         $inProgress[$node] = true;
 
         foreach ($graph[$node] ?? [] as $dep) {
-            $result = $visit($dep, [...$path, $node]);
+            $result = $visit($dep, ...[...$path, $node]);
 
             if ($result !== null) {
                 return $result;
@@ -272,7 +291,7 @@ function checkCycles(array $manifest): ?string
     };
 
     foreach (array_keys($graph) as $node) {
-        $result = $visit($node, []);
+        $result = $visit($node);
 
         if ($result !== null) {
             return $result;
@@ -287,7 +306,7 @@ function checkCycles(array $manifest): ?string
  * constraint for it, so the generated composer.json files a consumer
  * installs side by side cannot disagree about a floor.
  *
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return list<string>
  */
 function checkVersionConsistency(array $manifest): array
@@ -295,7 +314,7 @@ function checkVersionConsistency(array $manifest): array
     $seen = [];
 
     foreach ($manifest['packages'] as $key => $pkg) {
-        foreach ($pkg['require'] ?? [] as $extName => $constraint) {
+        foreach (manifestConstraints($pkg, 'require', $key) as $extName => $constraint) {
             $seen[$extName][$constraint][] = $key;
         }
     }
@@ -320,8 +339,8 @@ function checkVersionConsistency(array $manifest): array
 }
 
 /**
- * @param array<string, mixed> $oldManifest
- * @param array<string, mixed> $newManifest
+ * @param array{packages: array<array-key, mixed>} $oldManifest a manifest read from history
+ * @param array{packages: array<string, array<array-key, mixed>>} $newManifest
  * @return list<string>
  */
 function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): array
@@ -330,9 +349,10 @@ function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): a
 
     foreach ($newManifest['packages'] as $key => $newPkg) {
         $oldPkg = $oldManifest['packages'][$key] ?? null;
+        $newVersion = manifestString($newPkg, 'version', $key);
 
         if ($oldPkg === null) {
-            $problem = versionTransitionProblem(null, $newPkg['version']);
+            $problem = versionTransitionProblem(null, $newVersion);
 
             if ($problem !== null) {
                 $problems[] = "{$key}: {$problem}";
@@ -341,19 +361,19 @@ function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): a
             continue;
         }
 
-        if ($oldPkg == $newPkg) {
+        if (canonicalManifestValue($oldPkg) === canonicalManifestValue($newPkg)) {
             continue;
         }
 
-        $versionChanged = ($oldPkg['version'] ?? null) !== $newPkg['version'];
+        $oldVersion = historicalVersion($oldPkg);
 
-        if (!$versionChanged) {
+        if ($oldVersion === $newVersion) {
             $problems[] = "{$key}: manifest entry changed but 'version' was not bumped";
 
             continue;
         }
 
-        $problem = versionTransitionProblem($oldPkg['version'] ?? null, $newPkg['version']);
+        $problem = versionTransitionProblem($oldVersion, $newVersion);
 
         if ($problem !== null) {
             $problems[] = "{$key}: {$problem}";
@@ -361,6 +381,34 @@ function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): a
     }
 
     return $problems;
+}
+
+/**
+ * $value with every object's keys sorted, so two manifest entries that
+ * differ only in the order of their keys compare equal: reordering a
+ * hand-edited entry is not a change.
+ */
+function canonicalManifestValue(mixed $value): mixed
+{
+    if (!is_array($value)) {
+        return $value;
+    }
+
+    $value = array_map(canonicalManifestValue(...), $value);
+    ksort($value);
+
+    return $value;
+}
+
+/**
+ * The version a manifest entry read from history names, or null when it
+ * names none: an older manifest is compared against, never rewritten.
+ */
+function historicalVersion(mixed $entry): ?string
+{
+    $version = is_array($entry) ? $entry['version'] ?? null : null;
+
+    return is_string($version) ? $version : null;
 }
 
 /**
@@ -377,8 +425,8 @@ function checkVersionBumpCompleteness(array $oldManifest, array $newManifest): a
  * bump: the source package's next release drops that file, which is a
  * change its consumers see.
  *
- * @param array<string, mixed> $oldManifest
- * @param array<string, mixed> $newManifest
+ * @param array{packages: array<array-key, mixed>} $oldManifest a manifest read from history
+ * @param array{packages: array<string, array<array-key, mixed>>} $newManifest
  * @param list<string> $changedFiles repo-relative paths
  * @return list<string>
  */
@@ -410,7 +458,7 @@ function checkContentBumpCompleteness(array $oldManifest, array $newManifest, ar
             continue;
         }
 
-        if (($oldPkg['version'] ?? null) === $newPkg['version']) {
+        if (historicalVersion($oldPkg) === manifestString($newPkg, 'version', $key)) {
             $shown = implode(', ', array_slice($changed, 0, 3));
             $more = count($changed) > 3 ? ', …' : '';
             $problems[] = "{$key}: package files changed but 'version' was not bumped ({$shown}{$more})";
@@ -474,7 +522,7 @@ function coverageLoopPackages(string $workflowPath): array
         return [];
     }
 
-    return array_values(array_filter(explode(' ', implode(' ', $m[1]))));
+    return array_values(array_filter(explode(' ', implode(' ', $m[1])), static fn (string $name): bool => $name !== ''));
 }
 
 /**
@@ -519,14 +567,14 @@ function checkCoverageWiring(array $generated, array $read): array
 }
 
 /**
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @param list<string> $ciPackages
  * @param list<string> $infectionPackages
  * @return list<string>
  */
 function checkWorkflowCoverage(array $manifest, array $ciPackages, array $infectionPackages): array
 {
-    $packages = array_keys($manifest['packages'] ?? []);
+    $packages = array_keys($manifest['packages']);
     $problems = [];
 
     foreach ($packages as $key) {
@@ -646,7 +694,7 @@ final class GitUnavailable extends RuntimeException
  * only, which is how the publisher hands a credential to git without it
  * reaching an argument, a URL, or a config value.
  *
- * @param list<string> $command
+ * @param non-empty-list<string> $command
  * @param array<string, string> $environment
  * @return array{code: int, out: string, err: string}
  */
@@ -672,10 +720,12 @@ function run(string $workingDirectory, array $command, array $environment = []):
         throw new GitUnavailable('Could not start ' . $command[0] . '.');
     }
 
-    $out = (string) stream_get_contents($pipes[1]);
-    $err = (string) stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
+    // @phpstan-ignore offsetAccess.notFound, offsetAccess.notFound (proc_open() opens a pipe for each descriptor it was given, or fails)
+    [1 => $stdout, 2 => $stderr] = $pipes;
+    $out = (string) stream_get_contents($stdout);
+    $err = (string) stream_get_contents($stderr);
+    fclose($stdout);
+    fclose($stderr);
 
     return ['code' => proc_close($process), 'out' => $out, 'err' => $err];
 }
@@ -714,7 +764,9 @@ function headParent(string $workingDirectory): ?string
         throw new GitUnavailable('Could not read HEAD, so there is nothing to compare this change against.');
     }
 
-    if (count($fields) === 1) {
+    $named = $fields[1] ?? null;
+
+    if ($named === null) {
         if (trim((string) git($workingDirectory, 'rev-parse', '--is-shallow-repository')) === 'true') {
             throw new GitUnavailable(
                 'HEAD records no parent and the repository is shallow, so this checkout cannot tell a first '
@@ -725,11 +777,11 @@ function headParent(string $workingDirectory): ?string
         return null;
     }
 
-    $parent = git($workingDirectory, 'rev-parse', '--verify', '--quiet', "{$fields[1]}^{commit}");
+    $parent = git($workingDirectory, 'rev-parse', '--verify', '--quiet', "{$named}^{commit}");
 
     if ($parent === null || trim($parent) === '') {
         throw new GitUnavailable(
-            "HEAD names {$fields[1]} as its parent, and this checkout cannot read it: fetch full history.",
+            "HEAD names {$named} as its parent, and this checkout cannot read it: fetch full history.",
         );
     }
 
@@ -781,7 +833,10 @@ function comparisonBase(?string $override, string $workingDirectory): ?string
 }
 
 /**
- * @return array<string, mixed>
+ * A manifest read from history, as far as it is compared against: its
+ * entries are narrowed where they are read.
+ *
+ * @return array{packages: array<array-key, mixed>}
  * @throws GitUnavailable
  */
 function manifestAtCommit(string $commit, string $workingDirectory): array
@@ -802,7 +857,6 @@ function manifestAtCommit(string $commit, string $workingDirectory): array
         throw new GitUnavailable("The manifest at {$commit} has no 'packages' object.");
     }
 
-    /** @var array<string, mixed> */
     return $manifest;
 }
 
@@ -867,7 +921,7 @@ function parseValidatorArguments(array $argv): array
  * keeps its own problem list: they answer different questions and the
  * report names them separately.
  *
- * @param array<string, mixed> $manifest
+ * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
  * @return array{versionBump: list<string>, contentBump: list<string>, skipped: bool}
  * @throws GitUnavailable
  */
@@ -979,11 +1033,10 @@ function validatorMain(array $argv = []): int
     $neonByPackage = [];
 
     foreach (array_keys($manifest['packages']) as $key) {
-        $key = (string) $key;
         $neonByPackage[$key] = (string) @file_get_contents(packageDirectory($key) . '/phpstan.neon');
     }
 
-    reportCheck('phpstan-rules', checkPhpstanRules($manifest['defaults']['phpstanRules'], $neonByPackage), $ok);
+    reportCheck('phpstan-rules', checkPhpstanRules(manifestStrings($manifest['defaults'], 'phpstanRules', 'defaults'), $neonByPackage), $ok);
 
     return $ok ? 0 : 1;
 }
