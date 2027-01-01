@@ -211,16 +211,17 @@ three files, which are how it is published rather than part of an
 application: `.gitattributes`, `composer.lock` and
 `docker-compose.monorepo.yml`. What that leaves is the application and
 the means to check it: `tests/` with the welcome controller's test,
-`phpunit.xml`, and `phpstan.neon` at level `max` with strict rules and
-three Kinetis rules registered.
+`phpunit.xml`, `phpstan.neon` at level `max` with strict rules and
+three Kinetis rules registered, and `psalm.xml` for taint analysis.
 
 ### Verifying a change
 
-Both tools run inside the container, over the project at `/app`:
+The tools run inside the container, over the project at `/app`:
 
 ```sh
 docker compose exec app vendor/bin/phpunit
 docker compose exec app vendor/bin/phpstan analyse
+docker compose exec app vendor/bin/psalm --taint-analysis
 ```
 
 `phpstan.neon` runs PHPStan at level `max`, includes
@@ -240,7 +241,16 @@ and `ignore_user_abort()`. A request asks whether its client has left
 through `Kinetis\Runtime\ClientConnectionInterface::isGone()`; see
 [When the client leaves](https://kinetis.dev/docs/runtime-adapters.html#runtime-client-connection).
 
-They are guardrails over three specific mistakes, not a complete proof of
+Psalm is there for `--taint-analysis` only; type strictness is
+PHPStan's, so `psalm.xml` stays at `errorLevel="8"`. The analysis
+follows request input, including what the PSR-7 request returns, into a
+sink. Kinetis's SQL entry points are sinks: `SqlLink::query()` and
+`execute()` for the SQL text, never the bound parameters, and the query
+builder's `selectRaw()`, `whereRaw()`, `groupByRaw()`, `havingRaw()` and
+`orderByRaw()` fragments. A request value concatenated into one of them
+is reported as `TaintedSql`; bind it as a parameter instead.
+
+These analysers are guardrails over specific mistakes, not a complete proof of
 persistent-worker correctness. `AGENTS.md` asks for a closing pass by
 hand as well (request-scoped state stays request-scoped, waits yield,
 credentials stay where they belong, and the documentation still matches

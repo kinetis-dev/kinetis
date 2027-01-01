@@ -121,8 +121,11 @@ docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.5.14-cli-alpine php
 # Static analysis (PHPStan, level max with strict rules everywhere)
 docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.5.14-cli-alpine php vendor/bin/phpstan analyse --no-progress --memory-limit=512M
 
-# Type and taint analysis (Psalm, one run reports both)
+# Taint analysis (Psalm; type strictness is PHPStan's)
 docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.5.14-cli-alpine php vendor/bin/psalm --taint-analysis --no-progress
+
+# Psalm still reports the Kinetis SQL sinks (after installing tools/)
+docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php tools/check-psalm-taint.php
 ```
 
 `RedisQueue`, `SqlQueue`, `SqsQueue` and `RabbitMqQueue`, one per

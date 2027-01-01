@@ -52,10 +52,17 @@ generated `composer.json` carries no version field:
 - PHPStan, level max with `phpstan/phpstan-strict-rules` and the
   stricter mixed, `#[\Override]`, callable-signature and array-offset
   checks, from each package's `phpstan.neon`.
-- Psalm, `--taint-analysis`: type checking and, in the same run,
-  data-flow analysis for injection-style bugs (SQL injection, XSS, ...),
-  which PHPStan does not perform. Results upload to GitHub's
-  code-scanning tab as SARIF.
+- Psalm, `--taint-analysis`: data-flow analysis for injection-style
+  bugs (SQL injection, XSS, ...), which PHPStan does not perform. Type
+  strictness is PHPStan's, so each `psalm.xml` stays at
+  `errorLevel="8"`. Results upload to GitHub's code-scanning tab as
+  SARIF.
+- Psalm taint sinks, in the `tools` leg: `tools/check-psalm-taint.php`
+  plants a request value into each Kinetis SQL entry point annotated
+  with `@psalm-taint-sink` (`SqlLink::query()` and `execute()`, and the
+  query builder's raw-fragment methods) and fails unless Psalm reports
+  each one, and nothing for bound or cast values. A removed annotation
+  fails the build.
 
 A separate job builds the Sphinx documentation with `-W` (warnings fail
 the build), so a broken docs page can't merge silently.
