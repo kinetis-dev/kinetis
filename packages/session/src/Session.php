@@ -168,7 +168,10 @@ final class Session
     public function flash(string $key, mixed $value): void
     {
         $this->load();
-        $this->data[self::FLASH_NEW][$key] = $value;
+        $flashed = $this->data[self::FLASH_NEW] ?? [];
+        $flashed = \is_array($flashed) ? $flashed : [];
+        $flashed[$key] = $value;
+        $this->data[self::FLASH_NEW] = $flashed;
         $this->dirty = true;
     }
 
@@ -176,8 +179,9 @@ final class Session
     public function flashed(string $key, mixed $default = null): mixed
     {
         $this->load();
+        $flashed = $this->data[self::FLASH_OLD] ?? null;
 
-        return $this->data[self::FLASH_OLD][$key] ?? $default;
+        return \is_array($flashed) ? $flashed[$key] ?? $default : $default;
     }
 
     /**
@@ -297,6 +301,7 @@ final class Session
         $this->regenerate();
 
         foreach (\array_keys($this->data ?? []) as $key) {
+            // @phpstan-ignore cast.useless (PHP stores a numeric-string key such as "42" as an int)
             if (\str_starts_with((string) $key, self::PASSKEYS_PREFIX)) {
                 unset($this->data[$key]);
             }

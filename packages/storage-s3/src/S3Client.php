@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Kinetis\StorageS3;
 
 use AsyncAws\Core\Configuration;
+use AsyncAws\S3\Enum\ChecksumAlgorithm;
 use AsyncAws\S3\Enum\ObjectCannedACL;
+use AsyncAws\S3\Enum\RequestPayer;
 use AsyncAws\S3\Input\CopyObjectRequest;
 use AsyncAws\S3\Input\DeleteObjectsRequest;
 use AsyncAws\S3\Input\PutObjectRequest;
@@ -13,6 +15,7 @@ use AsyncAws\S3\Result\CopyObjectOutput;
 use AsyncAws\S3\Result\DeleteObjectsOutput;
 use AsyncAws\S3\Result\PutObjectOutput;
 use AsyncAws\S3\S3Client as AsyncAwsS3Client;
+use AsyncAws\S3\ValueObject\Delete;
 use Kinetis\StorageS3\Exception\S3OperationException;
 
 /**
@@ -46,9 +49,6 @@ use Kinetis\StorageS3\Exception\S3OperationException;
  */
 final class S3Client extends AsyncAwsS3Client
 {
-    /**
-     * @param array<string, mixed>|PutObjectRequest $input
-     */
     #[\Override]
     public function putObject($input): PutObjectOutput
     {
@@ -62,9 +62,6 @@ final class S3Client extends AsyncAwsS3Client
         return $result;
     }
 
-    /**
-     * @param array<string, mixed>|CopyObjectRequest $input
-     */
     #[\Override]
     public function copyObject($input): CopyObjectOutput
     {
@@ -83,7 +80,19 @@ final class S3Client extends AsyncAwsS3Client
     }
 
     /**
-     * @param array<string, mixed>|DeleteObjectsRequest $input
+     * The vendor's own input shape, with the `Delete` array it leaves
+     * untyped given a value type.
+     *
+     * @param array{
+     *   Bucket: string,
+     *   Delete: Delete|array<mixed>,
+     *   MFA?: string|null,
+     *   RequestPayer?: RequestPayer::*|null,
+     *   BypassGovernanceRetention?: bool|null,
+     *   ExpectedBucketOwner?: string|null,
+     *   ChecksumAlgorithm?: ChecksumAlgorithm::*|null,
+     *   '@region'?: string|null,
+     * }|DeleteObjectsRequest $input
      */
     #[\Override]
     public function deleteObjects($input): DeleteObjectsOutput

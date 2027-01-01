@@ -246,7 +246,9 @@ final readonly class FileSessionStore implements SessionStoreInterface, GarbageC
     {
         $removed = 0;
 
-        foreach (\glob($this->directory . '/sess_*') ?: [] as $path) {
+        $paths = \glob($this->directory . '/sess_*');
+
+        foreach ($paths === false ? [] : $paths as $path) {
             if (self::isCollectable($path) && @\unlink($path)) {
                 ++$removed;
             }

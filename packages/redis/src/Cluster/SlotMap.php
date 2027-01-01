@@ -84,7 +84,7 @@ final class SlotMap
             throw new TopologyUnavailable("CLUSTER SLOTS covers {$expected} of " . HashSlot::COUNT . ' slots.');
         }
 
-        /** @var non-empty-list<array{start: int, end: int, master: Endpoint}> $ranges */
+        /** @var non-empty-list<array{start: int<0, max>, end: int<0, max>, master: Endpoint}> $ranges */
         return new self($ranges);
     }
 

@@ -164,6 +164,8 @@ final readonly class SearchTransport
      * SearchNetworkException carrying the request; the
      * {@see SearchResponseTooLargeException} stays underneath, naming the
      * key that ended the transfer.
+     *
+     * @return Closure(int): void
      */
     private static function responseBound(Config $config, string $prefix, string $connection): Closure
     {

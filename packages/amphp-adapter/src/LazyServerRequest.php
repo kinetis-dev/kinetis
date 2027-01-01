@@ -108,7 +108,7 @@ final class LazyServerRequest implements ServerRequestInterface
         $this->headers ??= $this->foldHeaders();
         $stored = $this->headerNames[strtolower($name)] ?? null;
 
-        return $stored === null ? [] : $this->headers[$stored];
+        return $stored === null ? [] : $this->headers[$stored] ?? [];
     }
 
     #[\Override]
@@ -434,13 +434,14 @@ final class LazyServerRequest implements ServerRequestInterface
 
         foreach (explode(';', $header) as $pair) {
             $pair = trim($pair);
+            $equals = strpos($pair, '=');
 
-            if ($pair === '' || !str_contains($pair, '=')) {
+            if ($equals === false) {
                 continue;
             }
 
-            [$name, $value] = explode('=', $pair, 2);
-            $name = trim($name);
+            $name = trim(substr($pair, 0, $equals));
+            $value = substr($pair, $equals + 1);
 
             if ($name === '' || array_key_exists($name, $cookies)) {
                 continue;

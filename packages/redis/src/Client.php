@@ -96,7 +96,7 @@ final class Client implements QueryExecutor, RoutedExecutor
      * {@see Link::run()} for what that guarantees.
      *
      * @param non-empty-list<array{string, list<int|float|string>}> $commands
-     * @return non-empty-list<mixed>
+     * @return non-empty-list<int|list<mixed>|string|null>
      * @internal $deadline lets ClusterClient spend one budget across a whole redirect sequence.
      */
     public function pipeline(
@@ -111,7 +111,7 @@ final class Client implements QueryExecutor, RoutedExecutor
             $responses[] = $response->unwrap();
         }
 
-        /** @var non-empty-list<mixed> */
+        /** @var non-empty-list<int|list<mixed>|string|null> one reply per command, and $commands is non-empty */
         return $responses;
     }
 
@@ -135,6 +135,7 @@ final class Client implements QueryExecutor, RoutedExecutor
         $body = [count($keys), ...$keys, ...$arguments];
 
         if ($asking) {
+            // @phpstan-ignore offsetAccess.notFound (pipeline() answers one reply per command, so two here)
             return $this->pipeline([['ASKING', []], ['EVAL', [$script, ...$body]]], $deadline)[1];
         }
 

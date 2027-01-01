@@ -198,8 +198,11 @@ final class Signature
 
         usort(
             $pairs,
-            static fn (array $left, array $right): int
-                => strcmp($left[0], $right[0]) ?: strcmp($left[1], $right[1]),
+            static function (array $left, array $right): int {
+                $byName = strcmp($left[0], $right[0]);
+
+                return $byName !== 0 ? $byName : strcmp($left[1], $right[1]);
+            },
         );
 
         return implode('&', array_map(
