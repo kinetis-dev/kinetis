@@ -61,6 +61,7 @@ trait RoutesToReadReplicas
         // pick() may suspend to connect while another Fiber of this
         // request writes or picks: the request stays pinned, and keeps the
         // replica it picked first.
+        // @phpstan-ignore if.alwaysFalse (pick() suspends, and another Fiber of the request can pin it meanwhile)
         if ($this->pinned) {
             return $this->primary;
         }
