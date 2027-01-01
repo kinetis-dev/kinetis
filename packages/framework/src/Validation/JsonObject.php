@@ -28,12 +28,12 @@ namespace Kinetis\Validation;
 final readonly class JsonObject
 {
     /**
-     * @param array<string, mixed> $properties
+     * @param array<array-key, mixed> $properties
      */
     public function __construct(private array $properties) {}
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function toArray(): array
     {

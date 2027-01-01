@@ -653,7 +653,7 @@ final class Dispatcher
      * (the document's own named members) is always unwrapped back to a
      * plain array here; only values *nested* inside it stay marked.
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      * @throws MalformedRequestBodyException
      */
     private function decodeJsonBody(string $body): array

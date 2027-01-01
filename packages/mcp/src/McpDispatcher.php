@@ -96,7 +96,7 @@ final class McpDispatcher
      * or cancellation is thrown through the tool by its elicit() or its
      * progress report.
      *
-     * @param array<string, mixed> $arguments
+     * @param array<array-key, mixed> $arguments
      * @param (Closure(Throwable): bool)|null $stops whether a throwable
      *        leaving the tool is the caller stopping the call
      * @throws ValidationException
@@ -141,7 +141,7 @@ final class McpDispatcher
      * Binds $arguments as callTool() would, without resolving the tool's
      * controller or invoking it: what a task checks before it is started.
      *
-     * @param array<string, mixed> $arguments
+     * @param array<array-key, mixed> $arguments
      * @throws ValidationException
      */
     public function validateArguments(ToolDefinition $tool, array $arguments): void
@@ -251,7 +251,7 @@ final class McpDispatcher
      * the only difference between them is how $plan was obtained.
      *
      * @param list<McpBindingPlanParameter> $plan
-     * @param array<string, mixed> $arguments
+     * @param array<array-key, mixed> $arguments
      * @return array<string, mixed>
      * @throws ValidationException
      */
@@ -384,7 +384,7 @@ final class McpDispatcher
             }
 
             if (is_array($value)) {
-                /** @var array<string, mixed> $value decoded from a JSON object or a JSON list, passed to Hydrator unchanged */
+                /** @var array<array-key, mixed> $value decoded from a JSON object or a JSON list, passed to Hydrator unchanged */
                 return Hydrator::hydrate($dtoClass, $value, $this->hydrationPlans[$dtoClass] ?? null, InputSource::Json);
             }
 

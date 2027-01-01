@@ -36,7 +36,7 @@ final class JsonTree
     public static function convert(mixed $node): mixed
     {
         if ($node instanceof \stdClass) {
-            /** @var array<string, mixed> $members a JSON object's member names; PHP keeps a numeric one as an int key */
+            /** @var array<array-key, mixed> $members a JSON object's member names; PHP keeps a numeric one as an int key */
             $members = array_map(self::convert(...), get_object_vars($node));
 
             return new JsonObject($members);
