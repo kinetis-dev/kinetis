@@ -254,7 +254,14 @@ function stageReleaseCommit(string $root, string $key, string $version, SourceCo
  * the runner's git configuration, so nothing about the machine reaches
  * the commit.
  *
- * @return array<string, string>
+ * @return array{
+ *     GIT_AUTHOR_NAME: string,
+ *     GIT_AUTHOR_EMAIL: string,
+ *     GIT_AUTHOR_DATE: string,
+ *     GIT_COMMITTER_NAME: string,
+ *     GIT_COMMITTER_EMAIL: string,
+ *     GIT_COMMITTER_DATE: string,
+ * }
  */
 function releaseCommitIdentity(SourceCommit $source): array
 {
@@ -307,7 +314,10 @@ function splitCommit(string $root, string $key): string
  * to the pushes and to nothing else. The helper file names the two
  * variables and holds neither value.
  *
- * @return array{path: string, environment: array<string, string>}
+ * @return array{
+ *     path: string,
+ *     environment: array{GIT_ASKPASS: string, GIT_TERMINAL_PROMPT: '0', RELEASE_DEPLOY_USERNAME: string, RELEASE_DEPLOY_TOKEN: string},
+ * }
  * @throws PublicationFailure
  */
 function credentialHelper(string $directory): array

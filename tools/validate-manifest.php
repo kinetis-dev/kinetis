@@ -258,7 +258,7 @@ function buildGraph(array $packages): array
     return $graph;
 }
 
-/** @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest */
+/** @param array{packages: array<string, array<array-key, mixed>>} $manifest */
 function checkCycles(array $manifest): ?string
 {
     $graph = buildGraph($manifest['packages']);
@@ -306,7 +306,7 @@ function checkCycles(array $manifest): ?string
  * constraint for it, so the generated composer.json files a consumer
  * installs side by side cannot disagree about a floor.
  *
- * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
  * @return list<string>
  */
 function checkVersionConsistency(array $manifest): array
@@ -567,7 +567,7 @@ function checkCoverageWiring(array $generated, array $read): array
 }
 
 /**
- * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
+ * @param array{packages: array<string, array<array-key, mixed>>} $manifest
  * @param list<string> $ciPackages
  * @param list<string> $infectionPackages
  * @return list<string>

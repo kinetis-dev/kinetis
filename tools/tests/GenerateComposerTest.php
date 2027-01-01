@@ -21,9 +21,9 @@ final class GenerateComposerTest extends TestCase
             'kinetis/framework' => 'dev-main',
             'amphp/sql' => '^2',
         ], $out['require']);
-        self::assertSame([['type' => 'path', 'url' => '../framework']], $out['repositories']);
+        self::assertSame([['type' => 'path', 'url' => '../framework']], $out['repositories'] ?? null);
         self::assertSame(['psr-4' => ['Kinetis\\Persistence\\' => 'src/']], $out['autoload']);
-        self::assertSame(['psr-4' => ['Kinetis\\Persistence\\Tests\\' => 'tests/']], $out['autoload-dev']);
+        self::assertSame(['psr-4' => ['Kinetis\\Persistence\\Tests\\' => 'tests/']], $out['autoload-dev'] ?? null);
     }
 
     public function test_release_mode_resolves_siblings_to_the_exact_version_and_drops_the_repositories_key(): void
@@ -32,7 +32,7 @@ final class GenerateComposerTest extends TestCase
 
         $out = assembleComposerJson('persistence', $manifest, release: true);
 
-        self::assertSame('^1.4.2', $out['require']['kinetis/framework']);
+        self::assertSame('^1.4.2', $out['require']['kinetis/framework'] ?? null);
         self::assertArrayNotHasKey('repositories', $out);
     }
 
@@ -80,11 +80,11 @@ final class GenerateComposerTest extends TestCase
 
         $out = assembleComposerJson('persistence', $manifest, release: false);
 
-        self::assertSame('dev-main', $out['require-dev']['kinetis/tooling']);
+        self::assertSame('dev-main', $out['require-dev']['kinetis/tooling'] ?? null);
         self::assertSame([
             ['type' => 'path', 'url' => '../tooling'],
             ['type' => 'path', 'url' => '../framework'],
-        ], $out['repositories']);
+        ], $out['repositories'] ?? null);
     }
 
     public function test_infection_in_require_dev_allows_its_installer_plugin(): void
@@ -94,7 +94,7 @@ final class GenerateComposerTest extends TestCase
 
         $out = assembleComposerJson('persistence', $manifest, release: false);
 
-        self::assertSame(['infection/extension-installer' => true], $out['config']['allow-plugins']);
+        self::assertSame(['infection/extension-installer' => true], $out['config']['allow-plugins'] ?? null);
     }
 
     public function test_an_empty_kinetis_block_still_marks_the_package_for_discovery(): void
@@ -104,7 +104,7 @@ final class GenerateComposerTest extends TestCase
 
         $out = assembleComposerJson('persistence', $manifest, release: false);
 
-        self::assertSame('{"kinetis":{}}', json_encode($out['extra']));
+        self::assertSame('{"kinetis":{}}', json_encode($out['extra'] ?? null));
     }
 
     public function test_conflicts_are_copied_to_dev_and_release_metadata(): void
@@ -114,11 +114,11 @@ final class GenerateComposerTest extends TestCase
 
         self::assertSame(
             ['kinetis/other-adapter' => '*'],
-            assembleComposerJson('persistence', $manifest, release: false)['conflict'],
+            (assembleComposerJson('persistence', $manifest, release: false)['conflict'] ?? null),
         );
         self::assertSame(
             ['kinetis/other-adapter' => '*'],
-            assembleComposerJson('persistence', $manifest, release: true)['conflict'],
+            (assembleComposerJson('persistence', $manifest, release: true)['conflict'] ?? null),
         );
     }
 
@@ -127,7 +127,7 @@ final class GenerateComposerTest extends TestCase
         $manifest = self::manifest();
         $manifest['packages']['persistence']['php'] = '>=8.4';
 
-        self::assertSame('>=8.4', assembleComposerJson('persistence', $manifest)['require']['php']);
+        self::assertSame('>=8.4', (assembleComposerJson('persistence', $manifest)['require']['php'] ?? null));
     }
 
     public function test_replace_is_copied_to_dev_and_release_metadata(): void
@@ -137,11 +137,11 @@ final class GenerateComposerTest extends TestCase
 
         self::assertSame(
             ['revolt/event-loop' => '~1.1.0'],
-            assembleComposerJson('persistence', $manifest, release: false)['replace'],
+            (assembleComposerJson('persistence', $manifest, release: false)['replace'] ?? null),
         );
         self::assertSame(
             ['revolt/event-loop' => '~1.1.0'],
-            assembleComposerJson('persistence', $manifest, release: true)['replace'],
+            (assembleComposerJson('persistence', $manifest, release: true)['replace'] ?? null),
         );
         self::assertArrayNotHasKey('replace', assembleComposerJson('framework', $manifest));
     }
@@ -193,7 +193,7 @@ final class GenerateComposerTest extends TestCase
         $problems = planVersionMoves(self::manifest(), parseGeneratorArguments(['--set-version=persistence=1.0.3']));
 
         self::assertSame([], $problems['versions']);
-        self::assertStringContainsString('persistence: version jumped', $problems['problems'][0]);
+        self::assertStringContainsString('persistence: version jumped', $problems['problems'][0] ?? '');
     }
 
     public function test_one_rejected_key_leaves_the_whole_move_unapplied(): void
@@ -204,7 +204,7 @@ final class GenerateComposerTest extends TestCase
         );
 
         self::assertSame(['persistence' => '1.0.1'], $plan['versions']);
-        self::assertStringContainsString('framework: version', $plan['problems'][0]);
+        self::assertStringContainsString('framework: version', $plan['problems'][0] ?? '');
     }
 
     public function test_an_unknown_package_is_named(): void
@@ -221,7 +221,7 @@ final class GenerateComposerTest extends TestCase
             parseGeneratorArguments(['--bump=persistence', '--patch', '--set-version=persistence=1.1.0']),
         );
 
-        self::assertStringContainsString('pick one', $plan['problems'][0]);
+        self::assertStringContainsString('pick one', $plan['problems'][0] ?? '');
     }
 
     public function test_no_arguments_writes_every_package(): void
@@ -279,9 +279,11 @@ final class GenerateComposerTest extends TestCase
 
         self::assertSame(0, runReleaseWrite(self::manifest(), 'persistence', $root));
 
-        $written = json_decode((string) file_get_contents("{$root}/packages/persistence/composer.json"), true);
+        $written = json_decode((string) file_get_contents("{$root}/packages/persistence/composer.json"), true, flags: JSON_THROW_ON_ERROR);
 
-        self::assertSame('^1.4.2', $written['require']['kinetis/framework']);
+        self::assertIsArray($written);
+        self::assertIsArray($written['require'] ?? null);
+        self::assertSame('^1.4.2', $written['require']['kinetis/framework'] ?? null);
         self::assertArrayNotHasKey('repositories', $written);
     }
 
@@ -365,7 +367,7 @@ final class GenerateComposerTest extends TestCase
         return $root;
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} */
     private static function manifest(): array
     {
         return [

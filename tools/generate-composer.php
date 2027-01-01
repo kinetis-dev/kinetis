@@ -248,7 +248,26 @@ function siblingConstraint(string $version): string
 
 /**
  * @param array{defaults: array<array-key, mixed>, packages: array<string, array<array-key, mixed>>} $manifest
- * @return array<string, mixed>
+ * @return array{
+ *     name: string,
+ *     description: string,
+ *     type: string,
+ *     license: string,
+ *     authors: array<array-key, mixed>,
+ *     require: array<string, string>,
+ *     require-dev: array<string, string>,
+ *     suggest?: array<string, string>,
+ *     conflict?: array<string, string>,
+ *     replace?: array<string, string>,
+ *     autoload: array{psr-4: array<string, 'src/'>, files?: list<string>},
+ *     autoload-dev?: array{psr-4: array<string, 'tests/'>},
+ *     bin?: list<string>,
+ *     extra?: array{kinetis: object},
+ *     repositories?: list<array{type: 'path', url: string}>,
+ *     config: array{sort-packages: true, allow-plugins?: array{'infection/extension-installer': true}},
+ *     minimum-stability: string,
+ *     prefer-stable: bool,
+ * }
  * @throws InvalidArgumentException when $key names no package, or a field the composer.json is built from holds the wrong type
  */
 function assembleComposerJson(string $key, array $manifest, bool $release = false): array

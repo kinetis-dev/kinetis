@@ -273,12 +273,12 @@ final class ReleasePlanTest extends TestCase
         $plan = buildPlan($manifest, null, $refs, self::published(['demo' => ['1.0.0']]));
 
         self::assertSame(['demo'], array_column($plan, 'key'));
-        self::assertStringContainsString('version jumped from 1.0.0 to 1.0.2', $plan[0]['problems'][0]);
+        self::assertStringContainsString('version jumped from 1.0.0 to 1.0.2', $plan[0]['problems'][0] ?? '');
     }
 
     /**
      * @param array<string, string> $versions
-     * @return array<string, mixed>
+     * @return array{packages: array<string, array<array-key, mixed>>}
      */
     private static function manifest(array $versions): array
     {

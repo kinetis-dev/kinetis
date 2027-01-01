@@ -14,6 +14,7 @@ final class ValidateDocsCatalogueTest extends TestCase
 
     private string $docs;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->docs = sys_get_temp_dir() . '/kinetis-docs-catalogue-' . bin2hex(random_bytes(6));
@@ -30,7 +31,7 @@ final class ValidateDocsCatalogueTest extends TestCase
     public function test_the_published_catalogue_is_valid(): void
     {
         $catalogue = json_decode((string) file_get_contents(DOCS_CATALOGUE_PATH), true, flags: JSON_THROW_ON_ERROR);
-        $names = array_column(loadManifest()['packages'], 'name');
+        $names = array_values(array_filter(array_column(loadManifest()['packages'], 'name'), is_string(...)));
 
         self::assertSame([], docsCatalogueProblems($catalogue, PROJECT_ROOT . '/docs', $names));
     }

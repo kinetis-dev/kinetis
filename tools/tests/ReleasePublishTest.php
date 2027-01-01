@@ -392,7 +392,12 @@ final class ReleasePublishTest extends TestCase
         }
     }
 
-    /** @return array{path: string, environment: array<string, string>} */
+    /**
+     * @return array{
+     *     path: string,
+     *     environment: array{GIT_ASKPASS: string, GIT_TERMINAL_PROMPT: '0', RELEASE_DEPLOY_USERNAME: string, RELEASE_DEPLOY_TOKEN: string},
+     * }
+     */
     private static function helper(string $token): array
     {
         putenv("RELEASE_DEPLOY_TOKEN={$token}");
