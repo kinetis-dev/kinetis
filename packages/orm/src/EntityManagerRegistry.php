@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Kinetis\Orm;
 
-use Closure;
 use Fiber;
 use InvalidArgumentException;
 use Kinetis\Orm\Exception\ClosedEntityManagerException;
 use Kinetis\Orm\Exception\CrossFiberAccessException;
 use Kinetis\Orm\Exception\MappingException;
-use Kinetis\Persistence\Contract\MysqlLink;
-use Kinetis\Persistence\Contract\PostgresLink;
 use Throwable;
 
 /**
@@ -21,11 +18,6 @@ use Throwable;
  * Each manager keeps its own link, identity map, unit of work and
  * transactions, so no flush or transaction spans two connections.
  *
- * A manager reads and writes through its factory's client, or, given a
- * $linkFor resolver, through the link that resolver returns for its
- * connection: the unit of work's own link, such as the read-replica link
- * kinetis/database-bridge binds for a safe HTTP request.
- *
  * Never shared between requests, jobs or concurrent Fibers: create one per
  * unit of work and close() it when that unit ends.
  */
@@ -34,34 +26,22 @@ final class EntityManagerRegistry
     /** @var Fiber<mixed, mixed, mixed, mixed>|null null is the main context */
     private readonly ?Fiber $owner;
 
-    /** @var array<string, EntityManager> keyed by connection */
+    /** @var array<int, EntityManager> keyed by the object id of the factory that opened each */
     private array $managers = [];
 
     private bool $closed = false;
 
-    /**
-     * @param (Closure(string): (MysqlLink|PostgresLink))|null $linkFor
-     */
-    private function __construct(
-        private readonly OrmFactoryRegistry $factories,
-        private readonly ?Closure $linkFor,
-    ) {
+    private function __construct(private readonly OrmFactoryRegistry $factories)
+    {
         $this->owner = Fiber::getCurrent();
     }
 
     /**
      * A registry owned by the calling Fiber that has opened no manager yet.
-     *
-     * $linkFor, given a connection's name, returns the link that
-     * connection's manager runs on, of its factory's dialect; called once
-     * per connection, when its manager opens. Without it every manager runs
-     * on its factory's client.
-     *
-     * @param (Closure(string): (MysqlLink|PostgresLink))|null $linkFor
      */
-    public static function create(OrmFactoryRegistry $factories, ?Closure $linkFor = null): self
+    public static function create(OrmFactoryRegistry $factories): self
     {
-        return new self($factories, $linkFor);
+        return new self($factories);
     }
 
     /**
@@ -75,7 +55,7 @@ final class EntityManagerRegistry
     {
         $this->assertUsable();
 
-        return $this->open($connection);
+        return $this->open($this->factories->factory($connection));
     }
 
     /**
@@ -91,7 +71,7 @@ final class EntityManagerRegistry
     {
         $this->assertUsable();
 
-        return $this->open($this->factories->connectionFor($class));
+        return $this->open($this->factories->factoryFor($class));
     }
 
     /**
@@ -121,17 +101,9 @@ final class EntityManagerRegistry
         }
     }
 
-    private function open(string $connection): EntityManager
+    private function open(OrmFactory $factory): EntityManager
     {
-        if (isset($this->managers[$connection])) {
-            return $this->managers[$connection];
-        }
-
-        $factory = $this->factories->factory($connection);
-
-        return $this->managers[$connection] = $this->linkFor === null
-            ? $factory->open()
-            : $factory->openOn(($this->linkFor)($connection));
+        return $this->managers[spl_object_id($factory)] ??= $factory->open();
     }
 
     /**

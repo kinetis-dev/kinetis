@@ -253,60 +253,96 @@ final class ConnectionRegistryTest extends TestCase
     }
 
     /**
-     * A resolver's link carries every manager statement of its
-     * connection, and the factory's client none; the resolver runs once
-     * per connection, when its manager opens.
+     * The derived factory keeps the plans and the JSON depth the factory
+     * read from its client, though its own link reports another, and
+     * sends every statement and every session to that link alone.
      */
-    public function test_a_registry_with_a_resolver_opens_each_manager_on_the_resolved_link(): void
+    public function test_on_runs_the_factory_on_another_link_with_its_plans_and_json_depth(): void
     {
-        $unitLedger = new SpyMysqlLink();
-        $unitLedger->queue([['id' => 3, 'name' => 'cash']]);
-        $asked = [];
-        $managers = EntityManagerRegistry::create($this->factories, function (string $connection) use (&$asked, $unitLedger): SpyMysqlLink|SpyPostgresLink {
-            $asked[] = $connection;
+        $unit = new SpyMysqlLink();
+        $unit->jsonDepth = 7;
+        $unit->queue([['id' => 3, 'name' => 'cash']]);
+        $unit->transaction = $session = new SpyMysqlTransaction();
+        $factory = $this->factories->factory('ledger');
 
-            return $connection === 'ledger' ? $unitLedger : $this->analytics;
-        });
+        $derived = $factory->on($unit);
+        $account = $derived->open()->repository(LedgerAccount::class)->find(3);
+        $derived->transaction(static function (): void {});
 
-        $account = $managers->managerFor(LedgerAccount::class)->repository(LedgerAccount::class)->find(3);
-        $managers->manager('ledger');
-        $managers->manager('analytics');
-
+        self::assertNotSame($factory, $derived);
+        self::assertSame(100, $derived->jsonDepth());
         self::assertInstanceOf(LedgerAccount::class, $account);
-        self::assertSame(['ledger', 'analytics'], $asked);
-        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $unitLedger->statements());
-        self::assertSame([], $this->ledger->calls);
+        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $unit->statements());
+        self::assertSame(1, $unit->begins);
+        self::assertSame(['commit'], $session->ends);
+        self::assertSame([[], 0], [$this->ledger->calls, $this->ledger->begins]);
     }
 
-    public function test_open_on_runs_a_manager_on_the_given_link_with_the_factorys_plans(): void
+    /**
+     * Each factory tracks its own sessions: the derived one refuses a
+     * nested session of its own, and does not see the original's.
+     */
+    public function test_a_derived_factory_tracks_its_own_sessions(): void
     {
-        $link = new SpyMysqlLink();
-        $link->queue([['id' => 3, 'name' => 'cash']]);
+        $unit = new SpyMysqlLink();
+        $unit->transaction = new SpyMysqlTransaction();
+        $this->ledger->transaction = new SpyMysqlTransaction();
+        $factory = $this->factories->factory('ledger');
+        $derived = $factory->on($unit);
 
-        $account = $this->factories->factory('ledger')->openOn($link)->repository(LedgerAccount::class)->find(3);
+        $factory->transaction(static fn (): mixed => $derived->transaction(static fn (): null => null));
 
-        self::assertInstanceOf(LedgerAccount::class, $account);
-        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $link->statements());
-        self::assertSame([], $this->ledger->calls);
+        $this->expectException(InvalidEntityStateException::class);
+
+        $derived->transaction(static fn (): mixed => $derived->transaction(static fn (): null => null));
     }
 
-    public function test_open_on_refuses_a_link_of_the_other_dialect(): void
+    public function test_on_refuses_a_link_of_the_other_dialect(): void
     {
         foreach ([['ledger', new SpyPostgresLink(), 'a PostgreSQL link'], ['analytics', new SpyMysqlLink(), 'a MySQL link']] as [$connection, $link, $given]) {
             try {
-                $this->factories->factory($connection)->openOn($link);
-                self::fail("The {$connection} factory opened a manager on {$given}.");
+                $this->factories->factory($connection)->on($link);
+                self::fail("The {$connection} factory was derived over {$given}.");
             } catch (InvalidArgumentException $e) {
-                self::assertStringContainsString("was given {$given}", $e->getMessage());
+                self::assertStringContainsString("OrmFactory::on() was given {$given}", $e->getMessage());
             }
         }
     }
 
-    public function test_open_on_refuses_a_transaction(): void
+    public function test_on_refuses_a_transaction(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('OrmFactory::openOn() was given a transaction');
+        $this->expectExceptionMessage('OrmFactory::on() was given a transaction');
 
-        $this->factories->factory('ledger')->openOn(new SpyMysqlTransaction());
+        $this->factories->factory('ledger')->on(new SpyMysqlTransaction());
+    }
+
+    /**
+     * Only the connections given a link are derived, and a unit of work's
+     * managers open on those links.
+     */
+    public function test_a_registry_on_links_derives_only_their_connections(): void
+    {
+        $unitLedger = new SpyMysqlLink();
+        $unitLedger->queue([['id' => 3, 'name' => 'cash']]);
+
+        $derived = $this->factories->on(['ledger' => $unitLedger]);
+        $account = EntityManagerRegistry::create($derived)->managerFor(LedgerAccount::class)->repository(LedgerAccount::class)->find(3);
+
+        self::assertNotSame($this->factories->factory('ledger'), $derived->factory('ledger'));
+        self::assertSame($derived->factory('ledger'), $derived->factoryFor(LedgerAccount::class));
+        self::assertSame($this->factories->factory('default'), $derived->factory('default'));
+        self::assertSame($this->factories->factory('analytics'), $derived->factory('analytics'));
+        self::assertInstanceOf(LedgerAccount::class, $account);
+        self::assertSame(['SELECT `id`, `name` FROM `ledger_accounts` WHERE `id` = 3 LIMIT 1'], $unitLedger->statements());
+        self::assertSame([], $this->ledger->calls);
+    }
+
+    public function test_a_registry_on_refuses_a_connection_it_has_no_factory_for(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('This OrmFactoryRegistry was given no link for the "reporting" connection.');
+
+        $this->factories->on(['reporting' => new SpyMysqlLink()]);
     }
 }

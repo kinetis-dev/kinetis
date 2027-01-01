@@ -15,7 +15,8 @@ use Kinetis\Persistence\Contract\PostgresLink;
  * connection's link and the entities of one MetadataRegistry that live on
  * it. Like each factory it holds, it keeps no entity and no unit-of-work
  * state, so it can live for the whole process; EntityManagerRegistry
- * gives each unit of work its managers.
+ * gives each unit of work its managers. A registry from on() runs on a
+ * unit of work's own links and lives as long as they do.
  */
 final readonly class OrmFactoryRegistry
 {
@@ -73,17 +74,28 @@ final readonly class OrmFactoryRegistry
      */
     public function factoryFor(string $class): OrmFactory
     {
-        return $this->factory($this->connectionFor($class));
+        return $this->factory($this->metadata->connectionFor($class));
     }
 
     /**
-     * The name of the connection $class lives on.
+     * A registry whose factory for each connection in $links runs on that
+     * link, derived with OrmFactory::on(): a unit of work's own links, such
+     * as the read-replica links kinetis/database-bridge binds for a safe
+     * HTTP request. Every other connection keeps this registry's factory.
+     * The result belongs to whatever owns those links.
      *
-     * @param class-string $class
-     * @throws MappingException when $class is not an entity in the metadata
+     * @param array<string, MysqlLink|PostgresLink> $links keyed by connection
+     * @throws InvalidArgumentException when this registry has no factory for
+     *         a connection in $links, or OrmFactory::on() refuses its link
      */
-    public function connectionFor(string $class): string
+    public function on(array $links): self
     {
-        return $this->metadata->connectionFor($class);
+        $factories = $this->factories;
+
+        foreach ($links as $connection => $link) {
+            $factories[$connection] = $this->factory((string) $connection)->on($link);
+        }
+
+        return new self($this->metadata, $factories);
     }
 }

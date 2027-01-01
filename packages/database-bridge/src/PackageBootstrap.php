@@ -74,8 +74,11 @@ use Psr\Log\LoggerInterface;
  * OrmFactoryRegistry is bound for the worker and a lazy
  * EntityManagerRegistry for every RequestScope, over the "db.{name}"
  * links; see bindOrm(). OrmFactory and a request-scoped EntityManager
- * are the registries' default-connection entries. Without kinetis/orm,
- * no ORM service is bound.
+ * are the registries' default-connection entries. On a safe request to a
+ * connection with read replicas, that connection's factory and managers
+ * run on the request's read-replica link, so a transaction() pins the
+ * request; see bindReadReplicaOrm(). Without kinetis/orm, no ORM service
+ * is bound.
  */
 final class PackageBootstrap implements PackageBootstrapInterface
 {
@@ -96,7 +99,8 @@ final class PackageBootstrap implements PackageBootstrapInterface
         /** @var ReadinessChecks $readiness */
         $readiness = $app->get(ReadinessChecks::class);
 
-        $routedDefault = false;
+        /** @var list<string> $routed the connections with read replicas */
+        $routed = [];
 
         foreach ($config->scopes('DB_CONNECTION') as $connection) {
             if ($connection === 'app') {
@@ -139,7 +143,7 @@ final class PackageBootstrap implements PackageBootstrapInterface
             }
 
             self::bindReadReplicaLink($app, $id, $replicas);
-            $routedDefault = $routedDefault || $connection === 'default';
+            $routed[] = $connection;
 
             // A down replica only moves reads to the primary unless they
             // are to fail, so only then is it a readiness failure.
@@ -153,11 +157,11 @@ final class PackageBootstrap implements PackageBootstrapInterface
         $dialect = $config->get('DB_CONNECTION');
 
         if ($dialect !== null) {
-            self::bindContracts($app, $dialect, $routedDefault);
+            self::bindContracts($app, $dialect, \in_array('default', $routed, true));
         }
 
         if ($orm) {
-            self::bindOrm($app);
+            self::bindOrm($app, $routed);
         }
     }
 
@@ -265,14 +269,17 @@ final class PackageBootstrap implements PackageBootstrapInterface
      * of every connection an entity names, and of the default connection
      * whenever "db.default" is bound. Each scope's EntityManagerRegistry
      * is created on its first resolution, in the Fiber resolving it, and
-     * its close() registered on that scope then; each manager it opens
-     * runs on its connection's "db.{name}" as that scope resolves it,
-     * which is the read-replica link on a safe request to a connection
-     * with replicas and the factory's own client otherwise. OrmFactory and
+     * its close() registered on that scope then. OrmFactory and
      * EntityManager resolve the default connection's entries of the two
      * registries on every lookup; the registry reports a missing one.
+     *
+     * With read replicas on any connection ($routed), OrmFactoryRegistry
+     * and OrmFactory are declared request-scoped too; see
+     * bindReadReplicaOrm().
+     *
+     * @param list<string> $routed the connections with read replicas
      */
-    private static function bindOrm(AppScope $app): void
+    private static function bindOrm(AppScope $app, array $routed): void
     {
         $app->bind(OrmFactoryRegistry::class, static function (AppScope $app): OrmFactoryRegistry {
             /** @var OrmMetadata $metadata */
@@ -285,20 +292,7 @@ final class PackageBootstrap implements PackageBootstrapInterface
         $app->bindRequestScoped(EntityManagerRegistry::class, static function (RequestScope $scope): EntityManagerRegistry {
             /** @var OrmFactoryRegistry $factories */
             $factories = $scope->get(OrmFactoryRegistry::class);
-            // Each manager runs on its connection's link as this scope
-            // resolves it: the read-replica link on a safe request.
-            $managers = EntityManagerRegistry::create($factories, static function (string $connection) use ($scope): MysqlLink|PostgresLink {
-                $link = $scope->get("db.{$connection}");
-
-                if (!$link instanceof MysqlLink && !$link instanceof PostgresLink) {
-                    throw new LogicException(
-                        "\"db.{$connection}\" is bound to " . get_debug_type($link) . ', and the entities on the '
-                        . "\"{$connection}\" connection need a MysqlLink or PostgresLink.",
-                    );
-                }
-
-                return $link;
-            });
+            $managers = EntityManagerRegistry::create($factories);
             $scope->onDispose($managers->close(...));
 
             return $managers;
@@ -317,6 +311,58 @@ final class PackageBootstrap implements PackageBootstrapInterface
 
             return $factories->factory('default');
         }, shared: false);
+
+        if ($routed !== []) {
+            self::bindReadReplicaOrm($app, $routed);
+        }
+    }
+
+    /**
+     * A request scope's OrmFactoryRegistry is the application scope's,
+     * with the factory of every ORM connection whose "db.{name}" that
+     * scope resolves to a read-replica link derived over that link; every
+     * other scope gets the application scope's registry itself. So on a
+     * safe request each manager reads through the request's link, and
+     * OrmFactory::transaction() begins on it, which pins the request to
+     * the primary before the session's first statement. The derived
+     * factories belong to the request and go with its scope. OrmFactory
+     * resolves the default connection's entry of the scope's registry, so
+     * the same scope gets the same factory and its nested-session refusal.
+     *
+     * @param list<string> $routed the connections with read replicas
+     */
+    private static function bindReadReplicaOrm(AppScope $app, array $routed): void
+    {
+        $app->bindRequestScoped(OrmFactoryRegistry::class, static function (RequestScope $scope) use ($routed): OrmFactoryRegistry {
+            $app = $scope->appScope();
+            /** @var OrmFactoryRegistry $factories */
+            $factories = $app->get(OrmFactoryRegistry::class);
+            /** @var OrmMetadata $metadata */
+            $metadata = $app->get(OrmMetadata::class);
+            // Only connections the registry holds: resolving another
+            // would open a lazy connection no entity uses.
+            $connections = ['default', ...$metadata->registry()->connections()];
+            $links = [];
+
+            foreach (array_intersect($routed, $connections) as $connection) {
+                $link = $scope->get("db.{$connection}");
+
+                if ($link instanceof MysqlReadReplicaLink || $link instanceof PostgresReadReplicaLink) {
+                    $links[$connection] = $link;
+                }
+            }
+
+            return $links === [] ? $factories : $factories->on($links);
+        });
+
+        if (\in_array('default', $routed, true)) {
+            $app->bindRequestScoped(OrmFactory::class, static function (RequestScope $scope): OrmFactory {
+                /** @var OrmFactoryRegistry $factories */
+                $factories = $scope->get(OrmFactoryRegistry::class);
+
+                return $factories->factory('default');
+            }, shared: false);
+        }
     }
 
     /**

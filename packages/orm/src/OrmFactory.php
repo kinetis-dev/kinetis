@@ -28,7 +28,8 @@ use WeakMap;
  * live for the whole process; open() gives each unit of work its own
  * EntityManager, and transaction() gives it one bound to a transaction. The
  * only state it changes is which Fibers are inside transaction(), cleared
- * when each call returns or throws.
+ * when each call returns or throws. A factory from on() runs on a unit of
+ * work's own link and lives as long as that link.
  */
 final class OrmFactory
 {
@@ -106,33 +107,34 @@ final class OrmFactory
     }
 
     /**
-     * A new EntityManager owned by the calling Fiber, like open(), that
-     * reads and writes through $link instead of the factory's own: a link
-     * of the same dialect over the same database, such as a unit of work's
-     * read-replica link over the factory's client. Its entities keep the
-     * factory's plans and JSON depth. Closing it leaves $link open.
+     * A factory over the same entities, plans and JSON depth that runs on
+     * $link instead of this factory's client: a link of the same dialect
+     * over the same database, such as a unit of work's read-replica link
+     * over that client. Its open() managers read and write through $link,
+     * and its transaction() begins on $link. It tracks its own sessions, so
+     * it belongs to whatever owns $link.
      *
      * @throws InvalidArgumentException for a transaction, and for a link of
      *         the other dialect than the factory's own
      */
-    public function openOn(MysqlLink|PostgresLink $link): EntityManager
+    public function on(MysqlLink|PostgresLink $link): self
     {
         if ($link instanceof SqlTransaction) {
             throw new InvalidArgumentException(
-                'OrmFactory::openOn() was given a transaction (' . $link::class . '). Bind a manager to a '
-                . 'transaction with OrmFactory::transaction().',
+                'OrmFactory::on() was given a transaction (' . $link::class . '). A factory begins its sessions on '
+                . 'a client: bind a manager to a transaction with OrmFactory::transaction().',
             );
         }
 
         if ($link instanceof MysqlLink !== $this->link instanceof MysqlLink) {
             throw new InvalidArgumentException(
-                'OrmFactory::openOn() was given a ' . ($link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . ' link ('
+                'OrmFactory::on() was given a ' . ($link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . ' link ('
                 . $link::class . ') for a factory whose client speaks '
                 . ($this->link instanceof MysqlLink ? 'MySQL' : 'PostgreSQL') . '.',
             );
         }
 
-        return EntityManager::open($link, $this->plans, $this->jsonDepth);
+        return new self($link, $this->plans, $this->jsonDepth);
     }
 
     /**
@@ -149,7 +151,7 @@ final class OrmFactory
     }
 
     /**
-     * Begins a transaction on the client, passes $callback an EntityManager
+     * Begins a transaction on the factory's link, passes $callback an EntityManager
      * bound to it and a SessionTransaction over it, and commits once the
      * callback returns. The manager is closed and its entities detached
      * before this returns or throws, and the callbacks registered through
