@@ -52,7 +52,8 @@ root), the canonical source of truth for every `packages/*/composer.json`;
   package. Monorepo Validate runs it on every PR and push to `main`.
 - `check-psalm-taint.php`: proves Psalm's taint analysis sees the
   `@psalm-taint-sink` annotations on Kinetis's own SQL entry points.
-  Each file in `psalm-taint/planted/` passes `$_GET` into one sink; the
+  Each file in `psalm-taint/planted/` passes a request value, from
+  `$_GET` or a PSR-7 request, into one sink; the
   check runs `psalm --taint-analysis` over them and fails unless every
   file reports exactly its expected issue at that sink, and `safe.php`,
   which binds, casts or passes values through the structured API,

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * Proves Psalm's taint analysis sees Kinetis's own sinks. Each file in
- * psalm-taint/planted/ passes a request value into one annotated
- * Kinetis method; this runs `psalm --taint-analysis` over them, with the
+ * psalm-taint/planted/ passes a request value, from `$_GET` or a PSR-7
+ * request, into one annotated Kinetis method; this runs `psalm --taint-analysis` over them, with the
  * persistence and query-builder sources loaded, and requires exactly the
  * issue PSALM_TAINT_EXPECTED names for each file, reported at that sink.
  * A file mapped to null must report nothing. A removed
@@ -29,6 +29,7 @@ const PSALM_TAINT_EXPECTED = [
     'planted/query-having-raw.php' => ['TaintedSql', 'Kinetis\QueryBuilder\Query::havingRaw'],
     'planted/query-order-by-raw.php' => ['TaintedSql', 'Kinetis\QueryBuilder\Query::orderByRaw'],
     'planted/conditions-where-raw.php' => ['TaintedSql', 'Kinetis\QueryBuilder\Conditions::whereRaw'],
+    'planted/request-query-params.php' => ['TaintedSql', 'Kinetis\Persistence\Contract\SqlLink::query'],
     'planted/safe.php' => null,
 ];
 
