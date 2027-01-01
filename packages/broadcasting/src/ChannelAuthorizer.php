@@ -48,9 +48,14 @@ final readonly class ChannelAuthorizer
      */
     public function userId(): string
     {
-        return $this->scope->isRegistered(CurrentUserInterface::class)
-            ? (string) $this->scope->get(CurrentUserInterface::class)->id()
-            : '';
+        if (!$this->scope->isRegistered(CurrentUserInterface::class)) {
+            return '';
+        }
+
+        /** @var CurrentUserInterface $user */
+        $user = $this->scope->get(CurrentUserInterface::class);
+
+        return (string) $user->id();
     }
 
     /**
@@ -95,7 +100,8 @@ final readonly class ChannelAuthorizer
 
         /** @var object $authorizer */
         $authorizer = $this->scope->get($match->class);
-        $result = $authorizer->{$match->method}(...$arguments);
+        // The registry found the method on its class at discovery.
+        $result = $authorizer->{$match->method}(...$arguments); // @phpstan-ignore method.dynamicName
 
         if (!$isPresence) {
             return $result === true ? ChannelAuthorization::Allowed : ChannelAuthorization::Denied;

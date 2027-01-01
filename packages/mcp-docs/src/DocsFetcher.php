@@ -121,7 +121,9 @@ final readonly class DocsFetcher
             return null;
         }
 
-        return substr($package, strpos($package, '/') + 1) . "/v{$match[1]}";
+        $slash = strpos($package, '/');
+
+        return substr($package, $slash === false ? 0 : $slash + 1) . "/v{$match[1]}";
     }
 
     /**

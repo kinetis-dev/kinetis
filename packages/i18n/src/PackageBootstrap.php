@@ -31,19 +31,28 @@ final class PackageBootstrap implements PackageBootstrapInterface
         $negotiator = LocaleNegotiator::fromConfig($config);
         $app->instance(LocaleNegotiator::class, $negotiator);
 
-        $app->bind(Translator::class, static fn (AppScope $app): Translator => new Translator(
-            $app->get(MessageCatalogues::class),
-            $negotiator->default,
-            $app->get(LoggerInterface::class),
-            $app->get(AppEnvironment::class) === AppEnvironment::Development,
-        ));
+        $app->bind(Translator::class, static function (AppScope $app) use ($negotiator): Translator {
+            /** @var MessageCatalogues $catalogues */
+            $catalogues = $app->get(MessageCatalogues::class);
+            /** @var LoggerInterface $logger */
+            $logger = $app->get(LoggerInterface::class);
+
+            return new Translator(
+                $catalogues,
+                $negotiator->default,
+                $logger,
+                $app->get(AppEnvironment::class) === AppEnvironment::Development,
+            );
+        });
 
         $app->bindRequestScoped(
             CurrentLocale::class,
-            static fn (RequestScope $scope): CurrentLocale => new CurrentLocale(
-                $negotiator->default,
-                $scope->get(Translator::class),
-            ),
+            static function (RequestScope $scope) use ($negotiator): CurrentLocale {
+                /** @var Translator $translator */
+                $translator = $scope->get(Translator::class);
+
+                return new CurrentLocale($negotiator->default, $translator);
+            },
         );
     }
 }

@@ -51,6 +51,7 @@ final readonly class Locale
         return $this->tag === $other->tag;
     }
 
+    #[\Override]
     public function __toString(): string
     {
         return $this->tag;

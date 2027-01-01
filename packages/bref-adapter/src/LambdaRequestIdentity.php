@@ -80,11 +80,13 @@ final readonly class LambdaRequestIdentity
      */
     public static function fromEvent(array $event, array $headers): self
     {
-        $http = $event['requestContext']['http'] ?? null;
+        $context = $event['requestContext'] ?? null;
+        $context = is_array($context) ? $context : [];
+        $http = $context['http'] ?? null;
         $http = is_array($http) ? $http : [];
 
         $method = self::requireToken($http['method'] ?? null, 'requestContext.http.method');
-        $domain = strtolower(self::requireToken($event['requestContext']['domainName'] ?? null, 'requestContext.domainName'));
+        $domain = strtolower(self::requireToken($context['domainName'] ?? null, 'requestContext.domainName'));
 
         if (preg_match('/^[a-z0-9.-]+$/', $domain) !== 1) {
             throw BrefAdapterException::malformedInvocationEvent('requestContext.domainName is not a host name.');

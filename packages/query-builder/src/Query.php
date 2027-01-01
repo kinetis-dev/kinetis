@@ -306,6 +306,7 @@ final class Query
         $result = $parts[0];
 
         foreach ($literals as $i => $literal) {
+            // @phpstan-ignore offsetAccess.notFound (the count check above gives one part after each literal)
             $result .= $literal . $parts[$i + 1];
         }
 
@@ -933,7 +934,9 @@ final class Query
             read: true,
         );
 
-        return (int) ($result->fetchRow()['aggregate'] ?? 0) === 1;
+        $aggregate = $result->fetchRow()['aggregate'] ?? 0;
+
+        return is_numeric($aggregate) && (int) $aggregate === 1;
     }
 
     /**
@@ -1194,7 +1197,10 @@ final class Query
             throw QueryBuilderException::cursorColumnMissingFromRow($cursorRowKey);
         }
 
-        return (string) $lastRow[$cursorRowKey];
+        /** @var scalar|null $cursor a driver row holds scalars and nulls */
+        $cursor = $lastRow[$cursorRowKey];
+
+        return (string) $cursor;
     }
 
     /**
@@ -1496,7 +1502,7 @@ final class Query
     /**
      * @param list<string> $sets already-rendered assignments
      * @param list<mixed> $params their bindings
-     * @param array<string, mixed> $values column => value assignments appended after them
+     * @param array<array-key, mixed> $values column => value assignments appended after them; PHP keeps a numeric column name as an int key
      */
     private function compileUpdate(array $sets, array $params, array $values): CompiledQuery
     {

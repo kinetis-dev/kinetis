@@ -101,6 +101,7 @@ final readonly class ChannelDefinition
         $params = [];
 
         foreach ($this->captureNames as $name) {
+            // @phpstan-ignore offsetAccess.notFound (a match reports every named group of $this->regex)
             $params[$name] = $matches[$name];
         }
 
@@ -122,6 +123,7 @@ final readonly class ChannelDefinition
         }
 
         foreach ($this->segments as $index => $segment) {
+            // @phpstan-ignore offsetAccess.notFound (the count check above gives both the same positions)
             $otherSegment = $other->segments[$index];
 
             if ($segment !== null && $otherSegment !== null && $segment !== $otherSegment) {
