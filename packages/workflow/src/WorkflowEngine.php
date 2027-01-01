@@ -81,7 +81,7 @@ final readonly class WorkflowEngine
             return;
         }
 
-        $name = (string) $run['workflow'];
+        $name = $run['workflow'];
         $class = $this->registry->classFor($name);
 
         if ($class === null) {
@@ -102,7 +102,7 @@ final readonly class WorkflowEngine
         $entered = false;
 
         try {
-            $arguments = self::arguments($class, (string) $run['args']);
+            $arguments = self::arguments($class, $run['args']);
             /** @var object $workflow */
             $workflow = $scope->get($class);
             $entered = true;

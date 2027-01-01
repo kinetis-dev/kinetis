@@ -225,7 +225,6 @@ final class WorkflowContext
         }
         $exists = $record !== null;
 
-        /** @var array{string, ?array<array-key, mixed>} $outcome */
         $outcome = $this->write(function (SqlTransaction $tx, bool $cancel) use ($seq, $name, $deadline, $exists): array {
             if ($cancel && !$this->cancelDelivered) {
                 return ['cancel', null];
@@ -275,7 +274,11 @@ final class WorkflowContext
         [$seq, $record] = $this->enter(StepKind::Now, '');
 
         if ($record !== null) {
-            return new DateTimeImmutable((string) $record->result);
+            if (!\is_string($record->result)) {
+                throw new LogicException("Run \"{$this->lease->runId}\" recorded a now() step at {$seq} without a time.");
+            }
+
+            return new DateTimeImmutable($record->result);
         }
 
         $now = $this->store->clock()->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.uP');
