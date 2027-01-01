@@ -49,7 +49,9 @@ generated `composer.json` carries no version field:
   supervisor hands connections to the processes it forks.
   Only that step needs the extension: PHPStan and Psalm read each
   package's own stubs.
-- PHPStan, level 8.
+- PHPStan, level max with `phpstan/phpstan-strict-rules` and the
+  stricter mixed, `#[\Override]`, callable-signature and array-offset
+  checks, from each package's `phpstan.neon`.
 - Psalm, `--taint-analysis`: type checking and, in the same run,
   data-flow analysis for injection-style bugs (SQL injection, XSS, ...),
   which PHPStan does not perform. Results upload to GitHub's

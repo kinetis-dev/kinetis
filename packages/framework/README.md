@@ -209,7 +209,7 @@ never run on the host:
 # tests
 docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php vendor/bin/phpunit
 
-# static analysis (PHPStan level 8)
+# static analysis (PHPStan level max with strict rules)
 docker run --rm -v "$PWD":/app -w /app php:8.5.14-cli-alpine php vendor/bin/phpstan analyse --no-progress
 ```
 

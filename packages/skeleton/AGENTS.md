@@ -187,7 +187,11 @@ Once Orbitron is ready, every task runs the same way:
    docker compose exec app vendor/bin/phpstan analyse
    ```
 
-   `phpstan.neon` registers three Kinetis rules on top of level 8.
+   `phpstan.neon` runs PHPStan at level `max` with
+   `phpstan/phpstan-strict-rules`, `checkImplicitMixed`,
+   `checkMissingOverrideMethodAttribute`, `checkMissingCallableSignature`
+   and both `reportPossiblyNonexistent*ArrayOffset` checks, and registers
+   three Kinetis rules.
    `NoStaticPropertiesRule` flags a `static` property, which survives
    every request the worker goes on to handle; `NoBlockingIoRule` flags
    a call that waits synchronously instead of yielding, holding the

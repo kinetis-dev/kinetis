@@ -211,8 +211,8 @@ three files, which are how it is published rather than part of an
 application: `.gitattributes`, `composer.lock` and
 `docker-compose.monorepo.yml`. What that leaves is the application and
 the means to check it: `tests/` with the welcome controller's test,
-`phpunit.xml`, and `phpstan.neon` at level 8 with three Kinetis rules
-registered.
+`phpunit.xml`, and `phpstan.neon` at level `max` with strict rules and
+three Kinetis rules registered.
 
 ### Verifying a change
 
@@ -223,8 +223,12 @@ docker compose exec app vendor/bin/phpunit
 docker compose exec app vendor/bin/phpstan analyse
 ```
 
-`phpstan.neon` runs at level 8 and adds three rules a general-purpose
-analyser has no reason to carry.
+`phpstan.neon` runs PHPStan at level `max`, includes
+`phpstan/phpstan-strict-rules`, and turns on `checkImplicitMixed`,
+`checkMissingOverrideMethodAttribute`, `checkMissingCallableSignature`,
+`reportPossiblyNonexistentGeneralArrayOffset` and
+`reportPossiblyNonexistentConstantArrayOffset`. It also adds three rules
+a general-purpose analyser has no reason to carry.
 `NoStaticPropertiesRule` flags a `static` property, which survives every
 request the worker goes on to handle; `NoBlockingIoRule` flags a call
 that waits synchronously instead of yielding, holding the event loop and

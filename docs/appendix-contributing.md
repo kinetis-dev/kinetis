@@ -118,7 +118,7 @@ own directory:
 # Unit tests (PHPUnit)
 docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.5.14-cli-alpine php vendor/bin/phpunit
 
-# Static analysis (PHPStan, level 8 everywhere)
+# Static analysis (PHPStan, level max with strict rules everywhere)
 docker run --rm -v "$PWD":/app -w /app/packages/<name> php:8.5.14-cli-alpine php vendor/bin/phpstan analyse --no-progress --memory-limit=512M
 
 # Type and taint analysis (Psalm, one run reports both)

@@ -24,10 +24,11 @@ for API-first and agentic applications. It hosts the shared CI/CD pipeline and t
 documentation site for every package in the ecosystem.
 
 Every change to a package runs the full quality pipeline: PHPUnit,
-PHPStan (level 8), Psalm (including taint analysis), Infection mutation
-testing with per-package MSI gates, Semgrep, SonarQube Cloud analysis,
-and integration tests against real backends, namely MySQL, MariaDB and
-Postgres (TLS and mutual TLS included), Redis single-node and Cluster,
+PHPStan (level max with strict rules), Psalm (including taint
+analysis), Infection mutation testing with per-package MSI gates,
+Semgrep, SonarQube Cloud analysis, and integration tests against real
+backends, namely MySQL, MariaDB and Postgres (TLS and mutual TLS
+included), Redis single-node and Cluster,
 RabbitMQ, OpenSearch, Mailpit, and LocalStack (SQS/S3), plus the runtime
 adapters against real servers: the Kinetis HTTP server, AMPHP,
 FrankenPHP, RoadRunner and PHP-FPM. On a
