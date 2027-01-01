@@ -74,6 +74,79 @@ final class ConnectionFactory
     }
 
     /**
+     * The read replicas `DB_READ_HOSTS` lists for the connection, null
+     * when it is unset or empty. Each replica is the connection's own
+     * definition, every key and pool option included, with its host in
+     * place of `DB_HOST`. `DB_READ_FALLBACK` is `primary`, the default,
+     * or `fail`.
+     *
+     * Every key is validated here, the replicas' whole definition
+     * included, but nothing connects until ReadReplicas::open().
+     *
+     * @throws InvalidArgumentException for a blank, repeated or primary
+     *         host in the list, and for any other fallback
+     */
+    public static function readReplicas(Config $config, string $connection = 'default'): ?ReadReplicas
+    {
+        $fallbackKey = Config::scopedKey('DB_READ_FALLBACK', $connection);
+        $fallback = $config->string($fallbackKey, 'primary');
+
+        if ($fallback !== 'primary' && $fallback !== 'fail') {
+            throw new InvalidArgumentException("{$fallbackKey} must be \"primary\" or \"fail\", got \"{$fallback}\".");
+        }
+
+        $hostsKey = Config::scopedKey('DB_READ_HOSTS', $connection);
+        $list = $config->string($hostsKey, '');
+
+        if ($list === '') {
+            return null;
+        }
+
+        $primary = self::definition($config, $connection, [], null);
+        $hosts = [];
+
+        foreach (\explode(',', $list) as $host) {
+            $host = \trim($host);
+
+            if ($host === '') {
+                throw new InvalidArgumentException("{$hostsKey} lists a blank host: \"{$list}\".");
+            }
+
+            if ($host === $primary->host) {
+                throw new InvalidArgumentException(
+                    "{$hostsKey} lists \"{$host}\", the connection's primary host. List only replica hosts.",
+                );
+            }
+
+            if (\in_array($host, $hosts, true)) {
+                throw new InvalidArgumentException("{$hostsKey} lists \"{$host}\" more than once.");
+            }
+
+            $hosts[] = $host;
+        }
+
+        return new ReadReplicas(
+            $connection,
+            $hosts,
+            static fn (string $host): MysqlLink|PostgresLink => SqlConnectionFactory::create(
+                new ConnectionDefinition(
+                    dialect: $primary->dialect,
+                    host: $host,
+                    database: $primary->database,
+                    user: $primary->user,
+                    password: $primary->password,
+                    port: $primary->port,
+                    driver: $primary->driver,
+                    options: $primary->options,
+                    warmConnections: $primary->warmConnections,
+                ),
+                new TelemetrySqlInstrumentation(Telemetry::global()),
+            ),
+            $fallback === 'primary',
+        );
+    }
+
+    /**
      * Every key is read and validated here, before any driver is
      * constructed, so a bad value never depends on which driver happens
      * to be lazy about opening a real connection.

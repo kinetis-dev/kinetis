@@ -86,6 +86,19 @@ following automatically, through the `extra.kinetis` declaration in its
   reported under its binding id; a connection that opens on first use is
   not. See
   [Liveness and readiness](https://kinetis.dev/docs/runtime-adapters.html#liveness-and-readiness).
+- **Read replicas**: a connection whose `DB_READ_HOSTS` (or
+  `DB_<NAME>_READ_HOSTS`) lists replica hosts opens one pool per replica
+  with its primary, every other key shared. On a safe HTTP request
+  (`GET`, `HEAD`, `OPTIONS`, `QUERY`), `db.<name>`, the contract types
+  and the request's entity managers resolve a read-replica link: the
+  query builder's selects run on one replica the request picks, until
+  the request writes, begins a transaction or loses its replica, and
+  every other statement runs on the primary. Every other scope resolves
+  the primary link itself. `DB_READ_FALLBACK` decides what a down
+  replica costs: `primary` (the default) moves reads to the primary,
+  `fail` fails them and adds a readiness check per replica. The rules,
+  the cooldown and the trade-offs are in
+  [Read replicas](https://kinetis.dev/docs/persistence.html#read-replicas).
 - **Contract types**: with `DB_CONNECTION` set, its dialect's contract
   (`Kinetis\Persistence\Contract\MysqlLink` or `Contract\PostgresLink`)
   and `Kinetis\Persistence\Contract\SqlLink` resolve `db.default` on
@@ -126,8 +139,10 @@ following automatically, through the `extra.kinetis` declaration in its
   the two. A connection an entity names with no `db.<name>` binding makes
   the registry throw
   `Kinetis\DatabaseBridge\Exception\DatabaseNotConfiguredException`
-  naming `DB_CONNECTION` or `DB_<NAME>_CONNECTION`. Code outside the ORM
-  that resolves `db.<name>` gets the client the entities use. See
+  naming `DB_CONNECTION` or `DB_<NAME>_CONNECTION`. Each manager runs on
+  its connection's `db.<name>` as the request scope resolves it, so code
+  outside the ORM that resolves `db.<name>` from the same scope gets the
+  link the entities use. See
   [kinetis.dev/docs/orm.html](https://kinetis.dev/docs/orm.html).
 
 [`kinetis/migrations`](https://github.com/kinetis-dev/migrations)
@@ -163,6 +178,8 @@ scoped.
 | `DB_COMPRESSION` | none | MySQL protocol compression. |
 | `DB_MAX_CONNECTIONS` | `8` | Async drivers' pool width: per server process under the Kinetis HTTP server and the AMPHP runtime (`APP_CORES` processes), per worker thread under FrankenPHP, per worker process under RoadRunner. |
 | `DB_WARM_CONNECTIONS` | `0`; `DB_MAX_CONNECTIONS` under the Kinetis HTTP server and the AMPHP runtime | Connections opened when the link is built instead of on first use; load-bearing for the mysqli driver under worker mode. |
+| `DB_READ_HOSTS` | none | Comma-separated read-replica hosts; each replica takes every other key from its connection. A repeated host or the primary's `DB_HOST` fails the boot. |
+| `DB_READ_FALLBACK` | `primary` | What a down replica costs a read: `primary` runs it on the primary, `fail` fails it. |
 
 Scoped keys follow the named-connection convention: the connection
 name inserts after the first segment: `DB_HOST` + `reporting` →
