@@ -404,6 +404,7 @@ final class Query
      * expression appears in the SQL.
      *
      * @param list<mixed> $params
+     * @psalm-taint-sink sql $sql
      */
     public function selectRaw(string $sql, array $params = []): static
     {
@@ -564,6 +565,7 @@ final class Query
      * @param list<mixed> $params
      * @param 'AND'|'OR' $boolean
      * @see Conditions::whereRaw()
+     * @psalm-taint-sink sql $sql
      */
     public function whereRaw(string $sql, array $params = [], string $boolean = 'AND'): static
     {
@@ -670,6 +672,7 @@ final class Query
 
     /**
      * @param list<mixed> $params
+     * @psalm-taint-sink sql $sql
      */
     public function groupByRaw(string $sql, array $params = []): static
     {
@@ -702,6 +705,7 @@ final class Query
     /**
      * @param list<mixed> $params
      * @param 'AND'|'OR' $boolean
+     * @psalm-taint-sink sql $sql
      */
     public function havingRaw(string $sql, array $params = [], string $boolean = 'AND'): static
     {
@@ -736,6 +740,7 @@ final class Query
 
     /**
      * @param list<mixed> $params
+     * @psalm-taint-sink sql $sql
      */
     public function orderByRaw(string $sql, array $params = []): static
     {

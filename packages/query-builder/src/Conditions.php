@@ -179,6 +179,7 @@ final class Conditions
      *
      * @param list<mixed> $params
      * @param 'AND'|'OR' $boolean
+     * @psalm-taint-sink sql $sql
      */
     public function whereRaw(string $sql, array $params = [], string $boolean = 'AND'): static
     {
