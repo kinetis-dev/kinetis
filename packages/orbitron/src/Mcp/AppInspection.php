@@ -72,6 +72,8 @@ final readonly class AppInspection
             return self::failure('app_inspect_failed', null, '', false);
         }
 
+        /** @var array{resource, resource, resource} $pipes the three pipes the descriptor spec asks for */
+
         fclose($pipes[0]);
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);
@@ -154,7 +156,10 @@ final readonly class AppInspection
 
         // Decoded to objects, not arrays, so an empty JSON object in the
         // framework's document stays `{}` in structuredContent.
-        return ToolResult::structured($stdout, get_object_vars($document), false);
+        /** @var array<string, mixed> $members a JSON object's members */
+        $members = get_object_vars($document);
+
+        return ToolResult::structured($stdout, $members, false);
     }
 
     /**

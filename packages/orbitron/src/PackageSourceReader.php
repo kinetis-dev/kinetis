@@ -487,10 +487,8 @@ final readonly class PackageSourceReader
      */
     private static function matches(array $lines, string $query, int $startLine): \Generator
     {
-        $total = count($lines);
-
-        for ($line = $startLine; $line <= $total; $line++) {
-            $content = $lines[$line - 1];
+        foreach (array_slice($lines, $startLine - 1, preserve_keys: true) as $index => $content) {
+            $line = $index + 1;
 
             // The terminator is the file's, not the line's, and a line
             // carries at most one because the split point follows it.
