@@ -98,7 +98,16 @@ final readonly class WorkflowTaskRunner implements McpTaskRunner
         // The extension counts the TTL from creation; it runs here from
         // the last update, so the value grows as the task is updated.
         $ttlMs = ($row['last_updated_at'] + $this->store->ttlSeconds - $row['created_at']) * 1000;
-        $task = static fn (TaskStatus $status, ...$detail): Task => new Task($taskId, $status, $created, $updated, $ttlMs, ...$detail);
+        $task = static function (
+            TaskStatus $status,
+            ?string $statusMessage = null,
+            array $inputRequests = [],
+            ?ToolResult $result = null,
+            ?JsonRpcException $error = null,
+        ) use ($taskId, $created, $updated, $ttlMs): Task {
+            /** @var array<string, ElicitationRequest> $inputRequests */
+            return new Task($taskId, $status, $created, $updated, $ttlMs, $statusMessage, $inputRequests, $result, $error);
+        };
 
         if ($status->state === WorkflowState::Completed) {
             /** @var array{result?: array{text: string, isError: bool, structuredContent: ?array<string, mixed>}, formsRequired?: true} $result */

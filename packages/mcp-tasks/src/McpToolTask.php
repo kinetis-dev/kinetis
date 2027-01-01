@@ -106,8 +106,8 @@ final readonly class McpToolTask
         // A client that cannot answer a form is never asked: the task
         // ends as failed with the -32021 the same call inline answers.
         $refusal = null;
-        /** @param non-empty-array<string, ElicitationRequest> $requests */
         $ask = function (array $requests) use ($wf, $taskId, $task, $throughContext, &$stop, &$refusal): array {
+            /** @var non-empty-array<string, ElicitationRequest> $requests */
             if (!$task['elicitation']) {
                 $stop = $refusal = JsonRpcException::missingRequiredClientCapability(['elicitation' => ['form' => new stdClass()]]);
 

@@ -109,6 +109,7 @@ final class McpDispatcher
         ?Elicitation $elicitation = null,
         ?Closure $stops = null,
     ): mixed {
+        /** @var object $controller */
         $controller = ($scope ?? $this->container)->get($tool->controllerClass);
         $key = "{$tool->controllerClass}::{$tool->controllerMethod}";
         $plan = $this->bindingPlans[$key]
@@ -122,7 +123,7 @@ final class McpDispatcher
         try {
             // McpRegistry only ever registers public methods, same
             // reflection-free-invocation guarantee Dispatcher relies on.
-            $result = $controller->{$tool->controllerMethod}(...$resolved);
+            $result = $controller->{$tool->controllerMethod}(...$resolved); // @phpstan-ignore method.dynamicName
             $telemetry->toolCallEnded($token, null);
 
             return $result;
@@ -157,6 +158,7 @@ final class McpDispatcher
      */
     public function readResource(ResourceDefinition $resource, ?ContainerInterface $scope = null): mixed
     {
+        /** @var object $controller */
         $controller = ($scope ?? $this->container)->get($resource->controllerClass);
         $key = "{$resource->controllerClass}::{$resource->controllerMethod}";
         $plan = $this->bindingPlans[$key]
@@ -167,7 +169,8 @@ final class McpDispatcher
         $token = Telemetry::global()->resourceReadStarted($resource->uri);
 
         try {
-            return $controller->{$resource->controllerMethod}(...$resolved);
+            // McpRegistry only ever registers public methods.
+            return $controller->{$resource->controllerMethod}(...$resolved); // @phpstan-ignore method.dynamicName
         } finally {
             Telemetry::global()->resourceReadEnded($token);
         }
@@ -381,6 +384,7 @@ final class McpDispatcher
             }
 
             if (is_array($value)) {
+                /** @var array<string, mixed> $value a JSON object's members */
                 return Hydrator::hydrate($dtoClass, $value, $this->hydrationPlans[$dtoClass] ?? null, InputSource::Json);
             }
 

@@ -95,6 +95,7 @@ final readonly class TaskStore
      */
     public function find(string $taskId, ?SqlTransaction $on = null): ?array
     {
+        /** @var array{task_id: string, principal_hash: string, principal_class: ?string, principal_id: ?string, tool: string, arguments: string, elicitation: int|string, input_requests: string, created_at: int|string, last_updated_at: int|string}|null $row */
         $row = ($on ?? $this->link)->execute(
             'SELECT task_id, principal_hash, principal_class, principal_id, tool, arguments, elicitation, input_requests, created_at, last_updated_at '
             . 'FROM ' . self::TABLE . ' WHERE task_id = ?',
@@ -106,14 +107,14 @@ final readonly class TaskStore
         }
 
         return [
-            'task_id' => (string) $row['task_id'],
-            'principal_hash' => (string) $row['principal_hash'],
-            'principal_class' => $row['principal_class'] === null ? null : (string) $row['principal_class'],
-            'principal_id' => $row['principal_id'] === null ? null : (string) $row['principal_id'],
-            'tool' => (string) $row['tool'],
-            'arguments' => (string) $row['arguments'],
+            'task_id' => $row['task_id'],
+            'principal_hash' => $row['principal_hash'],
+            'principal_class' => $row['principal_class'],
+            'principal_id' => $row['principal_id'],
+            'tool' => $row['tool'],
+            'arguments' => $row['arguments'],
             'elicitation' => (int) $row['elicitation'] === 1,
-            'input_requests' => (string) $row['input_requests'],
+            'input_requests' => $row['input_requests'],
             'created_at' => (int) $row['created_at'],
             'last_updated_at' => (int) $row['last_updated_at'],
         ];
@@ -151,7 +152,8 @@ final readonly class TaskStore
             'SELECT task_id FROM ' . self::TABLE . ' WHERE last_updated_at < ? ORDER BY last_updated_at, task_id LIMIT ' . self::BATCH,
             [$this->now() - $this->ttlSeconds],
         ) as $row) {
-            $ids[] = (string) $row['task_id'];
+            /** @var array{task_id: string} $row */
+            $ids[] = $row['task_id'];
         }
 
         return $ids;
