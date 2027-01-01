@@ -2,8 +2,8 @@
 <!--
     errorLevel="8" is Psalm's loosest, most-permissive level (1 is
     Psalm's strictest), the opposite direction from PHPStan's levels in
-    phpstan.neon, where a higher number is stricter. The two `8`s are
-    not comparable strictness settings despite the shared number.
+    phpstan.neon, where a higher number is stricter. Type strictness is
+    PHPStan's, at level max; Psalm is here for its taint analysis.
 -->
 <psalm
     errorLevel="8"
