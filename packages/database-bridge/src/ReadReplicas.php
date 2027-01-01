@@ -25,6 +25,9 @@ use Throwable;
  * COOLDOWN_SECONDS: no pick and no readiness check reaches it, so no
  * request pays a connect attempt on it, which the mysqli driver makes
  * blocking. The first pick after that tries it again. There is no timer.
+ * While a replica connects, which the native Postgres driver suspends
+ * for, no other pick or check reaches it either, so one attempt, and one
+ * pool, per replica is in flight at a time.
  *
  * @internal built by ConnectionFactory::readReplicas() for PackageBootstrap
  */
@@ -37,6 +40,9 @@ final class ReadReplicas
 
     /** @var array<int, float> keyed by host index: when a down replica is tried again */
     private array $downUntil = [];
+
+    /** @var array<int, true> keyed by host index: replicas connecting now */
+    private array $connecting = [];
 
     private MysqlLink|PostgresLink|null $primary = null;
 
@@ -98,11 +104,12 @@ final class ReadReplicas
     }
 
     /**
-     * A replica that is not down, picked uniformly, connected first when
-     * its pool is not.
+     * A replica that is neither down nor connecting, picked uniformly,
+     * connected first when its pool is not.
      *
-     * @throws ConnectionException when every replica is down, or the one
-     *         picked fails to connect, which marks it down
+     * @throws ConnectionException when every replica is down or
+     *         connecting, or the one picked fails to connect, which marks
+     *         it down
      */
     public function pick(): MysqlLink|PostgresLink
     {
@@ -110,14 +117,14 @@ final class ReadReplicas
         $up = [];
 
         foreach (\array_keys($this->hosts) as $index) {
-            if (($this->downUntil[$index] ?? 0.0) <= $now) {
+            if (($this->downUntil[$index] ?? 0.0) <= $now && !isset($this->connecting[$index])) {
                 $up[] = $index;
             }
         }
 
         if ($up === []) {
             throw new ConnectionException(
-                "Every read replica of the \"{$this->connection}\" database connection is down.",
+                "Every read replica of the \"{$this->connection}\" database connection is down or connecting.",
             );
         }
 
@@ -161,8 +168,8 @@ final class ReadReplicas
     /**
      * `SELECT 1` on the replica at $index. Nothing to check before open(),
      * which a replaced binding never runs. A down replica fails without
-     * being reached until its cooldown ends; a connection failure marks
-     * it down.
+     * being reached until its cooldown ends, and a connecting one until it
+     * connected; a connection failure marks it down.
      *
      * @throws ConnectionException
      */
@@ -174,6 +181,10 @@ final class ReadReplicas
 
         if (($this->downUntil[$index] ?? 0.0) > ($this->clock)()) {
             throw new ConnectionException("The read replica {$this->hosts[$index]} is down.");
+        }
+
+        if (isset($this->connecting[$index])) {
+            throw new ConnectionException("The read replica {$this->hosts[$index]} is connecting.");
         }
 
         $pool = $this->pool($index);
@@ -206,12 +217,16 @@ final class ReadReplicas
             return $this->pools[$index];
         }
 
+        $this->connecting[$index] = true;
+
         try {
             $pool = ($this->connect)($this->hosts[$index]);
         } catch (ConnectionException $e) {
             $this->down($index, $e);
 
             throw $e;
+        } finally {
+            unset($this->connecting[$index]);
         }
 
         unset($this->downUntil[$index]);

@@ -9,6 +9,8 @@ use Kinetis\DatabaseBridge\MysqlReadReplicaLink;
 use Kinetis\DatabaseBridge\ReadReplicas;
 use Kinetis\DatabaseBridge\Tests\Fixtures\InMemoryLogger;
 use Kinetis\DatabaseBridge\Tests\Fixtures\ServerMysqlLink;
+use Kinetis\Persistence\Contract\MysqlLink;
+use Kinetis\Persistence\Contract\PostgresLink;
 use Kinetis\Persistence\Driver\StaleConnectionException;
 use Kinetis\Persistence\Exception\ConnectionException;
 use Kinetis\Persistence\Exception\QueryException;
@@ -36,6 +38,12 @@ final class ReadReplicaLinkTest extends TestCase
 
     private float $now = 1000.0;
 
+    /** Whether a connect suspends its Fiber, as the native Postgres driver's does, and builds a new pool */
+    private bool $suspendingConnects = false;
+
+    /** @var list<ServerMysqlLink> every pool a suspending connect built */
+    private array $built = [];
+
     private InMemoryLogger $logger;
 
     #[\Override]
@@ -58,6 +66,12 @@ final class ReadReplicaLinkTest extends TestCase
 
                 if (isset($this->refusing[$host])) {
                     throw $this->refusing[$host];
+                }
+
+                if ($this->suspendingConnects) {
+                    \Fiber::suspend();
+
+                    return $this->built[] = $this->servers[$host] = new ServerMysqlLink($host);
                 }
 
                 return $this->servers[$host] ??= new ServerMysqlLink($host);
@@ -250,6 +264,97 @@ final class ReadReplicaLinkTest extends TestCase
     }
 
     /**
+     * Once the cooldown ends, requests arriving while the first one's
+     * connect is suspended neither connect nor wait: they read the
+     * primary, and the one pool built is the one close() closes.
+     */
+    public function test_one_connect_per_replica_is_in_flight_and_reads_meanwhile_move_to_the_primary(): void
+    {
+        $this->refusing['replica'] = new ConnectionException('timed out');
+        $replicas = $this->replicas();
+        $this->now += 31.0;
+        unset($this->refusing['replica']);
+        $this->suspendingConnects = true;
+
+        $requests = [];
+
+        for ($i = 0; $i < 3; $i++) {
+            $requests[$i] = new \Fiber(fn (): string => self::read(new MysqlReadReplicaLink($this->primary, $replicas)));
+            $requests[$i]->start();
+        }
+
+        self::assertTrue($requests[0]->isSuspended(), 'the first request connects the replica');
+        self::assertSame(['primary', 'primary'], [$requests[1]->getReturn(), $requests[2]->getReturn()]);
+
+        try {
+            $replicas->readinessChecks('db.default')[0]->check();
+            self::fail('A connecting replica passed its check.');
+        } catch (ConnectionException $e) {
+            self::assertSame('The read replica replica is connecting.', $e->getMessage());
+        }
+
+        $requests[0]->resume();
+        self::assertSame('replica', $requests[0]->getReturn());
+        self::assertSame('replica', self::read(new MysqlReadReplicaLink($this->primary, $replicas)));
+        self::assertSame(['replica' => 2], $this->connects, 'one attempt at boot and one after the cooldown');
+
+        $replicas->close();
+        self::assertSame([1], array_map(static fn (ServerMysqlLink $pool): int => $pool->closeCalls, $this->built));
+    }
+
+    /**
+     * Two Fibers of one request read while the first one's pick connects
+     * a replica: the request keeps the replica picked first, the one a
+     * connection failure is then reported against.
+     */
+    public function test_a_request_keeps_the_replica_picked_first_while_another_fiber_connected_one(): void
+    {
+        $this->refusing['a'] = new ConnectionException('timed out');
+        $replicas = $this->replicas(['a', 'b']);
+        $this->now += 31.0;
+        unset($this->refusing['a']);
+        $this->suspendingConnects = true;
+
+        for ($i = 0; $i < 100; $i++) {
+            $link = new MysqlReadReplicaLink($this->primary, $replicas);
+            $connecting = new \Fiber(static fn (): MysqlLink|PostgresLink => $link->reader());
+            $connecting->start();
+
+            if (!$connecting->isSuspended()) {
+                continue;
+            }
+
+            $picked = $link->reader();
+            self::assertSame($this->servers['b'], $picked, 'the connecting replica is not picked');
+
+            $connecting->resume();
+            self::assertSame($picked, $connecting->getReturn());
+            self::assertSame($picked, $link->reader());
+
+            return;
+        }
+
+        self::fail('No request picked the replica that was down.');
+    }
+
+    public function test_a_request_that_wrote_while_its_replica_connected_reads_the_primary(): void
+    {
+        $this->refusing['replica'] = new ConnectionException('timed out');
+        $replicas = $this->replicas();
+        $this->now += 31.0;
+        unset($this->refusing['replica']);
+        $this->suspendingConnects = true;
+
+        $link = new MysqlReadReplicaLink($this->primary, $replicas);
+        $reading = new \Fiber(static fn (): string => self::read($link));
+        $reading->start();
+        $link->execute('UPDATE t SET n = 1');
+        $reading->resume();
+
+        self::assertSame('primary', $reading->getReturn());
+    }
+
+    /**
      * The server answered, so the replica is fine and the statement is
      * wrong: the failure is the read's, and nothing is marked or moved.
      */
@@ -296,6 +401,37 @@ final class ReadReplicaLinkTest extends TestCase
         }
 
         self::assertCount(2, $this->servers['replica']->statements, 'the down replica was not reached');
+        self::assertSame([], $this->primary->statements);
+    }
+
+    /**
+     * The failed read stands, and the request's next read picks again,
+     * which skips the down replica.
+     */
+    public function test_with_the_fail_fallback_a_request_whose_replica_failed_reads_another(): void
+    {
+        $replicas = $this->replicas(['a', 'b'], fallsBack: false);
+
+        for ($i = 0; $i < 100; $i++) {
+            $link = new MysqlReadReplicaLink($this->primary, $replicas);
+
+            if (self::read($link) === 'a') {
+                break;
+            }
+        }
+
+        self::assertSame($this->servers['a'], $link->reader());
+        $this->servers['a']->failure = new ConnectionException('gone away');
+
+        try {
+            self::read($link);
+            self::fail('The read succeeded.');
+        } catch (ConnectionException) {
+        }
+
+        $reached = count($this->servers['a']->statements);
+        self::assertSame('b', self::read($link));
+        self::assertCount($reached, $this->servers['a']->statements, 'the down replica was not reached');
         self::assertSame([], $this->primary->statements);
     }
 

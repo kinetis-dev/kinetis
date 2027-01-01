@@ -25,7 +25,8 @@ use function Kinetis\Persistence\executeAll;
  *
  * A connection failure on the replica, reported to readerFailed(), marks
  * it down. With the primary fallback the request is pinned and the read
- * moves to the primary; without it the failure stands.
+ * moves to the primary; without it the failure stands and the request's
+ * next read picks a replica again.
  */
 trait RoutesToReadReplicas
 {
@@ -46,7 +47,7 @@ trait RoutesToReadReplicas
         }
 
         try {
-            return $this->replica = $this->replicas->pick();
+            $picked = $this->replicas->pick();
         } catch (ConnectionException $e) {
             if (!$this->replicas->fallsBack()) {
                 throw $e;
@@ -56,6 +57,15 @@ trait RoutesToReadReplicas
 
             return $this->primary;
         }
+
+        // pick() may suspend to connect while another Fiber of this
+        // request writes or picks: the request stays pinned, and keeps the
+        // replica it picked first.
+        if ($this->pinned) {
+            return $this->primary;
+        }
+
+        return $this->replica ??= $picked;
     }
 
     /**
@@ -63,7 +73,8 @@ trait RoutesToReadReplicas
      * pinned yet: a concurrently() task still reading the replica when
      * another task pinned the request, or when the replica already failed
      * another task's read, moves its read to the primary too. The replica
-     * is marked down once per request.
+     * is marked down once per request. Without the fallback the request
+     * drops the replica, so its next read does not reach it.
      */
     public function readerFailed(MysqlLink|PostgresLink $reader, ConnectionException $failure): void
     {
@@ -71,13 +82,16 @@ trait RoutesToReadReplicas
             throw $failure;
         }
 
+        if (!$this->replicas->fallsBack()) {
+            $this->replica = null;
+            $this->replicas->markDown($reader, $failure);
+
+            throw $failure;
+        }
+
         if (!$this->replicaFailed) {
             $this->replicaFailed = true;
             $this->replicas->markDown($reader, $failure);
-        }
-
-        if (!$this->replicas->fallsBack()) {
-            throw $failure;
         }
 
         $this->pinned = true;
