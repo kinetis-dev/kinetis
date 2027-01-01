@@ -247,7 +247,7 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
         // single-task form gives the poll loop its own Fiber for the
         // duration of this call, so pop() is callable from a plain script
         // as well as from QueueWorker's loop.
-        return concurrently([fn (): ?QueuedJob => $this->pollUntilFoundOrTimedOut($timeoutSeconds, $queues)])[0];
+        return array_first(concurrently([fn (): ?QueuedJob => $this->pollUntilFoundOrTimedOut($timeoutSeconds, $queues)]));
     }
 
     /**
@@ -264,12 +264,12 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
                 // reserveNext() wrote this token itself, under the row
                 // lock; it is this delivery's half of the receipt rather
                 // than stored data the decode step has to validate.
-                $reservation = new Reservation($row['id'], (string) $row['reserved_token']);
+                $reservation = new Reservation($row['id'], $row['reserved_token']);
 
                 return QueueContract::settleIfMalformed(
-                    (string) $row['queue'],
+                    $row['queue'],
                     fn (): QueuedJob => self::rowToQueuedJob($row, $reservation),
-                    fn () => $this->settle(JobSettlement::Fail, (string) $row['queue'], $reservation),
+                    fn () => $this->settle(JobSettlement::Fail, $row['queue'], $reservation),
                 );
             }
 
@@ -324,14 +324,15 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
     private static function rowToQueuedJob(array $row, Reservation $reservation): QueuedJob
     {
         $class = QueueContract::storedClass($row['class'] ?? null);
+        $args = $row['args'] ?? '';
         $args = QueueContract::storedArgs(
-            QueueContract::storedJsonArray((string) ($row['args'] ?? ''), 'args'),
+            QueueContract::storedJsonArray(is_string($args) ? $args : '', 'args'),
         );
         $metadata = QueueContract::storedMetadata($row['metadata'] ?? null);
         $queue = QueueContract::storedQueueName($row['queue'] ?? null);
 
         QueueContract::assertFieldPresent($row, 'max_attempts');
-        $maxAttempts = QueueContract::storedNullableInt($row['max_attempts'], 'max_attempts', 0);
+        $maxAttempts = QueueContract::storedNullableInt($row['max_attempts'] ?? null, 'max_attempts', 0);
 
         return new QueuedJob(
             $class,
@@ -476,7 +477,9 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
             ->execute('SELECT COUNT(*) AS c FROM ' . self::TABLE . " WHERE {$condition}", $params)
             ->fetchRow();
 
-        return (int) ($row['c'] ?? 0);
+        $count = $row['c'] ?? 0;
+
+        return is_numeric($count) ? (int) $count : 0;
     }
 
     /**
@@ -535,7 +538,7 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
      * @param list<string> $queues checked in priority order via a portable
      *     `ORDER BY CASE queue WHEN ? THEN 0 WHEN ? THEN 1 ... END`, not
      *     MySQL's own FIELD(), which Postgres has no equivalent for
-     * @return array<string, mixed>|null
+     * @return (array{id: int|string, queue: string, reserved_token: string}&array<string, mixed>)|null
      */
     private function reserveNext(array $queues): ?array
     {
@@ -561,6 +564,7 @@ final class SqlQueue implements ClearableQueueInterface, DisposableQueueInterfac
         ];
 
         return $guard->transaction($this->db, function ($tx) use ($sql, $params) {
+            /** @var (array{id: int|string, queue: string, reserved_at: ?string, attempts: int|string}&array<string, mixed>)|null $row every column, SELECT * */
             $row = $tx->execute($sql, $params)->fetchRow();
 
             if ($row === null) {
