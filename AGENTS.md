@@ -248,6 +248,7 @@ narrative. Check every row of this closure matrix:
 | Persistent runtime | Request state, listeners, fibers, buffers, pools, and secrets have explicit ownership and disposal. |
 | Non-blocking behavior | Deadlines, cancellation, backpressure, partial I/O, and delivery outcomes are truthful. |
 | Documentation closure | README, docs, examples, configuration, `.env.example`, docblocks, manifests, and suggestions agree with code. |
+| Vocabulary closure | A value added to or removed from a shared vocabulary (HTTP methods, status codes, headers, configuration keys, event names) is reconciled in every list of that vocabulary across all packages, not only the touched ones. |
 | Scope and KISS | No compatibility layer, speculative option, duplicated policy, or unrelated cleanup survived. |
 | Versions | Each touched package has exactly one justified, gap-free v1 transition. |
 | Attribution | Commit and PR contain only configured human identity and no agent credit. |
@@ -277,7 +278,11 @@ Before pushing:
 - verify package versions and release ordering;
 - inspect author, committer, co-author trailers, commit messages, and PR
   text for human-only attribution;
-- confirm the branch contains no temporary artifacts or unrelated files.
+- confirm the branch contains no temporary artifacts or unrelated files;
+- settle every known follow-up once: fix it on the branch or state the
+  reason for dropping it in the PR body. After the pull request opens,
+  report only outcomes (checks, merge, release); raise a newly found
+  defect with the next task, not as a reminder.
 
 Codex may push a feature branch and open a pull request only with human
 authorization. Builders never push. Watch every required check and the
