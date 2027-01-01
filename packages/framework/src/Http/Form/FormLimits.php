@@ -220,7 +220,7 @@ final readonly class FormLimits
     {
         $configured = ini_get($setting);
 
-        if (!is_string($configured) || !preg_match('/^-?\d+$/', $configured)) {
+        if (!is_string($configured) || preg_match('/^-?\d+$/', $configured) !== 1) {
             return null;
         }
 

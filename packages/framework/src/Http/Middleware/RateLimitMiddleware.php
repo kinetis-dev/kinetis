@@ -118,6 +118,7 @@ class RateLimitMiddleware implements MiddlewareInterface
      *
      * @param string $policyId Names the policy that owns the counter; see this class's own docblock.
      * @param list<string> $trustedProxies CIDR ranges (e.g. '10.0.0.0/8'); see identifierFor().
+     * @param (\Closure(): int)|null $clock
      */
     public function __construct(
         CacheInterface $cache,

@@ -214,6 +214,7 @@ final class SecurityComposition
         $declared = $this->canonicalSchemes[$name] ?? null;
 
         if ($declared !== null && $declared !== $canonical) {
+            // @phpstan-ignore offsetAccess.notFound (a scheme's first declaration records both its definition and its provider)
             throw OpenApiSecurityException::conflictingScheme($name, $this->declaredBy[$name], $provider);
         }
 

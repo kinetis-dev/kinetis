@@ -150,9 +150,9 @@ final readonly class TrustedProxies
 
         $chain = array_map(trim(...), explode(',', $forwardedFor));
 
-        for ($i = count($chain) - 1; $i >= 0; $i--) {
-            if (!$this->trusts($chain[$i])) {
-                return $chain[$i];
+        foreach (array_reverse($chain) as $entry) {
+            if (!$this->trusts($entry)) {
+                return $entry;
             }
         }
 
@@ -169,11 +169,14 @@ final readonly class TrustedProxies
      */
     public static function unusableReason(string $entry): ?string
     {
-        if (!str_contains($entry, '/')) {
+        $slash = strpos($entry, '/');
+
+        if ($slash === false) {
             return @inet_pton($entry) === false ? 'not an IP address' : null;
         }
 
-        [$subnet, $prefix] = explode('/', $entry, 2);
+        $subnet = substr($entry, 0, $slash);
+        $prefix = substr($entry, $slash + 1);
         $binary = @inet_pton($subnet);
 
         if ($binary === false) {
@@ -215,13 +218,16 @@ final readonly class TrustedProxies
     {
         $ipBinary = @inet_pton($ip);
 
-        if (!str_contains($range, '/')) {
+        $slash = strpos($range, '/');
+
+        if ($slash === false) {
             $rangeBinary = @inet_pton($range);
 
             return $ipBinary !== false && $rangeBinary !== false && $ipBinary === $rangeBinary;
         }
 
-        [$subnet, $bitsString] = explode('/', $range, 2);
+        $subnet = substr($range, 0, $slash);
+        $bitsString = substr($range, $slash + 1);
         $bits = (int) $bitsString;
 
         $subnetBinary = @inet_pton($subnet);

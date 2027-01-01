@@ -450,7 +450,9 @@ final class Kernel
             $routeMiddleware = [];
 
             foreach ($routeMiddlewareClasses as $class) {
-                $routeMiddleware[] = $scope->get($class);
+                /** @var MiddlewareInterface $middleware the scope builds the middleware class the route names */
+                $middleware = $scope->get($class);
+                $routeMiddleware[] = $middleware;
             }
 
             $routePipeline = new MiddlewarePipeline(

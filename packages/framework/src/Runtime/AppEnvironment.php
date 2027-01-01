@@ -30,7 +30,11 @@ enum AppEnvironment: string
      */
     public static function detect(?string $appEnv = null): self
     {
-        $appEnv ??= getenv('APP_ENV') ?: null;
+        if ($appEnv === null) {
+            $env = getenv('APP_ENV');
+            // Unset, empty and "0" all read as no APP_ENV.
+            $appEnv = $env === false || $env === '' || $env === '0' ? null : $env;
+        }
 
         return match (strtolower((string) $appEnv)) {
             'development' => self::Development,

@@ -143,6 +143,7 @@ final class ReadinessChecks
         $pool = FiberPool::instance();
 
         foreach (array_keys($this->pending) as $name) {
+            // @phpstan-ignore offsetAccess.notFound (a pending name is a registered check's name)
             $check = $this->checks[$name];
             $this->outstanding[$name] = true;
 

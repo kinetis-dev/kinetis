@@ -50,6 +50,7 @@ class AuthenticatedRateLimitMiddleware extends RateLimitMiddleware
     /**
      * @param string $policyId see the parent class; forwarded unchanged.
      * @param list<string> $trustedProxies see the parent class; forwarded unchanged.
+     * @param (\Closure(): int)|null $clock see the parent class; forwarded unchanged.
      */
     public function __construct(
         CacheInterface $cache,

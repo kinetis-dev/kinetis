@@ -54,7 +54,7 @@ final class NullSimpleCache implements CacheInterface
     }
 
     /**
-     * @param iterable<string, mixed> $values
+     * @param iterable<mixed, mixed> $values
      */
     #[\Override]
     public function setMultiple(iterable $values, null|int|DateInterval $ttl = null): bool

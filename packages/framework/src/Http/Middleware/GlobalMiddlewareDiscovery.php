@@ -139,14 +139,16 @@ final class GlobalMiddlewareDiscovery
      */
     private static function sortedByPriority(array $priorities): array
     {
-        $classes = array_keys($priorities);
+        $entries = [];
 
-        usort(
-            $classes,
-            static fn (string $a, string $b): int => $priorities[$b] <=> $priorities[$a] ?: $a <=> $b,
-        );
+        foreach ($priorities as $class => $priority) {
+            $entries[] = [$priority, $class];
+        }
 
-        return $classes;
+        // Highest priority first, then by class name.
+        usort($entries, static fn (array $a, array $b): int => [$b[0], $a[1]] <=> [$a[0], $b[1]]);
+
+        return array_column($entries, 1);
     }
 
     /**

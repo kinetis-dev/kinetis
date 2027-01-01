@@ -155,7 +155,7 @@ class IdempotencyMiddleware implements MiddlewareInterface
 
         $principal = $this->principal();
 
-        $key = count($lines) === 1 ? self::parseKey($lines[0]) : null;
+        $key = count($lines) === 1 ? self::parseKey(array_first($lines)) : null;
 
         if ($key === null) {
             return self::problem(400, 'about:blank', 'Bad Request', 'The Idempotency-Key header must be one Structured Field string of 1 to 255 characters.');

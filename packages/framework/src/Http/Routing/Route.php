@@ -332,21 +332,23 @@ final class Route
     {
         $segmentsA = self::urlSegmentGroups($a->pathTemplate);
         $segmentsB = self::urlSegmentGroups($b->pathTemplate);
-        $shared = min(count($segmentsA), count($segmentsB));
 
-        for ($i = 0; $i < $shared; $i++) {
-            $bySpecificity = self::urlSegmentSpecificity($segmentsB[$i]) <=> self::urlSegmentSpecificity($segmentsA[$i]);
+        foreach ($segmentsA as $i => $groupA) {
+            $groupB = $segmentsB[$i] ?? null;
+
+            if ($groupB === null) {
+                break;
+            }
+
+            $bySpecificity = self::urlSegmentSpecificity($groupB) <=> self::urlSegmentSpecificity($groupA);
 
             if ($bySpecificity !== 0) {
                 return $bySpecificity;
             }
         }
 
-        return (count($segmentsB) <=> count($segmentsA))
-            ?: ($a->httpMethod <=> $b->httpMethod)
-            ?: ($a->pathTemplate <=> $b->pathTemplate)
-            ?: ($a->controllerClass <=> $b->controllerClass)
-            ?: ($a->controllerMethod <=> $b->controllerMethod);
+        return [count($segmentsB), $a->httpMethod, $a->pathTemplate, $a->controllerClass, $a->controllerMethod]
+            <=> [count($segmentsA), $b->httpMethod, $b->pathTemplate, $b->controllerClass, $b->controllerMethod];
     }
 
     /**
@@ -463,6 +465,7 @@ final class Route
         $params = [];
 
         foreach ($this->paramNames as $name) {
+            // @phpstan-ignore offsetAccess.notFound (a match reports every named group of the route's pattern)
             $params[$name] = $matches[$name];
         }
 
